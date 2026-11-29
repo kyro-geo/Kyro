@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import type { PlanId } from "@/lib/api/types";
 import type { Provider } from "./plans";
+import { paymentReceiptHtml, sendEmail } from "@/lib/email";
 
 const env = (k: string) => process.env[k] ?? "";
 
@@ -41,6 +42,12 @@ export async function markPaid(paymentId: string, extra: { stripe_customer_id?: 
     ...(extra.stripe_subscription_id && { stripe_subscription_id: extra.stripe_subscription_id }),
     updated_at: new Date().toISOString(),
   });
+  // Confirmation email (best effort; a failed email never undoes the payment).
+  const { data: u } = await db.auth.admin.getUserById(pay.user_id);
+  const amount = pay.currency === "usd" ? `$${(pay.amount / 100).toFixed(2)}` : `PKR ${pay.amount.toLocaleString()}`;
+  await sendEmail(u.user?.email ?? "", `Kyro: your ${pay.plan} plan is active`, paymentReceiptHtml({
+    plan: pay.plan, amount, provider: pay.provider === "stripe" ? "Card (Stripe)" : "PayFast", ref: pay.id.slice(0, 8).toUpperCase(), appUrl: appUrl(),
+  }));
 }
 
 export async function markFailed(paymentId: string, reason: string) {

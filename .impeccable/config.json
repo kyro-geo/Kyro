@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "src/lib/email.ts"
+        ],
+        "createdAt": "2026-11-29T16:47:41.869Z",
+        "reason": "Claude: HTML email body; email clients don't reliably load web fonts, so a web-safe stack is required"
+      }
+    ]
+  }
+}

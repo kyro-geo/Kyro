@@ -26,7 +26,11 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
   - Stripe is in test mode. Keys are set locally and on Vercel; the Stripe dashboard webhook points at the Vercel URL.
 - **FastAPI backend** (`backend/`): `GET /health`, `GET /api/v1/billing/plans` (public), `GET /api/v1/account`, `GET /api/v1/billing/credits`. Plan comes from the `subscriptions` table (expired or canceled → free). Tested locally; the landing page pricing renders from it.
 
+- **Email**: Gmail SMTP (kyro.geo.official@gmail.com, app password) via nodemailer in `src/lib/email.ts`. It sends a payment receipt from `markPaid` and never throws. Supabase signup confirmations use the same Gmail account through Supabase custom SMTP (set up in the dashboard). Resend was dropped because sending to any user needs a verified domain, which the team doesn't want to buy.
+- **Hosting plan**: frontend on Vercel. FastAPI on Railway or Render for now; later API + Celery + Redis + Playwright with Docker Compose on a DigitalOcean (student credit) or Oracle Free VPS.
+
 **Not done / open**
+- PayFast gave no sandbox credentials. Suggested replacement is Safepay (self-serve sandbox, Stripe-like), with JazzCash sandbox as the alternative. Not built yet; waiting on keys.
 - FastAPI is not deployed yet. Deploy it as a 2nd Vercel project (Root Directory `backend`, env `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`), then set `NEXT_PUBLIC_API_URL` on the frontend project.
 - No real card payment through the deployed site has been tested yet.
 - Usage ledger (FR-10.3 / FR-10.7 atomic credit reservation) is not built: `used` is always 0. Per-plan limits other than pages per crawl are placeholders.

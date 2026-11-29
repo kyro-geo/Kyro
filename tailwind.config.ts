@@ -1,13 +1,15 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: ["class", ".dark"],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: { 950: "#0b0d14", 900: "#10131c", 850: "#151925", 800: "#1a1f2d", 700: "#242a3b", 600: "#323a50" },
-        mist: { 100: "#eef0f8", 300: "#b8bdd3", 400: "#9298b3", 500: "#6f7591" },
-        iris: { 300: "#c3c6ff", 400: "#a5a8ff", 500: "#8286f7", 600: "#6366e8", 700: "#4d4fc4" },
+        white: "rgb(var(--fg) / <alpha-value>)",
+        ink: { 950: "rgb(var(--ink-950) / <alpha-value>)", 900: "rgb(var(--ink-900) / <alpha-value>)", 850: "rgb(var(--ink-850) / <alpha-value>)", 800: "rgb(var(--ink-800) / <alpha-value>)", 700: "rgb(var(--ink-700) / <alpha-value>)", 600: "rgb(var(--ink-600) / <alpha-value>)" },
+        mist: { 100: "rgb(var(--mist-100) / <alpha-value>)", 300: "rgb(var(--mist-300) / <alpha-value>)", 400: "rgb(var(--mist-400) / <alpha-value>)", 500: "rgb(var(--mist-500) / <alpha-value>)" },
+        iris: { 300: "rgb(var(--iris-300) / <alpha-value>)", 400: "rgb(var(--iris-400) / <alpha-value>)", 500: "rgb(var(--iris-500) / <alpha-value>)", 600: "rgb(var(--iris-600) / <alpha-value>)", 700: "rgb(var(--iris-700) / <alpha-value>)" },
         ember: { 400: "#f5a35c", 500: "#e88a3a" },
         leaf: { 400: "#5fd69a", 500: "#34c27e" },
         rose: { 400: "#f47a8a", 500: "#e85a6e" },
@@ -18,8 +20,8 @@ const config: Config = {
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       boxShadow: {
-        lift: "0 18px 40px -18px rgba(5,7,15,.85), 0 2px 6px -2px rgba(5,7,15,.6)",
-        glow: "0 10px 30px -10px rgba(130,134,247,.55)",
+        lift: "var(--shadow-lift)",
+        glow: "0 10px 30px -10px rgb(var(--iris-500) / .5)",
       },
       keyframes: {
         shimmer: { "100%": { transform: "translateX(100%)" } },

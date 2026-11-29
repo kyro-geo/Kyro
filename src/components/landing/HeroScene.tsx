@@ -60,9 +60,9 @@ export function HeroScene() {
           <div className="grid grid-cols-[auto_1fr] gap-6" style={{ transform: "translateZ(30px)" }}>
             <div className="relative grid h-36 w-36 place-items-center">
               <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="8" />
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgb(var(--fg) / .07)" strokeWidth="8" />
                 <motion.circle
-                  cx="50" cy="50" r="42" fill="none" stroke="#a5a8ff" strokeWidth="8" strokeLinecap="round"
+                  cx="50" cy="50" r="42" fill="none" stroke="rgb(var(--iris-400))" strokeWidth="8" strokeLinecap="round"
                   strokeDasharray={264} initial={{ strokeDashoffset: 264 }} animate={{ strokeDashoffset: 264 - 264 * 0.47 }}
                   transition={{ duration: 1.8, delay: 0.9, ease: [0.16, 1, 0.3, 1] }}
                 />
@@ -85,12 +85,12 @@ export function HeroScene() {
             <svg viewBox="0 0 260 96" className="h-24 w-full overflow-visible">
               <defs>
                 <linearGradient id="hero-area" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor="#8286f7" stopOpacity=".45" />
-                  <stop offset="100%" stopColor="#8286f7" stopOpacity="0" />
+                  <stop offset="0%" stopColor="rgb(var(--iris-500))" stopOpacity=".45" />
+                  <stop offset="100%" stopColor="rgb(var(--iris-500))" stopOpacity="0" />
                 </linearGradient>
               </defs>
               <polygon points={`0,96 ${pts} 260,96`} fill="url(#hero-area)" />
-              <motion.path d={`M${pts.replace(/ /g, " L")}`} fill="none" stroke="#c3c6ff" strokeWidth="2.5" strokeLinejoin="round" pathLength={1} strokeDasharray="1" initial={{ strokeDashoffset: 1 }} animate={{ strokeDashoffset: 0 }} transition={{ duration: 2, delay: 1.1, ease: [0.16, 1, 0.3, 1] }} />
+              <motion.path d={`M${pts.replace(/ /g, " L")}`} fill="none" stroke="rgb(var(--iris-300))" strokeWidth="2.5" strokeLinejoin="round" pathLength={1} strokeDasharray="1" initial={{ strokeDashoffset: 1 }} animate={{ strokeDashoffset: 0 }} transition={{ duration: 2, delay: 1.1, ease: [0.16, 1, 0.3, 1] }} />
             </svg>
           </div>
         </div>

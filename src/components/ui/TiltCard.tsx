@@ -16,7 +16,7 @@ export function TiltCard({ children, className, max = 8, glare = true }: { child
   const rotateY = useTransform(sx, [0, 1], [-max, max]);
   const gx = useTransform(sx, (v) => `${v * 100}%`);
   const gy = useTransform(sy, (v) => `${v * 100}%`);
-  const light = useMotionTemplate`radial-gradient(420px circle at ${gx} ${gy}, rgba(165,168,255,.14), transparent 55%)`;
+  const light = useMotionTemplate`radial-gradient(420px circle at ${gx} ${gy}, rgb(var(--iris-400) / .14), transparent 55%)`;
 
   return (
     <div style={{ perspective: 1100 }} className={clsx("group", className)}>

@@ -2,26 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+.dark {
   color-scheme: dark;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Dark: navy + iris (the original Kyro palette). RGB channels so Tailwind alpha works. */
+  --fg: 255 255 255;
+  --ink-950: 11 13 20; --ink-900: 16 19 28; --ink-850: 21 25 37; --ink-800: 26 31 45; --ink-700: 36 42 59; --ink-600: 50 58 80;
+  --mist-100: 238 240 248; --mist-300: 184 189 211; --mist-400: 146 152 179; --mist-500: 111 117 145;
+  --iris-300: 195 198 255; --iris-400: 165 168 255; --iris-500: 130 134 247; --iris-600: 99 102 232; --iris-700: 77 79 196;
+  --shadow-lift: 0 18px 40px -18px rgba(5, 7, 15, .85), 0 2px 6px -2px rgba(5, 7, 15, .6);
+}
+
+/* Light: bone ground, black type, one orange accent (palette 5 with orange). */
+.light {
+  color-scheme: light;
+  --fg: 17 17 17;
+  --ink-950: 239 236 230; --ink-900: 248 246 242; --ink-850: 243 240 234; --ink-800: 232 228 220; --ink-700: 220 215 205; --ink-600: 201 195 182;
+  --mist-100: 20 20 20; --mist-300: 63 59 53; --mist-400: 87 82 74; --mist-500: 107 102 93;
+  --iris-300: 194 65 12; --iris-400: 217 72 15; --iris-500: 240 106 31; --iris-600: 194 65 12; --iris-700: 154 52 18;
+  --shadow-lift: 0 18px 40px -22px rgba(60, 45, 25, .28), 0 2px 6px -2px rgba(60, 45, 25, .12);
 }
 
 @layer base {
-  html { background: #0b0d14; }
+  html { background: rgb(var(--ink-950)); transition: background-color .3s var(--ease-out); }
   body {
     @apply bg-ink-950 text-mist-100 font-sans antialiased;
     font-feature-settings: "ss01", "cv11";
   }
   h1, h2, h3, h4 { @apply font-display tracking-tight; text-wrap: balance; }
   p { text-wrap: pretty; }
-  ::selection { background: rgba(130, 134, 247, 0.38); color: #fff; }
-  input, textarea { caret-color: #a5a8ff; }
-  :focus-visible { outline: 2px solid #a5a8ff; outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgb(var(--iris-500) / .32); color: rgb(var(--fg)); }
+  input, textarea { caret-color: rgb(var(--iris-400)); }
+  :focus-visible { outline: 2px solid rgb(var(--iris-400)); outline-offset: 2px; border-radius: 6px; }
   a { text-underline-offset: 3px; }
-  * { scrollbar-width: thin; scrollbar-color: #323a50 transparent; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--ink-600)) transparent; }
   *::-webkit-scrollbar { width: 10px; height: 10px; }
-  *::-webkit-scrollbar-thumb { background: #323a50; border-radius: 10px; border: 3px solid #0b0d14; }
+  *::-webkit-scrollbar-thumb { background: rgb(var(--ink-600)); border-radius: 10px; border: 3px solid rgb(var(--ink-950)); }
   .tabular { font-variant-numeric: tabular-nums; }
 }
 
@@ -36,7 +53,7 @@
   }
   .label { @apply mb-1.5 block text-xs font-medium text-mist-300; }
   .dotgrid {
-    background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(var(--fg) / .07) 1px, transparent 1px);
     background-size: 22px 22px;
   }
 }

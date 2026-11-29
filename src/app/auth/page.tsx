@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Logo } from "@/components/Logo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button, cn } from "@/components/ui/primitives";
 import { useAuth } from "@/hooks/useAuth";
 import { checkPassword } from "@/lib/password";
@@ -150,6 +151,7 @@ export default function AuthPage() {
 
       {/* form */}
       <section className="relative grid place-items-center px-4 py-12">
+        <ThemeToggle className="absolute right-4 top-4" />
         <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-20%] h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-iris-600/[0.12] blur-[140px] lg:hidden" />
         <Suspense><AuthForm /></Suspense>
       </section>

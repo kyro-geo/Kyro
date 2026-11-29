@@ -90,15 +90,15 @@ export default function Dashboard() {
                     <AreaChart data={data.trend} margin={{ left: -24, right: 8, top: 8 }}>
                       <defs>
                         <linearGradient id="trend" x1="0" x2="0" y1="0" y2="1">
-                          <stop offset="0%" stopColor="#8286f7" stopOpacity={0.4} />
-                          <stop offset="100%" stopColor="#8286f7" stopOpacity={0} />
+                          <stop offset="0%" stopColor="rgb(var(--iris-500))" stopOpacity={0.4} />
+                          <stop offset="100%" stopColor="rgb(var(--iris-500))" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid stroke="rgba(255,255,255,.04)" vertical={false} />
-                      <XAxis dataKey="week" stroke="#6f7591" fontSize={11} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#6f7591" fontSize={11} tickLine={false} axisLine={false} domain={["dataMin - 5", "dataMax + 5"]} />
-                      <Tooltip cursor={{ stroke: "rgba(165,168,255,.3)" }} contentStyle={{ background: "#1a1f2d", border: "1px solid rgba(255,255,255,.08)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#b8bdd3" }} itemStyle={{ color: "#fff" }} />
-                      <Area type="monotone" dataKey="score" stroke="#c3c6ff" strokeWidth={2.5} fill="url(#trend)" animationDuration={1400} activeDot={{ r: 5, fill: "#a5a8ff", stroke: "#0b0d14", strokeWidth: 3 }} />
+                      <CartesianGrid stroke="rgb(var(--fg) / .04)" vertical={false} />
+                      <XAxis dataKey="week" stroke="rgb(var(--mist-500))" fontSize={11} tickLine={false} axisLine={false} />
+                      <YAxis stroke="rgb(var(--mist-500))" fontSize={11} tickLine={false} axisLine={false} domain={["dataMin - 5", "dataMax + 5"]} />
+                      <Tooltip cursor={{ stroke: "rgb(var(--iris-400) / .3)" }} contentStyle={{ background: "rgb(var(--ink-800))", border: "1px solid rgb(var(--fg) / .08)", borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#b8bdd3" }} itemStyle={{ color: "#fff" }} />
+                      <Area type="monotone" dataKey="score" stroke="rgb(var(--iris-300))" strokeWidth={2.5} fill="url(#trend)" animationDuration={1400} activeDot={{ r: 5, fill: "rgb(var(--iris-400))", stroke: "rgb(var(--ink-950))", strokeWidth: 3 }} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>

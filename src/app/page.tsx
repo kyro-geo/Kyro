@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, Check, Globe, BarChart3, Wand2, LineChart, X, Menu } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { HeroScene } from "@/components/landing/HeroScene";
 import { Button, cn } from "@/components/ui/primitives";
 import { TiltCard } from "@/components/ui/TiltCard";
@@ -51,6 +52,7 @@ export default function Landing() {
             ))}
           </div>
           <div className="flex items-center justify-end gap-2">
+            <ThemeToggle />
             <Link href="/auth?mode=signin" className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-mist-300 transition-colors hover:text-white sm:block">Sign in</Link>
             <Link href="/auth" className="hidden sm:block"><Button size="sm">Get started</Button></Link>
             <button onClick={() => setMenu(!menu)} aria-label="Menu" aria-expanded={menu} className="grid h-9 w-9 place-items-center rounded-lg text-mist-300 hover:bg-white/[0.06] md:hidden">

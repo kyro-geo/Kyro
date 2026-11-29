@@ -93,8 +93,8 @@ function Score() {
       </div>
       <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 2.6, duration: 0.7, ease }} className="hidden flex-col items-center justify-center rounded-2xl border border-iris-400/25 bg-gradient-to-b from-iris-600/15 to-transparent p-5 sm:flex">
         <svg viewBox="0 0 120 120" className="h-28 w-28 -rotate-90">
-          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="10" />
-          <motion.circle cx="60" cy="60" r="50" fill="none" stroke="#a5a8ff" strokeWidth="10" strokeLinecap="round" pathLength={1} strokeDasharray="1 1"
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgb(var(--fg) / .06)" strokeWidth="10" />
+          <motion.circle cx="60" cy="60" r="50" fill="none" stroke="rgb(var(--iris-400))" strokeWidth="10" strokeLinecap="round" pathLength={1} strokeDasharray="1 1"
             initial={{ strokeDashoffset: 1 }} animate={{ strokeDashoffset: 0.53 }} transition={{ delay: 2.8, duration: 1.4, ease }} />
         </svg>
         <div className="-mt-[78px] mb-10 font-display text-3xl font-extrabold text-white tabular"><Count to={47} delay={2.8} /></div>
@@ -138,9 +138,9 @@ function Track() {
           <span className="font-display text-2xl font-extrabold text-white tabular"><Count to={71} delay={0.4} /></span>
         </div>
         <svg viewBox={`0 -6 ${w} ${h + 12}`} className="mt-3 h-36 w-full overflow-visible">
-          <defs><linearGradient id="trk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8286f7" stopOpacity=".35" /><stop offset="1" stopColor="#8286f7" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id="trk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="rgb(var(--iris-500))" stopOpacity=".35" /><stop offset="1" stopColor="rgb(var(--iris-500))" stopOpacity="0" /></linearGradient></defs>
           <motion.polygon points={`0,${h} ${pts} ${w},${h}`} fill="url(#trk)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.4, duration: 0.8 }} />
-          <motion.polyline points={pts} fill="none" stroke="#a5a8ff" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" initial={{ strokeDashoffset: 1 }} animate={{ strokeDashoffset: 0 }} transition={{ delay: 0.3, duration: 1.8, ease }} />
+          <motion.polyline points={pts} fill="none" stroke="rgb(var(--iris-400))" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" initial={{ strokeDashoffset: 1 }} animate={{ strokeDashoffset: 0 }} transition={{ delay: 0.3, duration: 1.8, ease }} />
         </svg>
       </div>
       <motion.div initial={{ opacity: 0, y: 18, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 2.2, duration: 0.7, ease }} className="self-center rounded-2xl border border-white/[0.08] bg-ink-800 p-4 shadow-lift">

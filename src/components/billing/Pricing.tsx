@@ -54,7 +54,7 @@ export function PlanCard({ plan, currency, index, current, action }: { plan: Pla
       whileHover={{ y: -6 }}
       className={cn(
         "group relative flex h-full flex-col rounded-[22px] border p-7 transition-[border-color,box-shadow] duration-500",
-        hl ? "border-iris-400/40 bg-gradient-to-b from-iris-600/[0.16] via-ink-900 to-ink-900 shadow-[0_30px_60px_-30px_rgba(99,102,232,.6)]" : "border-white/[0.07] bg-ink-900/80 hover:border-white/[0.14] hover:shadow-lift",
+        hl ? "border-iris-400/40 bg-gradient-to-b from-iris-600/[0.16] via-ink-900 to-ink-900 shadow-[0_30px_60px_-30px_rgb(var(--iris-600)/.6)]" : "border-white/[0.07] bg-ink-900/80 hover:border-white/[0.14] hover:shadow-lift",
         current && "ring-1 ring-iris-400/50",
       )}>
       {hl && <div aria-hidden className="pointer-events-none absolute inset-x-8 -top-px h-px bg-gradient-to-r from-transparent via-iris-300 to-transparent" />}

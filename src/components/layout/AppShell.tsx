@@ -6,6 +6,7 @@ import { LayoutDashboard, TerminalSquare, PenLine, BookOpen, Layers, Radar, Netw
 import type { ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { cn } from "@/components/ui/primitives";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const nav = [
   { href: "/dashboard", label: "Dash", full: "Dashboard", icon: LayoutDashboard },
@@ -43,10 +44,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/[0.04] bg-ink-950/80 px-4 backdrop-blur-xl md:ml-[92px] md:px-8">
         <div className="md:hidden"><Logo href="/dashboard" /></div>
         <div className="hidden items-center gap-2 text-sm text-mist-400 md:flex">
-          <span className="h-2 w-2 rounded-full bg-leaf-400 shadow-[0_0_0_4px_rgba(95,214,154,.15)]" />
+          <span className="h-2 w-2 rounded-full bg-leaf-400 shadow-[0_0_0_4px_rgb(95_214_154/.15)]" />
           kyro.ai
         </div>
         <div className="flex items-center gap-1">
+          <ThemeToggle />
           <button aria-label="Notifications" className="relative grid h-9 w-9 place-items-center rounded-lg text-mist-400 transition-colors hover:bg-white/[0.04] hover:text-white">
             <Bell className="h-[18px] w-[18px]" />
             <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-iris-400" />

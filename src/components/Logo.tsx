@@ -1,35 +1,15 @@
 import Link from "next/link";
-import { useId } from "react";
 
 /**
- * Kyro mark. A K whose stem is the brand, whose lower leg is the answer path,
- * and whose upper arm resolves into a four-point spark: the moment an AI cites you.
+ * Kyro mark: a citation bracket plus a chevron form the K, like the [1] marker in an AI answer.
+ * Colours come from theme variables: iris on dark, orange on light.
  */
 export function LogoMark({ className = "h-7 w-7" }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 40 40" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}b`} x1="4" y1="2" x2="36" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#c3c6ff" />
-          <stop offset=".55" stopColor="#8286f7" />
-          <stop offset="1" stopColor="#4d4fc4" />
-        </linearGradient>
-        <radialGradient id={`${id}h`} cx="12" cy="6" r="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fff" stopOpacity=".45" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="40" height="40" rx="11" fill={`url(#${id}b)`} />
-      <rect width="40" height="40" rx="11" fill={`url(#${id}h)`} />
-      <rect x=".5" y=".5" width="39" height="39" rx="10.5" fill="none" stroke="#fff" strokeOpacity=".18" />
-      {/* stem */}
-      <path d="M13 10.5v19" stroke="#0b0d14" strokeWidth="4.2" strokeLinecap="round" />
-      {/* lower leg */}
-      <path d="M17.4 20.4 26 29.5" stroke="#0b0d14" strokeWidth="4.2" strokeLinecap="round" />
-      {/* upper arm into spark */}
-      <path d="M17.4 20.4 23.2 14.3" stroke="#0b0d14" strokeWidth="4.2" strokeLinecap="round" />
-      <path d="M27.2 6.6c.5 2.6 1.6 3.7 4.2 4.2-2.6.5-3.7 1.6-4.2 4.2-.5-2.6-1.6-3.7-4.2-4.2 2.6-.5 3.7-1.6 4.2-4.2Z" fill="#0b0d14" />
+      <rect x=".75" y=".75" width="38.5" height="38.5" rx="10.25" style={{ fill: "rgb(var(--ink-900))", stroke: "rgb(var(--iris-400))" }} strokeWidth="1.5" />
+      <path d="M16.5 10h-4v20h4" style={{ stroke: "rgb(var(--fg))" }} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <path d="M27.5 10.5 19 20l8.5 9.5" style={{ stroke: "rgb(var(--iris-400))" }} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
@@ -37,11 +17,11 @@ export function LogoMark({ className = "h-7 w-7" }: { className?: string }) {
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
   return (
     <Link href={href} className="group inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-iris-400/60" aria-label="Kyro home">
-      <span className="drop-shadow-[0_6px_14px_rgba(99,102,232,.45)] transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-rotate-6 group-hover:scale-105">
+      <span className="transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] [filter:drop-shadow(0_6px_14px_rgb(var(--iris-500)/.35))] group-hover:-rotate-6 group-hover:scale-105">
         <LogoMark className={size === "lg" ? "h-9 w-9" : "h-7 w-7"} />
       </span>
       <span className={`font-display font-extrabold tracking-[-0.04em] text-white ${size === "lg" ? "text-2xl" : "text-xl"}`}>
-        kyro<span className="text-iris-300">.</span>
+        kyro<span className="text-iris-400">.</span>
       </span>
     </Link>
   );

@@ -8,7 +8,7 @@ export const cn = clsx;
 type BtnVariant = "primary" | "secondary" | "ghost" | "white";
 const variants: Record<BtnVariant, string> = {
   primary:
-    "bg-iris-400 text-ink-950 shadow-glow hover:bg-iris-300 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-12px_rgba(130,134,247,.7)] active:translate-y-0",
+    "bg-iris-400 text-ink-950 shadow-glow hover:bg-iris-300 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-12px_rgb(var(--iris-500)/.7)] active:translate-y-0",
   secondary: "bg-ink-800 text-mist-100 border border-white/[0.08] hover:border-white/[0.18] hover:bg-ink-700",
   ghost: "text-mist-300 hover:text-mist-100 hover:bg-white/[0.04]",
   white: "bg-white text-ink-950 hover:bg-mist-100 hover:-translate-y-0.5",

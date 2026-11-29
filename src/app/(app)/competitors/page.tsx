@@ -71,9 +71,9 @@ export default function CompetitorsPage() {
                           <div className="mt-5 h-28">
                             <ResponsiveContainer width="100%" height="100%">
                               <BarChart data={c.subScores.map((s, j) => ({ name: short[j], v: s.value }))}>
-                                <XAxis dataKey="name" fontSize={9} stroke="#6f7591" tickLine={false} axisLine={false} />
-                                <Tooltip cursor={{ fill: "rgba(255,255,255,.03)" }} contentStyle={{ background: "#1a1f2d", border: "1px solid rgba(255,255,255,.08)", borderRadius: 10, fontSize: 12 }} />
-                                <Bar dataKey="v" fill={c.isYou ? "#a5a8ff" : "#4d4fc4"} radius={[4, 4, 0, 0]} animationDuration={1100} />
+                                <XAxis dataKey="name" fontSize={9} stroke="rgb(var(--mist-500))" tickLine={false} axisLine={false} />
+                                <Tooltip cursor={{ fill: "rgb(var(--fg) / .03)" }} contentStyle={{ background: "rgb(var(--ink-800))", border: "1px solid rgb(var(--fg) / .08)", borderRadius: 10, fontSize: 12 }} />
+                                <Bar dataKey="v" fill={c.isYou ? "rgb(var(--iris-400))" : "rgb(var(--iris-700))"} radius={[4, 4, 0, 0]} animationDuration={1100} />
                               </BarChart>
                             </ResponsiveContainer>
                           </div>

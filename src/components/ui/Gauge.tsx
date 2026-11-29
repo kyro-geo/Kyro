@@ -21,11 +21,11 @@ export function Gauge({ value, size = 220, label = "/ 100" }: { value: number; s
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id="gauge-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#c3c6ff" />
-            <stop offset="100%" stopColor="#6366e8" />
+            <stop offset="0%" stopColor="rgb(var(--iris-300))" />
+            <stop offset="100%" stopColor="rgb(var(--iris-600))" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--fg) / .06)" strokeWidth={stroke} />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
@@ -35,7 +35,7 @@ export function Gauge({ value, size = 220, label = "/ 100" }: { value: number; s
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
-          style={{ strokeDashoffset: offset, filter: "drop-shadow(0 6px 14px rgba(99,102,232,.45))" }}
+          style={{ strokeDashoffset: offset, filter: "drop-shadow(0 6px 14px rgb(var(--iris-600) / .45))" }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

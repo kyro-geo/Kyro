@@ -11,6 +11,12 @@
         ],
         "createdAt": "2026-11-29T16:47:41.869Z",
         "reason": "Claude: HTML email body; email clients don't reliably load web fonts, so a web-safe stack is required"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-29T21:48:37.617Z",
+        "reason": "Inter is the incumbent body font of the Kyro site (src/app/layout.tsx); the concept sheet matches the site on purpose"
       }
     ]
   }

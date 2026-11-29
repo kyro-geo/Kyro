@@ -1,6 +1,6 @@
 # Kyro — FYP (BSSE) project notes
 
-Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.docx` (modules M1–M10). The design in commit bd825b1 is the final look — integrate data into it, don't restyle.
+Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.docx` (modules M1–M10). The design in commit bd825b1 is the base look — integrate data into it, don't restyle. Colours now live in theme CSS variables (see Themes).
 
 ## Stack
 - **Frontend**: Next.js 14 App Router + Tailwind + React Query (repo root), deployed on Vercel. Every data call goes through `src/lib/api/{client,endpoints,types}.ts` → FastAPI at `NEXT_PUBLIC_API_URL`.
@@ -17,6 +17,7 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 - First-time API setup: `cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt`.
 - Check the API: http://localhost:8000/health → `{"ok": true}`; `/api/v1/billing/plans` lists plans. "Address already in use" on 8000 = an old API is still running (`Stop-Process -Id <pid>`, find it with `netstat -ano | findstr :8000`).
 - **Prices not loading on the landing/Account page** is almost always two frontend dev servers (3000 + 3001) sharing `.next`, not the backend. Stop both, `Remove-Item -Recurse -Force .next`, run one `npm run dev`. CORS allows any `localhost`/`127.0.0.1` port (regex in `backend/main.py`) plus `ALLOWED_ORIGINS`.
+- If prices show "didn't load", check the API is actually up (`curl localhost:8000/health`); it can die silently.
 - `.claude/launch.json` has `kyro` (3000) and `kyro-api` (8000). Don't start them while the user's own servers are running.
 
 ## Commit history
@@ -28,7 +29,8 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 | 479c651 | FastAPI backend for plans/account/credits |
 | 83af639 | Login email confirmation (Gmail SMTP) |
 | 0779327 | Safepay PKR payments + post-payment redirect fixes |
-| (next) | Final landing + registration look: pipeline demo, footer, logo, PKR pricing, account settings/delete |
+| 2b20f21 | Final landing + registration look: pipeline demo, footer, logo, PKR pricing, account settings/delete |
+| (next) | Dark/light themes (CSS variables), theme toggle, Citation logo |
 
 ## Status (as of 2026-11-30)
 
@@ -50,7 +52,8 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 
 **Landing + registration final look (2026-11-30)**: free-audit form removed; centred pill navbar with mobile drawer; new SVG logo (`LogoMark`, `src/app/icon.svg` favicon); shared `src/components/billing/Pricing.tsx` (USD/PKR toggle, rolling price animation) used by landing and Account. `/api/v1/billing/plans` now returns `pricePkr`. Auth page is a split brand panel; reset links land on `/auth?mode=reset` (set new password). Account page: edit name, change password (re-auths with current password), billing history (reads `payments` via RLS), delete account → `DELETE /api/account` (Next route: cancels Stripe sub, then Supabase admin `deleteUser`). Add `/auth?mode=reset` to Supabase Auth redirect URLs.
   - Landing also has `src/components/landing/PipelineDemo.tsx` (auto-playing 4-scene "video" of Crawl → Score → Rewrite → Track; pauses offscreen / with reduced motion) and `SiteFooter.tsx` (columns follow SRS modules M1–M10).
-  - Logo: K with a four-point spark on an iris gradient square, wordmark "kyro." (`src/components/Logo.tsx`, `src/app/icon.svg`).
+  - Logo: concept 3 "Citation" (bracket + chevron K on a tile, wordmark "kyro."), coloured by theme: iris on dark, orange on light (`src/components/Logo.tsx`; `src/app/icon.svg` follows the OS colour scheme). Concepts: `design/logo-concepts/`.
+  - **Themes (dark + light)**: every colour is an RGB-channel CSS variable in `src/app/globals.css` (`.dark` = navy + iris, `.light` = bone `#efece6` + black + orange `#d9480f`, palette 5 in `design/palettes/`). `tailwind.config.ts` maps `ink/mist/iris` and `white` (= main text colour) to those vars, so `text-white` turns dark in light mode. Use `rgb(var(--iris-400))`-style values in SVG/charts, never raw hex. `ThemeToggle.tsx` (sun/moon) is in the landing nav, auth page and app top bar; choice saved in `localStorage["kyro-theme"]`, applied pre-paint by `themeScript` in `layout.tsx`; dark is the default. Not converted yet: `PasswordRules.tsx` animated colours, PipelineDemo's red highlight, the Reports email preview (stays light on purpose).
   - Render API must be redeployed to serve `pricePkr` (otherwise live PKR toggle shows Rs 0).
 
 **FastAPI backend** (`backend/`): `GET /health`, `GET /api/v1/billing/plans` (public; used by landing + Account), `GET /api/v1/account`, `GET /api/v1/billing/credits`. Plan comes from `subscriptions` (expired or canceled → free). CORS comes from `ALLOWED_ORIGINS`.

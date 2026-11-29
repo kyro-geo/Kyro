@@ -31,7 +31,7 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 
 ### Done
 **M10 Registration & Subscription**
-- Supabase login: email/password, Google OAuth, password reset. Signup confirmation emails go out through **Supabase custom SMTP = Gmail** (kyro.geo.official@gmail.com, app password, port 465), set up in the Supabase dashboard.
+- Supabase login: email/password and password reset (Google login removed on 2026-11-30; also disable the Google provider in the Supabase dashboard). Signup confirmation emails go out through **Supabase custom SMTP = Gmail** (kyro.geo.official@gmail.com, app password, port 465), set up in the Supabase dashboard.
 - **Billing tables** (`supabase/billing.sql` + `supabase/safepay.sql`, both already run): `subscriptions` (one row per user, current plan) and `payments` (ledger: pending → paid/failed). RLS is read-own, and writes use the service role only. Explicit GRANTs are required on this project.
 - **Checkout**: `POST /api/billing/checkout {plan, provider}` → `{url}`. Prices are server-side in `src/lib/billing/plans.ts` (Starter $19 / PKR 5000, Pro $49 / PKR 13500; these are placeholders because the SRS gives no prices). `plan:"free"` cancels at period end.
 - **Stripe** (test mode, works locally and on Vercel): Checkout subscription. `/api/billing/stripe/webhook` changes the plan only after a verified signature; a bad signature gets 400 (FR-10.5). Idempotent. The dashboard webhook points at the Vercel URL. Local testing needs `stripe listen --forward-to localhost:3000/api/billing/stripe/webhook`.
@@ -48,7 +48,7 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 **FastAPI backend** (`backend/`): `GET /health`, `GET /api/v1/billing/plans` (public; used by landing + Account), `GET /api/v1/account`, `GET /api/v1/billing/credits`. Plan comes from `subscriptions` (expired or canceled → free). CORS comes from `ALLOWED_ORIGINS`.
 
 ### Not done / open
-- **FastAPI not deployed.** Plan: Railway or Render now (Root Dir `backend`; env `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`), then set `NEXT_PUBLIC_API_URL` on the Vercel frontend and redeploy. Until then the live Account page can't load plans or account data.
+- Confirm the live Account page loads plans after the Vercel redeploy with `NEXT_PUBLIC_API_URL`.
 - Vercel frontend env still needs checking: `SAFEPAY_*`, `SMTP_*`, `EMAIL_FROM` (Stripe + Supabase keys are already set).
 - Not yet tested on the live site: a real Stripe payment through Vercel, and whether Safepay redirects back from the https domain.
 - Resend was dropped. Emailing arbitrary users needs a verified domain, and the team won't buy one. A free domain via the GitHub Student Pack is possible later.
@@ -57,6 +57,10 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 - All M1–M9 FastAPI routes in `src/lib/api/endpoints.ts` (crawl, dashboard, queries, competitors, optimizer, articles, programmatic, offpage, reports) don't exist yet.
 - **Hosting plan for later**: when M1 crawler/workers land, run API + Celery + Redis + Playwright with Docker Compose on a VPS (DigitalOcean student credit or Oracle Free); Upstash for Redis is an option.
 - Secrets were pasted in chat during setup (Safepay secret, Gmail app password). Rotate them before the final demo.
+
+## Deployment
+- **Frontend (Vercel)**: https://kyro-gilt.vercel.app, auto-deploys from `main`. Env includes Stripe + Supabase keys and `NEXT_PUBLIC_API_URL=https://kyro-api-zx9r.onrender.com`. `NEXT_PUBLIC_*` changes need a redeploy.
+- **API (Render, free web service)**: https://kyro-api-zx9r.onrender.com (`/health` → `{"ok": true}`). Root Dir `backend`, Python 3, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`. Env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS=https://kyro-gilt.vercel.app,http://localhost:3000`, `PYTHON_VERSION=3.11.9`. The free plan sleeps after ~15 min idle (first request is 30–60 s), so hit `/health` before a demo.
 
 ## Conventions
 - Never add Claude attribution (Co-Authored-By) to commits or PRs.

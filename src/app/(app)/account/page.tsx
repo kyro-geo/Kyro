@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { PaymentProvider } from "@/lib/api/types";
+import { request } from "@/lib/api/client";
 import { Check, LogOut, AlertTriangle } from "lucide-react";
 import { useAccount, useCheckout, usePlans } from "@/hooks/api";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,9 +25,16 @@ export default function AccountPage() {
     if (!r) return;
     toast(r === "success" ? "Payment received. Your plan updates as soon as the provider confirms it." : r === "cancelled" ? "Checkout cancelled. Your plan is unchanged." : "Payment failed. Your plan is unchanged.");
     if (r === "success") setTimeout(() => acc.refetch(), 3000);
-    router.replace("/account");
+    router.replace("/account#plans");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
+  // Safepay may not redirect back, so on every visit ask the server to confirm pending Safepay payments.
+  useEffect(() => {
+    request<{ confirmed: number }>("POST", "/api/billing/safepay/sync", undefined, undefined, "")
+      .then((r) => { if (r.confirmed) { toast("Safepay payment confirmed. Your plan is active."); acc.refetch(); } })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const nearLimit = acc.data?.usage.some((u) => u.used / u.limit >= 0.9);
 
   return (
@@ -59,11 +67,11 @@ export default function AccountPage() {
             </Card>
           )}
 
-          <div>
+          <div id="plans" className="scroll-mt-24">
           <div className="mb-4 flex items-center justify-end gap-3 text-sm">
             <span className="text-mist-400">Pay with</span>
             <div className="flex rounded-xl border border-white/[0.08] bg-ink-850 p-1">
-              {([["stripe", "Card (USD)"], ["payfast", "PayFast (PKR)"]] as const).map(([id, label]) => (
+              {([["stripe", "Card (USD)"], ["safepay", "Safepay (PKR)"]] as const).map(([id, label]) => (
                 <button key={id} onClick={() => setProvider(id)} className={cn("rounded-lg px-3 py-1.5 transition", provider === id ? "bg-iris-400 font-semibold text-ink-950" : "text-mist-300 hover:text-white")}>{label}</button>
               ))}
             </div>

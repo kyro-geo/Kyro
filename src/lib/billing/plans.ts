@@ -6,5 +6,5 @@ export const PAID_PLANS: Record<Exclude<PlanId, "free">, { name: string; usdCent
   pro: { name: "Kyro Pro", usdCents: Number(process.env.PRICE_PRO_USD_CENTS ?? 4900), pkr: Number(process.env.PRICE_PRO_PKR ?? 13500) },
 };
 
-export type Provider = "stripe" | "payfast";
+export type Provider = "stripe" | "safepay" | "payfast";
 export const isPaidPlan = (p: unknown): p is keyof typeof PAID_PLANS => p === "starter" || p === "pro";

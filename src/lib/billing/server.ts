@@ -13,7 +13,24 @@ export const admin = () =>
 
 export const stripe = () => new Stripe(env("STRIPE_SECRET_KEY"));
 
-export const appUrl = () => env("APP_URL").replace(/\/$/, "") || "http://localhost:3000";
+/**
+ * Base URL users are sent back to after paying. APP_URL wins; otherwise use the domain of the
+ * incoming request (so Vercel previews and prod return to themselves, never to localhost).
+ */
+export function appUrl(req?: Request) {
+  const fixed = env("APP_URL").replace(/\/$/, "");
+  if (fixed) return fixed;
+  if (req) {
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+    if (host) return `${proto}://${host}`;
+  }
+  return env("VERCEL_PROJECT_PRODUCTION_URL") ? `https://${env("VERCEL_PROJECT_PRODUCTION_URL")}` : "http://localhost:3000";
+}
+
+/** Where every provider lands the user after paying: the Account (subscription) page. */
+export const accountUrl = (req: Request | undefined, result: "success" | "failed" | "cancelled") =>
+  `${appUrl(req)}/account?payment=${result}#plans`;
 
 /** Resolve the Supabase user from the request's Bearer token. */
 export async function userFromRequest(req: Request) {
@@ -46,7 +63,7 @@ export async function markPaid(paymentId: string, extra: { stripe_customer_id?: 
   const { data: u } = await db.auth.admin.getUserById(pay.user_id);
   const amount = pay.currency === "usd" ? `$${(pay.amount / 100).toFixed(2)}` : `PKR ${pay.amount.toLocaleString()}`;
   await sendEmail(u.user?.email ?? "", `Kyro: your ${pay.plan} plan is active`, paymentReceiptHtml({
-    plan: pay.plan, amount, provider: pay.provider === "stripe" ? "Card (Stripe)" : "PayFast", ref: pay.id.slice(0, 8).toUpperCase(), appUrl: appUrl(),
+    plan: pay.plan, amount, provider: ({ stripe: "Card (Stripe)", safepay: "Safepay", payfast: "PayFast" } as Record<string, string>)[pay.provider] ?? pay.provider, ref: pay.id.slice(0, 8).toUpperCase(), appUrl: appUrl(),
   }));
 }
 

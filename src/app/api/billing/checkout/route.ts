@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { PAID_PLANS, isPaidPlan, type Provider } from "@/lib/billing/plans";
-import { admin, appUrl, recordPayment, stripe, userFromRequest } from "@/lib/billing/server";
+import { accountUrl, admin, appUrl, recordPayment, stripe, userFromRequest } from "@/lib/billing/server";
 import { payfastEnabled, payfastStubAllowed } from "@/lib/billing/payfast";
+import { checkoutUrl, createTracker, safepayEnabled } from "@/lib/billing/safepay";
 
 /** POST { plan, provider } -> { url }. "free" cancels at period end instead of charging. */
 export async function POST(req: Request) {
@@ -29,17 +30,25 @@ export async function POST(req: Request) {
       metadata: { paymentId, userId: user.id, plan },
       subscription_data: { metadata: { userId: user.id, plan } },
       line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: price.usdCents, recurring: { interval: "month" }, product_data: { name: price.name } } }],
-      success_url: `${appUrl()}/account?payment=success`,
-      cancel_url: `${appUrl()}/account?payment=cancelled`,
+      success_url: accountUrl(req, "success"),
+      cancel_url: accountUrl(req, "cancelled"),
     });
     return NextResponse.json({ url: session.url });
+  }
+
+  if (provider === "safepay") {
+    if (!safepayEnabled()) return NextResponse.json({ detail: "Safepay is not configured" }, { status: 503 });
+    await recordPayment({ id: paymentId, user_id: user.id, provider, plan, amount: price.pkr, currency: "pkr" });
+    const tracker = await createTracker(price.pkr);
+    await admin().from("payments").update({ provider_ref: tracker }).eq("id", paymentId);
+    return NextResponse.json({ url: await checkoutUrl({ tracker, orderId: paymentId, appUrl: appUrl(req) }) });
   }
 
   if (provider === "payfast") {
     if (!payfastEnabled() && !payfastStubAllowed()) return NextResponse.json({ detail: "PayFast is not available yet" }, { status: 503 });
     await recordPayment({ id: paymentId, user_id: user.id, provider, plan, amount: price.pkr, currency: "pkr" });
     const path = payfastEnabled() ? "start" : "stub";
-    return NextResponse.json({ url: `${appUrl()}/api/billing/payfast/${path}?basket=${paymentId}` });
+    return NextResponse.json({ url: `${appUrl(req)}/api/billing/payfast/${path}?basket=${paymentId}` });
   }
   return NextResponse.json({ detail: "Unknown provider" }, { status: 400 });
 }

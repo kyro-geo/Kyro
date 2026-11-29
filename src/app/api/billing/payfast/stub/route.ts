@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appUrl, markFailed, markPaid } from "@/lib/billing/server";
+import { accountUrl, markFailed, markPaid } from "@/lib/billing/server";
 import { payfastEnabled, payfastStubAllowed } from "@/lib/billing/payfast";
 
 /**
@@ -24,5 +24,5 @@ export async function POST(req: Request) {
   const basket = String(form.get("basket"));
   const ok = form.get("result") === "success";
   if (ok) await markPaid(basket, { provider_ref: "stub" }); else await markFailed(basket, "stub failure");
-  return NextResponse.redirect(`${appUrl()}/account?payment=${ok ? "success" : "failed"}`, 303);
+  return NextResponse.redirect(accountUrl(req, ok ? "success" : "failed"), 303);
 }

@@ -8,6 +8,6 @@ export async function GET(req: Request) {
   if (!pay) return new Response("Payment not found", { status: 404 });
   const { data: u } = await admin().auth.admin.getUserById(pay.user_id);
   const token = await getAccessToken(basket, pay.amount);
-  const { action, fields } = postFields({ token, basketId: basket, amount: pay.amount, email: u.user?.email ?? "", desc: `Kyro ${pay.plan} plan (1 month)`, appUrl: appUrl() });
+  const { action, fields } = postFields({ token, basketId: basket, amount: pay.amount, email: u.user?.email ?? "", desc: `Kyro ${pay.plan} plan (1 month)`, appUrl: appUrl(req) });
   return new Response(autoSubmitHtml(action, fields), { headers: { "content-type": "text/html; charset=utf-8" } });
 }

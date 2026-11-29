@@ -26,7 +26,8 @@ export function useAuth() {
       sb.auth.signUp({ email, password, options: { data: meta, emailRedirectTo: `${location.origin}/dashboard` } }),
     signIn: (email: string, password: string) => sb.auth.signInWithPassword({ email, password }),
     resetPassword: (email: string) =>
-      sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth?mode=signin` }),
+      sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth?mode=reset` }),
+    updatePassword: (password: string) => sb.auth.updateUser({ password }),
     signOut: () => sb.auth.signOut(),
   };
 }

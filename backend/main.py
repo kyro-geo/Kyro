@@ -22,12 +22,14 @@ PlanId = Literal["free", "starter", "pro"]
 # Prices must match src/lib/billing/plans.ts (same env overrides). Limits: SRS CON-2 pages per crawl;
 # other limits are placeholders until the per-plan limits table (SRS Table 3.3) is finalised.
 PLANS: list[dict] = [
-    {"id": "free", "name": "Free", "price": 0, "limits": {"pages": 20, "crawls": 5, "credits": 5},
+    {"id": "free", "name": "Free", "price": 0, "pricePkr": 0, "limits": {"pages": 20, "crawls": 5, "credits": 5},
      "features": ["20 pages per crawl", "5 crawl jobs per day", "5 rewrite credits / month"]},
     {"id": "starter", "name": "Starter", "price": int(os.environ.get("PRICE_STARTER_USD_CENTS", 1900)) // 100,
+     "pricePkr": int(os.environ.get("PRICE_STARTER_PKR", 5000)),
      "limits": {"pages": 50, "crawls": 5, "credits": 50},
      "features": ["50 pages per crawl", "5 crawl jobs per day", "50 rewrite credits / month", "Weekly email report"]},
     {"id": "pro", "name": "Pro", "price": int(os.environ.get("PRICE_PRO_USD_CENTS", 4900)) // 100, "highlighted": True,
+     "pricePkr": int(os.environ.get("PRICE_PRO_PKR", 13500)),
      "limits": {"pages": 100, "crawls": 5, "credits": 150},
      "features": ["100 pages per crawl", "5 crawl jobs per day", "150 rewrite credits / month", "PDF reports", "Priority support"]},
 ]
@@ -38,6 +40,7 @@ class Plan(BaseModel):
     id: PlanId
     name: str
     price: int
+    pricePkr: int = 0
     features: list[str]
     highlighted: bool = False
 
@@ -63,7 +66,8 @@ class Credits(BaseModel):
 
 
 app = FastAPI(title="Kyro API", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
+                   allow_methods=["*"], allow_headers=["*"])
 
 _sb_headers = {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"}
 

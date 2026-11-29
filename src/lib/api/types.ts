@@ -103,7 +103,7 @@ export interface BeforeAfter {
   pages: { url: string; before: number; after: number; changes: string }[];
 }
 
-export interface Plan { id: PlanId; name: string; price: number; features: string[]; highlighted?: boolean }
+export interface Plan { id: PlanId; name: string; price: number; pricePkr: number; features: string[]; highlighted?: boolean }
 export interface Account {
   name: string;
   email: string;

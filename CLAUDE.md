@@ -15,6 +15,8 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
   - Frontend: `npm run dev` → http://localhost:3000. If it says "Port 3000 is in use", another dev server is running; two servers sharing `.next` cause 404s. Fix: stop one, `Remove-Item -Recurse -Force .next`.
   - API: `cd backend; .venv\Scripts\python -m uvicorn main:app --env-file .env --port 8000 --reload`. If the Account page shows "Failed to fetch", the API isn't running.
 - First-time API setup: `cd backend; python -m venv .venv; .venv\Scripts\pip install -r requirements.txt`.
+- Check the API: http://localhost:8000/health → `{"ok": true}`; `/api/v1/billing/plans` lists plans. "Address already in use" on 8000 = an old API is still running (`Stop-Process -Id <pid>`, find it with `netstat -ano | findstr :8000`).
+- **Prices not loading on the landing/Account page** is almost always two frontend dev servers (3000 + 3001) sharing `.next`, not the backend. Stop both, `Remove-Item -Recurse -Force .next`, run one `npm run dev`. CORS allows any `localhost`/`127.0.0.1` port (regex in `backend/main.py`) plus `ALLOWED_ORIGINS`.
 - `.claude/launch.json` has `kyro` (3000) and `kyro-api` (8000). Don't start them while the user's own servers are running.
 
 ## Commit history
@@ -26,6 +28,7 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 | 479c651 | FastAPI backend for plans/account/credits |
 | 83af639 | Login email confirmation (Gmail SMTP) |
 | 0779327 | Safepay PKR payments + post-payment redirect fixes |
+| (next) | Final landing + registration look: pipeline demo, footer, logo, PKR pricing, account settings/delete |
 
 ## Status (as of 2026-11-30)
 
@@ -44,6 +47,11 @@ Generative engine optimization platform. Spec: `KYRO-SRS_SDS-BSSE-Fyp-II_v1_14.d
 - **After-payment redirects**: every provider lands on `/account?payment=<success|failed|cancelled>#plans` via `accountUrl(req, …)` in `src/lib/billing/server.ts`. The base URL is `APP_URL`, otherwise the request's own host, so Vercel never redirects users to localhost.
 - **Receipt email**: `markPaid` emails the user via Gmail SMTP (best effort, never blocks a payment).
 - **Account page** (`src/app/(app)/account/page.tsx`): plan cards, a "Card (USD) / Safepay (PKR)" toggle, payment-result messages and Safepay sync.
+
+**Landing + registration final look (2026-11-30)**: free-audit form removed; centred pill navbar with mobile drawer; new SVG logo (`LogoMark`, `src/app/icon.svg` favicon); shared `src/components/billing/Pricing.tsx` (USD/PKR toggle, rolling price animation) used by landing and Account. `/api/v1/billing/plans` now returns `pricePkr`. Auth page is a split brand panel; reset links land on `/auth?mode=reset` (set new password). Account page: edit name, change password (re-auths with current password), billing history (reads `payments` via RLS), delete account → `DELETE /api/account` (Next route: cancels Stripe sub, then Supabase admin `deleteUser`). Add `/auth?mode=reset` to Supabase Auth redirect URLs.
+  - Landing also has `src/components/landing/PipelineDemo.tsx` (auto-playing 4-scene "video" of Crawl → Score → Rewrite → Track; pauses offscreen / with reduced motion) and `SiteFooter.tsx` (columns follow SRS modules M1–M10).
+  - Logo: K with a four-point spark on an iris gradient square, wordmark "kyro." (`src/components/Logo.tsx`, `src/app/icon.svg`).
+  - Render API must be redeployed to serve `pricePkr` (otherwise live PKR toggle shows Rs 0).
 
 **FastAPI backend** (`backend/`): `GET /health`, `GET /api/v1/billing/plans` (public; used by landing + Account), `GET /api/v1/account`, `GET /api/v1/billing/credits`. Plan comes from `subscriptions` (expired or canceled → free). CORS comes from `ALLOWED_ORIGINS`.
 

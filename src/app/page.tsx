@@ -39,12 +39,12 @@ export default function Landing() {
   return (
     <div className="relative min-h-screen overflow-x-clip">
       <div className="dotgrid pointer-events-none absolute inset-x-0 top-0 h-[900px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-      <div className="pointer-events-none absolute right-[-10%] top-[-10%] h-[700px] w-[700px] rounded-full bg-iris-600/20 blur-[140px]" />
+      <div className="pointer-events-none absolute right-[-10%] top-[-10%] h-[700px] w-[700px] rounded-full bg-[radial-gradient(closest-side,rgb(var(--iris-600)/0.2),transparent)]" />
 
       {/* nav */}
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
         <nav className={cn("mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto_1fr] items-center rounded-2xl border px-3 transition-all duration-500 ease-[cubic-bezier(.16,1,.3,1)] sm:px-4",
-          scrolled ? "border-white/[0.08] bg-ink-900/75 shadow-lift backdrop-blur-xl" : "border-transparent bg-transparent")}>
+          scrolled ? "border-white/[0.08] bg-ink-900/75 shadow-lift md:backdrop-blur-xl" : "border-transparent bg-transparent")}>
           <div><Logo /></div>
           <div className="hidden items-center gap-1 rounded-full border border-white/[0.06] bg-white/[0.02] p-1 text-sm md:flex">
             {links.map(([h, l]) => (
@@ -63,7 +63,7 @@ export default function Landing() {
         <AnimatePresence>
           {menu && (
             <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease }}
-              className="mx-auto mt-2 max-w-6xl rounded-2xl border border-white/[0.08] bg-ink-900/95 p-3 backdrop-blur-xl md:hidden">
+              className="mx-auto mt-2 max-w-6xl rounded-2xl border border-white/[0.08] bg-ink-900/95 p-3 md:backdrop-blur-xl md:hidden">
               {links.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)} className="block rounded-lg px-3 py-2.5 text-mist-100 hover:bg-white/[0.05]">{l}</a>)}
               <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-3">
                 <Link href="/auth?mode=signin"><Button variant="secondary" className="w-full">Sign in</Button></Link>
@@ -78,8 +78,8 @@ export default function Landing() {
       <section className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-24 pt-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
         <div>
           <motion.h1
-            initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, ease }}
             className="text-balance text-[44px] font-extrabold leading-[1.02] tracking-[-0.035em] text-white sm:text-6xl lg:text-[68px]"
           >
@@ -173,7 +173,7 @@ export default function Landing() {
 
       {/* pricing */}
       <section id="pricing" className="relative scroll-mt-20 overflow-hidden border-t border-white/[0.04] bg-ink-900/60 py-28">
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-iris-600/[0.12] blur-[120px]" />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(var(--iris-600)/0.12),transparent)]" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-col items-center text-center">
             <h2 className="max-w-2xl text-balance text-3xl font-bold text-white sm:text-[44px] sm:leading-[1.08]">Agency results without the agency invoice</h2>

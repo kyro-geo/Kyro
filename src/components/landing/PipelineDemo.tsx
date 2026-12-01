@@ -179,8 +179,8 @@ export function PipelineDemo() {
 
   return (
     <div ref={ref} className="relative">
-      <div aria-hidden className="pointer-events-none absolute -inset-x-10 -inset-y-8 rounded-[40px] bg-iris-600/[0.12] blur-[80px]" />
-      <div className="relative overflow-hidden rounded-[24px] border border-white/[0.08] bg-ink-900/90 shadow-[0_40px_80px_-40px_rgba(5,7,15,.9)] backdrop-blur">
+      <div aria-hidden className="pointer-events-none absolute -inset-x-10 -inset-y-8 rounded-[40px] bg-[radial-gradient(closest-side,rgb(var(--iris-600)/0.12),transparent)]" />
+      <div className="relative overflow-hidden rounded-[24px] border border-white/[0.08] bg-ink-900/90 shadow-[0_40px_80px_-40px_rgba(5,7,15,.9)] md:backdrop-blur">
         {/* window chrome */}
         <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-3">
           <div className="flex gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-white/10" /><span className="h-2.5 w-2.5 rounded-full bg-white/10" /><span className="h-2.5 w-2.5 rounded-full bg-white/10" /></div>
@@ -194,7 +194,7 @@ export function PipelineDemo() {
         <div className="relative h-[400px] p-5 sm:h-[340px] sm:p-7">
           <AnimatePresence mode="wait">
             <motion.div key={`${i}-${run}`} className="h-full"
-              initial={{ opacity: 0, y: 14, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
+              initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.5, ease }}>
               <Scene />
             </motion.div>

@@ -129,11 +129,11 @@ export default function AuthPage() {
     <main className="relative grid min-h-screen overflow-hidden bg-ink-950 lg:grid-cols-[1.05fr_1fr]">
       {/* brand panel */}
       <aside className="relative hidden overflow-hidden border-r border-white/[0.05] bg-ink-900 p-12 lg:flex lg:flex-col">
-        <div aria-hidden className="pointer-events-none absolute -left-40 top-[-20%] h-[640px] w-[640px] rounded-full bg-iris-600/25 blur-[150px]" />
+        <div aria-hidden className="pointer-events-none absolute -left-40 top-[-20%] h-[640px] w-[640px] rounded-full bg-[radial-gradient(closest-side,rgb(var(--iris-600)/0.25),transparent)]" />
         <div aria-hidden className="dotgrid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_70%)]" />
         <div className="relative"><Logo size="lg" /></div>
         <div className="relative my-auto max-w-md">
-          <motion.h2 initial={{ opacity: 0, y: 20, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
+          <motion.h2 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
             className="text-balance font-display text-[44px] font-extrabold leading-[1.04] tracking-[-0.035em] text-white">
             Be the brand <span className="text-iris-300">AI recommends.</span>
           </motion.h2>
@@ -152,7 +152,7 @@ export default function AuthPage() {
       {/* form */}
       <section className="relative grid place-items-center px-4 py-12">
         <ThemeToggle className="absolute right-4 top-4" />
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-20%] h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-iris-600/[0.12] blur-[140px] lg:hidden" />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-20%] h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(var(--iris-600)/0.12),transparent)] lg:hidden" />
         <Suspense><AuthForm /></Suspense>
       </section>
     </main>

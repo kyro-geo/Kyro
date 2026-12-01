@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* top bar */}
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/[0.04] bg-ink-950/80 px-4 backdrop-blur-xl md:ml-[92px] md:px-8">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/[0.04] bg-ink-950/80 px-4 md:backdrop-blur-xl md:ml-[92px] md:px-8">
         <div className="md:hidden"><Logo href="/dashboard" /></div>
         <div className="hidden items-center gap-2 text-sm text-mist-400 md:flex">
           <span className="h-2 w-2 rounded-full bg-leaf-400 shadow-[0_0_0_4px_rgb(95_214_154/.15)]" />
@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* bottom nav (mobile) */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-white/[0.06] bg-ink-950/95 backdrop-blur-xl md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex overflow-x-auto border-t border-white/[0.06] bg-ink-950/95 md:hidden" aria-label="Main">
         {nav.map((n) => {
           const active = path.startsWith(n.href);
           return (

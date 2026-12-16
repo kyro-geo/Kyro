@@ -9,10 +9,14 @@ import psycopg
 
 # Tables that no customer request may read, with the reason. Any other table needs a policy,
 # so a new table without one fails the check.
-BACKEND_ONLY: dict[str, str] = {}
+BACKEND_ONLY: dict[str, str] = {
+    "webhook_events": "payment and GitHub events, with personal data until processed",
+    "llm_calls": "Kyro's own costs",
+    "spend_counters": "Kyro's own costs",
+}
 
 # Tables that are the same for every customer and hold no customer data.
-SHARED: set[str] = set()
+SHARED = {"plans", "add_ons", "prices", "credit_costs"}
 
 # The only conditions a policy may use. Anything else is a mistake until it is added here.
 OWN_ROWS = {

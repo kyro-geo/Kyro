@@ -66,7 +66,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
   - Every engine is disabled until its terms are checked (D-011).
   - Invoices and cost records stay without the user after an account is deleted; the legal review must confirm this (Q-010).
   - `main` is still not protected (Q-002).
-- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/8 (access model and core), https://github.com/kyro-geo/Kyro/pull/9 (money), PRS
+- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/8 (access model and core), https://github.com/kyro-geo/Kyro/pull/9 (money), https://github.com/kyro-geo/Kyro/pull/10 (image registry in CI), https://github.com/kyro-geo/Kyro/pull/11 (measurement), https://github.com/kyro-geo/Kyro/pull/12 (content and operations), and the pull request with this entry. Each was merged with green checks.
 - **Release:** `v0.0.0` completes Phase 0.
 
 ### Phase 0b, 17 December 2026

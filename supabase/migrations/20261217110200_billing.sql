@@ -14,19 +14,26 @@ create table public.subscriptions (
   current_period_start timestamptz not null,
   current_period_end timestamptz not null,
   trial_end timestamptz,
+  past_due_since timestamptz,
   cancel_at_period_end boolean not null default false,
   scheduled_plan_id text references public.plans (id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (current_period_end > current_period_start),
   -- Only a trial has no payment provider (BR-48).
-  check (num_nulls(provider, currency, period) = 0 or trial_end is not null),
+  check (num_nulls(provider, currency, period) = 0
+         or (trial_end is not null and status in ('trialing', 'ended'))),
+  -- Start of the 7-day grace period (BR-52).
+  check ((status = 'past_due') = (past_due_since is not null)),
   unique (provider, provider_subscription_id)
 );
 comment on table public.subscriptions is
   'An account without a trialing, active or past_due row is on Free.';
+-- To replace a subscription, end the old row in the same transaction.
 create unique index subscriptions_one_current on public.subscriptions (user_id)
   where status <> 'ended';
+create unique index subscriptions_one_trial on public.subscriptions (user_id)
+  where trial_end is not null;
 create index on public.subscriptions (user_id);
 create trigger set_updated_at before update on public.subscriptions
   for each row execute function private.set_updated_at();
@@ -61,8 +68,9 @@ create table public.invoices (
 );
 create index on public.invoices (user_id, issued_at desc);
 
--- The primary key makes a second delivery of the same event fail to insert. The handler inserts
--- the row and applies the event in one transaction, so each event takes effect once.
+-- One row per event, however often it is delivered. The handler inserts the row if it is missing,
+-- locks it, stops if it is already processed or ignored, and otherwise applies the event and marks
+-- the row in the same transaction. A failed event is therefore tried again.
 create table public.webhook_events (
   provider text not null check (provider in ('stripe', 'safepay', 'github')),
   event_id text not null,

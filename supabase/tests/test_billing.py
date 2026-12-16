@@ -29,16 +29,30 @@ def test_one_current_subscription(connection: Connection, account: Account) -> N
 
 
 def test_only_a_trial_has_no_provider(connection: Connection, account: Account) -> None:
+    with pytest.raises(errors.CheckViolation), connection.transaction():
+        connection.execute("update subscriptions set status = 'active'")
     connection.execute("update subscriptions set status = 'ended'")
+    free = {"user_id": account.user_id, "plan_id": "agency", "status": "active", **PERIOD}
     with pytest.raises(errors.CheckViolation):
-        insert(
-            connection,
-            "subscriptions",
-            user_id=account.user_id,
-            plan_id="agency",
-            status="active",
-            **PERIOD,
-        )
+        insert(connection, "subscriptions", **free)
+
+
+def test_one_trial_per_account(connection: Connection, account: Account) -> None:
+    """BR-48."""
+    connection.execute("update subscriptions set status = 'ended'")
+    trial = {"user_id": account.user_id, "plan_id": "starter", "status": "trialing", **PERIOD}
+    with pytest.raises(errors.UniqueViolation):
+        insert(connection, "subscriptions", **trial, trial_end=NOW)
+
+
+def test_a_trial_becomes_paid_and_can_fall_behind(connection: Connection, account: Account) -> None:
+    connection.execute(
+        "update subscriptions set status = 'active', provider = 'safepay', currency = 'PKR', "
+        "period = 'month'"
+    )
+    with pytest.raises(errors.CheckViolation), connection.transaction():
+        connection.execute("update subscriptions set status = 'past_due'")
+    connection.execute("update subscriptions set status = 'past_due', past_due_since = now()")
 
 
 def test_a_webhook_event_is_stored_once(connection: Connection) -> None:

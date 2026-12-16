@@ -296,6 +296,7 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Decision:** B.
   - Monthly credits, top-ups and adjustments are grants with an expiry. Every change of a balance is an append-only entry, and a check constraint stops any balance below zero. Nobody, including the owner of the tables, can edit entries.
   - Four states: reserved, charged, released, and refunded, for a user who rejects every edit after delivery. A refund returns to the grant that paid, so it does not extend its expiry. A refund of last month's monthly credits therefore cannot be spent.
+  - A grant whose payment is refunded or disputed is revoked: what is left cannot be spent, and what was spent stays spent.
   - Credits that expire while reserved still pay for that action. A batch is charged for the part that was delivered.
   - Other limits (scans, spot-checks, drafts) are counted as events with the same locking and retry rules.
   - Plans, prices, add-ons and credit costs are rows that only a migration can change. The Q-005 defaults are included. No plan is marked as on sale.

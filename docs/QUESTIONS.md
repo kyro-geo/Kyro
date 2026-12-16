@@ -10,9 +10,17 @@ Also give any interim dates (demo, report, viva). The whole schedule is counted 
 - **Why it is urgent:** a verdict needs at least three weekly snapshots after a change goes live, and the pilot needs four to six weeks. This time cannot be shortened by working faster.
 
 ### Q-002: Please protect the `main` branch
-`main` has no protection (checked on 16 December 2026). In the GitHub repository, open Settings, then Branches, and add a rule for `main`:
+`main` has no protection (checked on 17 December 2026). The checks below have now run, so this can be done at any time. In the GitHub repository, open Settings, then Branches, and add a rule for `main`:
 - require a pull request before merging, with **zero** required approvals;
-- require status checks to pass, and select the checks after Phase 0b has run them once;
+- require status checks to pass, and select all eight, spelled exactly like this:
+  - `Secret scan`
+  - `Plan coverage`
+  - `API and worker`
+  - `Web app`
+  - `Generated types`
+  - `End-to-end smoke test`
+  - `Migration check`
+  - `Dependency audit`
 - block force pushes and deletion.
 
 Also turn on "Automatically delete head branches" and Dependabot security updates. Secret scanning and push protection are already on.
@@ -45,6 +53,8 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 6 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` |
 | Phase 8 | Stripe test mode; Safepay sandbox | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
 | Phase 12 | DataForSEO | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+
+The nightly live smoke test (`.github/workflows/nightly.yml`) stays off until the engine keys are added as GitHub Actions secrets with the names above. After Phase 1, switch it on with a repository variable named `LIVE_SMOKE_ENABLED` set to `true`.
 
 How much may development spend on paid APIs each month, and what daily cap should production have?
 - **Default:** $1 a day in development and $5 a day in production, enforced by the spend guard. No paid call happens before keys exist.

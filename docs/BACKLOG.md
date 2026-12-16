@@ -5,20 +5,20 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 ## Phase 0a: plan
 - [x] Plan and documents
 
-## Phase 0b: scaffold (next)
-- [ ] Repository files: `.gitignore`, `.gitattributes`, `.env.example` (names in Q-006), and the README rewritten. The current README is UTF-16 text with one line
-- [ ] `.claude/settings.json`: add the deny rules of `CLAUDE.md` Section 13 and keep the existing `attribution` setting
-- [ ] `apps/web`: Next.js, strict TypeScript, lint, one test, theme tokens from the prototype (check current supported versions first)
-- [ ] `apps/api` and `apps/worker`: FastAPI, Celery, settings, health route, structured logs with a correlation ID, Ruff, mypy, pytest
-- [ ] `packages/shared`: types generated from OpenAPI, with a CI check
-- [ ] `infra/docker-compose`: Postgres with pgvector, Redis, API, worker
-- [ ] `ci.yml`: lint, types, tests, end-to-end smoke test, migration check, dependency audit, gitleaks, and `scripts/check_plan_coverage.py`. No paid calls
-- [ ] Pull request template and `dependabot.yml` (pip, npm, Actions, Docker)
-- [ ] Nightly workflow skeleton for the live smoke test, off until keys exist
+## Phase 0b: scaffold
+- [x] Repository files: `.gitignore`, `.gitattributes`, `.env.example` (names in Q-006), and the README rewritten. The current README is UTF-16 text with one line
+- [x] `.claude/settings.json`: add the deny rules of `CLAUDE.md` Section 13 and keep the existing `attribution` setting
+- [x] `apps/web`: Next.js, strict TypeScript, lint, one test, theme tokens from the prototype (check current supported versions first)
+- [x] `apps/api` and `apps/worker`: FastAPI, Celery, settings, health route, structured logs with a correlation ID, Ruff, mypy, pytest
+- [x] `packages/shared`: types generated from OpenAPI, with a CI check
+- [x] `infra/docker-compose`: Postgres with pgvector, Redis, API, worker
+- [x] `ci.yml`: lint, types, tests, end-to-end smoke test, migration check, dependency audit, gitleaks, and `scripts/check_plan_coverage.py`. No paid calls
+- [x] Pull request template and `dependabot.yml` (pip, npm, Actions, Docker)
+- [x] Nightly workflow skeleton for the live smoke test, off until keys exist
 - [ ] Staging: blocked by Q-006
-- [ ] Ask the team to select the required checks (Q-002)
+- [x] Ask the team to select the required checks (Q-002)
 
-## Phase 0c: schema
+## Phase 0c: schema (next)
 - [ ] Core: profiles, brands, crawls, pages, passages with vectors
 - [ ] Measurement: questions, probe runs, `shared_answers` (D-008), mentions, citations, claims, scores, snapshots, model markers
 - [ ] Tasks and content: shared tasks with four statuses, evidence, change sets, edits, drafts, articles
@@ -88,3 +88,5 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 ## Follow-ups
 - [ ] Decide where private recordings and saved sites are stored (D-020)
 - [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`
+- [ ] Move to ESLint 10 and TypeScript 7 when the Next.js configuration accepts them (D-022)
+- [ ] Add a Celery beat service to Docker Compose with the first scheduled job (Phase 3)

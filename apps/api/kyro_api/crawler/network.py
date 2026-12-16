@@ -7,15 +7,15 @@ the check and the connection, or a redirect, therefore cannot reach a private ad
 
 import ipaddress
 import re
-import socket
 import time
 import zlib
 from collections.abc import Callable, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Literal
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
+import dns.exception
+import dns.resolver
 import httpcore2
 import idna
 
@@ -40,6 +40,10 @@ MAX_URL_LENGTH = 2048
 MAX_REDIRECTS = 5
 MAX_BODY_BYTES = 5_000_000
 TOTAL_TIMEOUT_SECONDS = 10.0  # BR-3: for the whole page, redirects included.
+DNS_TIMEOUT_SECONDS = 3.0
+MAX_ADDRESSES_TRIED = 4
+# Headers, chunk sizes and compression that a server may send around the content.
+MAX_OVERHEAD_BYTES = 1_000_000
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _LABEL = re.compile(r"[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?")
@@ -49,8 +53,8 @@ _PRIVATE_SUFFIXES = ("localhost", "local", "internal", "home.arpa")
 _FORBIDDEN_CHARACTERS = re.compile(r"[\x00-\x20\x7f-\x9f\\]")
 
 _PUBLIC_IPV6 = ipaddress.IPv6Network("2000::/3")
-# These carry an IPv4 address inside, which could be a private one.
-_TUNNEL_IPV6 = tuple(map(ipaddress.IPv6Network, ("2001::/32", "2002::/16")))
+# Special uses. Some carry an IPv4 address inside, which could be a private one.
+_SPECIAL_IPV6 = tuple(map(ipaddress.IPv6Network, ("2001::/23", "2002::/16")))
 _BLOCKED_IPV4 = tuple(
     map(
         ipaddress.IPv4Network,
@@ -62,7 +66,7 @@ _BLOCKED_IPV4 = tuple(
     )
 )
 
-Resolver = Callable[[str, int], Sequence[str]]
+Resolver = Callable[[str, float], Sequence[str]]
 Connector = Callable[[str, int, float], httpcore2.NetworkStream]
 
 
@@ -90,16 +94,16 @@ def public_url(raw: str) -> str:
     try:
         parts = urlsplit(raw)
         port = parts.port
-    except ValueError:
+        path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=~-._")
+        query = quote(parts.query, safe="/%:@!$&'()*+,;=~-._?")
+    except ValueError:  # Also UnicodeEncodeError.
         raise FetchError("invalid_url") from None
     if (
         parts.scheme not in _DEFAULT_PORTS
-        or "@" in parts.netloc
+        or any(character in parts.netloc for character in "@[]")
         or port not in (None, _DEFAULT_PORTS[parts.scheme])
     ):
         raise FetchError("invalid_url")
-    path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=~-._")
-    query = quote(parts.query, safe="/%:@!$&'()*+,;=~-._?")
     url = urlunsplit((parts.scheme, _public_host(parts.hostname or ""), path, query, ""))
     if len(url) > MAX_URL_LENGTH:
         raise FetchError("invalid_url")
@@ -135,7 +139,8 @@ def is_public_address(address: str) -> bool:
         return (
             ip in _PUBLIC_IPV6
             and ip.is_global
-            and not any(ip in network for network in _TUNNEL_IPV6)
+            and not any(ip in network for network in _SPECIAL_IPV6)
+            and (int(ip) >> 32) & 0xFCFFFFFF != 0x00005EFE  # ISATAP, also a tunnel
         )
     return (
         ip.is_global
@@ -145,18 +150,18 @@ def is_public_address(address: str) -> bool:
     )
 
 
-def resolve(host: str, port: int) -> Sequence[str]:
-    # The final dot stops the system from trying the server's own domain as a suffix.
-    results = socket.getaddrinfo(f"{host}.", port, type=socket.SOCK_STREAM)
-    return list(dict.fromkeys(str(result[4][0]) for result in results))
+def resolve(host: str, timeout: float) -> Sequence[str]:
+    """All addresses of the name. Unlike the system's own lookup, this one stops in time, so the
+    slow name server of one site cannot hold up the others."""
+    resolver = dns.resolver.Resolver()
+    resolver.lifetime = min(timeout, DNS_TIMEOUT_SECONDS)
+    # Only public DNS counts: no names from the hosts file, no search domain of the server.
+    answers = resolver.resolve_name(f"{host}.", search=False)
+    return list(answers.addresses())
 
 
 def connect(address: str, port: int, timeout: float) -> httpcore2.NetworkStream:
     return httpcore2.SyncBackend().connect_tcp(address, port, timeout=timeout)
-
-
-# The system's name lookup has no time limit of its own.
-_lookups = ThreadPoolExecutor(max_workers=8, thread_name_prefix="dns")
 
 
 class _Deadline:
@@ -171,14 +176,21 @@ class _Deadline:
 
 
 class _DeadlineStream(httpcore2.NetworkStream):
-    """Applies one deadline to every read, so a server cannot hold the crawler byte by byte."""
+    """Applies one deadline and one size limit to everything the server sends."""
 
-    def __init__(self, stream: httpcore2.NetworkStream, deadline: _Deadline) -> None:
+    def __init__(
+        self, stream: httpcore2.NetworkStream, deadline: _Deadline, max_bytes: int
+    ) -> None:
         self._stream = stream
         self._deadline = deadline
+        self._bytes_left = max_bytes
 
     def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
-        return self._stream.read(max_bytes, self._deadline.remaining())
+        data = self._stream.read(max_bytes, self._deadline.remaining())
+        self._bytes_left -= len(data)
+        if self._bytes_left < 0:
+            raise FetchError("too_large")
+        return data
 
     def write(self, buffer: bytes, timeout: float | None = None) -> None:
         self._stream.write(buffer, self._deadline.remaining())
@@ -194,17 +206,20 @@ class _DeadlineStream(httpcore2.NetworkStream):
             stream = self._stream.start_tls(ssl_context, server_hostname, remaining)
         except httpcore2.ConnectError:
             raise FetchError("tls") from None
-        return _DeadlineStream(stream, self._deadline)
+        return _DeadlineStream(stream, self._deadline, self._bytes_left)
 
     def get_extra_info(self, info: str) -> Any:
         return self._stream.get_extra_info(info)
 
 
 class _GuardedBackend(httpcore2.NetworkBackend):
-    def __init__(self, resolver: Resolver, connector: Connector, deadline: _Deadline) -> None:
+    def __init__(
+        self, resolver: Resolver, connector: Connector, deadline: _Deadline, max_bytes: int
+    ) -> None:
         self._resolver = resolver
         self._connector = connector
         self._deadline = deadline
+        self._max_bytes = max_bytes
 
     def connect_tcp(
         self,
@@ -216,19 +231,16 @@ class _GuardedBackend(httpcore2.NetworkBackend):
     ) -> httpcore2.NetworkStream:
         if port not in _DEFAULT_PORTS.values():
             raise FetchError("blocked_address")
-        lookup = _lookups.submit(self._resolver, host, port)
         try:
-            addresses = lookup.result(timeout=self._deadline.remaining())
-        except TimeoutError:
-            lookup.cancel()
-            raise FetchError("timeout") from None
-        except (OSError, UnicodeError):
+            addresses = self._resolver(host, self._deadline.remaining())
+        except (dns.exception.DNSException, OSError, ValueError):
             raise FetchError("dns") from None
         if not addresses:
             raise FetchError("dns")
         # One private address is enough to refuse: an honest public site has none.
         if not all(map(is_public_address, addresses)):
             raise FetchError("blocked_address")
+        addresses = addresses[:MAX_ADDRESSES_TRIED]
         error: httpcore2.NetworkError | httpcore2.TimeoutException | None = None
         for position, address in enumerate(addresses):
             # Leaves time for the next address when this one does not answer.
@@ -238,7 +250,7 @@ class _GuardedBackend(httpcore2.NetworkBackend):
             except (httpcore2.NetworkError, httpcore2.TimeoutException) as failure:
                 error = failure
             else:
-                return _DeadlineStream(stream, self._deadline)
+                return _DeadlineStream(stream, self._deadline, self._max_bytes)
         raise error or FetchError("connect")
 
     def connect_unix_socket(self, *_: Any, **__: Any) -> httpcore2.NetworkStream:
@@ -278,7 +290,7 @@ class Fetcher:
             if page.status not in (301, 302, 303, 307, 308) or not location:
                 return page
             try:
-                url = urljoin(url, location)
+                url = urljoin(url, location.strip().replace(" ", "%20"))
             except ValueError:
                 raise FetchError("invalid_url") from None
         raise FetchError("too_many_redirects")
@@ -286,16 +298,23 @@ class Fetcher:
     def _request(
         self, url: str, headers: list[tuple[str, str]], max_bytes: int, deadline: _Deadline
     ) -> Page:
-        backend = _GuardedBackend(self._resolver, self._connector, deadline)
+        backend = _GuardedBackend(
+            self._resolver, self._connector, deadline, max_bytes + MAX_OVERHEAD_BYTES
+        )
+        # httpcore2 would parse the text again, and differently. Give it the parts instead, so it
+        # requests exactly what was checked.
+        parts = urlsplit(url)
+        target = httpcore2.URL(
+            scheme=parts.scheme,
+            host=parts.netloc,
+            target=parts.path + (f"?{parts.query}" if parts.query else ""),
+        )
         try:
             with (
                 httpcore2.ConnectionPool(network_backend=backend) as pool,
-                pool.stream("GET", url, headers=headers) as response,
+                pool.stream("GET", target, headers=headers) as response,
             ):
-                received = {
-                    name.decode("latin-1").lower(): value.decode("latin-1")
-                    for name, value in response.headers
-                }
+                received = _headers(response.headers)
                 redirect = 300 <= response.status < 400
                 body = b"" if redirect else _read_body(response, received, max_bytes)
                 return Page(url, response.status, received, body)
@@ -307,22 +326,45 @@ class Fetcher:
             raise FetchError("protocol") from None
 
 
+def _headers(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for name, value in raw:
+        try:
+            text = value.decode("utf-8")
+        except UnicodeDecodeError:
+            text = value.decode("latin-1")
+        key = name.decode("latin-1").lower()
+        headers[key] = f"{headers[key]}, {text}" if key in headers else text
+    return headers
+
+
 def _read_body(response: httpcore2.Response, headers: dict[str, str], max_bytes: int) -> bytes:
     """Stop at `max_bytes`, counted after decompression, so a small file cannot fill the memory."""
-    encoding = headers.get("content-encoding", "identity").strip().lower()
+    encoding = headers.get("content-encoding", "").strip().lower()
     if encoding not in ("identity", "", "gzip", "x-gzip"):
         raise FetchError("unsupported_encoding")
-    unzip = zlib.decompressobj(wbits=31) if encoding.endswith("gzip") else None
     body = bytearray()
+    if not encoding.endswith("gzip"):
+        for chunk in response.iter_stream():
+            body += chunk
+            if len(body) > max_bytes:
+                raise FetchError("too_large")
+        return bytes(body)
+
+    unzip = zlib.decompressobj(wbits=31)
+    started = False
     for chunk in response.iter_stream():
-        if unzip:
+        while chunk:
+            if unzip.eof:  # A gzip file may have several parts.
+                unzip = zlib.decompressobj(wbits=31)
+            started = True
             try:
-                chunk = unzip.decompress(chunk, max_bytes - len(body) + 1)
+                body += unzip.decompress(chunk, max_bytes - len(body) + 1)
             except zlib.error:
                 raise FetchError("protocol") from None
-        body += chunk
-        if len(body) > max_bytes:
-            raise FetchError("too_large")
-        if unzip and unzip.eof:
-            break
+            if len(body) > max_bytes:
+                raise FetchError("too_large")
+            chunk = unzip.unused_data
+    if started and not unzip.eof:
+        raise FetchError("protocol")
     return bytes(body)

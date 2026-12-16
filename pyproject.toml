@@ -1,0 +1,50 @@
+# uv workspace root: one lock file for the API and the worker.
+[project]
+name = "kyro"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["kyro-api", "kyro-worker"]
+
+[tool.uv]
+package = false
+required-version = ">=0.13,<0.14"
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/worker"]
+
+[tool.uv.sources]
+kyro-api = { workspace = true }
+kyro-worker = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18,<3",
+    "mypy>=2.5,<3",
+    "pytest>=9.2,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.ruff]
+line-length = 100
+# Phase 0a scripts are plain utilities; new scripts are added here as they are written.
+extend-exclude = ["scripts/convert_srs.py", "scripts/check_plan_coverage.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "DTZ", "LOG", "G", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["kyro_api", "kyro_worker"]
+
+[[tool.mypy.overrides]]
+module = ["celery.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests", "apps/worker/tests"]
+addopts = "--import-mode=importlib --strict-markers"
+filterwarnings = ["error"]

@@ -8,11 +8,11 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
-| Unit | 19 | 0 | 0 | 19 |
+| Unit | 19 | 1 | 0 | 18 |
 | Functional | 120 | 0 | 0 | 120 |
-| Business rules | 12 | 0 | 0 | 12 |
+| Business rules | 12 | 1 | 0 | 11 |
 | Integration | 10 | 0 | 0 | 10 |
-| Non-functional | 20 | 0 | 0 | 20 |
+| Non-functional | 20 | 2 | 0 | 18 |
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 
@@ -31,7 +31,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | UT-05 | Measured Score bounds | 1 | Not written |  |
 | UT-06 | CVI formula | 3 | Not written |  |
 | UT-07 | Probe day scheduling | 3 | Not written |  |
-| UT-08 | Credit reservation limit | 2 | Not written |  |
+| UT-08 | Credit reservation limit | 2 | Passing | `supabase/tests/test_ledger.py` |
 | UT-09 | Fact guard | 6 | Not written |  |
 | UT-10 | URL validation | 1 | Not written |  |
 | UT-11 | robots.txt check | 1 | Not written |  |
@@ -177,8 +177,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | BR-T02 | Path disallowed by robots.txt | 1 | Not written |  |
 | BR-T03 | Brand-specific prompt | 3 | Not written |  |
 | BR-T04 | Starter user adds a third competitor | 5 | Not written |  |
-| BR-T05 | Concurrent retries of one reservation | 2 | Not written |  |
-| BR-T06 | User A requests user B brand | 0c | Not written |  |
+| BR-T05 | Concurrent retries of one reservation | 2 | Passing | `supabase/tests/test_ledger.py` |
+| BR-T06 | User A requests user B brand | 1 | Not written | The database part passes (NF-08). The API answer needs the first brand route |
 | BR-T07 | Brand never mentioned | 1 | Not written |  |
 | BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Not written |  |
 | BR-T09 | Generated number or new entity absent from the evidence store, protected element changed | 6 | Not written |  |
@@ -209,10 +209,10 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | NF-02 | Locust, 50 concurrent users | 3 | Not written |  |
 | NF-03 | Timed crawl of 50-page site, 2 browsers | 1 | Not written |  |
 | NF-04 | Hash distribution of 1,000 IDs | 3 | Not written |  |
-| NF-05 | 100 simulated retries and failures | 2 | Not written |  |
+| NF-05 | 100 simulated retries and failures | 2 | Passing | `supabase/tests/test_ledger.py`. The provider failures are simulated; repeat with real jobs in Phase 6 |
 | NF-06 | Fault injection per provider | 1 | Not written |  |
 | NF-07 | Uptime monitor for evaluation month | 9 | Not written |  |
-| NF-08 | Two-account RLS test on every user table | 0c | Not written |  |
+| NF-08 | Two-account RLS test on every user table | 0c | Passing | `supabase/tests/test_isolation.py`. Covers every new table, or fails |
 | NF-09 | TLS scan, secret scan in CI | 0b | Not written |  |
 | NF-10 | Cache content audit | 3 | Not written |  |
 | NF-11 | Data export and deletion request | 8 | Not written |  |

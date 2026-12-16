@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from kyro_api import health
+from kyro_api import brands, health, results
 from kyro_api.logs import configure_logging
 from kyro_api.middleware import CorrelationMiddleware
 from kyro_api.settings import get_settings
@@ -22,6 +22,8 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(CorrelationMiddleware)
     app.include_router(health.router)
+    app.include_router(brands.router)
+    app.include_router(results.router)
     return app
 
 

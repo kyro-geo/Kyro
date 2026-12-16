@@ -1,0 +1,165 @@
+"""What was measured, with the stored answers behind each number (API-6, API-7, API-8)."""
+
+from datetime import date, datetime
+from typing import Literal
+
+from fastapi import APIRouter
+from psycopg.rows import dict_row
+from pydantic import BaseModel
+
+from kyro_api.auth import CurrentUser
+from kyro_api.brands import ENGINE, OwnBrand
+from kyro_api.db import Database, user_transaction
+from kyro_api.errors import problem, responses
+
+router = APIRouter(prefix="/api/brands/{brand_id}", tags=["results"])
+
+
+class Progress(BaseModel):
+    questions: int
+    waiting: int
+    answered: int
+    unread: int  # Answered, but the answer could not be read for businesses yet.
+    failed: int
+    failure_codes: list[str]
+
+
+class EngineScore(BaseModel):
+    """`measured` is null until every answer is in and read. It is never a guess."""
+
+    engine: str
+    engine_name: str
+    week: date
+    measured: float | None
+    low: float | None
+    high: float | None
+    answers: int
+    mentions: int
+    model_id: str | None
+    computed_at: datetime | None
+    progress: Progress
+
+
+class Source(BaseModel):
+    url: str
+    title: str | None
+    domain: str
+    is_own: bool
+
+
+class Business(BaseModel):
+    name: str
+    is_own: bool
+    rank: int | None
+
+
+class Result(BaseModel):
+    question: str
+    is_branded: bool
+    engine: str
+    status: Literal["queued", "running", "succeeded", "failed"]
+    read: bool
+    error_code: str | None
+    answer: str | None
+    answered_at: datetime | None
+    model_id: str | None
+    mentioned: bool | None  # Null until the answer is read.
+    rank: int | None
+    sentiment: str | None
+    businesses: list[Business]
+    sources: list[Source]
+
+
+class ReadinessCheck(BaseModel):
+    id: str
+    category: str
+    label: str
+    points: float
+    max_points: float
+    detail: str
+
+
+class SiteReadiness(BaseModel):
+    score: float
+    band: Literal["critical", "foundation", "good", "excellent"]
+    checks: list[ReadinessCheck]
+    pages_read: int
+    computed_at: datetime
+
+
+@router.get("/scores", operation_id="getScores", responses=responses(401, 403, 404))
+def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[EngineScore]:
+    """API-6, for the latest week. Empty when nothing was asked yet."""
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            """
+            select r.engine, e.name as engine_name, r.week, s.measured, s.ci_low as low,
+              s.ci_high as high, coalesce(s.runs, 0) as answers,
+              coalesce(s.mentions, 0) as mentions,
+              s.model_id, s.computed_at,
+              jsonb_build_object(
+                'questions', count(*),
+                'waiting', count(*) filter (where r.status in ('queued', 'running')),
+                'answered', count(*) filter (where r.status = 'succeeded'),
+                'unread', count(*) filter (where r.status = 'succeeded' and r.parsed_at is null),
+                'failed', count(*) filter (where r.status = 'failed'),
+                'failure_codes', coalesce(
+                  jsonb_agg(distinct r.error_code) filter (where r.error_code is not null), '[]')
+              ) as progress
+            from probe_runs r join engines e on e.id = r.engine
+            left join scores s on s.brand_id = r.brand_id and s.engine = r.engine
+              and s.week = r.week
+            where r.brand_id = %(brand)s and r.spot_check_id is null and r.engine = %(engine)s
+              and r.week = (select max(week) from probe_runs
+                            where brand_id = %(brand)s and engine = %(engine)s)
+            group by r.engine, e.name, r.week, s.id
+            """,
+            {"brand": brand.id, "engine": ENGINE},
+        ).fetchall()
+    return [EngineScore.model_validate(row) for row in rows]
+
+
+@router.get("/results", operation_id="getResults", responses=responses(401, 403, 404))
+def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[Result]:
+    """API-7, for the latest week: each question with its answer, businesses and sources."""
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            """
+            select p.text as question, p.is_branded, r.engine, r.status,
+              r.parsed_at is not null as read, r.error_code, r.answer_text as answer,
+              r.answered_at, r.model_id, own.rank, own.sentiment,
+              case when r.parsed_at is not null then own.id is not null end as mentioned,
+              (select coalesce(jsonb_agg(jsonb_build_object(
+                 'name', m.name, 'is_own', m.is_own, 'rank', m.rank) order by m.rank), '[]')
+               from mentions m where m.run_id = r.id) as businesses,
+              (select coalesce(jsonb_agg(jsonb_build_object(
+                 'url', c.url, 'title', c.title, 'domain', c.domain, 'is_own', c.is_own)
+                 order by c.position), '[]')
+               from citations c where c.run_id = r.id) as sources
+            from probe_runs r join prompts p on p.id = r.prompt_id
+            left join mentions own on own.run_id = r.id and own.is_own
+            where r.brand_id = %(brand)s and r.spot_check_id is null and r.engine = %(engine)s
+              and r.week = (select max(week) from probe_runs
+                            where brand_id = %(brand)s and engine = %(engine)s)
+            order by p.created_at, p.id
+            """,
+            {"brand": brand.id, "engine": ENGINE},
+        ).fetchall()
+    return [Result.model_validate(row) for row in rows]
+
+
+@router.get("/readiness", operation_id="getSiteReadiness", responses=responses(401, 403, 404))
+def get_readiness(brand: OwnBrand, user: CurrentUser, connection: Database) -> SiteReadiness:
+    """API-8. A check of the site's own pages, not a measured result (BR-1)."""
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(
+            """
+            select r.score, r.band, r.checks, r.computed_at,
+              (select count(*) from page_diagnostics d where d.crawl_id = r.crawl_id) as pages_read
+            from readiness_reports r where r.brand_id = %s order by r.computed_at desc limit 1
+            """,
+            (brand.id,),
+        ).fetchone()
+    if row is None:
+        raise problem(404, "not_ready", "The readiness check has not finished yet.")
+    return SiteReadiness.model_validate(row)

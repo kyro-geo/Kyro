@@ -1,0 +1,54 @@
+"""Sends jobs to the worker by name: the API does not import the worker's code."""
+
+from functools import lru_cache
+from typing import Protocol
+
+from celery import Celery
+from kombu.exceptions import OperationalError
+
+from kyro_api.logs import current_correlation_id
+from kyro_api.settings import get_settings
+
+# Not "correlation_id": Celery already uses that name for the job's own ID.
+CORRELATION_HEADER = "kyro_correlation_id"
+CRAWL = "kyro.crawl"
+READINESS = "kyro.readiness"
+MEASURE = "kyro.measure"
+
+
+class QueueUnavailableError(Exception):
+    pass
+
+
+class Queue(Protocol):
+    def __call__(self, job: str, id: str) -> None:
+        """Queue a job for one row, or QueueUnavailableError. It may run more than once."""
+        ...
+
+
+@lru_cache
+def _client() -> Celery:
+    client = Celery("kyro-api", broker=get_settings().redis_url.get_secret_value())
+    client.conf.update(
+        task_serializer="json",
+        # A customer waits for the answer, so give up soon.
+        broker_transport_options={"socket_timeout": 3, "socket_connect_timeout": 3},
+        task_publish_retry_policy={"max_retries": 1, "interval_start": 0},
+    )
+    return client
+
+
+def send(job: str, id: str) -> None:
+    try:
+        _client().send_task(
+            job,
+            args=[id],
+            headers={CORRELATION_HEADER: current_correlation_id()},
+            ignore_result=True,
+        )
+    except (OperationalError, OSError) as error:
+        raise QueueUnavailableError from error
+
+
+def get_queue() -> Queue:
+    return send

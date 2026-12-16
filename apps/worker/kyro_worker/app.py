@@ -6,15 +6,13 @@ Jobs may run more than once (late acknowledgement, retries), so every job must b
 from typing import Any
 
 from celery import Celery, signals
+from kyro_api.jobs import CORRELATION_HEADER
 from kyro_api.logs import (
     bind_correlation_id,
     configure_logging,
     current_correlation_id,
 )
 from kyro_api.settings import get_settings
-
-# Not "correlation_id": Celery already uses that name for the job's own ID.
-CORRELATION_HEADER = "kyro_correlation_id"
 
 settings = get_settings()
 

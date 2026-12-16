@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr(LOCAL_DATABASE_URL)
     redis_url: SecretStr = SecretStr(LOCAL_REDIS_URL)
 
+    # Who signs the login tokens: the project's public keys (hosted), or a shared secret (local).
+    supabase_url: str = ""
+    supabase_jwt_secret: SecretStr = SecretStr("")
+
     # Without a key no question is asked and nothing is shown as measured.
     openai_api_key: SecretStr = SecretStr("")
     chatgpt_model: str = "gpt-6-luna"
@@ -37,6 +41,8 @@ class Settings(BaseSettings):
             ):
                 if getattr(self, name).get_secret_value() == default:
                     raise ValueError(f"{name.upper()} must be set when ENVIRONMENT is not local")
+            if self.supabase_jwt_secret.get_secret_value():
+                raise ValueError("SUPABASE_JWT_SECRET is for local use; hosted projects sign keys")
         return self
 
 

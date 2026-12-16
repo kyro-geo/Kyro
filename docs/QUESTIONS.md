@@ -41,7 +41,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 
 | Needed for | Account | Variable name |
 |---|---|---|
-| Phase 0c | Supabase (staging project) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` |
+| Phase 1 | Supabase (staging project, Postgres 17) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the connection string as `DATABASE_URL` |
 | Phase 1 | OpenAI | `OPENAI_API_KEY` |
 | Phase 1 | Anthropic | `ANTHROPIC_API_KEY` |
 | Phase 1 | Sending domain and Resend | `RESEND_API_KEY` |

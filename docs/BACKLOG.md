@@ -18,15 +18,17 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Staging: blocked by Q-006
 - [x] Ask the team to select the required checks (Q-002)
 
-## Phase 0c: schema (next)
-- [ ] Core: profiles, brands, crawls, pages, passages with vectors
-- [ ] Measurement: questions, probe runs, `shared_answers` (D-008), mentions, citations, claims, scores, snapshots, model markers
-- [ ] Tasks and content: shared tasks with four statuses, evidence, change sets, edits, drafts, articles
-- [ ] Money: plans, subscriptions, ledger and reservations (D-017), webhook events, `llm_calls`, spend counters
-- [ ] Operations: admin roles, audit log, feature flags, email log, tickets, overrides
-- [ ] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
+## Phase 0c: schema (done)
+- [x] Core: profiles, brands, crawls, pages, passages with vectors
+- [x] Measurement: questions, probe runs, `shared_answers` (D-008), mentions, citations, claims, scores, snapshots, model markers
+- [x] Tasks and content: shared tasks with four statuses, evidence, change sets, edits, drafts, articles
+- [x] Money: plans, subscriptions, ledger and reservations (D-017), webhook events, `llm_calls`, spend counters
+- [x] Operations: admin roles, audit log, feature flags, email log, tickets, overrides
+- [x] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
+- [ ] Apply the migrations to the hosted staging project (waits for Q-006)
 
-## Phase 1: thin slice
+## Phase 1: thin slice (next)
+- [ ] Choose and write the script that applies migrations to the local and staging databases
 - [ ] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
 - [ ] Network guard against SSRF, tested first, with independent review
 - [ ] Crawler: robots, page cap, time limits, extraction, passages

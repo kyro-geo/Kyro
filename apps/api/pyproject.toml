@@ -4,7 +4,10 @@ version = "0.0.0"
 description = "Kyro HTTP API and the services it shares with the worker"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "dnspython>=2.8,<3",
     "fastapi>=0.168,<0.169",
+    "httpcore2>=2.18,<3",
+    "idna>=3.10,<4",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.14,<3",
     "pydantic-settings>=2.16,<3",

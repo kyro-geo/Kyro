@@ -97,6 +97,61 @@ jobs:
           git add --intent-to-add packages/shared
           git diff --exit-code -- packages/shared
 
+  e2e:
+    name: End-to-end smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Start Postgres, Redis, the API and the worker
+        run: docker compose -f infra/docker-compose.yml up --build --wait --wait-timeout 240
+      - run: uv sync --locked
+      - name: Run a job through the queue
+        run: uv run python scripts/smoke_queue.py
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @kyro/web exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - name: Show service logs
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail 200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  migrations:
+    name: Migration check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Start an empty database
+        run: docker compose -f infra/docker-compose.yml up --wait --wait-timeout 180 db
+      - run: uv sync --locked
+      - name: Check names, forward-only history, and that every migration applies
+        run: uv run python scripts/check_migrations.py --base origin/main
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-24.04

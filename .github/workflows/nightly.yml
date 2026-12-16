@@ -1,0 +1,25 @@
+name: Nightly live smoke test
+
+# Calls the real engine APIs with a tiny budget, to notice when a provider changes something.
+# Off until the team adds the provider keys (Q-006) and sets the repository variable
+# LIVE_SMOKE_ENABLED to "true". Phase 1 replaces the step below with the first adapter's test.
+
+on:
+  schedule:
+    - cron: "17 21 * * *" # 02:17 in Pakistan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    name: Live smoke test
+    if: vars.LIVE_SMOKE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fail until a live test exists
+        run: |
+          echo "::error::LIVE_SMOKE_ENABLED is set, but no engine adapter exists yet (Phase 1)."
+          exit 1

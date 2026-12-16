@@ -31,6 +31,12 @@ alter default privileges for role postgres in schema public
   revoke all on sequences from anon, authenticated;
 alter default privileges for role postgres in schema public
   revoke execute on functions from anon, authenticated;
+-- Stated here because newer Supabase projects may not grant it by default.
+grant usage on schema public to service_role;
+alter default privileges for role postgres in schema public
+  grant select, insert, update, delete on tables to service_role;
+alter default privileges for role postgres in schema public
+  grant usage, select on sequences to service_role;
 -- Every function grant is explicit from here on, in all schemas.
 alter default privileges for role postgres revoke execute on functions from public;
 

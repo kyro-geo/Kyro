@@ -5,15 +5,12 @@ from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from check_access import BACKEND_ONLY
+from check_access import BACKEND_ONLY, SHARED
 from kyro_api.db import ACT_AS_USER, user_transaction
 from psycopg import errors, sql
 from seed import Account, seed_account
 
 Connection = psycopg.Connection[Any]
-
-# The same for every customer, and holding no customer data.
-SHARED: set[str] = set()
 
 
 def tables(connection: Connection) -> list[str]:
@@ -28,6 +25,13 @@ def rows(connection: Connection, table: str) -> set[str]:
     return {text for (text,) in connection.execute(query)}
 
 
+def rows_of(connection: Connection, table: str, account: Account) -> set[str]:
+    act_as(connection, account.user_id)
+    found = rows(connection, table)
+    stop_acting(connection)
+    return found
+
+
 def act_as(connection: Connection, user_id: UUID) -> None:
     connection.execute(ACT_AS_USER, {"user_id": str(user_id)})
 
@@ -37,8 +41,10 @@ def stop_acting(connection: Connection) -> None:
 
 
 def may(connection: Connection, table: str, privilege: str) -> bool:
+    """Also true when only some columns are granted."""
+    kind = "table" if privilege == "delete" else "any_column"
     row = connection.execute(
-        "select has_table_privilege('kyro_user', format('public.%%I', %s::text), %s)",
+        f"select has_{kind}_privilege('kyro_user', format('public.%%I', %s::text), %s)",
         (table, privilege),
     ).fetchone()
     return row is not None and row[0]
@@ -76,11 +82,7 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
         ]
         for name in names
     }
-    theirs = {}
-    for name in names:
-        act_as(connection, other.user_id)
-        theirs[name] = rows(connection, name)
-        stop_acting(connection)
+    theirs = {name: rows_of(connection, name, other) for name in names}
 
     tried = 0
     for name in names:
@@ -92,9 +94,20 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
                 sql.SQL("update public.{} set {c} = {c}").format(table, c=first_column)
             )
             stop_acting(connection)
-        for column, value in (("brand_id", other.brand_id), ("user_id", other.user_id)):
+        for column, own, value in (
+            ("brand_id", account.brand_id, other.brand_id),
+            ("user_id", account.user_id, other.user_id),
+        ):
             if column not in columns[name]:
                 continue
+            if may(connection, name, "update"):
+                # Reads no column, so only the update policy protects the other account's rows.
+                take = sql.SQL("update public.{} set {} = %s").format(table, sql.Identifier(column))
+                count = len(rows_of(connection, name, account))
+                act_as(connection, account.user_id)
+                with connection.transaction():
+                    assert connection.execute(take, (own,)).rowcount == count, name
+                stop_acting(connection)
             # A copy of the account's own row, moved to the other account.
             if may(connection, name, "insert"):
                 tried += 1
@@ -123,10 +136,7 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
             stop_acting(connection)
     assert tried > 0
 
-    for name in names:
-        act_as(connection, other.user_id)
-        assert rows(connection, name) == theirs[name], name
-        stop_acting(connection)
+    assert {name: rows_of(connection, name, other) for name in names} == theirs
 
 
 def test_the_database_refuses_rows_that_mix_two_brands(

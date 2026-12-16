@@ -152,9 +152,8 @@ create table public.passages (
 );
 comment on column public.passages.stable_id is
   'Hash of address, heading path and occurrence (Algorithm 8): unchanged headings keep their ID.';
+-- No vector index: a search covers one brand, so it compares that brand's passages exactly (D-025).
 create index on public.passages (brand_id);
-create index passages_embedding on public.passages
-  using hnsw (embedding extensions.vector_cosine_ops);
 
 -- Row Level Security ------------------------------------------------------------------------
 

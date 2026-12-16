@@ -4,7 +4,7 @@ import psycopg
 import pytest
 from kyro_api.db import ACT_AS_USER
 from psycopg import errors
-from seed import Account, create_user, insert
+from seed import Account, create_user, insert, seed_account
 
 Connection = psycopg.Connection[Any]
 
@@ -47,11 +47,24 @@ def test_deleting_a_crawl_keeps_its_pages(connection: Connection, account: Accou
     ).fetchall() == [(account.brand_id, None)]
 
 
-def test_similar_passages_can_be_searched_as_the_user(
+def test_search_finds_the_users_passages_among_many_closer_ones(
     connection: Connection, account: Account
 ) -> None:
+    """A vector index would return nothing here, because the policy applies after it (D-025)."""
+    other = seed_account(connection, "b")
+    connection.execute(
+        "insert into passages (brand_id, page_id, stable_id, text, content_hash, embedding) "
+        "select brand_id, id, 'n' || n, 'near', 'h', %s from pages, generate_series(1, 2000) n "
+        "where brand_id = %s",
+        (str([0.1] * 384), other.brand_id),
+    )
+    connection.execute(
+        "update passages set embedding = %s where brand_id = %s",
+        (str([0.1, -0.1] * 192), account.brand_id),
+    )
+    connection.execute("analyze passages")
     connection.execute(ACT_AS_USER, {"user_id": str(account.user_id)})
     nearest = connection.execute(
-        "select text from passages order by embedding <=> %s limit 1", (str([0.1] * 384),)
-    ).fetchone()
-    assert nearest == ("Open on Sundays",)
+        "select text from passages order by embedding <=> %s limit 5", (str([0.1] * 384),)
+    ).fetchall()
+    assert nearest == [("Open on Sundays",)]

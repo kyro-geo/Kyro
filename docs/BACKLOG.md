@@ -28,7 +28,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Apply the migrations to the hosted staging project (waits for Q-006)
 
 ## Phase 1: thin slice (next)
-- [ ] Choose and write the script that applies migrations to the local and staging databases
+- [x] Choose and write the script that applies migrations to the local and staging databases
 - [ ] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
 - [ ] Network guard against SSRF, tested first, with independent review
 - [ ] Crawler: robots, page cap, time limits, extraction, passages

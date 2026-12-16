@@ -71,6 +71,8 @@ docker compose -f infra/docker-compose.yml up --wait --force-recreate db-test
 uv run pytest supabase/tests
 ```
 
+`uv run python scripts/migrate.py` applies the new files to the database in `DATABASE_URL`, local or hosted. It records them in the same table as the Supabase command-line tool.
+
 Every table needs Row Level Security and a policy, or a reason in `scripts/check_access.py` (D-023). `uv run python scripts/check_migrations.py` checks that, and needs the empty `db` service.
 
 ### Web app

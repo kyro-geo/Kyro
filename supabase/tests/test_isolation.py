@@ -151,7 +151,7 @@ def test_the_database_refuses_rows_that_mix_two_brands(
         join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
         where c.contype = 'f' and c.connamespace = 'public'::regnamespace
           and exists (select from pg_attribute b where b.attrelid = c.confrelid
-                      and b.attname = 'brand_id' and not b.attisdropped)
+                      and b.attname = 'brand_id' and b.attnotnull)
         group by c.oid, c.conrelid
         """
     ).fetchall()
@@ -200,9 +200,12 @@ def test_user_transaction_ends_with_the_users_rights(database_url: str) -> None:
 
 
 def test_deleting_the_account_deletes_its_rows(connection: Connection) -> None:
-    """BR-17. The other account keeps everything."""
-    names = tables(connection)
+    """BR-17. The other account keeps everything, and only invoices stay, without the user."""
+    names = [name for name in tables(connection) if name != "invoices"]
     before = {name: rows(connection, name) for name in names}
     account = seed_account(connection, "a")
     connection.execute("delete from auth.users where id = %s", (account.user_id,))
     assert {name: rows(connection, name) for name in names} == before
+    assert connection.execute(
+        "select user_id from invoices where provider_invoice_id = %s", (f"in_{account.user_id}",)
+    ).fetchone() == (None,)

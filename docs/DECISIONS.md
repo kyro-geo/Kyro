@@ -287,3 +287,20 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** Less storage and faster writes.
 - **SRS replacement text:** SC-20.
 - **Reversible:** Yes (add the index)
+
+## D-026: How the ledger, plans and deletion work in the database
+
+- **Affects:** BR-11, BR-12, BR-17, BR-30, BR-53, FR-10.3, Section 4.4, Algorithm 3; completes D-017
+- **Problem and evidence:** The SRS keeps one counter row per metric and a separate top-up table. A counter cannot show which credits paid for what, and D-017 left open what happens when credits expire while reserved, and after delivery when the user rejects every edit.
+- **Options:** A: rules in Python only. B: rules in database functions and constraints, which no code path can avoid.
+- **Decision:** B.
+  - Monthly credits, top-ups and adjustments are grants with an expiry. Every change of a balance is an append-only entry, and a check constraint stops any balance below zero. Nobody, including the owner of the tables, can edit entries.
+  - Four states: reserved, charged, released, and refunded, for a user who rejects every edit after delivery. A refund returns to the grant that paid, so it does not extend its expiry. A refund of last month's monthly credits therefore cannot be spent.
+  - Credits that expire while reserved still pay for that action. A batch is charged for the part that was delivered.
+  - Other limits (scans, spot-checks, drafts) are counted as events with the same locking and retry rules.
+  - Plans, prices, add-ons and credit costs are rows that only a migration can change. The Q-005 defaults are included. No plan is marked as on sale.
+  - Deleting an account deletes its ledger. Invoices and cost records stay without the user, for the accounts. To be confirmed with the legal review (Q-010).
+- **Customer effect:** Every credit can be explained.
+- **Cost effect:** None.
+- **SRS replacement text:** SC-21.
+- **Reversible:** No, after real money exists

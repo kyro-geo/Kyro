@@ -35,6 +35,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-18 | Section 4.6 (SEC-1), BR-13 | "The browser never reads tables directly. The API verifies the token and runs each request as a database role that Row Level Security limits to the user's own rows through auth.uid()." | D-023 |
 | SC-19 | Section 4.4, pages and passages | "One row per address, updated by each crawl. page_diagnostics keeps the result of every crawl. A page or passage that is no longer found is marked, not deleted." | D-024 |
 | SC-20 | Section 4.4, indexes | "Similarity search compares all passages of one brand exactly. There is no approximate vector index, because it could hide a brand's passages behind those of other brands." | D-025 |
+| SC-21 | Section 4.4 (usage_ledger, topups, addons), Algorithm 3 | Replace usage_ledger and topups with credit_grants, credit_reservations, credit_entries and usage_events: "Each grant of credits has an expiry. Each change of a balance is an entry that is never changed or deleted. A reservation is charged, released, or refunded after delivery when the user rejects every edit." Rename addons to subscription_add_ons, with add_ons and prices as configuration tables. | D-026 |
 
 ## SC-09: corrected test references
 

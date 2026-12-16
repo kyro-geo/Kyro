@@ -5,6 +5,7 @@ Reads the HTML as the server sent it, as most AI crawlers do. Nothing in the pag
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -21,7 +22,7 @@ QUESTION_ENDS = ("?", "؟")
 
 _SKIPPED = {
     "script", "style", "noscript", "template", "svg", "iframe", "object", "select", "button",
-    "nav", "head", "canvas", "audio", "video",
+    "nav", "title", "canvas", "audio", "video",
 }  # fmt: skip
 _HEADINGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6, "summary": 6, "dt": 6}
 _INLINE = {
@@ -165,7 +166,7 @@ def _read_head(content: Content, root: html.HtmlElement) -> None:
 def _read_jsonld(content: Content, root: html.HtmlElement) -> None:
     for tag in root.xpath("//script[contains(@type, 'ld+json')]"):
         try:
-            data = json.loads(tag.text or "", strict=False)
+            data = _storable(json.loads(tag.text or "", strict=False))
         except (ValueError, RecursionError):
             content.invalid_jsonld += 1
             continue
@@ -186,6 +187,19 @@ def _read_jsonld(content: Content, root: html.HtmlElement) -> None:
                     answer = entity.get("acceptedAnswer")
                     text = answer.get("text") if isinstance(answer, dict) else ""
                     content.questions.append((question, clean(text)))
+
+
+def _storable(value: Any) -> Any:
+    """Without the values that JSON text can hold and Postgres refuses."""
+    if isinstance(value, str):
+        return value.replace("\x00", "").encode("utf-8", errors="ignore").decode()
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, list):
+        return [_storable(item) for item in value]
+    if isinstance(value, dict):
+        return {_storable(key): _storable(item) for key, item in value.items()}
+    return value
 
 
 def types(node: dict[str, Any]) -> set[str]:
@@ -220,13 +234,11 @@ class _Sections:
 
 
 def _read_body(content: Content, root: html.HtmlElement) -> None:
-    body = root.find("body")
-    if body is None:
-        return
+    # All of it: without a <body> tag, which is optional, the parser leaves the text in the head.
     found = _Sections()
     footer_depth = 0
     heading_depth = 0  # A heading may hold blocks; they belong to its title.
-    walker = etree.iterwalk(body, events=("start", "end"))
+    walker = etree.iterwalk(root, events=("start", "end"))
     for event, element in walker:
         tag = element.tag
         if event == "start":
@@ -258,7 +270,7 @@ def _read_body(content: Content, root: html.HtmlElement) -> None:
         elif tag not in _INLINE:
             found.end_line(footer_depth > 0)
         footer_depth -= tag == "footer" and not hidden
-        if element is not body:
+        if element is not root:
             found.line.append(element.tail or "")
     found.end_line(False)
 

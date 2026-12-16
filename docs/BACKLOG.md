@@ -30,8 +30,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 ## Phase 1: thin slice (next)
 - [x] Choose and write the script that applies migrations to the local and staging databases
 - [ ] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
-- [ ] Network guard against SSRF, tested first, with independent review
-- [ ] Crawler: robots, page cap, time limits, extraction, passages
+- [x] Network guard against SSRF, tested first, with independent review
+- [x] Crawler: robots, page cap, time limits, extraction, passages
 - [ ] Email sign-up with verification, and brand creation from a URL
 - [ ] Readiness score with calibrated scale (W-05)
 - [ ] First engine adapter, cost log and spend guard
@@ -54,6 +54,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] AI Queries, spot-checks, Accuracy Check, Website Scan, score alerts
 - [ ] Evaluations 1, 2, 7 and 8
 - [ ] Enrol the pilot sites (Q-009)
+
+- [ ] Crawl pages that need JavaScript with a browser, behind a proxy that uses the network guard (D-029). Measure its memory first (K-09)
 
 ## Phase 4: Google data
 - [ ] OAuth, daily import, cards and graphs, Connections, Reconnect state
@@ -88,6 +90,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Before staging: refuse the public addresses of Kyro's own servers in the network guard (review of Phase 1)
 - [ ] Decide where private recordings and saved sites are stored (D-020)
 - [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`
 - [ ] Move to ESLint 10 and TypeScript 7 when the Next.js configuration accepts them (D-022)

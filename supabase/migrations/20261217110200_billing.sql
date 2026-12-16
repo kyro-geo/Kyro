@@ -23,8 +23,10 @@ create table public.subscriptions (
   -- Only a trial has no payment provider (BR-48).
   check (num_nulls(provider, currency, period) = 0
          or (trial_end is not null and status in ('trialing', 'ended'))),
-  -- Start of the 7-day grace period (BR-52).
-  check ((status = 'past_due') = (past_due_since is not null)),
+  check (status <> 'trialing' or trial_end is not null),
+  -- Start of the 7-day grace period (BR-52). Clear it when a payment arrives.
+  check (status <> 'past_due' or past_due_since is not null),
+  check (status <> 'active' or past_due_since is null),
   unique (provider, provider_subscription_id)
 );
 comment on table public.subscriptions is

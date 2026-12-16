@@ -41,7 +41,7 @@ plugins = ["pydantic.mypy"]
 packages = ["kyro_api", "kyro_worker"]
 
 [[tool.mypy.overrides]]
-module = ["celery.*"]
+module = ["celery.*", "lxml.*", "protego.*", "fastembed.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

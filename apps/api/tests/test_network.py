@@ -20,6 +20,8 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
+from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand
 from kyro_api.crawler import network
 from kyro_api.crawler.network import Fetcher, FetchError, is_public_address, public_url
 
@@ -520,64 +522,75 @@ def test_an_unknown_certificate_is_refused(secure_site: Site, monkeypatch: Any) 
     assert secure_site.requests == []
 
 
+def expand(secret: bytes, label: bytes, length: int, algorithm: hashes.HashAlgorithm) -> bytes:
+    """HKDF-Expand-Label of TLS 1.3 (RFC 8446, 7.1)."""
+    label = b"tls13 " + label
+    info = length.to_bytes(2, "big") + bytes([len(label)]) + label + b"\0"
+    return HKDFExpand(algorithm, length, info).derive(secret)
+
+
+@pytest.mark.parametrize(
+    ("timeout", "max_bytes", "expected"), [(0.5, 10**10, "timeout"), (10, 100_000, "too_large")]
+)
 def test_tls_messages_without_content_cannot_hold_the_crawler(
-    certificate: Path, monkeypatch: Any
+    certificate: Path,
+    monkeypatch: Any,
+    tmp_path: Path,
+    timeout: float,
+    max_bytes: int,
+    expected: str,
 ) -> None:
-    """Found by the independent review: a flood of session tickets kept OpenSSL busy."""
+    """Found by the independent review: OpenSSL reads session tickets without returning, so a
+    server that only sends tickets passed both limits. Python cannot send them on request, so this
+    server takes its own key from the key log and writes the records itself."""
+    keys = tmp_path / "keys"
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    context.num_tickets = 0
+    context.keylog_filename = str(keys)
     context.load_cert_chain(certificate)
     trusted = ssl.create_default_context(cafile=str(certificate))
     monkeypatch.setattr(network, "tls_context", lambda: trusted)
+    sent = 0
 
-    class Tickets(httpcore2.NetworkStream):
-        """After the handshake, repeats what the server sends as tickets without an end."""
-
-        def __init__(self) -> None:
-            self.sent = 0
-
-        def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
-            self.sent += max_bytes
-            return b"x" * max_bytes
-
-    # Each piece goes through the deadline and the counter, whatever is in it.
-    endless = network._DeadlineStream(Tickets(), network._Deadline(5), 1_000_000)
-    assert code_of(lambda: [endless.read(65_536) for _ in range(100)]) == "too_large"
+    def flood(server: socket.socket) -> None:
+        nonlocal sent
+        tls = context.wrap_socket(server.accept()[0], server_side=True)
+        tls.recv(65_536)
+        (secret,) = (
+            bytes.fromhex(line.split()[2])
+            for line in keys.read_text().splitlines()
+            if line.startswith("SERVER_TRAFFIC_SECRET_0")
+        )
+        cipher, _, bits = tls.cipher() or ("", "", 0)
+        algorithm = hashes.SHA384() if cipher.endswith("384") else hashes.SHA256()
+        key = expand(secret, b"key", bits // 8, algorithm)
+        start = int.from_bytes(expand(secret, b"iv", 12, algorithm), "big")
+        seal = (ChaCha20Poly1305 if "CHACHA20" in cipher else AESGCM)(key)
+        ticket = (7200).to_bytes(4, "big") + bytes(4) + b"\x01\0" + b"\0\x01T" + b"\0\0"
+        records = (b"\x04" + len(ticket).to_bytes(3, "big") + ticket) * 800 + b"\x16"
+        header = b"\x17\x03\x03" + (len(records) + 16).to_bytes(2, "big")
+        end = time.monotonic() + 6
+        with socket.socket(fileno=tls.detach()) as raw, contextlib.suppress(OSError):
+            while time.monotonic() < end:
+                nonce = (start ^ sent).to_bytes(12, "big")
+                raw.sendall(header + seal.encrypt(nonce, records, header))
+                sent += 1
 
     with socket.create_server(("127.0.0.1", 0)) as server:
-
-        def flood() -> None:
-            peer, _ = server.accept()
-            incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
-            tls = context.wrap_bio(incoming, outgoing, server_side=True)
-            with contextlib.suppress(OSError, ssl.SSLError), peer:
-                while True:
-                    try:
-                        tls.do_handshake()
-                        break
-                    except ssl.SSLWantReadError:
-                        peer.sendall(outgoing.read())
-                        incoming.write(peer.recv(65_536))
-                peer.sendall(outgoing.read())
-                # Empty records of application data carry no content, like tickets.
-                end = time.monotonic() + 4
-                while time.monotonic() < end:
-                    for _ in range(200):
-                        tls.write(b"")
-                    peer.sendall(outgoing.read() or b"")
-                    time.sleep(0.001)
-
-        threading.Thread(target=flood, daemon=True).start()
+        threading.Thread(target=flood, args=(server,), daemon=True).start()
         port = server.getsockname()[1]
         fetcher = Fetcher(
             lambda host, timeout: [PUBLIC],
             lambda address, _, timeout: network.connect("127.0.0.1", port, timeout),
         )
         started = time.monotonic()
-        assert code_of(lambda: fetcher.get("https://shop.example/", timeout=0.5)) in (
-            "timeout",
-            "too_large",
+        get = lambda: fetcher.get(  # noqa: E731
+            "https://shop.example/", timeout=timeout, max_bytes=max_bytes
         )
-        assert time.monotonic() - started < 1.5
+        assert code_of(get) == expected
+        assert time.monotonic() - started < 5
+        assert sent > 1
 
 
 @pytest.mark.parametrize("silent", [True, False])
@@ -658,6 +671,7 @@ def test_repeated_directions_must_agree(site: Site) -> None:
     site.routes |= {"/a": directions("/x", "/x"), "/b": directions("/x", "/y"), "/x": reply(b"x")}
     assert site.fetcher.get("http://shop.example/a").body == b"x"
     assert code_of(lambda: site.fetcher.get("http://shop.example/b")) == "protocol"
+    assert site.requests[-1][1] == "/b"  # Neither direction was followed.
 
 
 def test_padding_after_gzip_is_ignored(site: Site) -> None:

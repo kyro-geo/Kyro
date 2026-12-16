@@ -1,0 +1,19 @@
+[project]
+name = "kyro-worker"
+version = "0.0.0"
+description = "Kyro background jobs"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "celery[redis]>=5.7,<5.8",
+    "kyro-api",
+]
+
+[tool.uv.sources]
+kyro-api = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""

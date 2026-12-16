@@ -1,0 +1,58 @@
+"""Celery application: `celery -A kyro_worker.app worker`.
+
+Jobs may run more than once (late acknowledgement, retries), so every job must be idempotent.
+"""
+
+from typing import Any
+
+from celery import Celery, signals
+from kyro_api.logs import (
+    bind_correlation_id,
+    configure_logging,
+    current_correlation_id,
+)
+from kyro_api.settings import get_settings
+
+# Not "correlation_id": Celery already uses that name for the job's own ID.
+CORRELATION_HEADER = "kyro_correlation_id"
+
+settings = get_settings()
+
+app = Celery(
+    "kyro",
+    broker=settings.redis_url.get_secret_value(),
+    backend=settings.redis_url.get_secret_value(),
+    include=["kyro_worker.tasks"],
+)
+app.conf.update(
+    # A job is acknowledged only when it ends, so a crashed worker does not lose it.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    worker_prefetch_multiplier=1,
+    # Only JSON: a message can never carry code to run.
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],
+    # Results that matter are stored in Postgres. Redis keeps the rest for an hour.
+    result_expires=3600,
+    timezone="UTC",
+    enable_utc=True,
+    broker_connection_retry_on_startup=True,
+)
+
+
+@signals.setup_logging.connect  # type: ignore[untyped-decorator]
+def _setup_logging(**_: Any) -> None:
+    configure_logging(settings.log_level)
+
+
+@signals.before_task_publish.connect  # type: ignore[untyped-decorator]
+def _send_correlation_id(headers: dict[str, Any] | None = None, **_: Any) -> None:
+    correlation_id = current_correlation_id()
+    if headers is not None and correlation_id:
+        headers[CORRELATION_HEADER] = correlation_id
+
+
+@signals.task_prerun.connect  # type: ignore[untyped-decorator]
+def _receive_correlation_id(task: Any = None, **_: Any) -> None:
+    bind_correlation_id(getattr(task.request, CORRELATION_HEADER, None) if task else None)

@@ -19,3 +19,24 @@ Kyro is a final-year project and a planned commercial product. It is in early de
 ## Working on the code
 
 Every change reaches `main` through a pull request with green checks. Copy `.env.example` to `.env` for local settings, and never commit secrets: this repository is public.
+
+### API and worker
+
+Needs [uv](https://docs.astral.sh/uv/) 0.13. It installs the right Python version and all packages.
+
+```
+uv sync
+uv run uvicorn kyro_api.main:app --reload
+uv run celery -A kyro_worker.app worker
+```
+
+On Windows, add `--pool=solo` to the Celery command. The API answers at http://localhost:8000/api/health and documents its routes at http://localhost:8000/docs.
+
+Checks, the same as in CI:
+
+```
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+uv run pytest
+```

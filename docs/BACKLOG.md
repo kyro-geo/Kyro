@@ -1,0 +1,90 @@
+# Backlog
+
+The source of truth for work to do. Each item is roughly one pull request. Requirement mapping is in `IMPLEMENTATION_PLAN.md`. Later phases are broken down further at the start of the phase.
+
+## Phase 0a: plan
+- [x] Plan and documents
+
+## Phase 0b: scaffold (next)
+- [ ] Repository files: `.gitignore`, `.gitattributes`, `.env.example` (names in Q-006), and the README rewritten. The current README is UTF-16 text with one line
+- [ ] `.claude/settings.json`: add the deny rules of `CLAUDE.md` Section 13 and keep the existing `attribution` setting
+- [ ] `apps/web`: Next.js, strict TypeScript, lint, one test, theme tokens from the prototype (check current supported versions first)
+- [ ] `apps/api` and `apps/worker`: FastAPI, Celery, settings, health route, structured logs with a correlation ID, Ruff, mypy, pytest
+- [ ] `packages/shared`: types generated from OpenAPI, with a CI check
+- [ ] `infra/docker-compose`: Postgres with pgvector, Redis, API, worker
+- [ ] `ci.yml`: lint, types, tests, end-to-end smoke test, migration check, dependency audit, gitleaks, and `scripts/check_plan_coverage.py`. No paid calls
+- [ ] Pull request template and `dependabot.yml` (pip, npm, Actions, Docker)
+- [ ] Nightly workflow skeleton for the live smoke test, off until keys exist
+- [ ] Staging: blocked by Q-006
+- [ ] Ask the team to select the required checks (Q-002)
+
+## Phase 0c: schema
+- [ ] Core: profiles, brands, crawls, pages, passages with vectors
+- [ ] Measurement: questions, probe runs, `shared_answers` (D-008), mentions, citations, claims, scores, snapshots, model markers
+- [ ] Tasks and content: shared tasks with four statuses, evidence, change sets, edits, drafts, articles
+- [ ] Money: plans, subscriptions, ledger and reservations (D-017), webhook events, `llm_calls`, spend counters
+- [ ] Operations: admin roles, audit log, feature flags, email log, tickets, overrides
+- [ ] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
+
+## Phase 1: thin slice
+- [ ] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
+- [ ] Network guard against SSRF, tested first, with independent review
+- [ ] Crawler: robots, page cap, time limits, extraction, passages
+- [ ] Email sign-up with verification, and brand creation from a URL
+- [ ] Readiness score with calibrated scale (W-05)
+- [ ] First engine adapter, cost log and spend guard
+- [ ] Parser, Measured Score, Wilson band (UT-01 to UT-05)
+- [ ] Basic dashboard, light and dark
+- [ ] Run on 3 real sites and record time and cost
+
+## Phase 2: foundations
+- [ ] Plans configuration and entitlement service
+- [ ] Credit ledger with concurrency tests, independent review
+- [ ] Per-user and global spend caps
+- [ ] Google and GitHub sign-in; Settings shell; lock components
+- [ ] Admin console, first version
+
+## Phase 3: measurement core
+- [ ] Settle Q-003, then one adapter per pull request with a contract test
+- [ ] Scheduler, re-run rule, shared cache
+- [ ] CVI, rolling score, model markers; compare Wilson with a cluster bootstrap (W-02)
+- [ ] Full setup flow with Back
+- [ ] AI Queries, spot-checks, Accuracy Check, Website Scan, score alerts
+- [ ] Evaluations 1, 2, 7 and 8
+- [ ] Enrol the pilot sites (Q-009)
+
+## Phase 4: Google data
+- [ ] OAuth, daily import, cards and graphs, Connections, Reconnect state
+
+## Phase 5: competitors
+- [ ] Chips and competitor crawl; Share of Voice (D-009); where they win; topic gaps; Optimize routing and statuses
+
+## Phase 6: Improve Pages
+- [ ] Diagnosis and Fix first; evidence store; context pack
+- [ ] Fact guard (D-014), with evaluation 3 and independent review
+- [ ] Rewrite, FAQ, JSON-LD, export, GitHub App (D-007), live-change detection, Measure tab
+
+## Phase 7: Results
+- [ ] Simulate and choose the verdict method (W-01), with independent review
+- [ ] Assignment, weekly verdicts, Results screen, before/after report
+
+## Phase 8: billing and account
+- [ ] Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review
+- [ ] Trial, plan changes, yearly billing, top-ups, extra questions, grace emails
+- [ ] Remaining Settings tabs, export and deletion, retention
+
+## Phase 9: public site, email, legal, assistant
+- [ ] Landing, pricing, Documentation, blog, free audit (D-016)
+- [ ] Legal pages (Q-010), weekly email, tickets, assistant
+- [ ] Alerts, runbooks, restore test, launch checklist
+
+## After launch
+- [ ] Phase 10: Blog Writer
+- [ ] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012)
+- [ ] Phase 12: keywords, new competitor pages, Agency brands, PDF
+- [ ] Phase 13: Page Builder, with evaluation 9
+- [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
+
+## Follow-ups
+- [ ] Decide where private recordings and saved sites are stored (D-020)
+- [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`

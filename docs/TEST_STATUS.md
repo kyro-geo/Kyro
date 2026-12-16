@@ -1,0 +1,225 @@
+# Test status
+
+Status of every SRS test. The SRS marks modules as implemented, but no code or test existed when this file was created on 16 December 2026, so every row starts at "Not written".
+
+Status values: **Not written**, **Failing**, **Passing** (automated, in CI), **Manual pass** (with date and evidence), **Replaced** (with the decision ID).
+
+The "Phase" column is the phase in which the test must pass. `python scripts/check_plan_coverage.py` fails if an SRS test ID is missing here.
+
+| Type | Total | Passing | Failing | Not written |
+|---|---|---|---|---|
+| Unit | 19 | 0 | 0 | 19 |
+| Functional | 120 | 0 | 0 | 120 |
+| Business rules | 12 | 0 | 0 | 12 |
+| Integration | 10 | 0 | 0 | 10 |
+| Non-functional | 20 | 0 | 0 | 20 |
+
+The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
+
+Many "Verified by" references in the SRS point to the wrong test, because tests were renumbered. `docs/SRS_CHANGES.md` (SC-09) lists them. Use the test names below, not the numbers in the requirement blocks.
+
+## Unit tests
+
+| ID | Test | Phase | Status | Change to the SRS expectation |
+|---|---|---|---|---|
+| UT-01 | wilson(k, n) with n = 0 | 1 | Not written |  |
+| UT-02 | wilson(k, n) typical value | 1 | Not written |  |
+| UT-03 | Prominence value | 1 | Not written |  |
+| UT-04 | Sentiment mapping | 1 | Not written |  |
+| UT-05 | Measured Score bounds | 1 | Not written |  |
+| UT-06 | CVI formula | 3 | Not written |  |
+| UT-07 | Probe day scheduling | 3 | Not written |  |
+| UT-08 | Credit reservation limit | 2 | Not written |  |
+| UT-09 | Fact guard | 6 | Not written |  |
+| UT-10 | URL validation | 1 | Not written |  |
+| UT-11 | robots.txt check | 1 | Not written |  |
+| UT-12 | Thin content rule | 1 | Not written |  |
+| UT-13 | Edit validation: unsupported number | 6 | Not written |  |
+| UT-14 | Edit validation: new entity | 6 | Not written |  |
+| UT-15 | Edit validation: protected element | 6 | Not written |  |
+| UT-16 | Edit validation: length bound | 6 | Not written | Flagged (D-014) |
+| UT-17 | Edit validation: meaning preservation | 6 | Not written | A contradiction is rejected, a weaker mismatch is flagged (D-014) |
+| UT-18 | Task routing: JavaScript-only page | 6 | Not written |  |
+| UT-19 | Passage ID stability | 1 | Not written |  |
+
+## Functional tests
+
+| ID | Test | Phase | Status | Change to the SRS expectation |
+|---|---|---|---|---|
+| FT-01 | Crawl a reference website | 2 | Not written |  |
+| FT-02 | Weekly re-crawl skips unchanged pages | 3 | Not written |  |
+| FT-03 | Prompt generation | 3 | Not written |  |
+| FT-04 | Edit prompt panel | 3 | Not written |  |
+| FT-05 | Probe three engines | 3 | Not written |  |
+| FT-06 | Shared cache | 3 | Not written |  |
+| FT-07 | Measured Score per engine | 1 | Not written |  |
+| FT-08 | CVI and estimate label | 3 | Not written |  |
+| FT-09 | Readiness rubric | 1 | Not written |  |
+| FT-10 | Google presence | 3 | Not written |  |
+| FT-11 | Rolling score and band | 3 | Not written |  |
+| FT-12 | Alert only beyond band | 3 | Not written |  |
+| FT-13 | Accuracy Check | 3 | Not written |  |
+| FT-14 | Competitor analysis | 5 | Not written |  |
+| FT-15 | Citation gaps | 5 | Not written |  |
+| FT-16 | Sitemap diff alert | 12 | Not written |  |
+| FT-17 | Page rewrite with edit validation | 6 | Not written |  |
+| FT-18 | Export and GitHub PR | 6 | Not written |  |
+| FT-19 | Article generation | 10 | Not written |  |
+| FT-20 | Programmatic batch | 13 | Not written | Similarity threshold is 0.85, not 0.9 |
+| FT-21 | Off-page targets | 11 | Not written |  |
+| FT-22 | Dashboard and weekly email | 9 | Not written | Dashboard part from Phase 3 |
+| FT-23 | Assistant | 9 | Not written |  |
+| FT-24 | Plan limits and upgrade | 2 | Not written |  |
+| FT-25 | Page diagnosis | 6 | Not written |  |
+| FT-26 | Task routing | 6 | Not written |  |
+| FT-27 | Context pack | 6 | Not written |  |
+| FT-28 | Passage-level generation | 6 | Not written |  |
+| FT-29 | Evidence store | 6 | Not written |  |
+| FT-30 | Sandbox test | 6 | Not written | Feature is off by default (D-013) |
+| FT-31 | Measured effect | 7 | Not written |  |
+| FT-32 | Assistant human escalation | 9 | Not written |  |
+| FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
+| FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
+| FT-35 | Competitor topic gaps (FR-3.3) | 5 | Not written |  |
+| FT-36 | FAQ generation (FR-4.3) | 6 | Not written |  |
+| FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Not written |  |
+| FT-38 | JSON-LD generation (FR-4.5) | 6 | Not written |  |
+| FT-39 | Content gap topics (FR-5.1) | 10 | Not written |  |
+| FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Not written |  |
+| FT-41 | Batch limit, estimate and ZIP (FR-6.4–FR-6.6) | 13 | Not written |  |
+| FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Not written |  |
+| FT-43 | Reddit monitor flag (FR-7.6) | 11 | Not written | Reduced to "no Reddit call is made" (D-012) |
+| FT-44 | PDF report and white label (FR-8.3) | 12 | Not written | White-label on Agency only; gated request returns 402 |
+| FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Not written |  |
+| FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
+| FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |
+| FT-48 | Registration, login, logout (FR-10.1) | 1 | Not written |  |
+| FT-49 | Upgrade, downgrade, cancel (FR-10.6) | 8 | Not written |  |
+| FT-50 | URL-only setup | 3 | Not written |  |
+| FT-51 | Uncrawlable site | 3 | Not written |  |
+| FT-52 | AI Queries engine filter | 3 | Not written |  |
+| FT-53 | Share of voice | 5 | Not written |  |
+| FT-54 | Runs per prompt | 3 | Not written | One run per question per engine, plus a re-run; not two runs |
+| FT-55 | Within noise label | 3 | Not written |  |
+| FT-56 | Prompt review counter | 3 | Not written |  |
+| FT-57 | Contradicted claim routing | 3 | Not written | Task is created in Phase 3 and opens its workspace in Phase 6 |
+| FT-58 | Competitor chips | 5 | Not written |  |
+| FT-59 | Where they win | 5 | Not written |  |
+| FT-60 | Topic gap Optimize | 10 | Not written |  |
+| FT-61 | Incoming links | 6 | Not written |  |
+| FT-62 | Key-point check | 6 | Not written |  |
+| FT-63 | Measure tab | 6 | Not written |  |
+| FT-64 | Topics table routing | 10 | Not written |  |
+| FT-65 | Brief and existing-page check | 10 | Not written |  |
+| FT-66 | Article editor | 10 | Not written |  |
+| FT-67 | Article pull request | 10 | Not written |  |
+| FT-68 | Page Builder patterns | 13 | Not written |  |
+| FT-69 | Row validation | 13 | Not written |  |
+| FT-70 | Quality checks | 13 | Not written |  |
+| FT-71 | Listing workspace | 11 | Not written |  |
+| FT-72 | Subreddits cited | 11 | Not written |  |
+| FT-73 | Dashboard with and without Google | 4 | Not written |  |
+| FT-74 | Before/after report | 7 | Not written |  |
+| FT-75 | Assistant | 9 | Not written |  |
+| FT-76 | Google and GitHub sign-in | 2 | Not written |  |
+| FT-77 | Setup resume | 3 | Not written |  |
+| FT-78 | Website Scan order | 3 | Not written |  |
+| FT-79 | Keyword tables | 12 | Not written |  |
+| FT-80 | Optimize statuses | 5 | Not written |  |
+| FT-81 | Refresh cooldown | 5 | Not written |  |
+| FT-82 | Free Diagnostics | 6 | Not written |  |
+| FT-83 | Evidence list | 6 | Not written |  |
+| FT-84 | Apply detection and stale edit | 6 | Not written |  |
+| FT-85 | Write my own | 10 | Not written |  |
+| FT-86 | Article verification | 10 | Not written |  |
+| FT-87 | Page Builder schema | 13 | Not written |  |
+| FT-88 | Reddit panel | 11 | Not written |  |
+| FT-89 | Reply workspace | 11 | Not written |  |
+| FT-90 | Weekly changes | 11 | Not written |  |
+| FT-91 | Results verdict | 7 | Not written | "Helped" holds only when this is the single change under test (W-01) |
+| FT-92 | Results too early | 7 | Not written |  |
+| FT-93 | Google connection | 4 | Not written |  |
+| FT-94 | Outcome check | 14 | Not written |  |
+| FT-95 | Account | 8 | Not written |  |
+| FT-96 | Billing | 8 | Not written |  |
+| FT-97 | Usage | 8 | Not written |  |
+| FT-98 | Theme toggle | 1 | Not written |  |
+| FT-99 | AI Queries per plan | 3 | Not written |  |
+| FT-100 | Question pool | 3 | Not written | Agency part completes in Phase 12 |
+| FT-101 | Setup Back | 3 | Not written |  |
+| FT-102 | Share of Voice trend | 5 | Not written | The 8-point change must carry the "within noise" label (D-009) |
+| FT-103 | Page Builder credits | 13 | Not written |  |
+| FT-104 | Draft caps | 11 | Not written |  |
+| FT-105 | Pricing toggles | 9 | Not written |  |
+| FT-106 | Email verification | 1 | Not written |  |
+| FT-107 | Entitlements | 2 | Not written |  |
+| FT-108 | Usage ledger | 2 | Not written |  |
+| FT-109 | Payment webhooks | 8 | Not written |  |
+| FT-110 | Plan changes | 8 | Not written | Agency part completes in Phase 12 |
+| FT-111 | Credit charging | 2 | Not written |  |
+| FT-112 | Spot-checks | 3 | Not written |  |
+| FT-113 | Brands | 12 | Not written |  |
+| FT-114 | Lock states | 2 | Not written |  |
+| FT-115 | Trial | 8 | Not written |  |
+| FT-116 | Top-ups | 8 | Not written |  |
+| FT-117 | Connections | 4 | Not written |  |
+| FT-118 | Notifications | 8 | Not written |  |
+| FT-119 | Security | 8 | Not written |  |
+| FT-120 | Retention | 8 | Not written |  |
+
+## Business-rule tests
+
+| ID | Test | Phase | Status | Change to the SRS expectation |
+|---|---|---|---|---|
+| BR-T01 | Free user, site with 30 pages | 2 | Not written | Crawl stops at 10 pages, not 20 |
+| BR-T02 | Path disallowed by robots.txt | 1 | Not written |  |
+| BR-T03 | Brand-specific prompt | 3 | Not written |  |
+| BR-T04 | Starter user adds a third competitor | 5 | Not written |  |
+| BR-T05 | Concurrent retries of one reservation | 2 | Not written |  |
+| BR-T06 | User A requests user B brand | 0c | Not written |  |
+| BR-T07 | Brand never mentioned | 1 | Not written |  |
+| BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Not written |  |
+| BR-T09 | Generated number or new entity absent from the evidence store, protected element changed | 6 | Not written |  |
+| BR-T10 | Dashboard and methodology page | 9 | Not written | Documentation page replaces the methodology page |
+| BR-T11 | Diagnosis and routing run, then a generation task where every edit is rejected | 6 | Not written |  |
+| BR-T12 | Same user submits a sixth crawl job on one day | 2 | Not written | The daily limit is per brand, not per user (C-06) |
+
+## Integration tests
+
+| ID | Test | Phase | Status | Change to the SRS expectation |
+|---|---|---|---|---|
+| IT-01 | Log in and call a protected route | 1 | Not written |  |
+| IT-02 | Create brand and crawl | 1 | Not written |  |
+| IT-03 | Probe three engines | 3 | Not written |  |
+| IT-04 | Run parsing and scoring | 1 | Not written |  |
+| IT-05 | Run Accuracy Check | 3 | Not written |  |
+| IT-06 | Rewrite with insufficient then enough credits | 6 | Not written |  |
+| IT-07 | Upgrade plan | 8 | Not written |  |
+| IT-08 | Weekly email and alert | 9 | Not written |  |
+| IT-09 | Diagnose, route, pack, generate, validate, export, and measure on a fixture site | 6 | Not written |  |
+| IT-10 | Google connection end to end | 4 | Not written | Named by FR-8.9 but missing from the SRS test tables |
+
+## Non-functional tests
+
+| ID | Test | Phase | Status | Change to the SRS expectation |
+|---|---|---|---|---|
+| NF-01 | Lighthouse on 100-page brand dashboard | 3 | Not written |  |
+| NF-02 | Locust, 50 concurrent users | 3 | Not written |  |
+| NF-03 | Timed crawl of 50-page site, 2 browsers | 1 | Not written |  |
+| NF-04 | Hash distribution of 1,000 IDs | 3 | Not written |  |
+| NF-05 | 100 simulated retries and failures | 2 | Not written |  |
+| NF-06 | Fault injection per provider | 1 | Not written |  |
+| NF-07 | Uptime monitor for evaluation month | 9 | Not written |  |
+| NF-08 | Two-account RLS test on every user table | 0c | Not written |  |
+| NF-09 | TLS scan, secret scan in CI | 0b | Not written |  |
+| NF-10 | Cache content audit | 3 | Not written |  |
+| NF-11 | Data export and deletion request | 8 | Not written |  |
+| NF-12 | Usability test, 5 users | 9 | Not written |  |
+| NF-13 | UI inspection checklist | 1 | Not written |  |
+| NF-14 | llm_calls audit and spend cap test | 2 | Not written |  |
+| NF-15 | Coverage report, CI review | 0b | Not written |  |
+| NF-16 | Cross-browser smoke test | 0b | Not written |  |
+| NF-17 | Cache hit-rate report | 3 | Not written |  |
+| NF-18 | Fault-injection test | 6 | Not written |  |
+| NF-19 | Run the same prompt set twice for the test brands under the same configuration | 3 | Not written |  |
+| NF-20 | Run an Urdu and Roman Urdu prompt set through storage, probing, display, and matching | 3 | Not written |  |

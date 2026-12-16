@@ -40,3 +40,16 @@ uv run ruff format --check
 uv run mypy
 uv run pytest
 ```
+
+### Web app
+
+Needs Node 24. Run `corepack enable pnpm` once; it installs the pnpm version named in `package.json`.
+
+```
+pnpm install
+pnpm dev
+```
+
+The web app runs at http://localhost:3000 and reads the API's address from `API_URL`.
+
+Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. After any change to the API's routes or models, run `pnpm generate` and commit the new types in `packages/shared`; CI fails if they are out of date.

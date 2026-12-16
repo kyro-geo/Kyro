@@ -1,0 +1,71 @@
+/* Theme tokens from inputs/Kyro_product.html. The prototype's short name follows each token. */
+
+:root {
+  color-scheme: light;
+  --color-background: #fbfaf6; /* bg */
+  --color-surface: #ffffff; /* sf */
+  --color-text: #121214; /* tx */
+  --color-muted: #5c5c66; /* mu */
+  --color-border: #e5e7eb; /* bd */
+  --color-accent: #3a3fcf; /* ac */
+  --color-accent-soft: #e9eafd; /* acs */
+  --color-button: #3a3fcf; /* btn */
+  --color-button-text: #ffffff; /* bt */
+  --color-success: #166534; /* ok */
+  --color-success-soft: #dcfce7; /* oks */
+  --color-warning: #92400e; /* wn */
+  --color-warning-soft: #fef3c7; /* wns */
+  --color-error: #991b1b; /* er */
+  --color-error-soft: #fee2e2; /* ers */
+  --color-generate: #8a5a24; /* gen */
+  --color-generate-text: #ffffff; /* gent */
+  --color-sidebar: #101226; /* sb */
+}
+
+/* Used for the system's dark setting and for an explicit choice. Keep both blocks the same:
+   tests/tokens.test.ts compares them. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-background: #0b0c16;
+    --color-surface: #14162a;
+    --color-text: #e5e7eb;
+    --color-muted: #a9adc6;
+    --color-border: #2a2d47;
+    --color-accent: #a5b4fc;
+    --color-accent-soft: #23264d;
+    --color-button: #a5b4fc;
+    --color-button-text: #0b0c16;
+    --color-success: #86efac;
+    --color-success-soft: #14341f;
+    --color-warning: #fcd34d;
+    --color-warning-soft: #3a2b0b;
+    --color-error: #fca5a5;
+    --color-error-soft: #3b1515;
+    --color-generate: #d9a25b;
+    --color-generate-text: #1a1209;
+    --color-sidebar: #0f1122;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #0b0c16;
+  --color-surface: #14162a;
+  --color-text: #e5e7eb;
+  --color-muted: #a9adc6;
+  --color-border: #2a2d47;
+  --color-accent: #a5b4fc;
+  --color-accent-soft: #23264d;
+  --color-button: #a5b4fc;
+  --color-button-text: #0b0c16;
+  --color-success: #86efac;
+  --color-success-soft: #14341f;
+  --color-warning: #fcd34d;
+  --color-warning-soft: #3a2b0b;
+  --color-error: #fca5a5;
+  --color-error-soft: #3b1515;
+  --color-generate: #d9a25b;
+  --color-generate-text: #1a1209;
+  --color-sidebar: #0f1122;
+}

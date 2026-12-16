@@ -1,0 +1,9 @@
+# Documents and inputs are formatted by hand.
+*.md
+docs/
+inputs/
+.claude/
+pnpm-lock.yaml
+packages/shared/openapi.json
+packages/shared/src/api.ts
+.venv/

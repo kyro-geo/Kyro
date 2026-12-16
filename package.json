@@ -1,0 +1,21 @@
+{
+  "name": "kyro",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @kyro/web dev",
+    "build": "pnpm --filter @kyro/web build",
+    "lint": "pnpm --filter @kyro/web lint",
+    "typecheck": "pnpm --filter @kyro/web typecheck",
+    "test": "pnpm --filter @kyro/web test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "generate": "uv run python scripts/export_openapi.py && pnpm --filter @kyro/shared generate"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

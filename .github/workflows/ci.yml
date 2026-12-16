@@ -114,6 +114,14 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Get the images, trying again if the registry is busy
+        run: |
+          for wait in 10 30 60 0; do
+            docker compose -f infra/docker-compose.yml pull --ignore-buildable &&
+              docker compose -f infra/docker-compose.yml build && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Start Postgres, Redis, the API and the worker
         run: docker compose -f infra/docker-compose.yml up --build --wait --wait-timeout 240
       - run: uv sync --locked
@@ -146,6 +154,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
+      - name: Get the images, trying again if the registry is busy
+        run: |
+          for wait in 10 30 60 0; do
+            docker compose -f infra/docker-compose.yml pull db db-test && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Start two empty databases
         run: docker compose -f infra/docker-compose.yml up --wait --wait-timeout 180 db db-test
       - run: uv sync --locked

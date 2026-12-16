@@ -16,7 +16,7 @@ BACKEND_ONLY: dict[str, str] = {
 }
 
 # Tables that are the same for every customer and hold no customer data.
-SHARED = {"plans", "add_ons", "prices", "credit_costs"}
+SHARED = {"plans", "add_ons", "prices", "credit_costs", "engines", "model_markers"}
 
 # The only conditions a policy may use. Anything else is a mistake until it is added here.
 OWN_ROWS = {
@@ -26,7 +26,12 @@ OWN_ROWS = {
     "WHERE (brands.user_id = ( SELECT auth.uid() AS uid))))",
 }
 # Exceptions by table.
-OTHER_CONDITIONS: dict[str, set[str]] = {}
+OTHER_CONDITIONS = {
+    # Row Level Security on probe_runs limits the inner query to the user's own runs.
+    "shared_answers": {
+        "(EXISTS ( SELECT FROM public.probe_runs r WHERE (r.shared_answer_id = shared_answers.id)))"
+    },
+}
 
 # Made by Supabase. A new schema of ours must be added to this check first.
 KNOWN_SCHEMAS = (

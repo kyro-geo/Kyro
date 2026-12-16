@@ -529,9 +529,16 @@ def expand(secret: bytes, label: bytes, length: int, algorithm: hashes.HashAlgor
     return HKDFExpand(algorithm, length, info).derive(secret)
 
 
-@pytest.mark.parametrize(("timeout", "expected"), [(0.5, "timeout"), (10, "too_large")])
+@pytest.mark.parametrize(
+    ("timeout", "max_bytes", "expected"), [(0.5, 10**10, "timeout"), (10, 100_000, "too_large")]
+)
 def test_tls_messages_without_content_cannot_hold_the_crawler(
-    certificate: Path, monkeypatch: Any, tmp_path: Path, timeout: float, expected: str
+    certificate: Path,
+    monkeypatch: Any,
+    tmp_path: Path,
+    timeout: float,
+    max_bytes: int,
+    expected: str,
 ) -> None:
     """Found by the independent review: OpenSSL reads session tickets without returning, so a
     server that only sends tickets passed both limits. Python cannot send them on request, so this
@@ -579,7 +586,7 @@ def test_tls_messages_without_content_cannot_hold_the_crawler(
         )
         started = time.monotonic()
         get = lambda: fetcher.get(  # noqa: E731
-            "https://shop.example/", timeout=timeout, max_bytes=100_000
+            "https://shop.example/", timeout=timeout, max_bytes=max_bytes
         )
         assert code_of(get) == expected
         assert time.monotonic() - started < 5

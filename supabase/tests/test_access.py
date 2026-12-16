@@ -23,6 +23,12 @@ def test_the_migrations_have_no_problem(connection: Connection) -> None:
         (SECURED + "create policy p on public.leak using (true);", "role other than kyro_user"),
         (SECURED + "grant select on public.leak to anon;", "anon has access"),
         (SECURED + "grant update (id) on public.leak to authenticated;", "authenticated has"),
+        (
+            SECURED + "create policy p on public.leak for update to kyro_user using (true);",
+            "unknown condition",
+        ),
+        (SECURED + "grant all on public.leak to kyro_user;", "may truncate it"),
+        ("create schema leak;", "does not cover it"),
         ("create view public.leak as select * from public.brands;", "security_invoker"),
         (
             "create function public.leak() returns int language sql as 'select 1';"
@@ -40,6 +46,11 @@ def test_problems_are_found(connection: Connection, statement: str, problem: str
     connection.execute(statement)
     found = access_problems(connection)
     assert any("leak" in line and problem in line for line in found), found
+
+
+def test_the_private_schema_stays_closed(connection: Connection) -> None:
+    connection.execute("grant usage on schema private to anon")
+    assert access_problems(connection) == ["schema private: anon can use it"]
 
 
 def test_new_functions_are_closed_by_default(connection: Connection) -> None:

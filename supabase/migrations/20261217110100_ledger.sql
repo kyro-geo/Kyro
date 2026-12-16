@@ -18,6 +18,7 @@ create table public.credit_grants (
   expires_at timestamptz not null,
   idempotency_key text not null,
   created_at timestamptz not null default now(),
+  revoked_at timestamptz,
   check (remaining between 0 and credits),
   check (expires_at > valid_from),
   unique (user_id, id),
@@ -25,6 +26,9 @@ create table public.credit_grants (
 );
 comment on column public.credit_grants.remaining is
   'Sum of the entries, kept by a trigger. The check stops any balance from going below zero.';
+
+comment on column public.credit_grants.revoked_at is
+  'Set when the payment was refunded or disputed. What is left can no longer be spent.';
 
 create table public.credit_reservations (
   id uuid primary key default gen_random_uuid(),
@@ -108,10 +112,26 @@ create trigger no_delete before delete on public.credit_grants
   for each row execute function private.refuse_history_change();
 create trigger no_delete before delete on public.credit_reservations
   for each row execute function private.refuse_history_change();
--- The depth is 0 for a direct update, and 1 for the one that apply_credit_entry makes.
-create trigger only_entries_change_balances before update on public.credit_grants
-  for each row when (pg_trigger_depth() = 0)
-  execute function private.refuse_history_change();
+
+create function private.check_grant_change() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.remaining <> 0 then
+      raise exception 'a grant starts empty; an entry fills it' using errcode = 'restrict_violation';
+    end if;
+  elsif pg_trigger_depth() > 1 then
+    null;  -- The update that apply_credit_entry makes.
+  elsif old.revoked_at is not null or new.revoked_at is null
+     or to_jsonb(new) - 'revoked_at' <> to_jsonb(old) - 'revoked_at' then
+    raise exception 'credit_grants can only be revoked' using errcode = 'restrict_violation';
+  end if;
+  return new;
+end
+$$;
+create trigger check_change before insert or update on public.credit_grants
+  for each row execute function private.check_grant_change();
 
 create function private.refuse_truncate() returns trigger
 language plpgsql set search_path = ''
@@ -130,6 +150,8 @@ begin
   if (new.id, new.user_id, new.action, new.quantity, new.credits, new.idempotency_key)
      is distinct from
      (old.id, old.user_id, old.action, old.quantity, old.credits, old.idempotency_key)
+     or (old.state <> 'reserved' and (new.charged_credits, new.settled_at)
+         is distinct from (old.charged_credits, old.settled_at))
      or (new.state <> old.state and (old.state, new.state) not in (
        ('reserved', 'charged'), ('reserved', 'released'), ('charged', 'refunded'))) then
     raise exception 'reservation % cannot change from % to %', old.id, old.state, new.state
@@ -154,11 +176,16 @@ create trigger apply_credit_entry after insert on public.credit_entries
 
 -- Functions ---------------------------------------------------------------------------------
 
--- Does not block foreign key checks, so other work of the account continues.
+-- Does not block foreign key checks, so other work of the account continues. Every statement after
+-- the lock must see what the previous holder committed, which only READ COMMITTED gives.
 create function private.lock_account(p_user_id uuid) returns void
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'the ledger needs a read committed transaction'
+      using errcode = 'feature_not_supported';
+  end if;
   perform from public.profiles where id = p_user_id for no key update;
   if not found then
     raise exception 'no such account' using errcode = 'no_data_found';
@@ -171,6 +198,7 @@ language sql stable security definer set search_path = ''
 as $$
   select coalesce(sum(remaining), 0)::integer from public.credit_grants
   where user_id = p_user_id and valid_from <= now() and expires_at > now()
+    and revoked_at is null
 $$;
 
 create function private.grant_credits(
@@ -204,8 +232,28 @@ begin
 end
 $$;
 
--- Takes credits in the order of BR-12: monthly first, then by expiry. A grant that expired while
--- this reservation held it comes before both, because nothing else can use it.
+-- The payment for these credits was refunded or disputed. Credits that were already spent stay
+-- spent, and a reservation that holds some can still be charged.
+create function private.revoke_grant(p_grant_id uuid) returns public.credit_grants
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  result public.credit_grants;
+begin
+  select * into result from public.credit_grants where id = p_grant_id;
+  if not found then
+    raise exception 'no such grant' using errcode = 'no_data_found';
+  end if;
+  perform private.lock_account(result.user_id);
+  update public.credit_grants set revoked_at = now() where id = p_grant_id and revoked_at is null;
+  select * into result from public.credit_grants where id = p_grant_id;
+  return result;
+end
+$$;
+
+-- Takes credits in the order of BR-12: monthly first, then by expiry. Credits that this reservation
+-- held in a grant that has ended come before both, because nothing else can use them. Only the
+-- amount that it held can still pay.
 create function private.take_credits(
   p_reservation public.credit_reservations, p_kind text, p_credits integer
 ) returns void
@@ -217,15 +265,20 @@ declare
   part integer;
 begin
   for source in
-    select g.id, g.remaining from public.credit_grants g
-    where g.user_id = p_reservation.user_id and g.remaining > 0 and g.valid_from <= now()
-      and (g.expires_at > now() or exists (
-        select from public.credit_entries e
-        where e.grant_id = g.id and e.reservation_id = p_reservation.id and e.kind = 'reserve'))
-    order by g.expires_at > now(), g.kind <> 'monthly', g.expires_at, g.id
+    select g.id, case when live then g.remaining else least(g.remaining, held) end as usable
+    from public.credit_grants g
+    cross join lateral (
+      select g.valid_from <= now() and g.expires_at > now() and g.revoked_at is null as live
+    ) l
+    cross join lateral (
+      select coalesce(-sum(e.amount), 0) as held from public.credit_entries e
+      where e.grant_id = g.id and e.reservation_id = p_reservation.id and e.kind = 'reserve'
+    ) h
+    where g.user_id = p_reservation.user_id and g.remaining > 0 and (live or held > 0)
+    order by live, g.kind <> 'monthly', g.expires_at, g.id
   loop
     exit when needed = 0;
-    part := least(needed, source.remaining);
+    part := least(needed, source.usable);
     insert into public.credit_entries (user_id, grant_id, reservation_id, kind, amount)
       values (p_reservation.user_id, source.id, p_reservation.id, p_kind, -part);
     needed := needed - part;
@@ -262,7 +315,9 @@ begin
   select * into result from public.credit_reservations
     where user_id = p_user_id and idempotency_key = p_idempotency_key;
   if found then
-    if (result.action, result.quantity) is distinct from (p_action, p_quantity) then
+    -- The brand is null once it has been deleted.
+    if (result.action, result.quantity) is distinct from (p_action, p_quantity)
+       or result.brand_id <> p_brand_id then
       raise exception 'key % was used for another action', p_idempotency_key
         using errcode = 'unique_violation';
     end if;
@@ -385,8 +440,9 @@ begin
 end
 $$;
 
--- For a job: frees what a crashed worker left behind. Returns how many it released.
-create function private.release_expired_reservations(p_limit integer default 500) returns integer
+-- For a job: frees what a crashed worker left behind. Returns how many it released. It keeps the
+-- locks of those accounts until it commits, so run it often with a small limit.
+create function private.release_expired_reservations(p_limit integer default 50) returns integer
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -401,11 +457,15 @@ begin
       where state = 'reserved' and expires_at <= now() order by expires_at limit p_limit) due
     order by user_id, id
   loop
-    reservation := private.lock_reservation(candidate);
-    if reservation.state = 'reserved' then
-      perform private.release_credits(candidate, 'expired');
-      released := released + 1;
-    end if;
+    begin
+      reservation := private.lock_reservation(candidate);
+      if reservation.state = 'reserved' then
+        perform private.release_credits(candidate, 'expired');
+        released := released + 1;
+      end if;
+    exception when no_data_found then
+      null;  -- The account was deleted in the meantime.
+    end;
   end loop;
   return released;
 end
@@ -413,6 +473,7 @@ $$;
 
 -- Counts an action against a limit. False means the limit is reached. The caller passes the limit
 -- of the plan; null means no limit. A retry with the same key counts once.
+-- After release_allowance, a new attempt needs a new key.
 create function private.use_allowance(
   p_user_id uuid, p_metric text, p_scope text, p_period_start date,
   p_amount integer, p_limit integer, p_idempotency_key text
@@ -485,6 +546,7 @@ grant usage on schema private to service_role;
 grant execute on function
   private.available_credits(uuid),
   private.grant_credits(uuid, text, integer, timestamptz, timestamptz, text),
+  private.revoke_grant(uuid),
   private.reserve_credits(uuid, uuid, text, integer, text, interval),
   private.charge_credits(uuid, integer),
   private.release_credits(uuid, text),

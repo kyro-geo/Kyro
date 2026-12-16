@@ -3,6 +3,13 @@
 -- A probe run is one question asked to one engine. Its answer is either private to the brand, or
 -- points to shared_answers, which holds no customer data (D-008).
 
+-- Removing a competitor, or a smaller plan, keeps its Share of Voice history (as BR-52 does for
+-- questions). Adding the same address again continues it.
+alter table public.competitors
+  add column status text not null default 'active'
+    check (status in ('active', 'paused', 'removed'));
+revoke delete on public.competitors from kyro_user;
+
 create table public.engines (
   id text primary key,
   name text not null,
@@ -55,12 +62,30 @@ comment on column public.prompts.activated_at is
 create unique index prompts_one_per_text on public.prompts (brand_id, normalized_text)
   where status <> 'removed';
 
+-- Old answers must not appear under a question that was never asked.
+create function private.keep_asked_question() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  raise exception 'question % has been asked; add a new one instead', old.id
+    using errcode = 'restrict_violation';
+end
+$$;
+create trigger keep_asked_question before update on public.prompts
+  for each row when (old.activated_at is not null and
+    (new.text, new.normalized_text, new.is_branded, new.language, new.activated_at)
+    is distinct from
+    (old.text, old.normalized_text, old.is_branded, old.language, old.activated_at))
+  execute function private.keep_asked_question();
+
 create table public.spot_checks (
   id uuid primary key default gen_random_uuid(),
   brand_id uuid not null references public.brands (id) on delete cascade,
   prompt_ids uuid[] not null check (cardinality(prompt_ids) between 1 and 5),
   engines text[] not null check (cardinality(engines) > 0),
+  idempotency_key text not null,
   created_at timestamptz not null default now(),
+  unique (brand_id, idempotency_key),
   unique (brand_id, id)
 );
 create index on public.spot_checks (brand_id, created_at desc);
@@ -77,12 +102,26 @@ create table public.shared_answers (
   language text not null,
   week date not null check (extract(isodow from week) = 1),
   run_no smallint not null check (run_no > 0),
-  answer_text text not null,
+  answer_text text not null check (answer_text ~ '\S'),
   raw jsonb not null,
   answered_at timestamptz not null,
+  unique (id, engine, model_id),
   unique (normalized_text, engine, model_id, country, city, language, week, run_no)
 );
 comment on column public.shared_answers.week is 'Monday of the ISO week in UTC.';
+
+create function private.check_engine_may_cache() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if not (select may_cache from public.engines where id = new.engine) then
+    raise exception 'answers of % may not be shared', new.engine using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$$;
+create trigger check_engine_may_cache before insert on public.shared_answers
+  for each row execute function private.check_engine_may_cache();
 
 create table public.probe_runs (
   id uuid primary key default gen_random_uuid(),
@@ -97,8 +136,8 @@ create table public.probe_runs (
   attempts smallint not null default 0 check (attempts >= 0),
   error_code text,
   model_id text,
-  shared_answer_id uuid references public.shared_answers (id),
-  answer_text text,
+  shared_answer_id uuid,
+  answer_text text check (answer_text ~ '\S'),
   raw jsonb,
   correlation_id text,
   created_at timestamptz not null default now(),
@@ -109,11 +148,14 @@ create table public.probe_runs (
   check ((status = 'succeeded')
          = (model_id is not null and answered_at is not null
             and (shared_answer_id is not null or answer_text is not null))),
+  check (status = 'succeeded' or (shared_answer_id is null and answer_text is null)),
   -- A spot-check always asks again (D-008).
   check (spot_check_id is null or shared_answer_id is null),
   -- A retried job finds its row instead of asking twice.
   unique nulls not distinct (prompt_id, engine, week, run_no, spot_check_id),
   unique (brand_id, id),
+  foreign key (shared_answer_id, engine, model_id)
+    references public.shared_answers (id, engine, model_id),
   foreign key (brand_id, prompt_id) references public.prompts (brand_id, id) on delete cascade,
   foreign key (brand_id, spot_check_id)
     references public.spot_checks (brand_id, id) on delete cascade
@@ -124,6 +166,27 @@ create index on public.probe_runs (brand_id, engine, week);
 create index on public.probe_runs (shared_answer_id);
 create index on public.probe_runs (brand_id, spot_check_id);
 create index on public.probe_runs (created_at) where status in ('queued', 'running');
+
+create function private.check_shared_answer() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if not exists (
+    select from public.prompts p
+    join public.shared_answers s on s.id = new.shared_answer_id
+      and s.normalized_text = p.normalized_text and s.language = p.language
+    where p.id = new.prompt_id and not p.is_branded
+  ) then
+    raise exception 'shared answer % does not answer question %',
+      new.shared_answer_id, new.prompt_id using errcode = 'check_violation';
+  end if;
+  return new;
+end
+$$;
+create trigger check_shared_answer
+  before insert or update of shared_answer_id, prompt_id on public.probe_runs
+  for each row when (new.shared_answer_id is not null)
+  execute function private.check_shared_answer();
 
 create table public.mentions (
   id uuid primary key default gen_random_uuid(),

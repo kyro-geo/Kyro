@@ -84,10 +84,23 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
     }
     theirs = {name: rows_of(connection, name, other) for name in names}
 
+    updatable = {
+        name: [
+            column
+            for (column,) in connection.execute(
+                "select attname from pg_attribute where attnum > 0 and not attisdropped "
+                "and attrelid = format('public.%%I', %s::text)::regclass "
+                "and has_column_privilege('kyro_user', attrelid, attnum, 'update')",
+                (name,),
+            )
+        ]
+        for name in names
+    }
     tried = 0
     for name in names:
-        table, first_column = sql.Identifier(name), sql.Identifier(columns[name][0])
+        table = sql.Identifier(name)
         if may(connection, name, "update"):
+            first_column = sql.Identifier(updatable[name][0])
             tried += 1
             act_as(connection, account.user_id)
             connection.execute(
@@ -100,7 +113,7 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
         ):
             if column not in columns[name]:
                 continue
-            if may(connection, name, "update"):
+            if column in updatable[name]:
                 # Reads no column, so only the update policy protects the other account's rows.
                 take = sql.SQL("update public.{} set {} = %s").format(table, sql.Identifier(column))
                 count = len(rows_of(connection, name, account))

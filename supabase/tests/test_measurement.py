@@ -68,7 +68,9 @@ def test_a_retried_job_cannot_ask_twice(connection: Connection, probe: dict[str,
     [
         {"status": "succeeded"},
         {"status": "succeeded", "answered_at": NOW, "answer_text": "No exact model"},
+        {"status": "succeeded", "answered_at": NOW, "answer_text": " ", "model_id": "example-1"},
         {"status": "failed", "answered_at": NOW, "answer_text": "Text", "model_id": "example-1"},
+        {"status": "failed", "answer_text": "Text"},
         {"week": WEEK + timedelta(days=1)},
     ],
 )
@@ -77,6 +79,64 @@ def test_a_run_is_an_answer_or_a_failure(
 ) -> None:
     with pytest.raises(errors.CheckViolation):
         insert(connection, "probe_runs", **{**probe, "run_no": 3, **wrong})
+
+
+def test_a_shared_answer_must_answer_the_same_question(
+    connection: Connection, account: Account, probe: dict[str, Any]
+) -> None:
+    row = connection.execute(
+        "select shared_answer_id from probe_runs where shared_answer_id is not null"
+    ).fetchone()
+    assert row is not None
+    answer = {
+        "status": "succeeded",
+        "model_id": "example-1",
+        "answered_at": NOW,
+        "shared_answer_id": row[0],
+    }
+    insert(connection, "probe_runs", **probe, **answer, run_no=2)
+    with pytest.raises(errors.ForeignKeyViolation), connection.transaction():
+        insert(connection, "probe_runs", **{**probe, "engine": "claude"}, **answer, run_no=3)
+    for text, is_branded in (("another question", False), ("best shop for account a", True)):
+        connection.execute("update prompts set status = 'removed'")
+        prompt = insert(
+            connection,
+            "prompts",
+            brand_id=account.brand_id,
+            text=text,
+            normalized_text=text,
+            is_branded=is_branded,
+            source="user",
+        )
+        with pytest.raises(errors.CheckViolation), connection.transaction():
+            insert(connection, "probe_runs", **{**probe, "prompt_id": prompt}, **answer)
+
+
+def test_answers_are_shared_only_where_the_terms_allow(
+    connection: Connection, account: Account
+) -> None:
+    """D-008."""
+    with pytest.raises(errors.CheckViolation):
+        connection.execute(
+            "insert into shared_answers (normalized_text, engine, model_id, language, week, "
+            "run_no, answer_text, raw, answered_at) select normalized_text, 'gemini', model_id, "
+            "language, week, run_no, answer_text, raw, answered_at from shared_answers limit 1"
+        )
+
+
+def test_an_asked_question_keeps_its_text(connection: Connection, account: Account) -> None:
+    connection.execute("update prompts set status = 'paused', pause_reason = 'user'")
+    for change in ("text = 'x'", "normalized_text = 'x'", "is_branded = true"):
+        with pytest.raises(errors.RestrictViolation), connection.transaction():
+            connection.execute(f"update prompts set {change}")  # noqa: S608
+
+
+def test_a_retried_spot_check_is_stored_once(connection: Connection, account: Account) -> None:
+    with pytest.raises(errors.UniqueViolation):
+        connection.execute(
+            "insert into spot_checks (brand_id, prompt_ids, engines, idempotency_key) "
+            "select brand_id, prompt_ids, engines, idempotency_key from spot_checks"
+        )
 
 
 def test_a_spot_check_never_uses_a_shared_answer(connection: Connection, account: Account) -> None:

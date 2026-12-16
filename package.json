@@ -11,6 +11,7 @@
     "lint": "pnpm --filter @kyro/web lint",
     "typecheck": "pnpm --filter @kyro/web typecheck",
     "test": "pnpm --filter @kyro/web test",
+    "e2e": "pnpm --filter @kyro/web e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate": "uv run python scripts/export_openapi.py && pnpm --filter @kyro/shared generate"

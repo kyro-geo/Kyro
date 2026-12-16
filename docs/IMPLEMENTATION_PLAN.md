@@ -479,8 +479,8 @@ Conflicts between the SRS, the prototype and the brief. The resolution column is
 | C-23 | The prototype's "% of AI answers" counts questions with at least one mention | Compute it from answers |
 | C-24 | The prototype's review request asks only happy customers | Neutral request to all customers (D-015) |
 | C-25 | The SRS names old models and endpoints, Next.js 14 and three search providers | Verify each at build time; IDs live in configuration |
-| C-27 | The screenshots in the SRS show an older prototype: "+N pts projected" labels, a "Student" plan and an Account page. BR-27 and BR-35 forbid projected points | Follow `Kyro_product.html`; the team replaces the figures (SC-17) |
 | C-26 | Agency costs assume 10 brands; the plan allows 5 | Not a stale limit (D-005). Measure the real cost |
+| C-27 | The screenshots in the SRS show an older prototype: "+N pts projected" labels, a "Student" plan and an Account page. BR-27 and BR-35 forbid projected points | Follow `Kyro_product.html`; the team replaces the figures (SC-17) |
 
 ## 11. Gaps
 

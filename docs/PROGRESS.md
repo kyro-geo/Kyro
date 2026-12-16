@@ -48,4 +48,4 @@ Values: **not started**, **demo-ready**, **launch-ready**.
   - `main` is not protected (Q-002).
   - The prototype was read as code and not yet compared visually.
   - OpenAI's, Perplexity's and Anthropic's terms have not been checked.
-- **Pull request:** branch `phase-0a/plan`. No checks ran, because CI does not exist until Phase 0b.
+- **Pull request:** https://github.com/kyro-geo/Kyro/pull/1, from branch `phase-0a/plan`. No checks ran, because CI does not exist until Phase 0b.

@@ -146,11 +146,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - name: Start an empty database
-        run: docker compose -f infra/docker-compose.yml up --wait --wait-timeout 180 db
+      - name: Start two empty databases
+        run: docker compose -f infra/docker-compose.yml up --wait --wait-timeout 180 db db-test
       - run: uv sync --locked
-      - name: Check names, forward-only history, and that every migration applies
+      - name: Check names, forward-only history, that every migration applies, and who has access
         run: uv run python scripts/check_migrations.py --base origin/main
+      - name: Test Row Level Security and the database rules
+        run: uv run pytest supabase/tests
 
   audit:
     name: Dependency audit

@@ -62,6 +62,17 @@ uv run mypy
 uv run pytest
 ```
 
+### Database
+
+Migrations are in `supabase/migrations` and only move forward: never edit one that is on `main`. The tests need a real, empty database, which Compose keeps in memory:
+
+```
+docker compose -f infra/docker-compose.yml up --wait --force-recreate db-test
+uv run pytest supabase/tests
+```
+
+Every table needs Row Level Security and a policy, or a reason in `scripts/check_access.py` (D-023). `uv run python scripts/check_migrations.py` checks that, and needs the empty `db` service.
+
 ### Web app
 
 Needs Node 24. Run `corepack enable pnpm` once; it installs the pnpm version named in `package.json`.

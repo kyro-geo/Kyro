@@ -488,7 +488,7 @@ Conflicts between the SRS, the prototype and the brief. The resolution column is
 |---|---|---|
 | G-01 | FR-1.10 and FR-8.7 have no specification block | Text proposed in SC-08 |
 | G-02 | The prototype has no Reports screen, ticket button, excluded-paths report, admin console or legal pages | Design them in the prototype's style in their phase |
-| G-03 | The data design lacks credit reservations, webhook events, audit log, admin roles, feature flags, email log, competitor pages, support tickets and messages, page patterns and batches, GitHub connections, free audits and entitlement overrides | Added in Phase 0c |
+| G-03 | The data design lacks credit reservations, webhook events, audit log, admin roles, feature flags, email log, competitor pages, support tickets and messages, page patterns and batches, GitHub connections, free audits and entitlement overrides | Money and operations tables added in Phase 0c; tables of later features come with their phase (D-024) |
 | G-04 | Limits are missing: Page Builder batch size, Accuracy Check per plan, Reddit drafts a day, assistant messages, immediate runs of new questions, credits for an FAQ | Q-005 |
 | G-05 | Phases depend on later ones: tasks exist (3, 5) before Improve Pages (6) and Blog Writer (10) | Task tables in 0c; a task without a workspace shows its evidence and "Writing for this arrives later", never a dead button |
 | G-06 | Paid plans list features built after billing: Page Builder, keywords, new competitor pages, white-label, Agency brands, PDF | Sell only what exists (D-019, Q-007) |

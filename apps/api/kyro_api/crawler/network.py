@@ -7,14 +7,17 @@ the check and the connection, or a redirect, therefore cannot reach a private ad
 
 import ipaddress
 import re
+import ssl
 import time
 import zlib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Literal
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import dns.exception
+import dns.rdatatype
 import dns.resolver
 import httpcore2
 import idna
@@ -154,14 +157,32 @@ def resolve(host: str, timeout: float) -> Sequence[str]:
     """All addresses of the name. Unlike the system's own lookup, this one stops in time, so the
     slow name server of one site cannot hold up the others."""
     resolver = dns.resolver.Resolver()
-    resolver.lifetime = min(timeout, DNS_TIMEOUT_SECONDS)
-    # Only public DNS counts: no names from the hosts file, no search domain of the server.
-    answers = resolver.resolve_name(f"{host}.", search=False)
-    return list(answers.addresses())
+    resolver.lifetime = min(timeout, DNS_TIMEOUT_SECONDS) / 2
+    resolver.timeout = resolver.lifetime / 3  # One lost packet is asked again.
+    addresses: list[str] = []
+    failure: dns.exception.DNSException | None = None
+    for kind in (dns.rdatatype.A, dns.rdatatype.AAAA):
+        try:
+            # Only public DNS counts: no names from the hosts file, no search domain of the server.
+            answer = resolver.resolve(f"{host}.", kind, search=False, raise_on_no_answer=False)
+        except dns.exception.DNSException as error:
+            # Some name servers fail for the newer kind of address only.
+            failure = error
+        else:
+            addresses += [record.to_text() for record in answer]
+    if failure and not addresses:
+        raise failure
+    return addresses
 
 
 def connect(address: str, port: int, timeout: float) -> httpcore2.NetworkStream:
     return httpcore2.SyncBackend().connect_tcp(address, port, timeout=timeout)
+
+
+@lru_cache
+def tls_context() -> ssl.SSLContext:
+    """Checks the certificate and the name against the system's list of authorities."""
+    return ssl.create_default_context()
 
 
 class _Deadline:
@@ -199,17 +220,78 @@ class _DeadlineStream(httpcore2.NetworkStream):
         self._stream.close()
 
     def start_tls(
-        self, ssl_context: Any, server_hostname: str | None = None, timeout: float | None = None
+        self,
+        ssl_context: ssl.SSLContext,
+        server_hostname: str | None = None,
+        timeout: float | None = None,
     ) -> httpcore2.NetworkStream:
-        remaining = self._deadline.remaining()
-        try:
-            stream = self._stream.start_tls(ssl_context, server_hostname, remaining)
-        except httpcore2.ConnectError:
-            raise FetchError("tls") from None
-        return _DeadlineStream(stream, self._deadline, self._bytes_left)
+        return _TlsStream(self, ssl_context, server_hostname)
 
     def get_extra_info(self, info: str) -> Any:
         return self._stream.get_extra_info(info)
+
+
+class _TlsStream(httpcore2.NetworkStream):
+    """TLS that reads the network only through _DeadlineStream.
+
+    Python's own TLS socket stays inside OpenSSL while messages without content keep arriving, so
+    a server could hold it past any time limit. Here OpenSSL gets one piece at a time.
+    """
+
+    def __init__(
+        self, stream: _DeadlineStream, context: ssl.SSLContext, server_hostname: str | None
+    ) -> None:
+        self._stream = stream
+        self._incoming, self._outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+        self._tls = context.wrap_bio(
+            self._incoming, self._outgoing, server_hostname=server_hostname
+        )
+        try:
+            self._run(self._tls.do_handshake)
+        except BaseException:
+            stream.close()  # The HTTP library does not know this connection yet.
+            raise
+
+    def _run[T](self, action: Callable[[], T]) -> T:
+        while True:
+            try:
+                result = action()
+            except ssl.SSLWantReadError:
+                self._send()
+                data = self._stream.read(65_536)
+                if data:
+                    self._incoming.write(data)
+                else:
+                    self._incoming.write_eof()
+            except (ssl.SSLEOFError, ssl.SSLZeroReturnError):
+                raise
+            except ssl.SSLError:
+                raise FetchError("tls") from None
+            else:
+                self._send()
+                return result
+
+    def _send(self) -> None:
+        if data := self._outgoing.read():
+            self._stream.write(data)
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        try:
+            return self._run(lambda: self._tls.read(max_bytes))
+        except (ssl.SSLEOFError, ssl.SSLZeroReturnError):
+            return b""  # The HTTP layer knows whether the answer was complete.
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        view = memoryview(buffer)
+        while view:
+            written = self._run(lambda rest=view: self._tls.write(rest))  # type: ignore[misc]
+            view = view[written:]
+
+    def close(self) -> None:
+        self._stream.close()
+
+    def get_extra_info(self, info: str) -> Any:
+        return self._tls if info == "ssl_object" else self._stream.get_extra_info(info)
 
 
 class _GuardedBackend(httpcore2.NetworkBackend):
@@ -311,7 +393,7 @@ class Fetcher:
         )
         try:
             with (
-                httpcore2.ConnectionPool(network_backend=backend) as pool,
+                httpcore2.ConnectionPool(tls_context(), network_backend=backend) as pool,
                 pool.stream("GET", target, headers=headers) as response,
             ):
                 received = _headers(response.headers)
@@ -320,6 +402,8 @@ class Fetcher:
                 return Page(url, response.status, received, body)
         except httpcore2.TimeoutException:
             raise FetchError("timeout") from None
+        except ssl.SSLError:  # The connection ended inside the handshake.
+            raise FetchError("tls") from None
         except httpcore2.NetworkError:
             raise FetchError("connect") from None
         except (httpcore2.ProtocolError, httpcore2.UnsupportedProtocol):
@@ -334,7 +418,12 @@ def _headers(raw: Iterable[tuple[bytes, bytes]]) -> dict[str, str]:
         except UnicodeDecodeError:
             text = value.decode("latin-1")
         key = name.decode("latin-1").lower()
-        headers[key] = f"{headers[key]}, {text}" if key in headers else text
+        if key not in headers:
+            headers[key] = text
+        elif key == "location" and headers[key] != text:
+            raise FetchError("protocol")  # Two different directions.
+        elif headers[key] != text:
+            headers[key] += f", {text}"
     return headers
 
 
@@ -355,7 +444,9 @@ def _read_body(response: httpcore2.Response, headers: dict[str, str], max_bytes:
     started = False
     for chunk in response.iter_stream():
         while chunk:
-            if unzip.eof:  # A gzip file may have several parts.
+            if unzip.eof:  # A gzip file may have several parts. Other bytes at its end are padding.
+                if not chunk.startswith(b"\x1f"):
+                    return bytes(body)
                 unzip = zlib.decompressobj(wbits=31)
             started = True
             try:

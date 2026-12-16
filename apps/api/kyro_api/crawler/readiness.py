@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from kyro_api.crawler.embed import Embedder, Vector, cosine
 from kyro_api.crawler.extract import THIN_WORDS, Content, types
 from kyro_api.crawler.robots import SEARCH_BOTS
+from kyro_api.text import contains, mentions
 
 RUBRIC_VERSION = "2026-12-1"
 
@@ -194,7 +195,7 @@ def _entity(pages: Sequence[Content], profile: Profile) -> Iterable[Check]:
     title_and_heading = " ".join(
         [home.title, *(text for level, text in home.headings if level == 1)]
     )
-    named = _contains(title_and_heading, names)
+    named = contains(title_and_heading, names)
     yield _check(
         "name_on_home", "entity", "Name on the home page", named, 5,
         "The title or main heading names the business."
@@ -202,7 +203,7 @@ def _entity(pages: Sequence[Content], profile: Profile) -> Iterable[Check]:
     )  # fmt: skip
 
     own = [node for page in pages for node in page.jsonld if is_organization(node)]
-    in_data = any(_contains(str(node.get("name", "")), names) for node in own)
+    in_data = any(contains(str(node.get("name", "")), names) for node in own)
     yield _check(
         "name_in_data", "entity", "Name in structured data", in_data, 3,
         "Structured data names the business."
@@ -210,7 +211,7 @@ def _entity(pages: Sequence[Content], profile: Profile) -> Iterable[Check]:
     )  # fmt: skip
 
     home_text = f"{title_and_heading} {home.description} {home.text}"
-    category = _mentions(home_text, profile.category)
+    category = mentions(home_text, profile.category)
     yield _check(
         "category", "entity", "What you do", category, 4,
         f"The home page says “{profile.category}”."
@@ -219,7 +220,7 @@ def _entity(pages: Sequence[Content], profile: Profile) -> Iterable[Check]:
 
     everything = " ".join(f"{page.title} {page.text} {page.footer}" for page in pages)
     if profile.city:
-        city = _contains(everything, [profile.city])
+        city = contains(everything, [profile.city])
         detail = (
             f"The pages mention {profile.city}." if city
             else f"The pages do not mention {profile.city}."
@@ -240,23 +241,6 @@ def _entity(pages: Sequence[Content], profile: Profile) -> Iterable[Check]:
 
 def is_organization(node: dict[str, Any]) -> bool:
     return any(name.endswith(ORGANIZATION_WORDS) for name in types(node))
-
-
-def _contains(text: str, words: Iterable[str]) -> bool:
-    folded = f" {_fold(text)} "
-    return any(_fold(word) and f" {_fold(word)} " in folded for word in words)
-
-
-def _mentions(text: str, phrase: str) -> bool:
-    """Every word of the phrase, in any order. "Accountant" counts for "accountants"."""
-    known = {word.removesuffix("s") for word in _fold(text).split()}
-    words = _fold(phrase).split()
-    return bool(words) and all(word.removesuffix("s") in known for word in words)
-
-
-def _fold(text: str) -> str:
-    """Letters and digits of any script, in lower case, with single spaces."""
-    return " ".join("".join(c if c.isalnum() else " " for c in text.casefold()).split())
 
 
 def _access(site: Site) -> Iterable[Check]:

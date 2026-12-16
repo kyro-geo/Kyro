@@ -1,43 +1,179 @@
 {
   "note": "Hand-written, no real business. Each row: a customer's question, a passage that answers it, and a passage of the same kind of site that does not.",
   "pairs": [
-    ["Who are the best accountants in Lahore?", "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.", "Our office is closed on public holidays. Parking is available behind the building."],
-    ["Who can file a tax return for a small company in Karachi?", "Tax returns. We prepare and file income tax and sales tax returns for small companies in Karachi.", "Meet the team. Our partners studied in Lahore and London and joined the firm in 2012."],
-    ["How much does company registration cost in Pakistan?", "Company registration fees. Registering a private limited company costs from Rs 25,000 including government fees.", "Read our blog for news about our charity cricket match and staff events."],
-    ["Which dentist in Multan is open on Sunday?", "Opening hours. Our dental clinic in Multan is open every day, also on Sunday from 10 am to 4 pm.", "Privacy policy. We store your data safely and never sell it to other companies."],
-    ["Where can I get teeth whitening in Islamabad?", "Teeth whitening. We whiten teeth in one visit of 45 minutes at our clinic in Islamabad.", "Careers. We are looking for a receptionist with two years of experience."],
-    ["What is the best school for O Levels in Faisalabad?", "O Levels. Our school in Faisalabad prepares students for O Level examinations in eleven subjects.", "The canteen serves fresh food and the buses run on eight routes."],
-    ["How much are school fees in Rawalpindi?", "Fee structure. The monthly fee for classes 1 to 5 in our Rawalpindi campus is Rs 12,000.", "Our sports day took place in March with races and a cricket final."],
-    ["Who builds websites for small businesses in Pakistan?", "Web design. We design and build websites and online shops for small businesses across Pakistan.", "Terms of use. By using this site you accept these conditions."],
-    ["Which digital marketing agency in Lahore does SEO?", "Search engine optimisation. Our Lahore agency improves the position of your website in Google.", "Our office moved to the third floor. Please use the new entrance."],
-    ["Where can I buy wedding dresses in Karachi?", "Bridal wear. Visit our Karachi shop for wedding dresses, made to measure in six weeks.", "Follow us on social media for photos of our team."],
-    ["Which shop delivers laptops in Peshawar?", "Laptops. We sell new and used laptops and deliver to your home in Peshawar within two days.", "About the founder. She began with one small table at a market in 1998."],
-    ["What documents do I need for a UK student visa?", "Student visa documents. For a UK student visa you need a passport, an offer letter and bank statements.", "Testimonials. Thank you for the friendly service and the cup of tea."],
-    ["How long does physiotherapy for back pain take?", "Back pain. Most patients need six physiotherapy sessions over three weeks.", "We use cookies to remember your language."],
-    ["Is there a gym for women in Gujranwala?", "Ladies only. Our Gujranwala gym has separate hours and trainers for women.", "Gift cards can be bought at the front desk."],
-    ["Who repairs air conditioners in Hyderabad?", "AC repair. Our technicians repair and service air conditioners at your home in Hyderabad.", "Our history. The company was founded by two brothers."],
-    ["لاہور میں بہترین اکاؤنٹنٹ کون ہے؟", "لاہور میں اکاؤنٹنٹ۔ ہم کمپنیوں کے حساب کتاب، ٹیکس اور آڈٹ کا کام کرتے ہیں۔", "ہمارا دفتر سرکاری تعطیلات پر بند رہتا ہے۔ پارکنگ عمارت کے پیچھے ہے۔"],
-    ["ملتان میں دانتوں کا ڈاکٹر کہاں ملے گا؟", "ملتان میں دانتوں کا کلینک۔ ہمارے ڈاکٹر دانتوں کا مکمل علاج کرتے ہیں۔", "ہماری ویب سائٹ کوکیز استعمال کرتی ہے۔"],
-    ["کراچی میں اسکول کی فیس کتنی ہے؟", "فیس۔ ہمارے کراچی کیمپس میں ماہانہ فیس بارہ ہزار روپے ہے۔", "ہمارے بانی نے انیس سو اٹھانوے میں کام شروع کیا۔"],
-    ["لاہور میں بہترین اکاؤنٹنٹ کون ہے؟", "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.", "Gift cards can be bought at the front desk."],
-    ["اسلام آباد میں ویب سائٹ کون بناتا ہے؟", "Web design. We build websites for businesses in Islamabad.", "Our sports day took place in March."],
-    ["Lahore mein acha accountant kaun hai?", "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.", "Our office is closed on public holidays. Parking is available behind the building."],
-    ["Multan mein daant ka doctor kahan milega?", "Dental clinic in Multan. Our dentists treat teeth and gums for adults and children.", "Privacy policy. We store your data safely and never sell it to other companies."],
-    ["Karachi mein school ki fees kitni hai?", "Karachi campus ki fees. Class 1 se 5 tak mahana fees Rs 12,000 hai.", "Canteen mein taza khana milta hai aur buses aath routes par chalti hain."],
-    ["Islamabad mein website kaun banata hai?", "Web design. We build websites for businesses in Islamabad.", "Careers. We are looking for a receptionist with two years of experience."]
+    [
+      "Who are the best accountants in Lahore?",
+      "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.",
+      "Our office is closed on public holidays. Parking is available behind the building."
+    ],
+    [
+      "Who can file a tax return for a small company in Karachi?",
+      "Tax returns. We prepare and file income tax and sales tax returns for small companies in Karachi.",
+      "Meet the team. Our partners studied in Lahore and London and joined the firm in 2012."
+    ],
+    [
+      "How much does company registration cost in Pakistan?",
+      "Company registration fees. Registering a private limited company costs from Rs 25,000 including government fees.",
+      "Read our blog for news about our charity cricket match and staff events."
+    ],
+    [
+      "Which dentist in Multan is open on Sunday?",
+      "Opening hours. Our dental clinic in Multan is open every day, also on Sunday from 10 am to 4 pm.",
+      "Privacy policy. We store your data safely and never sell it to other companies."
+    ],
+    [
+      "Where can I get teeth whitening in Islamabad?",
+      "Teeth whitening. We whiten teeth in one visit of 45 minutes at our clinic in Islamabad.",
+      "Careers. We are looking for a receptionist with two years of experience."
+    ],
+    [
+      "What is the best school for O Levels in Faisalabad?",
+      "O Levels. Our school in Faisalabad prepares students for O Level examinations in eleven subjects.",
+      "The canteen serves fresh food and the buses run on eight routes."
+    ],
+    [
+      "How much are school fees in Rawalpindi?",
+      "Fee structure. The monthly fee for classes 1 to 5 in our Rawalpindi campus is Rs 12,000.",
+      "Our sports day took place in March with races and a cricket final."
+    ],
+    [
+      "Who builds websites for small businesses in Pakistan?",
+      "Web design. We design and build websites and online shops for small businesses across Pakistan.",
+      "Terms of use. By using this site you accept these conditions."
+    ],
+    [
+      "Which digital marketing agency in Lahore does SEO?",
+      "Search engine optimisation. Our Lahore agency improves the position of your website in Google.",
+      "Our office moved to the third floor. Please use the new entrance."
+    ],
+    [
+      "Where can I buy wedding dresses in Karachi?",
+      "Bridal wear. Visit our Karachi shop for wedding dresses, made to measure in six weeks.",
+      "Follow us on social media for photos of our team."
+    ],
+    [
+      "Which shop delivers laptops in Peshawar?",
+      "Laptops. We sell new and used laptops and deliver to your home in Peshawar within two days.",
+      "About the founder. She began with one small table at a market in 1998."
+    ],
+    [
+      "What documents do I need for a UK student visa?",
+      "Student visa documents. For a UK student visa you need a passport, an offer letter and bank statements.",
+      "Testimonials. Thank you for the friendly service and the cup of tea."
+    ],
+    [
+      "How long does physiotherapy for back pain take?",
+      "Back pain. Most patients need six physiotherapy sessions over three weeks.",
+      "We use cookies to remember your language."
+    ],
+    [
+      "Is there a gym for women in Gujranwala?",
+      "Ladies only. Our Gujranwala gym has separate hours and trainers for women.",
+      "Gift cards can be bought at the front desk."
+    ],
+    [
+      "Who repairs air conditioners in Hyderabad?",
+      "AC repair. Our technicians repair and service air conditioners at your home in Hyderabad.",
+      "Our history. The company was founded by two brothers."
+    ],
+    [
+      "لاہور میں بہترین اکاؤنٹنٹ کون ہے؟",
+      "لاہور میں اکاؤنٹنٹ۔ ہم کمپنیوں کے حساب کتاب، ٹیکس اور آڈٹ کا کام کرتے ہیں۔",
+      "ہمارا دفتر سرکاری تعطیلات پر بند رہتا ہے۔ پارکنگ عمارت کے پیچھے ہے۔"
+    ],
+    [
+      "ملتان میں دانتوں کا ڈاکٹر کہاں ملے گا؟",
+      "ملتان میں دانتوں کا کلینک۔ ہمارے ڈاکٹر دانتوں کا مکمل علاج کرتے ہیں۔",
+      "ہماری ویب سائٹ کوکیز استعمال کرتی ہے۔"
+    ],
+    [
+      "کراچی میں اسکول کی فیس کتنی ہے؟",
+      "فیس۔ ہمارے کراچی کیمپس میں ماہانہ فیس بارہ ہزار روپے ہے۔",
+      "ہمارے بانی نے انیس سو اٹھانوے میں کام شروع کیا۔"
+    ],
+    [
+      "لاہور میں بہترین اکاؤنٹنٹ کون ہے؟",
+      "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.",
+      "Gift cards can be bought at the front desk."
+    ],
+    [
+      "اسلام آباد میں ویب سائٹ کون بناتا ہے؟",
+      "Web design. We build websites for businesses in Islamabad.",
+      "Our sports day took place in March."
+    ],
+    [
+      "Lahore mein acha accountant kaun hai?",
+      "Accountants in Lahore. We keep the books, file taxes and audit accounts for companies in Lahore.",
+      "Our office is closed on public holidays. Parking is available behind the building."
+    ],
+    [
+      "Multan mein daant ka doctor kahan milega?",
+      "Dental clinic in Multan. Our dentists treat teeth and gums for adults and children.",
+      "Privacy policy. We store your data safely and never sell it to other companies."
+    ],
+    [
+      "Karachi mein school ki fees kitni hai?",
+      "Karachi campus ki fees. Class 1 se 5 tak mahana fees Rs 12,000 hai.",
+      "Canteen mein taza khana milta hai aur buses aath routes par chalti hain."
+    ],
+    [
+      "Islamabad mein website kaun banata hai?",
+      "Web design. We build websites for businesses in Islamabad.",
+      "Careers. We are looking for a receptionist with two years of experience."
+    ]
   ],
   "questions": [
-    ["Which dentist in Multan is open on Sunday?", "Are you open on Sundays?", "Do you treat children?"],
-    ["How much does company registration cost in Pakistan?", "What does it cost to register a company?", "Where is your office?"],
-    ["How much are school fees in Rawalpindi?", "What are the monthly fees?", "Do you have a school bus?"],
-    ["What documents do I need for a UK student visa?", "Which documents are needed for a student visa?", "Can I pay by bank transfer?"],
-    ["How long does physiotherapy for back pain take?", "How many sessions will I need for back pain?", "Do I have to bring a towel?"],
-    ["Where can I get teeth whitening in Islamabad?", "Do you offer teeth whitening?", "Is there parking?"],
-    ["Who repairs air conditioners in Hyderabad?", "Do you repair air conditioners at home?", "Do you sell refrigerators?"],
-    ["Which shop delivers laptops in Peshawar?", "Do you deliver laptops to Peshawar?", "Can I return an item?"],
-    ["Who can file a tax return for a small company in Karachi?", "Can you file my company's tax return?", "Who founded the firm?"],
+    [
+      "Which dentist in Multan is open on Sunday?",
+      "Are you open on Sundays?",
+      "Do you treat children?"
+    ],
+    [
+      "How much does company registration cost in Pakistan?",
+      "What does it cost to register a company?",
+      "Where is your office?"
+    ],
+    [
+      "How much are school fees in Rawalpindi?",
+      "What are the monthly fees?",
+      "Do you have a school bus?"
+    ],
+    [
+      "What documents do I need for a UK student visa?",
+      "Which documents are needed for a student visa?",
+      "Can I pay by bank transfer?"
+    ],
+    [
+      "How long does physiotherapy for back pain take?",
+      "How many sessions will I need for back pain?",
+      "Do I have to bring a towel?"
+    ],
+    [
+      "Where can I get teeth whitening in Islamabad?",
+      "Do you offer teeth whitening?",
+      "Is there parking?"
+    ],
+    [
+      "Who repairs air conditioners in Hyderabad?",
+      "Do you repair air conditioners at home?",
+      "Do you sell refrigerators?"
+    ],
+    [
+      "Which shop delivers laptops in Peshawar?",
+      "Do you deliver laptops to Peshawar?",
+      "Can I return an item?"
+    ],
+    [
+      "Who can file a tax return for a small company in Karachi?",
+      "Can you file my company's tax return?",
+      "Who founded the firm?"
+    ],
     ["کراچی میں اسکول کی فیس کتنی ہے؟", "ماہانہ فیس کتنی ہے؟", "کیا بس کی سہولت موجود ہے؟"],
     ["Karachi mein school ki fees kitni hai?", "Monthly fees kitni hain?", "Kya bus milti hai?"],
-    ["Is there a gym for women in Gujranwala?", "Do you have separate hours for women?", "Can I freeze my membership?"]
+    [
+      "Is there a gym for women in Gujranwala?",
+      "Do you have separate hours for women?",
+      "Can I freeze my membership?"
+    ]
   ]
 }

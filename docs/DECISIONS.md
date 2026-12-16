@@ -349,3 +349,23 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None for calls. Much less memory than a browser: one crawl fits on the small server.
 - **SRS replacement text:** SC-23.
 - **Reversible:** Yes. The limits are constants with a version that is stored with each report.
+
+## D-030: OpenAI's terms allow the first engine, and how its answers are asked, read and paid for
+
+- **Affects:** FR-2.6, FR-2.7, FR-2.13, BR-5, BR-30, NFR-6, NFR-15, D-008, D-011, Algorithm 1, CLAUDE.md Section 3.5
+- **Problem and evidence:** D-011 asks for a reading of the terms before any engine is called. Read on 17 December 2026 at openai.com/policies: the Services Agreement (effective 1 January 2026), the Service Terms (updated 14 December 2026), the Usage Policies (effective 20 November 2026) and the Sharing and Publication Policy (14 November 2022). Also the web search, Responses API and pricing pages of the developer documentation. This is a reading by the development side, not legal advice.
+  - Nothing that was read clearly forbids storing, analysing, scoring or showing the answers. The customer of the API owns the output, and Pakistan is on the list of supported countries.
+  - Conditions that Kyro must follow: show the sources of a web search answer as clearly visible links that can be clicked; never present an answer as written by a person; train no competing model with it; do not build profiles of private persons.
+  - Unclear: the rule against extracting data "other than as permitted", and whether one stored answer may serve several customers. Not read: the full list of definitions and the data processing agreement.
+  - Names and logos of OpenAI follow its brand guidelines.
+- **Options:** A: wait for a legal review before building. B: build now, follow the conditions, leave the unclear uses off, and ask the team to confirm before the first customer.
+- **Decision:** B.
+  - ChatGPT is enabled. `may_cache` stays false: no answer is shared between customers, so the shared cache of D-008 stays off.
+  - The model is `gpt-6-luna` through the Responses API with web search, forced to search, at most 3 searches, with the customer's city and country. The exact model ID is stored with each answer. Requests ask OpenAI not to store them (`store: false`); its abuse logs may still keep them for up to 30 days.
+  - The same model reads the answers for business names, so Phase 1 needs one key instead of two. Its instructions are a versioned file and its reply must match a schema. A name counts only when it is really in the text, and a tone only with a quotation from the text. Links are removed first, because a source is not a recommendation.
+  - Before each attempt, the highest possible cost is held against two daily caps: $1 for the whole service and $0.50 for one account in development. The real cost replaces it afterwards. When it is unknown whether a failed attempt was billed, the full amount counts.
+  - A question that failed three times is left out of the score and shown as failed. An answer that could not be read leaves the week without a score.
+- **Customer effect:** Real answers with their sources. A standing note says that they come from the API and can differ from the ChatGPT app.
+- **Cost effect:** From the price list, an answer with one search costs a little over $0.01, so 10 questions cost about $0.11 to $0.35. Nothing was measured yet, because there is no key. Without the shared cache, the 20% saving at typical use in the cost model does not apply to ChatGPT.
+- **SRS replacement text:** SC-24.
+- **Reversible:** Yes. Model names and caps are settings, and the engine can be disabled in its table.

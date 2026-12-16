@@ -29,13 +29,13 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 
 ## Phase 1: thin slice (next)
 - [x] Choose and write the script that applies migrations to the local and staging databases
-- [ ] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
+- [x] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
 - [x] Network guard against SSRF, tested first, with independent review
 - [x] Crawler: robots, page cap, time limits, extraction, passages
 - [ ] Email sign-up with verification, and brand creation from a URL
-- [ ] Readiness score with calibrated scale (W-05)
-- [ ] First engine adapter, cost log and spend guard
-- [ ] Parser, Measured Score, Wilson band (UT-01 to UT-05)
+- [x] Readiness score with calibrated scale (W-05)
+- [x] First engine adapter, cost log and spend guard
+- [x] Parser, Measured Score, Wilson band (UT-01 to UT-05)
 - [ ] Basic dashboard, light and dark
 - [ ] Run on 3 real sites and record time and cost
 

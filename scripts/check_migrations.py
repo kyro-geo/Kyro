@@ -1,0 +1,93 @@
+"""Check supabase/migrations: names, forward-only history, and that all of them apply.
+
+Usage: uv run python scripts/check_migrations.py [--base origin/main]
+
+Needs an empty local database (infra/docker-compose.yml). Everything runs in one transaction
+that is rolled back, so the database is left as it was.
+"""
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import psycopg
+from kyro_api.settings import get_settings
+from psycopg.pq import TransactionStatus
+
+ROOT = Path(__file__).resolve().parent.parent
+MIGRATIONS = "supabase/migrations"
+NAME = re.compile(r"(\d{14})_[a-z0-9_]+\.sql")
+
+
+def name_problems(names: list[str]) -> list[str]:
+    problems = [f"{name}: use <14-digit timestamp>_<name>.sql" for name in names if not valid(name)]
+    versions = [name[:14] for name in names if valid(name)]
+    problems += [f"{v}: version used twice" for v in sorted(set(versions)) if versions.count(v) > 1]
+    return problems
+
+
+def valid(name: str) -> bool:
+    return NAME.fullmatch(name) is not None
+
+
+def history_problems(name_status: str, newest_on_base: str) -> list[str]:
+    """`name_status` is the output of `git diff --name-status --no-renames`."""
+    problems = []
+    for line in name_status.splitlines():
+        status, path = line.split("\t")
+        name = Path(path).name
+        if not name.endswith(".sql"):
+            continue
+        if status != "A":
+            problems.append(f"{name}: already on the base branch; add a new migration instead")
+        elif name[:14] <= newest_on_base:
+            problems.append(f"{name}: must be newer than {newest_on_base} on the base branch")
+    return problems
+
+
+def git(*args: str) -> str:
+    command = ["git", "-C", str(ROOT), *args]
+    return subprocess.run(command, check=True, capture_output=True, text=True).stdout  # noqa: S603
+
+
+def apply_and_roll_back(files: list[Path]) -> str | None:
+    """Returns a problem, or None if every migration applies."""
+    settings = get_settings()
+    if settings.environment != "local":
+        return "refusing to run against a database that is not local"
+    with psycopg.connect(settings.database_url.get_secret_value()) as connection:
+        # What later migrations rely on, checked even while there are none.
+        connection.execute("create extension if not exists vector with schema extensions")
+        connection.execute("select auth.uid()")
+        for file in files:
+            try:
+                connection.execute(file.read_bytes())
+            except psycopg.Error as error:
+                return f"{file.name}: {error}"
+            if connection.info.transaction_status != TransactionStatus.INTRANS:
+                return f"{file.name}: must not contain BEGIN, COMMIT or ROLLBACK"
+        connection.rollback()
+    return None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default="origin/main")
+    base = parser.parse_args().base
+
+    files = sorted((ROOT / MIGRATIONS).glob("*.sql"))
+    on_base = git("ls-tree", "--name-only", base, f"{MIGRATIONS}/").splitlines()
+    newest = max((Path(p).name[:14] for p in on_base if p.endswith(".sql")), default="")
+    changes = git("diff", "--name-status", "--no-renames", f"{base}...HEAD", "--", MIGRATIONS)
+
+    problems = name_problems([file.name for file in files]) + history_problems(changes, newest)
+    if not problems and (failure := apply_and_roll_back(files)):
+        problems.append(failure)
+    print("\n".join(problems) if problems else f"{len(files)} migrations apply")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -48,6 +48,6 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 # supabase/tests needs a database, so it runs only when named: uv run pytest supabase/tests
 testpaths = ["apps/api/tests", "apps/worker/tests", "scripts/tests"]
-pythonpath = ["scripts", "supabase/tests"]
+pythonpath = ["scripts", "supabase/tests", "apps/api/tests"]
 addopts = "--import-mode=importlib --strict-markers"
 filterwarnings = ["error"]

@@ -197,12 +197,10 @@ def test_a_verdict_on_facts_quotes_its_evidence(connection: Connection, account:
         connection.execute("update claims set evidence_quote = null")
 
 
-def test_every_engine_starts_disabled(connection: Connection) -> None:
-    """D-011: none is called, and no answer is shared, before its terms are checked."""
-    assert (
-        connection.execute(
-            "select id from engines where enabled or may_cache union all "
-            "select e from plans, unnest(engines) e where e not in (select id from engines)"
-        ).fetchall()
-        == []
-    )
+def test_only_the_engine_with_checked_terms_is_on(connection: Connection) -> None:
+    """D-011, D-030: no other engine is called, and no answer is shared between customers."""
+    assert connection.execute(
+        "select id from engines where enabled or may_cache union all "
+        "select e from plans, unnest(engines) e where e not in (select id from engines)"
+    ).fetchall() == [("chatgpt",)]
+    assert connection.execute("select count(*) from engines where may_cache").fetchone() == (0,)

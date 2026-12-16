@@ -70,6 +70,16 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
     )
     seed_money(connection, user_id, brand)
     seed_measurement(connection, label, brand, competitor, passage)
+    seed_content(connection, brand, page, passage)
+    ticket = insert(connection, "support_tickets", user_id=user_id, brand_id=brand, question="How?")
+    insert(
+        connection,
+        "ticket_messages",
+        user_id=user_id,
+        ticket_id=ticket,
+        author="team",
+        body="Like this.",
+    )
     return Account(user_id, brand)
 
 
@@ -222,3 +232,69 @@ def seed_measurement(
         k=1,
         n=1,
     )
+
+
+def seed_content(
+    connection: psycopg.Connection[Any], brand: UUID, page: UUID, passage: UUID
+) -> None:
+    task = insert(
+        connection,
+        "tasks",
+        brand_id=brand,
+        module="improve_pages",
+        source="claim",
+        title="State the opening hours",
+        page_id=page,
+        priority="high",
+        why='["An assistant says the shop is closed on Sundays."]',
+        dedupe_key="claim:hours",
+    )
+    insert(
+        connection, "task_events", brand_id=brand, task_id=task, to_status="open", actor="system"
+    )
+    evidence = insert(
+        connection,
+        "evidence_items",
+        brand_id=brand,
+        source="crawled",
+        text="Open on Sundays",
+        passage_id=passage,
+        url="https://shop.example/",
+    )
+    change_set = insert(connection, "change_sets", brand_id=brand, page_id=page)
+    reservation = connection.execute(
+        "select id from credit_reservations where brand_id = %s", (brand,)
+    ).fetchone()
+    assert reservation is not None
+    job = insert(
+        connection,
+        "opt_jobs",
+        brand_id=brand,
+        task_id=task,
+        page_id=page,
+        type="rewrite_section",
+        reservation_id=reservation[0],
+    )
+    insert(
+        connection,
+        "edits",
+        brand_id=brand,
+        job_id=job,
+        passage_id=passage,
+        change_set_id=change_set,
+        original="Open on Sundays",
+        proposed="We are open on Sundays.",
+        evidence_refs=[evidence],
+        verdict="accepted",
+    )
+    insert(
+        connection,
+        "generated_content",
+        brand_id=brand,
+        job_id=job,
+        change_set_id=change_set,
+        kind="rewrite",
+        body="We are open on Sundays.",
+    )
+    insert(connection, "drafts", brand_id=brand, task_id=task, kind="listing", body="A small shop.")
+    insert(connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own")

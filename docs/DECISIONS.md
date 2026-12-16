@@ -305,3 +305,14 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** SC-21.
 - **Reversible:** No, after real money exists
+
+## D-027: What a customer request may write, and what keeps its history
+
+- **Affects:** BR-25, BR-34, BR-35, BR-52, FR-3.1, FR-4.13; completes D-008, D-014 and D-023
+- **Problem and evidence:** The review of Phase 0c showed that a request with a customer's rights could mark a rejected edit as accepted, mark a task as Verified, or change a fact that Kyro had read on a page. It also showed that rewriting a question, or deleting a competitor, would put old answers under the wrong name or lose them. The SRS does not say what happens to the history of a removed competitor.
+- **Options:** A: rely on the API to write the right columns. B: grant only the columns that a customer decides, and keep history with the thing that was measured.
+- **Decision:** B. Verdicts, verification, live detection, priorities and page facts are written only by the server's jobs. The text of a question is fixed once it has been asked; a change is a new question. Removing or pausing a competitor keeps its history, as BR-52 does for questions, and the address of a brand or competitor does not change. A shared answer must match the engine, question, language and run, may count once for each question, and is stored only for engines whose terms allow it. The job matches the market.
+- **Customer effect:** History stays correct after edits and plan changes.
+- **Cost effect:** None.
+- **SRS replacement text:** SC-22.
+- **Reversible:** Yes

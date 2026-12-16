@@ -13,17 +13,26 @@ BACKEND_ONLY: dict[str, str] = {
     "webhook_events": "payment and GitHub events, with personal data until processed",
     "llm_calls": "Kyro's own costs",
     "spend_counters": "Kyro's own costs",
+    "admin_roles": "team only",
+    "audit_log": "team only",
+    "feature_flags": "read by the server, which applies them",
+    "entitlement_overrides": "read by the entitlement service",
+    "email_log": "delivery records for the team",
+    "one_time_claims": "would show who used a trial or a free scan",
 }
 
 # Tables that are the same for every customer and hold no customer data.
 SHARED = {"plans", "add_ons", "prices", "credit_costs", "engines", "model_markers"}
 
 # The only conditions a policy may use. Anything else is a mistake until it is added here.
+OWN_BRAND = (
+    "(brand_id IN ( SELECT brands.id FROM public.brands "
+    "WHERE (brands.user_id = ( SELECT auth.uid() AS uid))))"
+)
 OWN_ROWS = {
     "(id = ( SELECT auth.uid() AS uid))",  # profiles
     "(user_id = ( SELECT auth.uid() AS uid))",
-    "(brand_id IN ( SELECT brands.id FROM public.brands "
-    "WHERE (brands.user_id = ( SELECT auth.uid() AS uid))))",
+    OWN_BRAND,
 }
 # Exceptions by table.
 OTHER_CONDITIONS = {
@@ -31,6 +40,10 @@ OTHER_CONDITIONS = {
     "shared_answers": {
         "(EXISTS ( SELECT FROM public.probe_runs r WHERE (r.shared_answer_id = shared_answers.id)))"
     },
+    "support_tickets": {
+        f"((user_id = ( SELECT auth.uid() AS uid)) AND ((brand_id IS NULL) OR {OWN_BRAND}))"
+    },
+    "ticket_messages": {"((user_id = ( SELECT auth.uid() AS uid)) AND (author = 'user'::text))"},
 }
 
 # Made by Supabase. A new schema of ours must be added to this check first.
@@ -43,7 +56,7 @@ TABLES = """
 select c.relname,
        c.relrowsecurity,
        exists (select from pg_policy p where p.polrelid = c.oid
-               and 'kyro_user'::regrole = any (p.polroles)),
+               and p.polpermissive and 'kyro_user'::regrole = any (p.polroles)),
        exists (select from pg_policy p where p.polrelid = c.oid
                and p.polroles <> array['kyro_user'::regrole::oid]),
        has_any_column_privilege('kyro_user', c.oid, 'select, insert, update')
@@ -56,9 +69,10 @@ order by 1
 
 POLICIES = """
 select c.relname, p.polcmd, p.polname,
+       -- A restrictive policy can only take access away.
        array_remove(array[pg_get_expr(p.polqual, c.oid), pg_get_expr(p.polwithcheck, c.oid)], null)
 from pg_policy p join pg_class c on c.oid = p.polrelid
-where c.relnamespace = 'public'::regnamespace
+where c.relnamespace = 'public'::regnamespace and p.polpermissive
 order by 1, 3
 """
 

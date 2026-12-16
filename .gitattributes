@@ -1,0 +1,15 @@
+# Text files are stored and checked out with LF, so Linux containers and CI see the same bytes.
+* text=auto eol=lf
+
+*.docx binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+
+# Generated files: collapsed in GitHub diffs and not counted as hand-written code.
+uv.lock linguist-generated
+pnpm-lock.yaml linguist-generated
+packages/shared/openapi.json linguist-generated
+packages/shared/src/api.ts linguist-generated
+docs/srs.md linguist-documentation

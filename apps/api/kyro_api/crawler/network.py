@@ -158,6 +158,7 @@ def resolve(host: str, timeout: float) -> Sequence[str]:
     slow name server of one site cannot hold up the others."""
     resolver = dns.resolver.Resolver()
     resolver.lifetime = min(timeout, DNS_TIMEOUT_SECONDS) / 2
+    resolver.timeout = resolver.lifetime / 3  # One lost packet is asked again.
     addresses: list[str] = []
     failure: dns.exception.DNSException | None = None
     for kind in (dns.rdatatype.A, dns.rdatatype.AAAA):

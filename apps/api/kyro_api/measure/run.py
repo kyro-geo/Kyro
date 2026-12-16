@@ -269,6 +269,13 @@ def queue_week(connection: Connection, brand_id: UUID, engine_id: str, week: dat
 def score_week(connection: Connection, brand_id: UUID, engine_id: str, week: date) -> Score | None:
     """Save the score once no question is waiting. Failed questions are left out, not counted as
     zero, and an answer that could not be read leaves the week without a score."""
+    with connection.transaction():
+        # Two questions that end together: the later one must see the earlier one's result.
+        connection.execute("select from brands where id = %s for no key update", (brand_id,))
+        return _score_week(connection, brand_id, engine_id, week)
+
+
+def _score_week(connection: Connection, brand_id: UUID, engine_id: str, week: date) -> Score | None:
     with connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
             """

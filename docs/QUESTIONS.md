@@ -43,7 +43,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 |---|---|---|
 | Phase 1 | Supabase (staging project, Postgres 17) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the connection string as `DATABASE_URL` |
 | Phase 1 | OpenAI | `OPENAI_API_KEY` |
-| Phase 1 | Anthropic | `ANTHROPIC_API_KEY` |
+| Phase 3 | Anthropic. Phase 1 reads answers with OpenAI's model (D-030) | `ANTHROPIC_API_KEY` |
 | Phase 1 | Sending domain and Resend | `RESEND_API_KEY` |
 | Phase 1 | Cloudflare Turnstile | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
 | Phase 1 | Vercel, Hetzner, Sentry for staging | `SENTRY_DSN` |
@@ -58,6 +58,11 @@ The nightly live smoke test (`.github/workflows/nightly.yml`) stays off until th
 
 How much may development spend on paid APIs each month, and what daily cap should production have?
 - **Default:** $1 a day in development and $5 a day in production, enforced by the spend guard. No paid call happens before keys exist.
+
+### Q-012: Please confirm the reading of OpenAI's terms
+OpenAI's terms appear to allow storing, analysing and showing the answers, with conditions that Kyro follows (D-030). Two points are unclear: whether one stored answer may serve several customers, and how far the rule against extracting data reaches. Someone with legal knowledge should read the Services Agreement and the Service Terms before the first paying customer.
+- **Default:** ChatGPT is used, and no answer is shared between customers.
+- **Needed by:** the first paying customer.
 
 ## Needed before launch
 

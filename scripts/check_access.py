@@ -40,8 +40,6 @@ OTHER_CONDITIONS = {
     "shared_answers": {
         "(EXISTS ( SELECT FROM public.probe_runs r WHERE (r.shared_answer_id = shared_answers.id)))"
     },
-    "tasks": {f"({OWN_BRAND} AND (status <> 'verified'::text))"},
-    "task_events": {f"({OWN_BRAND} AND (actor = 'user'::text))"},
     "support_tickets": {
         f"((user_id = ( SELECT auth.uid() AS uid)) AND ((brand_id IS NULL) OR {OWN_BRAND}))"
     },

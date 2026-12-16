@@ -52,6 +52,8 @@ def test_a_rejected_edit_cannot_be_accepted(connection: Connection, account: Acc
         "update edits set proposed = 'We are the No. 1 shop'",
         # BR-34: only a measurement verifies.
         "update tasks set status = 'verified'",
+        "insert into tasks (brand_id, module, source, title, priority, status, dedupe_key) "
+        "select brand_id, module, source, title, 'low', 'verified', 'x' from tasks",
         "insert into task_events (brand_id, task_id, to_status, actor) "
         "select brand_id, id, 'verified', 'system' from tasks",
         # BR-35: the server sets the priority and its reasons.
@@ -69,6 +71,15 @@ def test_a_customer_request_cannot_write_what_the_system_records(
     connection.execute(ACT_AS_USER, {"user_id": str(account.user_id)})
     with pytest.raises(errors.InsufficientPrivilege):
         connection.execute(statement)
+
+
+def test_a_verified_task_can_be_dismissed_or_reopened(
+    connection: Connection, account: Account
+) -> None:
+    connection.execute("update tasks set status = 'verified'")
+    connection.execute(ACT_AS_USER, {"user_id": str(account.user_id)})
+    connection.execute("update tasks set dismissed_at = now()")
+    connection.execute("update tasks set status = 'open', dismissed_at = null")
 
 
 def test_what_a_customer_decides(connection: Connection, account: Account) -> None:

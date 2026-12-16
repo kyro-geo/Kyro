@@ -211,31 +211,37 @@ create trigger set_updated_at before update on public.article_drafts
 -- A customer request may write only what a customer decides. Verdicts, verification, detection and
 -- facts from pages are written by the server's jobs.
 
--- The same policy as protect_brand_table, with one more condition on what is written.
-create procedure private.protect_brand_table_if(target regclass, writes text, condition text)
+-- The restrictive policies below apply in addition to the one for the user's own brand.
+
+call private.protect_brand_table('public.tasks', ', insert, update (status, dismissed_at)');
+create function private.refuse_verified() returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
-  call private.protect_brand_table(target, writes);
-  execute format(
-    'alter policy own_brand on %s with check (
-       brand_id in (select id from public.brands where user_id = (select auth.uid())) and %s)',
-    target, condition);
+  raise exception 'only a measurement verifies a task' using errcode = 'insufficient_privilege';
 end
 $$;
-call private.protect_brand_table_if('public.tasks',
-  ', insert, update (status, dismissed_at)', $$status <> 'verified'$$);
-call private.protect_brand_table_if('public.task_events', ', insert', $$actor = 'user'$$);
+create trigger insert_verified before insert on public.tasks
+  for each row when (new.status = 'verified' and current_user = 'kyro_user')
+  execute function private.refuse_verified();
+create trigger update_verified before update on public.tasks
+  for each row when (new.status = 'verified' and old.status <> 'verified'
+                     and current_user = 'kyro_user')
+  execute function private.refuse_verified();
+
+call private.protect_brand_table('public.task_events', ', insert');
+create policy only_user_actions on public.task_events as restrictive for insert to kyro_user
+  with check (actor = 'user');
 
 call private.protect_brand_table('public.evidence_items',
   ', insert (brand_id, source, text, url), update (deleted_at)');
--- Combined with the policy above. To correct a fact, the user deletes it and adds another.
+-- To correct a fact, the user deletes it and adds another.
 create policy only_user_facts on public.evidence_items as restrictive for insert to kyro_user
   with check (source = 'user');
 
 call private.protect_brand_table('public.change_sets',
   ', insert (brand_id, page_id, export_kind, export_ref, exported_at, prompt_panel)'
-  ', update (export_kind, export_ref, exported_at)');
+  ', update (export_kind, export_ref, exported_at, prompt_panel)');
 call private.protect_brand_table('public.opt_jobs');
 call private.protect_brand_table('public.edits',
   ', update (decision, decided_at, final_text, change_set_id)');

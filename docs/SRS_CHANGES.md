@@ -36,6 +36,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-19 | Section 4.4, pages and passages | "One row per address, updated by each crawl. page_diagnostics keeps the result of every crawl. A page or passage that is no longer found is marked, not deleted." | D-024 |
 | SC-20 | Section 4.4, indexes | "Similarity search compares all passages of one brand exactly. There is no approximate vector index, because it could hide a brand's passages behind those of other brands." | D-025 |
 | SC-21 | Section 4.4 (usage_ledger, topups, addons), Algorithm 3 | Replace usage_ledger and topups with credit_grants, credit_reservations, credit_entries and usage_events: "Each grant of credits has an expiry. Each change of a balance is an entry that is never changed or deleted. A reservation is charged, released, or refunded after delivery when the user rejects every edit." Rename addons to subscription_add_ons, with add_ons and prices as configuration tables. | D-026 |
+| SC-22 | FR-2.12, FR-3.1, data design | "The text of a question cannot change after it has been asked; an edited question is a new question. Removing a competitor, or moving to a plan with fewer, keeps its history. Only Kyro's measurements can set a task to Verified." | D-027 |
 
 ## SC-09: corrected test references
 

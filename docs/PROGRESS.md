@@ -49,7 +49,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
   - `main` is still not protected (Q-002). The names of the checks to require are listed there.
   - Staging does not exist (Q-006).
   - ESLint 9 is deprecated but still needed (D-022).
-- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/2 (repository files), https://github.com/kyro-geo/Kyro/pull/3 (API and worker), https://github.com/kyro-geo/Kyro/pull/4 (web app and types), https://github.com/kyro-geo/Kyro/pull/5 (Docker, end-to-end and migration checks). Each was merged with green checks.
+- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/2 (repository files), https://github.com/kyro-geo/Kyro/pull/3 (API and worker), https://github.com/kyro-geo/Kyro/pull/4 (web app and types), https://github.com/kyro-geo/Kyro/pull/5 (Docker, end-to-end and migration checks). A follow-up keeps Dependabot on the Redis 8.2 line. Each was merged with green checks.
 - **Release:** none yet. The `v0.0.0` tag follows when Phase 0c completes Phase 0.
 
 ### Phase 0a, 16 to 17 December 2026

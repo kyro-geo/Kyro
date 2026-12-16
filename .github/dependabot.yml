@@ -43,3 +43,6 @@ updates:
     ignore:
       - dependency-name: supabase/postgres
         update-types: ["version-update:semver-major"]
+      # Stay on 8.2, the line with the longest support (D-022).
+      - dependency-name: redis
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

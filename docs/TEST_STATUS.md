@@ -16,6 +16,8 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 
+The scaffold has its own tests (Phase 0b), listed in `PROGRESS.md`. They cover no SRS test, so they are not counted here.
+
 Many "Verified by" references in the SRS point to the wrong test, because tests were renumbered. `docs/SRS_CHANGES.md` (SC-09) lists them. Use the test names below, not the numbers in the requirement blocks.
 
 ## Unit tests

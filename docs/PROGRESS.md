@@ -4,7 +4,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 0b: the monorepo scaffold, local Docker and CI.** Start it in a new session, on a branch from an up-to-date `main`. The tasks are listed in `BACKLOG.md` under Phase 0b. Do not start the database schema (Phase 0c) in that session.
+**Phase 0c: the Supabase schema and Row Level Security.** Start it in a new session, on a branch from an up-to-date `main`. The tasks are listed in `BACKLOG.md` under Phase 0c. Migrations go in `supabase/migrations`, named `<14-digit timestamp>_<name>.sql`; the `Migration check` job applies them to an empty database. Do not start Phase 1 in that session.
 
 ## Status of modules
 
@@ -29,11 +29,28 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | Phase | Status |
 |---|---|
 | 0a Plan and documents | done on 17 December 2026 |
-| 0b Scaffold and CI | next |
-| 0c Schema and Row Level Security | not started |
+| 0b Scaffold and CI | done on 17 December 2026, except staging (Q-006) |
+| 0c Schema and Row Level Security | next |
 | 1 to 14 | not started |
 
 ## Session log
+
+### Phase 0b, 17 December 2026
+
+- **What works for a real user:** nothing yet. A developer can start the web app, API, worker, Postgres and Redis, and see on one page whether each answers.
+- **Delivered:** repository files and deny rules; the FastAPI service and Celery worker; the Next.js app with the prototype's theme tokens; TypeScript types generated from the API; Docker Compose; eight CI checks; Dependabot; a nightly workflow that stays off until keys exist.
+- **Tests:** 21 Python tests, 7 web unit tests, 3 browser tests (light, dark, 360 px), a queue round trip and a migration check. All pass in CI. None of them is an SRS test, so `TEST_STATUS.md` still counts zero.
+- **Verified by a real run:** in CI (Linux), the whole Docker Compose stack came up healthy and the browser tests ran against it. On Windows, the API, worker and web app started without Docker, with an in-memory stand-in for Redis and no Postgres.
+- **Decisions:** D-021 (Postgres 17 with Supabase's image), D-022 (versions and structure).
+- **Measured costs:** none. No paid API was called.
+- **Known gaps and risks:**
+  - Docker Compose has not been run on the Windows development computer, because Docker Desktop was not running.
+  - The migration check has no migrations to check yet.
+  - `main` is still not protected (Q-002). The names of the checks to require are listed there.
+  - Staging does not exist (Q-006).
+  - ESLint 9 is deprecated but still needed (D-022).
+- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/2 (repository files), https://github.com/kyro-geo/Kyro/pull/3 (API and worker), https://github.com/kyro-geo/Kyro/pull/4 (web app and types), https://github.com/kyro-geo/Kyro/pull/5 (Docker, end-to-end and migration checks). Each was merged with green checks.
+- **Release:** none yet. The `v0.0.0` tag follows when Phase 0c completes Phase 0.
 
 ### Phase 0a, 16 to 17 December 2026
 

@@ -1,0 +1,45 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: { interval: weekly }
+    # Wait a week, so a withdrawn or malicious release is usually caught first.
+    # Security updates are not delayed.
+    cooldown: { default-days: 7 }
+    groups:
+      python: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      node: { update-types: [minor, patch] }
+    ignore:
+      # Held back by tools that do not accept them yet (D-022).
+      - { dependency-name: eslint, update-types: ["version-update:semver-major"] }
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+      # Follows the Node version in use.
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directory: /infra
+    schedule: { interval: weekly }
+    ignore:
+      # The Python version is a decision (D-022), not a routine update.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule: { interval: weekly }
+    ignore:
+      - dependency-name: supabase/postgres
+        update-types: ["version-update:semver-major"]

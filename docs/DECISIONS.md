@@ -225,3 +225,32 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** Minor storage.
 - **SRS replacement text:** None.
 - **Reversible:** Yes
+
+## D-021: Postgres 17, using Supabase's own image locally
+
+- **Affects:** CLAUDE.md Section 6 (stack), Phase 0c
+- **Problem and evidence:** The brief names Postgres 15. Supabase's changelog calls 17 its current default, and Postgres 15 loses community support in November 2027 (17: November 2029). A plain Postgres image with pgvector lacks the `auth` schema and roles that Row Level Security policies use, so policies could not be tested.
+- **Options:** A: Postgres 15 as written. B: 17 with the plain pgvector image. C: 17 with `supabase/postgres`.
+- **Decision:** C, in local Docker and CI. Checked on 17 December 2026. Confirm the major version when the team creates the hosted project (Q-006), and keep the two equal.
+- **Customer effect:** None.
+- **Cost effect:** None. The image is larger (about 735 MB compressed).
+- **SRS replacement text:** None; the SRS version is corrected with the stack table at submission.
+- **Reversible:** Yes, before Phase 0c is deployed
+
+## D-022: Versions and structure of the codebase
+
+- **Affects:** CLAUDE.md Section 6, C-25
+- **Problem and evidence:** The SRS names Next.js 14, whose support has ended. Versions were checked against npm, PyPI and endoflife.date on 17 December 2026.
+- **Options:** Newest everywhere, or the newest that every dependency accepts.
+- **Decision:** The newest that every dependency accepts, held by lock files:
+  - Node 24 (supported to April 2028), Next.js 16, React 19, TypeScript 6. `eslint-config-next` does not accept TypeScript 7 yet.
+  - ESLint 9, although it is deprecated: three plugins of the Next.js configuration do not accept version 10. It only runs in development. Move when they do.
+  - `packages/shared` uses TypeScript 5.9 because `openapi-typescript` requires it. It only generates text.
+  - Python 3.12 (security support to October 2028), because the text-analysis libraries of later phases follow new Python versions slowly.
+  - Redis 8.2, the line with the longest support.
+  - One uv workspace and one Docker image for the API and worker, because they share code and must run the same version. pnpm for JavaScript.
+  - Plain CSS with the prototype's variables and CSS modules, so the prototype's styles carry over. No CSS framework.
+- **Customer effect:** None.
+- **Cost effect:** None.
+- **SRS replacement text:** None now; part of the stack table at submission.
+- **Reversible:** Yes

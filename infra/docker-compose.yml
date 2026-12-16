@@ -1,0 +1,76 @@
+# Local services: docker compose -f infra/docker-compose.yml up --build --wait
+# The web app runs on the host with `pnpm dev`. Ports are open to this computer only.
+name: kyro
+
+x-python: &python
+  build:
+    context: ..
+    dockerfile: infra/Dockerfile
+  image: kyro-python:local
+  environment:
+    ENVIRONMENT: local
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-kyro-local-only}@db:5432/postgres
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  init: true
+
+services:
+  # Supabase's own Postgres: it includes pgvector, and the auth schema and roles that
+  # Row Level Security policies use. Keep the major version equal to the hosted project's.
+  db:
+    image: supabase/postgres:17.12.0.009
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kyro-local-only}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP, because the temporary server used during first start has only a socket.
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  redis:
+    image: redis:8.2-alpine
+    # Jobs survive a restart. Redis must refuse writes when full rather than drop queued jobs.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    <<: *python
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/api/ready", timeout=5)
+      interval: 10s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *python
+    command: ["celery", "-A", "kyro_worker.app", "worker", "--concurrency", "2"]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A kyro_worker.app inspect ping -d celery@$$HOSTNAME"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 15s
+      start_interval: 5s
+
+volumes:
+  db-data:
+  redis-data:

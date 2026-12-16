@@ -1,0 +1,10 @@
+# Only what the Python image needs. Everything else, including .env, stays out of the build.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!apps/api
+!apps/worker
+**/tests
+**/__pycache__
+**/.env*

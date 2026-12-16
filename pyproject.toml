@@ -45,6 +45,7 @@ module = ["celery.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["apps/api/tests", "apps/worker/tests"]
+testpaths = ["apps/api/tests", "apps/worker/tests", "scripts/tests"]
+pythonpath = ["scripts"]
 addopts = "--import-mode=importlib --strict-markers"
 filterwarnings = ["error"]

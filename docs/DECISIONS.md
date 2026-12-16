@@ -254,3 +254,36 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** None now; part of the stack table at submission.
 - **Reversible:** Yes
+
+## D-023: Only the API reaches the data, and it acts with the user's own rights
+
+- **Affects:** BR-13, BR-46, NFR-8, SEC-1, Section 4.6
+- **Problem and evidence:** Supabase publishes every table in `public` through its Data API to anyone who is signed in. Row Level Security would stop a customer from reading other accounts, but not from reading or writing their own rows directly, which skips every plan limit (BR-46). If the API instead used the service key for everything, one forgotten filter would leak data.
+- **Options:** A: the browser reads tables through Supabase, with policies for `authenticated`. B: the API uses the service key and filters by hand. C: a separate role, `kyro_user`, that only the API can take; policies use `auth.uid()`.
+- **Decision:** C. `anon` and `authenticated` have no rights on any table. For each customer request the API switches to `kyro_user` for one transaction (`kyro_api.db.user_transaction`). Background jobs use the server's own role. A table that customers never read must be listed in `scripts/check_access.py` with a reason; any other table without a policy fails CI. Child rows repeat `brand_id` and refer to their parent by `(brand_id, id)`, so the database itself refuses to mix two brands.
+- **Customer effect:** None visible. Isolation holds even when application code has a mistake.
+- **Cost effect:** None.
+- **SRS replacement text:** SC-18.
+- **Reversible:** Yes
+
+## D-024: Pages are updated in place, and later features add their own tables
+
+- **Affects:** FR-1.10, Section 4.4, plan gap G-03
+- **Problem and evidence:** The SRS stores pages and passages once per crawl. A weekly crawl of 100 pages would copy unchanged text and vectors every week, and the stable passage IDs that edits and evidence refer to would change. The SRS also lists tables for features that arrive up to thirteen phases later.
+- **Options:** A: follow the data dictionary as written. B: keep one row per address, with the history of checks in `page_diagnostics`, and create tables for a feature when it is built.
+- **Decision:** B. A page that disappears is marked, not deleted. Phase 0c creates the tables in its backlog list. The tables for setup, Google data, held-out groups and verdicts, GitHub connections, free audits, competitor pages, keywords, Page Builder and notification settings come with their phases. The migration check makes adding them later safe.
+- **Customer effect:** None.
+- **Cost effect:** Less storage.
+- **SRS replacement text:** SC-19.
+- **Reversible:** Yes
+
+## D-025: Passage search is exact, without an HNSW index
+
+- **Affects:** CLAUDE.md Section 6 (pgvector with HNSW), Section 4.4, Algorithms 7 and 8
+- **Problem and evidence:** An HNSW index covers the passages of every customer, and Row Level Security filters only afterwards. The independent review of Phase 0c gave one account 1,500 passages and another 6,000 passages closer to the query: the search returned 0 rows to the first account, also with pgvector's iterative scan. The customer would see "not covered" for a topic their site covers.
+- **Options:** A: keep the index and rely on every query filtering by brand. B: one index per brand. C: no vector index; compare all passages of the brand.
+- **Decision:** C. Every search in the SRS covers one brand, which has at most 100 pages plus its competitors' pages, so an exact search is small and always complete. Measure it in Phase 3 and add an index only if it is too slow.
+- **Customer effect:** Correct results.
+- **Cost effect:** Less storage and faster writes.
+- **SRS replacement text:** SC-20.
+- **Reversible:** Yes (add the index)

@@ -1,4 +1,4 @@
-"""Check supabase/migrations: names, forward-only history, and that all of them apply.
+"""Check supabase/migrations: names, forward-only history, that all apply, and who has access.
 
 Usage: uv run python scripts/check_migrations.py [--base origin/main]
 
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+from check_access import access_problems
 from kyro_api.settings import get_settings
 from psycopg.pq import TransactionStatus
 
@@ -52,24 +53,21 @@ def git(*args: str) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout  # noqa: S603
 
 
-def apply_and_roll_back(files: list[Path]) -> str | None:
-    """Returns a problem, or None if every migration applies."""
+def apply_and_roll_back(files: list[Path]) -> list[str]:
     settings = get_settings()
     if settings.environment != "local":
-        return "refusing to run against a database that is not local"
+        return ["refusing to run against a database that is not local"]
     with psycopg.connect(settings.database_url.get_secret_value()) as connection:
-        # What later migrations rely on, checked even while there are none.
-        connection.execute("create extension if not exists vector with schema extensions")
-        connection.execute("select auth.uid()")
         for file in files:
             try:
                 connection.execute(file.read_bytes())
             except psycopg.Error as error:
-                return f"{file.name}: {error}"
+                return [f"{file.name}: {error}"]
             if connection.info.transaction_status != TransactionStatus.INTRANS:
-                return f"{file.name}: must not contain BEGIN, COMMIT or ROLLBACK"
+                return [f"{file.name}: must not contain BEGIN, COMMIT or ROLLBACK"]
+        problems = access_problems(connection)
         connection.rollback()
-    return None
+    return problems
 
 
 def main() -> int:
@@ -83,9 +81,9 @@ def main() -> int:
     changes = git("diff", "--name-status", "--no-renames", f"{base}...HEAD", "--", MIGRATIONS)
 
     problems = name_problems([file.name for file in files]) + history_problems(changes, newest)
-    if not problems and (failure := apply_and_roll_back(files)):
-        problems.append(failure)
-    print("\n".join(problems) if problems else f"{len(files)} migrations apply")
+    if not problems:
+        problems = apply_and_roll_back(files)
+    print("\n".join(problems) if problems else f"{len(files)} migrations apply; access is closed")
     return 1 if problems else 0
 
 

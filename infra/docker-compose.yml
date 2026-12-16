@@ -33,6 +33,21 @@ services:
       timeout: 5s
       retries: 24
 
+  # Empty database for supabase/tests, kept in memory. Not started by default:
+  # docker compose -f infra/docker-compose.yml up --wait --force-recreate db-test
+  db-test:
+    image: supabase/postgres:17.12.0.009
+    profiles: [test]
+    environment:
+      POSTGRES_PASSWORD: kyro-local-only
+    ports: ["127.0.0.1:5433:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
   redis:
     image: redis:8.2-alpine
     # Jobs survive a restart. Redis must refuse writes when full rather than drop queued jobs.

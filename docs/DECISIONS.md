@@ -316,3 +316,14 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** SC-22.
 - **Reversible:** Yes
+
+## D-028: A small script applies the migrations
+
+- **Affects:** CLAUDE.md Section 6 (database), Phase 0c backlog
+- **Problem and evidence:** Nothing applied the migrations to a local or hosted database. The Supabase command-line tool can, but it adds a separate tool with its own configuration and Docker containers for everyone, and CI already runs Python with a Postgres driver.
+- **Options:** A: the Supabase tool. B: a script of our own with its own history table. C: a script that uses the Supabase tool's history table.
+- **Decision:** C, `scripts/migrate.py`. One transaction for each file, a lock against two runs at once, and a refusal when the history does not match. The team can change to the Supabase tool at any time.
+- **Customer effect:** None.
+- **Cost effect:** None.
+- **SRS replacement text:** None.
+- **Reversible:** Yes

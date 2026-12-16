@@ -125,6 +125,10 @@ jobs:
       - name: Start Postgres, Redis, the API and the worker
         run: docker compose -f infra/docker-compose.yml up --build --wait --wait-timeout 240
       - run: uv sync --locked
+      - name: Apply the migrations, then check that a second run has nothing to do
+        run: |
+          uv run python scripts/migrate.py
+          test "$(uv run python scripts/migrate.py)" = "nothing to apply"
       - name: Run a job through the queue
         run: uv run python scripts/smoke_queue.py
       - run: pnpm install --frozen-lockfile

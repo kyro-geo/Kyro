@@ -11,8 +11,9 @@ import tracemalloc
 from collections.abc import Callable, Iterator, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
+import dns.rdata
 import dns.resolver
 import httpcore2
 import pytest
@@ -479,19 +480,104 @@ def certificate(tmp_path: Path) -> Path:
     return file
 
 
-def test_certificates_are_checked(site: Site, certificate: Path, monkeypatch: Any) -> None:
+@pytest.fixture
+def secure_site(site: Site, certificate: Path, monkeypatch: Any) -> Site:
+    """The same server over TLS, with a certificate that the crawler trusts."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate)
     site.server.socket = context.wrap_socket(site.server.socket, server_side=True)
     monkeypatch.setattr(site.server, "handle_error", lambda *_: None)
-    site.routes["/"] = reply(b"ok")
-    assert code_of(lambda: site.fetcher.get("https://shop.example/")) == "tls"
-
-    # The same server is read once its certificate is trusted, and only under its own name.
     trusted = ssl.create_default_context(cafile=str(certificate))
-    monkeypatch.setattr(httpcore2._sync.connection, "default_ssl_context", lambda: trusted)
-    assert site.fetcher.get("https://shop.example/").body == b"ok"
-    assert code_of(lambda: site.fetcher.get("https://other.example/")) == "tls"
+    monkeypatch.setattr(network, "tls_context", lambda: trusted)
+    return site
+
+
+def test_a_page_over_tls_has_the_same_limits(secure_site: Site) -> None:
+    def drip(request: http.server.BaseHTTPRequestHandler) -> None:
+        reply()(request)
+        with contextlib.suppress(OSError):
+            for _ in range(60):
+                request.wfile.write(b"a")
+                time.sleep(0.05)
+
+    secure_site.routes |= {"/": reply(b"ok"), "/big": reply(b"0" * 200_000), "/slow": drip}
+    get = secure_site.fetcher.get
+    assert get("https://shop.example/").body == b"ok"
+    assert len(get("https://shop.example/big").body) == 200_000
+    assert code_of(lambda: get("https://shop.example/big", max_bytes=1000)) == "too_large"
+    assert code_of(lambda: get("https://shop.example/slow", timeout=0.5)) == "timeout"
+
+
+def test_a_certificate_must_match_the_name(secure_site: Site) -> None:
+    secure_site.routes["/"] = reply(b"ok")
+    assert code_of(lambda: secure_site.fetcher.get("https://other.example/")) == "tls"
+    assert secure_site.requests == []
+
+
+def test_an_unknown_certificate_is_refused(secure_site: Site, monkeypatch: Any) -> None:
+    monkeypatch.undo()
+    assert code_of(lambda: secure_site.fetcher.get("https://shop.example/")) == "tls"
+    assert secure_site.requests == []
+
+
+def test_tls_messages_without_content_cannot_hold_the_crawler(
+    certificate: Path, monkeypatch: Any
+) -> None:
+    """Found by the independent review: a flood of session tickets kept OpenSSL busy."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(certificate)
+    trusted = ssl.create_default_context(cafile=str(certificate))
+    monkeypatch.setattr(network, "tls_context", lambda: trusted)
+
+    class Tickets(httpcore2.NetworkStream):
+        """After the handshake, repeats what the server sends as tickets without an end."""
+
+        def __init__(self) -> None:
+            self.sent = 0
+
+        def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+            self.sent += max_bytes
+            return b"x" * max_bytes
+
+    # Each piece goes through the deadline and the counter, whatever is in it.
+    endless = network._DeadlineStream(Tickets(), network._Deadline(5), 1_000_000)
+    assert code_of(lambda: [endless.read(65_536) for _ in range(100)]) == "too_large"
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def flood() -> None:
+            peer, _ = server.accept()
+            incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+            tls = context.wrap_bio(incoming, outgoing, server_side=True)
+            with contextlib.suppress(OSError, ssl.SSLError), peer:
+                while True:
+                    try:
+                        tls.do_handshake()
+                        break
+                    except ssl.SSLWantReadError:
+                        peer.sendall(outgoing.read())
+                        incoming.write(peer.recv(65_536))
+                peer.sendall(outgoing.read())
+                # Empty records of application data carry no content, like tickets.
+                end = time.monotonic() + 4
+                while time.monotonic() < end:
+                    for _ in range(200):
+                        tls.write(b"")
+                    peer.sendall(outgoing.read() or b"")
+                    time.sleep(0.001)
+
+        threading.Thread(target=flood, daemon=True).start()
+        port = server.getsockname()[1]
+        fetcher = Fetcher(
+            lambda host, timeout: [PUBLIC],
+            lambda address, _, timeout: network.connect("127.0.0.1", port, timeout),
+        )
+        started = time.monotonic()
+        assert code_of(lambda: fetcher.get("https://shop.example/", timeout=0.5)) in (
+            "timeout",
+            "too_large",
+        )
+        assert time.monotonic() - started < 1.5
 
 
 @pytest.mark.parametrize("silent", [True, False])
@@ -517,21 +603,63 @@ def test_tls_has_the_same_time_limit(silent: bool) -> None:
         assert time.monotonic() - started < 1.5
 
 
-def test_name_lookup_returns_every_address(monkeypatch: Any) -> None:
-    calls: list[tuple[str, bool]] = []
+class FakeResolver:
+    lifetime = 5.0
+    answers: ClassVar[dict[str, Any]] = {}
+    calls: ClassVar[list[tuple[str, bool]]] = []
 
-    class Answers:
-        def addresses(self) -> list[str]:
-            return [PUBLIC, "10.0.0.1"]
+    def resolve(self, name: str, kind: Any, *, search: bool, raise_on_no_answer: bool) -> Any:
+        assert self.lifetime <= 1.5
+        self.calls.append((name, search))
+        answer = self.answers[kind.name]
+        if isinstance(answer, Exception):
+            raise answer
+        return [dns.rdata.from_text("IN", kind, text) for text in answer]
 
-    class Resolver:
-        lifetime = 5.0
 
-        def resolve_name(self, name: str, search: bool) -> Answers:
-            calls.append((name, search))
-            assert self.lifetime <= 3
-            return Answers()
+BROKEN = dns.resolver.NoNameservers()
 
-    monkeypatch.setattr(dns.resolver, "Resolver", Resolver)
-    assert network.resolve("shop.example", 10) == [PUBLIC, "10.0.0.1"]
-    assert calls == [("shop.example.", False)]  # The final dot: never a local suffix.
+
+@pytest.mark.parametrize(
+    ("a", "aaaa", "expected"),
+    [
+        ([PUBLIC, "10.0.0.1"], ["::1"], [PUBLIC, "10.0.0.1", "::1"]),
+        ([PUBLIC], BROKEN, [PUBLIC]),
+        (BROKEN, ["2606:4700::1"], ["2606:4700::1"]),
+        ([], [], []),
+    ],
+)
+def test_name_lookup_returns_every_address(
+    monkeypatch: Any, a: Any, aaaa: Any, expected: list[str]
+) -> None:
+    monkeypatch.setattr(dns.resolver, "Resolver", FakeResolver)
+    monkeypatch.setattr(FakeResolver, "answers", {"A": a, "AAAA": aaaa})
+    monkeypatch.setattr(FakeResolver, "calls", [])
+    assert network.resolve("shop.example", 10) == expected
+    assert FakeResolver.calls == [("shop.example.", False)] * 2  # Never a local suffix.
+
+
+def test_name_lookup_fails_when_both_kinds_fail(monkeypatch: Any) -> None:
+    monkeypatch.setattr(dns.resolver, "Resolver", FakeResolver)
+    monkeypatch.setattr(FakeResolver, "answers", {"A": BROKEN, "AAAA": BROKEN})
+    assert code_of(lambda: Fetcher().get("http://shop.example/")) == "dns"
+
+
+def test_repeated_directions_must_agree(site: Site) -> None:
+    def directions(*paths: str) -> Handler:
+        def handler(request: http.server.BaseHTTPRequestHandler) -> None:
+            request.send_response(302)
+            for path in paths:
+                request.send_header("Location", path)
+            request.end_headers()
+
+        return handler
+
+    site.routes |= {"/a": directions("/x", "/x"), "/b": directions("/x", "/y"), "/x": reply(b"x")}
+    assert site.fetcher.get("http://shop.example/a").body == b"x"
+    assert code_of(lambda: site.fetcher.get("http://shop.example/b")) == "protocol"
+
+
+def test_padding_after_gzip_is_ignored(site: Site) -> None:
+    site.routes["/"] = reply(gzip.compress(b"text") + b"\x00\n", Content_Encoding="gzip")
+    assert site.fetcher.get("http://shop.example/").body == b"text"

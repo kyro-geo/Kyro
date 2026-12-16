@@ -58,7 +58,7 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
         text=f"Text of account {label}",
     )
     insert(connection, "page_diagnostics", brand_id=brand, page_id=page, crawl_id=crawl)
-    insert(
+    passage = insert(
         connection,
         "passages",
         brand_id=brand,
@@ -69,6 +69,7 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
         embedding=str([0.1] * 384),
     )
     seed_money(connection, user_id, brand)
+    seed_measurement(connection, label, brand, competitor, passage)
     return Account(user_id, brand)
 
 
@@ -114,4 +115,103 @@ def seed_money(connection: psycopg.Connection[Any], user_id: UUID, brand: UUID) 
     connection.execute(
         "select private.use_allowance(%s, 'scans', %s, %s, 1, 5, 'seed')",
         (user_id, str(brand), now.date()),
+    )
+
+
+def seed_measurement(
+    connection: psycopg.Connection[Any], label: str, brand: UUID, competitor: UUID, passage: UUID
+) -> None:
+    now = datetime.now(UTC)
+    week = now.date() - timedelta(days=now.weekday())
+    question = f"best shop for account {label}"
+    prompt = insert(
+        connection,
+        "prompts",
+        brand_id=brand,
+        text=question,
+        normalized_text=question,
+        is_branded=False,
+        source="user",
+        status="active",
+        activated_at=now,
+    )
+    shared = insert(
+        connection,
+        "shared_answers",
+        normalized_text=question,
+        engine="chatgpt",
+        model_id="example-1",
+        language="en",
+        week=week,
+        run_no=1,
+        answer_text="Rival is a good shop.",
+        raw="{}",
+        answered_at=now,
+    )
+    probe = {"brand_id": brand, "prompt_id": prompt, "engine": "chatgpt", "week": week}
+    answered = {"status": "succeeded", "model_id": "example-1", "answered_at": now}
+    run = insert(connection, "probe_runs", **probe, **answered, shared_answer_id=shared)
+    spot_check = insert(
+        connection, "spot_checks", brand_id=brand, prompt_ids=[prompt], engines=["chatgpt"]
+    )
+    insert(
+        connection,
+        "probe_runs",
+        **probe,
+        **answered,
+        spot_check_id=spot_check,
+        answer_text=f"Private answer of account {label}",
+    )
+    insert(
+        connection,
+        "mentions",
+        brand_id=brand,
+        run_id=run,
+        name="Rival",
+        competitor_id=competitor,
+        rank=1,
+        sentiment="promoted",
+    )
+    insert(
+        connection,
+        "citations",
+        brand_id=brand,
+        run_id=run,
+        position=1,
+        url="https://rival.example/",
+        domain="rival.example",
+    )
+    insert(
+        connection,
+        "claims",
+        brand_id=brand,
+        run_id=run,
+        claim_text="Closed on Sundays",
+        type="hours",
+        verdict="contradicted",
+        evidence_passage_id=passage,
+        evidence_quote="Open on Sundays",
+        judged_at=now,
+    )
+    insert(
+        connection,
+        "scores",
+        brand_id=brand,
+        engine="chatgpt",
+        week=week,
+        measured=0,
+        ci_low=0,
+        ci_high=79.35,
+        runs=1,
+        config_version="1",
+    )
+    insert(
+        connection,
+        "sov_snapshots",
+        brand_id=brand,
+        competitor_id=competitor,
+        engine="chatgpt",
+        week=week,
+        k=1,
+        n=1,
     )

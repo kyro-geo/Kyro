@@ -200,8 +200,8 @@ def test_user_transaction_ends_with_the_users_rights(database_url: str) -> None:
 
 
 def test_deleting_the_account_deletes_its_rows(connection: Connection) -> None:
-    """BR-17. The other account keeps everything, and only invoices stay, without the user."""
-    names = [name for name in tables(connection) if name != "invoices"]
+    """BR-17. Only invoices, without the user, and answers that never named one stay."""
+    names = [name for name in tables(connection) if name not in ("invoices", "shared_answers")]
     before = {name: rows(connection, name) for name in names}
     account = seed_account(connection, "a")
     connection.execute("delete from auth.users where id = %s", (account.user_id,))

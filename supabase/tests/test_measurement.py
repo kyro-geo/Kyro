@@ -94,9 +94,23 @@ def test_a_shared_answer_must_answer_the_same_question(
         "answered_at": NOW,
         "shared_answer_id": row[0],
     }
-    insert(connection, "probe_runs", **probe, **answer, run_no=2)
-    with pytest.raises(errors.ForeignKeyViolation), connection.transaction():
-        insert(connection, "probe_runs", **{**probe, "engine": "claude"}, **answer, run_no=3)
+    with pytest.raises(errors.CheckViolation), connection.transaction():
+        insert(connection, "probe_runs", **probe, **answer, run_no=2)
+    next_week = {**probe, "week": WEEK + timedelta(days=7)}
+    with pytest.raises(errors.UniqueViolation), connection.transaction():
+        insert(connection, "probe_runs", **next_week, **answer)
+    connection.execute("delete from probe_runs where spot_check_id is null")
+    for wrong, error in (
+        ({"engine": "claude"}, errors.ForeignKeyViolation),
+        ({"week": WEEK + timedelta(days=14)}, errors.CheckViolation),
+    ):
+        with pytest.raises(error), connection.transaction():
+            insert(connection, "probe_runs", **{**probe, **wrong}, **answer)
+    with pytest.raises(errors.CheckViolation), connection.transaction():
+        connection.execute("update engines set may_cache = false")
+        insert(connection, "probe_runs", **probe, **answer)
+    with connection.transaction(force_rollback=True):
+        insert(connection, "probe_runs", **probe, **answer)
     for text, is_branded in (("another question", False), ("best shop for account a", True)):
         connection.execute("update prompts set status = 'removed'")
         prompt = insert(
@@ -126,7 +140,8 @@ def test_answers_are_shared_only_where_the_terms_allow(
 
 def test_an_asked_question_keeps_its_text(connection: Connection, account: Account) -> None:
     connection.execute("update prompts set status = 'paused', pause_reason = 'user'")
-    for change in ("text = 'x'", "normalized_text = 'x'", "is_branded = true"):
+    connection.execute("update prompts set is_branded = true")
+    for change in ("text = 'x'", "normalized_text = 'x'", "is_branded = false"):
         with pytest.raises(errors.RestrictViolation), connection.transaction():
             connection.execute(f"update prompts set {change}")  # noqa: S608
 

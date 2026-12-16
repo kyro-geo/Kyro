@@ -20,6 +20,27 @@ Kyro is a final-year project and a planned commercial product. It is in early de
 
 Every change reaches `main` through a pull request with green checks. Copy `.env.example` to `.env` for local settings, and never commit secrets: this repository is public.
 
+### Run everything
+
+Needs Docker Desktop, Node 24 and [uv](https://docs.astral.sh/uv/).
+
+```
+docker compose -f infra/docker-compose.yml up --build --wait
+pnpm install
+pnpm dev
+```
+
+This starts Postgres, Redis, the API and the worker in Docker, and the web app at http://localhost:3000. That page shows whether each service answers. Two more checks need these services:
+
+```
+uv run python scripts/smoke_queue.py
+uv run python scripts/check_migrations.py
+```
+
+For the browser test, run `pnpm build`, then `pnpm --filter @kyro/web exec playwright install chromium` once, then `pnpm e2e`.
+
+To work on the API or worker outside Docker, start only `db` and `redis` with Compose, and use the commands below.
+
 ### API and worker
 
 Needs [uv](https://docs.astral.sh/uv/) 0.13. It installs the right Python version and all packages.

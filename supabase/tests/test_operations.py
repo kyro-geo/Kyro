@@ -54,5 +54,7 @@ def test_a_trial_is_claimed_once(connection: Connection) -> None:
 def test_an_email_is_logged_once(connection: Connection, account: Account) -> None:
     email = {"user_id": account.user_id, "kind": "weekly", "idempotency_key": "weekly:2026-12-14"}
     insert(connection, "email_log", **email)
-    with pytest.raises(errors.UniqueViolation):
+    with pytest.raises(errors.UniqueViolation), connection.transaction():
         insert(connection, "email_log", **email)
+    other = seed_account(connection, "b")
+    insert(connection, "email_log", **{**email, "user_id": other.user_id})

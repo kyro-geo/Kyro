@@ -66,13 +66,14 @@ create table public.email_log (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   kind text not null,
-  idempotency_key text not null unique,
+  idempotency_key text not null,
   status text not null default 'queued'
     check (status in ('queued', 'sent', 'delivered', 'bounced', 'failed', 'suppressed')),
   provider_message_id text unique,
   error_code text,
   created_at timestamptz not null default now(),
-  sent_at timestamptz
+  sent_at timestamptz,
+  unique (user_id, idempotency_key)
 );
 comment on table public.email_log is 'Holds neither the address nor the text of an email.';
 create index on public.email_log (user_id, created_at desc);

@@ -208,12 +208,37 @@ create index on public.article_drafts (brand_id, job_id);
 create trigger set_updated_at before update on public.article_drafts
   for each row execute function private.set_updated_at();
 
-call private.protect_brand_table('public.tasks', ', insert, update');
-call private.protect_brand_table('public.task_events', ', insert');
-call private.protect_brand_table('public.evidence_items', ', insert, update');
-call private.protect_brand_table('public.change_sets', ', insert, update');
+-- A customer request may write only what a customer decides. Verdicts, verification, detection and
+-- facts from pages are written by the server's jobs.
+
+-- The same policy as protect_brand_table, with one more condition on what is written.
+create procedure private.protect_brand_table_if(target regclass, writes text, condition text)
+language plpgsql set search_path = ''
+as $$
+begin
+  call private.protect_brand_table(target, writes);
+  execute format(
+    'alter policy own_brand on %s with check (
+       brand_id in (select id from public.brands where user_id = (select auth.uid())) and %s)',
+    target, condition);
+end
+$$;
+call private.protect_brand_table_if('public.tasks',
+  ', insert, update (status, dismissed_at)', $$status <> 'verified'$$);
+call private.protect_brand_table_if('public.task_events', ', insert', $$actor = 'user'$$);
+
+call private.protect_brand_table('public.evidence_items',
+  ', insert (brand_id, source, text, url), update (deleted_at)');
+-- Combined with the policy above. To correct a fact, the user deletes it and adds another.
+create policy only_user_facts on public.evidence_items as restrictive for insert to kyro_user
+  with check (source = 'user');
+
+call private.protect_brand_table('public.change_sets',
+  ', insert (brand_id, page_id, export_kind, export_ref, exported_at, prompt_panel)'
+  ', update (export_kind, export_ref, exported_at)');
 call private.protect_brand_table('public.opt_jobs');
-call private.protect_brand_table('public.edits', ', update');
+call private.protect_brand_table('public.edits',
+  ', update (decision, decided_at, final_text, change_set_id)');
 call private.protect_brand_table('public.generated_content');
 call private.protect_brand_table('public.drafts', ', insert, update, delete');
 call private.protect_brand_table('public.article_drafts', ', insert, update, delete');

@@ -2,6 +2,7 @@ from typing import Any
 
 import psycopg
 import pytest
+from kyro_api.db import ACT_AS_USER
 from psycopg import errors
 from seed import Account
 
@@ -41,6 +42,48 @@ def test_a_rejected_edit_cannot_be_accepted(connection: Connection, account: Acc
     connection.execute("update edits set verdict = 'rejected', reason = 'drops a key point'")
     refused(connection, "update edits set decision = 'accepted', decided_at = now()")
     connection.execute("update edits set decision = 'rejected', decided_at = now()")
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        # D-014: not even by changing the verdict first.
+        "update edits set verdict = 'accepted', decision = 'accepted', decided_at = now()",
+        "update edits set proposed = 'We are the No. 1 shop'",
+        # BR-34: only a measurement verifies.
+        "update tasks set status = 'verified'",
+        "insert into task_events (brand_id, task_id, to_status, actor) "
+        "select brand_id, id, 'verified', 'system' from tasks",
+        # BR-35: the server sets the priority and its reasons.
+        "update tasks set priority = 'high'",
+        # BR-25: a fact from a page is what Kyro read there.
+        "update evidence_items set text = 'We are the No. 1 shop'",
+        "insert into evidence_items (brand_id, source, text, url) "
+        "select brand_id, 'crawled', 'No. 1', url from evidence_items",
+        "update change_sets set detected_live_at = now()",
+    ],
+)
+def test_a_customer_request_cannot_write_what_the_system_records(
+    connection: Connection, account: Account, statement: str
+) -> None:
+    connection.execute(ACT_AS_USER, {"user_id": str(account.user_id)})
+    with pytest.raises(errors.InsufficientPrivilege):
+        connection.execute(statement)
+
+
+def test_what_a_customer_decides(connection: Connection, account: Account) -> None:
+    connection.execute(ACT_AS_USER, {"user_id": str(account.user_id)})
+    for statement in (
+        "update edits set decision = 'rejected', decided_at = now()",
+        "update tasks set status = 'done'",
+        "insert into task_events (brand_id, task_id, from_status, to_status, actor) "
+        "select brand_id, id, 'open', 'done', 'user' from tasks",
+        "update evidence_items set deleted_at = now()",
+        "insert into evidence_items (brand_id, source, text) "
+        "select id, 'user', 'Founded in 1999' from brands",
+        "update change_sets set export_kind = 'copy', exported_at = now()",
+    ):
+        assert connection.execute(statement).rowcount == 1, statement
 
 
 def test_deleting_a_competitor_keeps_the_brand(connection: Connection, account: Account) -> None:

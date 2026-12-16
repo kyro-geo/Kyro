@@ -25,11 +25,14 @@ BACKEND_ONLY: dict[str, str] = {
 SHARED = {"plans", "add_ons", "prices", "credit_costs", "engines", "model_markers"}
 
 # The only conditions a policy may use. Anything else is a mistake until it is added here.
+OWN_BRAND = (
+    "(brand_id IN ( SELECT brands.id FROM public.brands "
+    "WHERE (brands.user_id = ( SELECT auth.uid() AS uid))))"
+)
 OWN_ROWS = {
     "(id = ( SELECT auth.uid() AS uid))",  # profiles
     "(user_id = ( SELECT auth.uid() AS uid))",
-    "(brand_id IN ( SELECT brands.id FROM public.brands "
-    "WHERE (brands.user_id = ( SELECT auth.uid() AS uid))))",
+    OWN_BRAND,
 }
 # Exceptions by table.
 OTHER_CONDITIONS = {
@@ -37,10 +40,10 @@ OTHER_CONDITIONS = {
     "shared_answers": {
         "(EXISTS ( SELECT FROM public.probe_runs r WHERE (r.shared_answer_id = shared_answers.id)))"
     },
+    "tasks": {f"({OWN_BRAND} AND (status <> 'verified'::text))"},
+    "task_events": {f"({OWN_BRAND} AND (actor = 'user'::text))"},
     "support_tickets": {
-        "((user_id = ( SELECT auth.uid() AS uid)) AND ((brand_id IS NULL) OR (brand_id IN "
-        "( SELECT brands.id FROM public.brands WHERE (brands.user_id = "
-        "( SELECT auth.uid() AS uid))))))"
+        f"((user_id = ( SELECT auth.uid() AS uid)) AND ((brand_id IS NULL) OR {OWN_BRAND}))"
     },
     "ticket_messages": {"((user_id = ( SELECT auth.uid() AS uid)) AND (author = 'user'::text))"},
 }
@@ -55,7 +58,7 @@ TABLES = """
 select c.relname,
        c.relrowsecurity,
        exists (select from pg_policy p where p.polrelid = c.oid
-               and 'kyro_user'::regrole = any (p.polroles)),
+               and p.polpermissive and 'kyro_user'::regrole = any (p.polroles)),
        exists (select from pg_policy p where p.polrelid = c.oid
                and p.polroles <> array['kyro_user'::regrole::oid]),
        has_any_column_privilege('kyro_user', c.oid, 'select, insert, update')
@@ -68,9 +71,10 @@ order by 1
 
 POLICIES = """
 select c.relname, p.polcmd, p.polname,
+       -- A restrictive policy can only take access away.
        array_remove(array[pg_get_expr(p.polqual, c.oid), pg_get_expr(p.polwithcheck, c.oid)], null)
 from pg_policy p join pg_class c on c.oid = p.polrelid
-where c.relnamespace = 'public'::regnamespace
+where c.relnamespace = 'public'::regnamespace and p.polpermissive
 order by 1, 3
 """
 

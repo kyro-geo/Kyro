@@ -1,0 +1,63 @@
+# Changes to the SRS
+
+Text to copy into the Word document. `inputs/` is never edited by development. Status is "Proposed" until the team has updated the document.
+
+| ID | Where | Replace or add | Decision |
+|---|---|---|---|
+| SC-01 | Cover | "Version 1.7" | D-001 |
+| SC-02a | FR-1.2 acceptance, O-1, UC-7, BR-T01 | "The Free plan crawls up to 10 pages per scan." | D-004 |
+| SC-02b | FR-1.4, BR-T12 | "Each brand may run up to five website scans a day. A sixth is refused with HTTP 429." | D-004 |
+| SC-02c | FT-54 | "One run per question per engine each week, and one more run when an answer flips or the mention rate is between 20% and 80%." | D-004 |
+| SC-02d | UC-2, SI-3, Section 5.2, Table 6.7 | "Measuring uses no credits. A failed probe is retried and then shown as unavailable." In UC-2, Starter has 4 spot-checks a month | D-004 |
+| SC-02e | UC-12, FT-20 | "Pages with a similarity above 0.85 are flagged. The threshold is configurable and is calibrated on labelled pages." | D-004 |
+| SC-02f | S-12, FT-44, API-18 | "White-label PDF is available on Agency only. Other plans receive HTTP 402 with the required plan." | D-004 |
+| SC-02g | FR-5.4 | "Article pull requests are available on Starter, Pro and Agency." | D-004 |
+| SC-02h | FR-6.1 | "Page Builder is a locked page on Free and Starter." | D-004 |
+| SC-02i | Section 4.4 | "Raw answers follow the history period of the plan (BR-49)." | D-004 |
+| SC-02j | FR-4.10 | "On Free, the diagnosis is shown and suggestions are locked." | D-004 |
+| SC-02k | O-8 and summaries | "Four plans"; 36 use cases, 53 business rules, 16 algorithms, 120 functional tests | D-004 |
+| SC-03 | Table 1.4, Sections 4.7, 5, 6.9, 6.10 and the traceability table | The true status of each module from `docs/PROGRESS.md` on the submission date | D-006 |
+| SC-04 | FR-4.7, UC-17, BR-14 | "Kyro connects through a GitHub App with access to contents and pull requests on the repositories the user selects. It commits only to a new branch that it creates, then opens a pull request. It never writes to the default branch and never merges, closes or deletes." | D-007 |
+| SC-05 | FR-2.2, BR-5, data design | "Shared answers are stored in a table without user data, keyed by normalized question, engine, exact model, country, city, language, ISO week in UTC and run number. Brand-specific questions are never stored there. Spot-checks do not read it. Engines whose terms forbid caching are excluded." | D-008 |
+| SC-06 | FR-2.7, FR-3.2, glossary | "Share of Voice is the percentage of answers to non-branded questions that name the brand. Shares of several brands can total more than 100%. A change inside the confidence band is labelled 'within noise'." | D-009 |
+| SC-07 | FR-7.6, UC-14, SI-10 | "Future work. This version makes no request to Reddit and shows no monitor." | D-012 |
+| SC-08a | FR-1.10, new specification | "The system shall split each page into passages with stable IDs, a content hash and an embedding. Re-crawling an unchanged page shall keep the same IDs and hashes. Verified by UT-19, IT-09." | None |
+| SC-08b | FR-8.7, new specification | "When the assistant cannot answer from its context, or the user asks for a person, the system shall create a support ticket with the conversation, confirm it to the user and notify the team. Users can also open a ticket without the assistant. Verified by FT-32." | D-010 |
+| SC-09 | "Verified by" lines | See the table below | None |
+| SC-10 | FR-4.9, FT-30 | "The simulated prediction is disabled unless it has been shown to agree with later measurements." | D-013 |
+| SC-11 | FR-4.8, Algorithm 6, UT-16, UT-17 | "Rejected: contradicts the original, drops a key point, or changes a protected element. Placeholder: unsupported number or quotation. Flagged: new entity without evidence, weak meaning match, or over length. A number must support the same claim as its evidence." | D-014 |
+| SC-12 | FR-7.2 | "Review requests go to all customers, ask for an honest review, and contain no condition on satisfaction and no incentive." | D-015 |
+| SC-13 | FR-9.6, FR-2.14, FT-47 | "The anonymous audit shows readiness and AI-crawler access only. AI measurement starts after email verification." | D-016 |
+| SC-14 | FR-10.3, Algorithm 3 | "Credits are recorded in an append-only ledger with a unique idempotency key. A reservation is charged on delivery or released." | D-017 |
+| SC-15 | API tables | Remove API-1, 5, 14, 19, 20, 21 and 31 in favour of API-48, 50, 38, 39, 42, 46 and 51 | D-018 |
+| SC-16 | FR-9.4, FR-10.14 | "A feature that is not yet available is marked 'Coming soon' and is not used to sell a plan." | D-019 |
+| SC-17 | Screen figures | Replace the old screenshots. They show projected points, a "Student" plan and an older layout; use the current prototype, then the real product | D-006 |
+
+## SC-09: corrected test references
+
+Tests were renumbered, and these requirement blocks still name the old numbers.
+
+| FR | Now says | Should say |
+|---|---|---|
+| FR-2.4 | FT-05, FT-52, FT-99 | FT-34, FT-52, FT-99 |
+| FR-2.7 | UT-01, FT-53 | FT-07, UT-03 to UT-05, FT-53 |
+| FR-2.8 | UT-04, FT-54 | UT-07, FT-54, BR-T08 |
+| FR-2.11 | FT-07, FT-55 | FT-11, FT-55 |
+| FR-2.12 | FT-08, FT-56, FT-100 | FT-04, FT-56, FT-100 |
+| FR-2.13 | FT-11, FT-57 | FT-13, FT-57 |
+| FR-3.1 | FT-12, FT-58 | FT-14, FT-58 |
+| FR-3.2 | FT-13, FT-59, FT-102 | FT-53, FT-59, FT-102 |
+| FR-3.4 | FT-21 | FT-15 |
+| FR-3.5 | FT-15 | FT-16 |
+| FR-4.1 | FT-16, FT-61 | FT-26, FT-61, UT-18 |
+| FR-4.3 | FT-18 | FT-36 |
+| FR-4.6 | FT-19 | FT-18 |
+| FR-7.5 | FT-43 | FT-21 |
+| FR-7.6 | BR-T10 | FT-43 |
+| FR-8.2 | FT-23 | FT-22, IT-08 |
+| FR-8.6 | FT-32, FT-75 | FT-23, FT-75 |
+| FR-8.9 | IT-10, FT-93 | FT-73, FT-93, IT-10 (to be added) |
+| FR-9.5 | BR-T11 | BR-T10 |
+| FR-10.1 | FT-47, FT-76, FT-106 | FT-48, FT-76, FT-106 |
+| FR-10.6 | FT-48, FT-110 | FT-49, FT-110 |
+| FR-10.7 | UT-03, FT-111 | UT-08, FT-111, BR-T05 |

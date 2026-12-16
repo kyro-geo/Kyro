@@ -1,0 +1,98 @@
+# Questions for the team
+
+Work continues on the stated default until an answer arrives. Write answers under the question, with a date. Never paste a password or key here: give only its name once it is stored.
+
+## Needed first
+
+### Q-001: What is the FYP submission date?
+Also give any interim dates (demo, report, viva). The whole schedule is counted back from it.
+- **Default:** build in phase order without dates.
+- **Why it is urgent:** a verdict needs at least three weekly snapshots after a change goes live, and the pilot needs four to six weeks. This time cannot be shortened by working faster.
+
+### Q-002: Please protect the `main` branch
+`main` has no protection (checked on 16 December 2026). In the GitHub repository, open Settings, then Branches, and add a rule for `main`:
+- require a pull request before merging, with **zero** required approvals;
+- require status checks to pass, and select the checks after Phase 0b has run them once;
+- block force pushes and deletion.
+
+Also turn on "Automatically delete head branches" and Dependabot security updates. Secret scanning and push protection are already on.
+- **Default:** changes still go only through pull requests, but nothing enforces it.
+
+### Q-003: What should Kyro do about Gemini?
+Google's terms for Gemini answers grounded with Google Search appear to forbid caching and analysing them, and restrict storing them. Kyro does all three, and Gemini is the only engine on the Free plan (D-011). Choose one or more:
+1. Ask Google for written permission.
+2. Find another licensed source of Google's AI answers.
+3. Give the Free plan another engine, and leave Gemini out of the paid plans until it is cleared. This changes the plans and the cost of Free.
+
+- **Recommended:** 3 now, and 1 in parallel.
+- **Default:** Gemini is built as a disabled option, and Phase 1 uses ChatGPT.
+- **Needed by:** the start of Phase 3. Please have someone with legal knowledge read the terms.
+
+### Q-006: Accounts, keys and a development budget
+Please create these in the team's name. Add keys to the secret store, and confirm here by name only.
+
+| Needed for | Account | Variable name |
+|---|---|---|
+| Phase 0c | Supabase (staging project) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` |
+| Phase 1 | OpenAI | `OPENAI_API_KEY` |
+| Phase 1 | Anthropic | `ANTHROPIC_API_KEY` |
+| Phase 1 | Sending domain and Resend | `RESEND_API_KEY` |
+| Phase 1 | Cloudflare Turnstile | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
+| Phase 1 | Vercel, Hetzner, Sentry for staging | `SENTRY_DSN` |
+| Phase 2 | Google and GitHub sign-in apps | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Phase 3 | Perplexity; Serper | `PERPLEXITY_API_KEY`, `SERPER_API_KEY` |
+| Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
+| Phase 6 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` |
+| Phase 8 | Stripe test mode; Safepay sandbox | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
+| Phase 12 | DataForSEO | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+
+How much may development spend on paid APIs each month, and what daily cap should production have?
+- **Default:** $1 a day in development and $5 a day in production, enforced by the spend guard. No paid call happens before keys exist.
+
+## Needed before launch
+
+### Q-004: Which legal entity will take payments?
+Stripe live mode does not accept businesses registered in Pakistan, so it needs a company elsewhere, usually a US LLC. Stripe Tax registration and the Safepay merchant account also need the team.
+- **Default:** test and sandbox modes only, labelled on screen.
+
+### Q-005: Limits the SRS does not define
+
+| Limit | Suggested |
+|---|---|
+| Page Builder batch size | Pro 20 (as in the prototype), Agency 50 |
+| Accuracy Check claims per plan | All claims found in stored answers; at most 50 new judgments a brand a week |
+| Reddit drafts a day per brand | 5 |
+| Assistant messages a day | Free 5, Starter 20, Pro 50, Agency 100 |
+| First run of a newly added question | Immediate, at most the plan's question count a month, so that deleting and adding again cannot create unlimited calls |
+| Credits for an FAQ and JSON-LD | 2 for an FAQ, 0 for JSON-LD, which needs no writing model |
+| Weekly re-crawl on Free | None; a user may scan again by hand |
+
+- **Default:** the suggested values, in configuration. Please confirm, because they affect cost.
+
+### Q-007: Which plans open for sale at launch?
+Agency brands, white-label, PDF reports, keyword tables, new competitor pages and Page Builder are built after the launch line (D-019).
+- **Recommended:** sell Starter, sell Pro with unfinished items marked "Coming soon", and take a waiting list for Agency.
+- **Default:** as recommended, unless the team objects before Phase 8.
+
+### Q-010: Legal pages and data protection
+Who will review the Terms, Privacy, Refund and Cookie pages? Who will confirm the current status of Pakistan's data protection law?
+- **Default:** plain drafts marked "to be reviewed by the team".
+
+### Q-011: How should repeat trials be limited?
+The SRS refuses a second trial only for the same email address.
+- **Recommended:** also one trial per website domain.
+- **Default:** as recommended.
+
+## Report and study
+
+### Q-008: Corrections to the SRS document
+Please make these in the Word file; `inputs/` is read-only for development. Exact texts are in `docs/SRS_CHANGES.md`.
+- Change the cover to Version 1.7.
+- Replace "Implemented" and "Completed" with the true status. No code existed on 16 December 2026, and an examiner can see that in this repository.
+- Replace the screenshots. They come from an older prototype and show "+N pts projected", which the SRS itself forbids (BR-27).
+- Fill the empty test and deployment placeholders only with real results.
+- Correct the chapter summaries: 36 use cases, 53 business rules and 16 algorithms, not 26, 33 and 9.
+
+### Q-009: Pilot businesses and labellers
+Evaluation needs 3 to 5 real business sites for four to six weeks, with owners willing to publish changes and connect Google data. It also needs two people to label claims and answers.
+- **Default:** none can be assumed. Please start asking now, so they can join after Phase 3.

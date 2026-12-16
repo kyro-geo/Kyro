@@ -135,6 +135,8 @@ def seed_measurement(
         status="active",
         activated_at=now,
     )
+    # Off in the migrations, until an engine's terms are checked (D-011).
+    connection.execute("update engines set may_cache = true where id = 'chatgpt'")
     shared = insert(
         connection,
         "shared_answers",
@@ -152,7 +154,12 @@ def seed_measurement(
     answered = {"status": "succeeded", "model_id": "example-1", "answered_at": now}
     run = insert(connection, "probe_runs", **probe, **answered, shared_answer_id=shared)
     spot_check = insert(
-        connection, "spot_checks", brand_id=brand, prompt_ids=[prompt], engines=["chatgpt"]
+        connection,
+        "spot_checks",
+        brand_id=brand,
+        prompt_ids=[prompt],
+        engines=["chatgpt"],
+        idempotency_key="seed",
     )
     insert(
         connection,

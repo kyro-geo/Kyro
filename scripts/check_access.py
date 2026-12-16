@@ -13,6 +13,12 @@ BACKEND_ONLY: dict[str, str] = {
     "webhook_events": "payment and GitHub events, with personal data until processed",
     "llm_calls": "Kyro's own costs",
     "spend_counters": "Kyro's own costs",
+    "admin_roles": "team only",
+    "audit_log": "team only",
+    "feature_flags": "read by the server, which applies them",
+    "entitlement_overrides": "read by the entitlement service",
+    "email_log": "delivery records for the team",
+    "one_time_claims": "would show who used a trial or a free scan",
 }
 
 # Tables that are the same for every customer and hold no customer data.
@@ -31,6 +37,12 @@ OTHER_CONDITIONS = {
     "shared_answers": {
         "(EXISTS ( SELECT FROM public.probe_runs r WHERE (r.shared_answer_id = shared_answers.id)))"
     },
+    "support_tickets": {
+        "((user_id = ( SELECT auth.uid() AS uid)) AND ((brand_id IS NULL) OR (brand_id IN "
+        "( SELECT brands.id FROM public.brands WHERE (brands.user_id = "
+        "( SELECT auth.uid() AS uid))))))"
+    },
+    "ticket_messages": {"((user_id = ( SELECT auth.uid() AS uid)) AND (author = 'user'::text))"},
 }
 
 # Made by Supabase. A new schema of ours must be added to this check first.

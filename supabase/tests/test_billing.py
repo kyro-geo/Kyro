@@ -41,8 +41,11 @@ def test_one_trial_per_account(connection: Connection, account: Account) -> None
     """BR-48."""
     connection.execute("update subscriptions set status = 'ended'")
     trial = {"user_id": account.user_id, "plan_id": "starter", "status": "trialing", **PERIOD}
-    with pytest.raises(errors.UniqueViolation):
+    with pytest.raises(errors.UniqueViolation), connection.transaction():
         insert(connection, "subscriptions", **trial, trial_end=NOW)
+    with pytest.raises(errors.CheckViolation):
+        paid = {"provider": "stripe", "currency": "USD", "period": "month"}
+        insert(connection, "subscriptions", **trial, **paid)
 
 
 def test_a_trial_becomes_paid_and_can_fall_behind(connection: Connection, account: Account) -> None:
@@ -53,6 +56,9 @@ def test_a_trial_becomes_paid_and_can_fall_behind(connection: Connection, accoun
     with pytest.raises(errors.CheckViolation), connection.transaction():
         connection.execute("update subscriptions set status = 'past_due'")
     connection.execute("update subscriptions set status = 'past_due', past_due_since = now()")
+    with pytest.raises(errors.CheckViolation), connection.transaction():
+        connection.execute("update subscriptions set status = 'active'")
+    connection.execute("update subscriptions set status = 'ended'")
 
 
 def test_a_webhook_event_is_stored_once(connection: Connection) -> None:

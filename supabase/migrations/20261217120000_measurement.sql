@@ -8,7 +8,12 @@
 alter table public.competitors
   add column status text not null default 'active'
     check (status in ('active', 'paused', 'removed'));
-revoke delete on public.competitors from kyro_user;
+revoke update, delete on public.competitors from kyro_user;
+grant update (name, aliases, status) on public.competitors to kyro_user;
+-- The measurements belong to the address, so another address is another brand.
+revoke update on public.brands from kyro_user;
+grant update (name, category, city, country, aliases, status, archived_at)
+  on public.brands to kyro_user;
 
 create table public.engines (
   id text primary key,
@@ -62,7 +67,8 @@ comment on column public.prompts.activated_at is
 create unique index prompts_one_per_text on public.prompts (brand_id, normalized_text)
   where status <> 'removed';
 
--- Old answers must not appear under a question that was never asked.
+-- Old answers must not appear under a question that was never asked. The server may find later that
+-- a question names the brand, for example after the owner adds an alias.
 create function private.keep_asked_question() returns trigger
 language plpgsql set search_path = ''
 as $$
@@ -73,9 +79,9 @@ end
 $$;
 create trigger keep_asked_question before update on public.prompts
   for each row when (old.activated_at is not null and
-    (new.text, new.normalized_text, new.is_branded, new.language, new.activated_at)
-    is distinct from
-    (old.text, old.normalized_text, old.is_branded, old.language, old.activated_at))
+    ((new.text, new.normalized_text, new.language, new.activated_at)
+     is distinct from (old.text, old.normalized_text, old.language, old.activated_at)
+     or new.is_branded <> old.is_branded and (old.is_branded or current_user = 'kyro_user')))
   execute function private.keep_asked_question();
 
 create table public.spot_checks (
@@ -153,6 +159,8 @@ create table public.probe_runs (
   check (spot_check_id is null or shared_answer_id is null),
   -- A retried job finds its row instead of asking twice.
   unique nulls not distinct (prompt_id, engine, week, run_no, spot_check_id),
+  -- One answer counts once.
+  unique (prompt_id, shared_answer_id),
   unique (brand_id, id),
   foreign key (shared_answer_id, engine, model_id)
     references public.shared_answers (id, engine, model_id),
@@ -167,6 +175,8 @@ create index on public.probe_runs (shared_answer_id);
 create index on public.probe_runs (brand_id, spot_check_id);
 create index on public.probe_runs (created_at) where status in ('queued', 'running');
 
+-- The job that looks up the answer also matches the market, because it normalizes place names.
+-- The weeks may differ by one: here it is the user's week, there the UTC week.
 create function private.check_shared_answer() returns trigger
 language plpgsql set search_path = ''
 as $$
@@ -175,6 +185,8 @@ begin
     select from public.prompts p
     join public.shared_answers s on s.id = new.shared_answer_id
       and s.normalized_text = p.normalized_text and s.language = p.language
+      and s.run_no = new.run_no and abs(s.week - new.week) <= 7
+    join public.engines e on e.id = s.engine and e.may_cache
     where p.id = new.prompt_id and not p.is_branded
   ) then
     raise exception 'shared answer % does not answer question %',

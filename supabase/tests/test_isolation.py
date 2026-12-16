@@ -8,6 +8,7 @@ import pytest
 from check_access import BACKEND_ONLY, SHARED
 from kyro_api.db import ACT_AS_USER, user_transaction
 from psycopg import errors, sql
+from psycopg.types.json import Jsonb
 from seed import Account, seed_account
 
 Connection = psycopg.Connection[Any]
@@ -40,13 +41,16 @@ def stop_acting(connection: Connection) -> None:
     connection.execute("reset role")
 
 
-def may(connection: Connection, table: str, privilege: str) -> bool:
-    """Also true when only some columns are granted."""
-    kind = "table" if privilege == "delete" else "any_column"
-    row = connection.execute(
-        f"select has_{kind}_privilege('kyro_user', format('public.%%I', %s::text), %s)",
-        (table, privilege),
-    ).fetchone()
+def may(connection: Connection, table: str, privilege: str, column: str | None = None) -> bool:
+    """Without a column, also true when only some columns are granted."""
+    if column:
+        call = "has_column_privilege('kyro_user', format('public.%%I', %s::text), %s::text, %s)"
+        values = [table, column, privilege]
+    else:
+        kind = "table" if privilege == "delete" else "any_column"
+        call = f"has_{kind}_privilege('kyro_user', format('public.%%I', %s::text), %s)"
+        values = [table, privilege]
+    row = connection.execute(f"select {call}", values).fetchone()
     return row is not None and row[0]
 
 
@@ -84,16 +88,12 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
     }
     theirs = {name: rows_of(connection, name, other) for name in names}
 
+    insertable = {
+        name: [column for column in columns[name] if may(connection, name, "insert", column)]
+        for name in names
+    }
     updatable = {
-        name: [
-            column
-            for (column,) in connection.execute(
-                "select attname from pg_attribute where attnum > 0 and not attisdropped "
-                "and attrelid = format('public.%%I', %s::text)::regclass "
-                "and has_column_privilege('kyro_user', attrelid, attnum, 'update')",
-                (name,),
-            )
-        ]
+        name: [column for column in columns[name] if may(connection, name, "update", column)]
         for name in names
     }
     tried = 0
@@ -125,15 +125,20 @@ def test_no_write_reaches_the_other_account(connection: Connection, account: Acc
             if may(connection, name, "insert"):
                 tried += 1
                 row = sql.SQL(
-                    "insert into public.{t} select (jsonb_populate_record(t, %s::jsonb)).* "
-                    "from public.{t} t limit 1"
-                ).format(t=table)
+                    "insert into public.{t} ({c}) select {c} from "
+                    "(select (jsonb_populate_record(t, %s::jsonb)).* from public.{t} t limit 1) r"
+                ).format(t=table, c=sql.SQL(", ").join(map(sql.Identifier, insertable[name])))
+                # Values that a customer may write, so that only the owner is wrong.
+                allowed = {"id": str(uuid4()), "actor": "user", "source": "user", "author": "user"}
+                changes = {key: allowed[key] for key in allowed if key in insertable[name]}
                 act_as(connection, account.user_id)
+                try:
+                    with connection.transaction(force_rollback=True):
+                        connection.execute(row, (Jsonb(changes),))
+                except (errors.UniqueViolation, errors.CheckViolation):
+                    pass  # The policy let it through; a copy breaks another rule.
                 with pytest.raises(errors.InsufficientPrivilege), connection.transaction():
-                    moved = {column: str(value)}
-                    if columns[name][0] == "id":
-                        moved["id"] = str(uuid4())
-                    connection.execute(row, (psycopg.types.json.Jsonb(moved),))
+                    connection.execute(row, (Jsonb({**changes, column: str(value)}),))
                 stop_acting(connection)
             if may(connection, name, "update"):
                 tried += 1

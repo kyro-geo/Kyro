@@ -257,8 +257,24 @@ def test_revoked_credits_cannot_be_spent(ledger: Ledger) -> None:
         ledger.call("revoke_grant", grant)
     assert ledger.available() == 0
     assert ledger.reserve() is None
+    live = ledger.grant("top_up", 10, days=300)
+    ledger.call("charge_credits", ledger.reserve("article"))
+    assert [ledger.remaining(grant), ledger.remaining(live)] == [7, 7]
     ledger.call("charge_credits", reservation)
-    assert ledger.remaining(grant) == 7
+    assert [ledger.remaining(grant), ledger.remaining(live)] == [7, 7]
+
+
+def test_a_revoked_grant_stays_revoked(ledger: Ledger) -> None:
+    ledger.call("revoke_grant", ledger.grant("top_up", 10))
+    ledger.grant("monthly", 10)
+    ledger.connection.execute("reset role")
+    for change in (
+        "revoked_at = null",
+        "revoked_at = now() + interval '1 day'",
+        "credits = 1000, revoked_at = now()",
+    ):
+        with pytest.raises(errors.RestrictViolation), ledger.connection.transaction():
+            ledger.connection.execute(f"update credit_grants set {change}")  # noqa: S608
 
 
 def test_expired_credits_cannot_be_spent(ledger: Ledger) -> None:

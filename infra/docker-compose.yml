@@ -1,4 +1,5 @@
 # Local services: docker compose -f infra/docker-compose.yml up --build --wait
+# Images come from Amazon's public registry, which has the same images as Docker Hub and needs no login.
 # The web app runs on the host with `pnpm dev`. Ports are open to this computer only.
 name: kyro
 
@@ -21,7 +22,7 @@ services:
   # Supabase's own Postgres: it includes pgvector, and the auth schema and roles that
   # Row Level Security policies use. Keep the major version equal to the hosted project's.
   db:
-    image: supabase/postgres:17.12.0.009
+    image: public.ecr.aws/supabase/postgres:17.12.0.009
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kyro-local-only}
     ports: ["127.0.0.1:5432:5432"]
@@ -36,7 +37,7 @@ services:
   # Empty database for supabase/tests, kept in memory. Not started by default:
   # docker compose -f infra/docker-compose.yml up --wait --force-recreate db-test
   db-test:
-    image: supabase/postgres:17.12.0.009
+    image: public.ecr.aws/supabase/postgres:17.12.0.009
     profiles: [test]
     environment:
       POSTGRES_PASSWORD: kyro-local-only
@@ -49,7 +50,7 @@ services:
       retries: 60
 
   redis:
-    image: redis:8.2-alpine
+    image: public.ecr.aws/docker/library/redis:8.2-alpine
     # Jobs survive a restart. Redis must refuse writes when full rather than drop queued jobs.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:6379:6379"]

@@ -34,15 +34,15 @@ updates:
     schedule: { interval: weekly }
     ignore:
       # The Python version is a decision (D-022), not a routine update.
-      - dependency-name: python
+      - dependency-name: "*python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker-compose
     directory: /infra
     schedule: { interval: weekly }
     ignore:
-      - dependency-name: supabase/postgres
+      - dependency-name: "*supabase/postgres"
         update-types: ["version-update:semver-major"]
       # Stay on 8.2, the line with the longest support (D-022).
-      - dependency-name: redis
+      - dependency-name: "*redis"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]

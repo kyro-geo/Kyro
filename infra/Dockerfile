@@ -1,6 +1,6 @@
 # One image for the API and the worker: they share code and must run the same version of it.
 # Build from the repository root: docker build -f infra/Dockerfile .
-FROM python:3.12.16-slim-trixie AS build
+FROM public.ecr.aws/docker/library/python:3.12.16-slim-trixie AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.16 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -12,7 +12,7 @@ RUN uv sync --locked --no-dev --no-install-workspace
 COPY apps apps
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.12.16-slim-trixie
+FROM public.ecr.aws/docker/library/python:3.12.16-slim-trixie
 RUN useradd --system --uid 10001 kyro
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1

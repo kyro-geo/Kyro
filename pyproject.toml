@@ -18,6 +18,7 @@ kyro-worker = { workspace = true }
 
 [dependency-groups]
 dev = [
+    "cryptography>=46",
     "httpx2>=2.18,<3",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",

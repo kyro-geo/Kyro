@@ -34,7 +34,7 @@ services:
       retries: 24
 
   redis:
-    image: redis:8.2-alpine
+    image: redis:8.12-alpine
     # Jobs survive a restart. Redis must refuse writes when full rather than drop queued jobs.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:6379:6379"]

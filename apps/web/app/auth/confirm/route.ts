@@ -15,7 +15,8 @@ export async function GET(request: NextRequest) {
   if (!code) return NextResponse.redirect(`${site}/login?notice=${oauth ? "oauth" : "link"}`);
   const client = await sessionClient();
   const { error } = await client.auth.exchangeCodeForSession(code);
-  if (!error) return NextResponse.redirect(`${site}/setup`);
+  // A new account goes on from /setup to the dashboard once it has a measured brand.
+  if (!error) return NextResponse.redirect(`${site}/${oauth ? "dashboard" : "setup"}`);
   // Opened in another browser or on a phone: the address is confirmed, but the login is not here.
   return NextResponse.redirect(`${site}/login?notice=${oauth ? "oauth" : "confirmed"}`);
 }

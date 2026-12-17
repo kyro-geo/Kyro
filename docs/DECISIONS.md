@@ -426,4 +426,5 @@ Decision: A. Each provider is off until `GOOGLE_SIGN_IN_ENABLED` or `GITHUB_SIGN
 Customer effect: "Continue with Google" and "Continue with GitHub" on the sign-in and sign-up pages, as in the prototype, once the apps exist. Signing in with either opens the same account as the same verified email.
 Cost effect: none.
 SRS replacement text: none needed. FR-10.1 is met as written once the apps are supplied.
+Deployment: staging and production set the sign-in service's site URL to the exact web address (and an allow-list with `/auth/confirm` if the hosts differ), and register `<SUPABASE_URL>/auth/v1/callback` in each app; the local compose values are for local use only. FT-76 must include the takeover case once the apps exist: a password account registered but never confirmed for someone's email must stop working after that person signs in with Google.
 Reversible: yes (`GOOGLE_SIGN_IN_ENABLED`, `GITHUB_SIGN_IN_ENABLED`).

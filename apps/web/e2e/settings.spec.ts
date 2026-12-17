@@ -1,0 +1,89 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { confirmationLink, mailLink, noSidewaysScroll, signUp } from "./helpers";
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/setup$/);
+}
+
+test("settings: profile, locks, and sign out everywhere", async ({ page, browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const email = `e2e-settings-${Date.now()}@example.test`;
+  const password = `local-${crypto.randomUUID()}`;
+  await signUp(page, email, password);
+  await page.goto(await confirmationLink(email));
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  // Profile (FR-10.9): the country sets the currency.
+  await page.goto("/settings");
+  await expect(page.getByText("Free plan", { exact: true })).toBeVisible();
+  await page.getByLabel("Full name").fill("Test Owner");
+  await page.getByLabel("Country").selectOption("PK");
+  await page.getByLabel("Time zone").selectOption("Asia/Karachi");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Full name")).toHaveValue("Test Owner");
+  await expect(page.getByText("Sets your default currency: PKR.")).toBeVisible();
+
+  // Locks (FT-114): Free names the plan that unlocks Google data and the weekly email.
+  await page.goto("/settings?tab=connections");
+  await expect(
+    page.getByRole("link", { name: /Connect Search Console\. Needs Starter/ }),
+  ).toBeVisible();
+  await page.goto("/settings?tab=notifications");
+  await expect(page.getByRole("region", { name: "Weekly email, locked" })).toContainText(
+    "Needs Starter",
+  );
+
+  // Email change (FR-10.9): links go to both addresses; the change needs both, then Settings again.
+  const moved = email.replace("e2e-settings-", "e2e-moved-");
+  await page.goto("/settings");
+  await page.getByRole("textbox", { name: "Email" }).fill(moved);
+  await page.getByRole("button", { name: "Change email" }).click();
+  await expect(page.getByText("Open both")).toBeVisible();
+  await page.goto(await mailLink(email, "email_change"));
+  await expect(page.getByText("Now open the link sent to your other address")).toBeVisible();
+  await page.goto(await mailLink(moved, "email_change"));
+  await expect(page.getByText("Your email address is changed.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue(moved);
+
+  // Security & data (FR-10.1, FR-10.19): a second device, then sign out everywhere.
+  const phone = await browser.newContext({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+  });
+  const other = await phone.newPage();
+  await signIn(other, moved, password);
+  await page.goto("/settings?tab=security");
+  await expect(page.getByText("Safari on iPhone")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Account created" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("security.png"), fullPage: true });
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  await expect(page.getByText("Every other session is signed out.")).toBeVisible();
+  await expect(page.getByText("Safari on iPhone")).toHaveCount(0);
+  // The other device is out at once, on its next request.
+  await other.goto("/settings");
+  await expect(other).toHaveURL(/\/login/);
+  await phone.close();
+
+  for (const { colorScheme, width } of [
+    { colorScheme: "dark", width: 1280 },
+    { colorScheme: "light", width: 360 },
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 800 });
+    for (const tab of ["profile", "billing", "connections", "security"]) {
+      await page.goto(`/settings?tab=${tab}`);
+      await noSidewaysScroll(page);
+    }
+    await page.screenshot({
+      path: testInfo.outputPath(`settings-${colorScheme}-${width}.png`),
+      fullPage: true,
+    });
+  }
+});

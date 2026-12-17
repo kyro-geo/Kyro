@@ -4,7 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 
 import type { Brand, QuestionList } from "@/lib/api";
-import { countries } from "@/lib/words";
+import type { Country } from "@/lib/words";
 
 import { addWebsite, saveProfile, saveQuestions, scanAgain, type FormState } from "./actions";
 import styles from "./setup.module.css";
@@ -79,7 +79,8 @@ export function ScanAgainForm({ brand }: { brand: string }) {
   return <Step action={scanAgain} brand={brand} next="Scan again" />;
 }
 
-export function ProfileForm({ brand }: { brand: Brand }) {
+/** `countries` comes from the server: Node and the browser name some countries differently. */
+export function ProfileForm({ brand, countries }: { brand: Brand; countries: Country[] }) {
   return (
     <Step
       action={saveProfile}

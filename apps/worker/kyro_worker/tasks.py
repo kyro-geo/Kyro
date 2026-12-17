@@ -16,7 +16,7 @@ from kyro_api.measure.openai import OpenAI
 from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
 from kyro_api.measure.run import score_week
-from kyro_api.measure.spend import SpendGuard
+from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.settings import get_settings
 
 from kyro_worker.app import app
@@ -82,3 +82,10 @@ def release_expired_credits() -> int:
     if released:
         log.warning("credits_released_after_expiry", count=released)
     return released
+
+
+@app.task(name=jobs.SETTLE_CALLS, time_limit=120)  # type: ignore[untyped-decorator]
+def settle_abandoned() -> int:
+    """Ends paid calls left "running" by a worker that died, keeping their highest cost (D-035)."""
+    with database() as connection:
+        return settle_abandoned_calls(connection)

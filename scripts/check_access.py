@@ -13,6 +13,7 @@ BACKEND_ONLY: dict[str, str] = {
     "webhook_events": "payment and GitHub events, with personal data until processed",
     "llm_calls": "Kyro's own costs",
     "spend_counters": "Kyro's own costs",
+    "ops_alerts": "team only",
     "admin_roles": "team only",
     "audit_log": "team only",
     "feature_flags": "read by the server, which applies them",

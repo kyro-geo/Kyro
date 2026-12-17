@@ -81,7 +81,7 @@ def token_caller(
 
 # Read as JSON, because the empty local database has fewer columns than a running sign-in service.
 # A session that was signed out (one device, or everywhere) ends at once, not when its token expires
-# (FR-10.19, FT-106): the token's session must still exist.
+# (FR-10.1, FR-10.19): the token's session must still exist.
 _ACCOUNT = """
 select coalesce(email, '') <> ''
   and (case when account ? 'email_confirmed_at' then account ->> 'email_confirmed_at'

@@ -1,4 +1,4 @@
-"""Settings: Profile, and Security & data (FR-10.9, FR-10.19, FT-106, FT-114)."""
+"""Settings: Profile, and Security & data (FR-10.1, FR-10.9, FR-10.19)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -149,7 +149,7 @@ def test_security_lists_sessions_methods_and_activity(api: TestClient, db: Conne
 
 
 def test_an_ended_session_is_refused_at_once(api: TestClient, db: Connection) -> None:
-    """FT-106: signing out a device ends its access token too, not only its refresh token."""
+    """FR-10.1: signing out a device ends its access token too, not only its refresh token."""
     user = account(db)
     here, phone = session(db, user), session(db, user, IPHONE)
     auth = headers(user, here)

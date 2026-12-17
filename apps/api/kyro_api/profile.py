@@ -1,4 +1,4 @@
-"""Settings: Profile, and Security & data (FR-10.9, FR-10.19, FT-106, BR-17).
+"""Settings: Profile, and Security & data (FR-10.1, FR-10.9, FR-10.19, BR-17).
 
 Sessions, sign-in methods and the activity log are read from the sign-in service's own tables
 (Supabase Auth), with the server's rights and always for the caller's account only. Ending a session

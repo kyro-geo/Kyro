@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 
 import { getReadiness } from "@/lib/api";
@@ -15,6 +16,9 @@ export default async function Home() {
       <p>
         Kyro is in development. It will measure how often AI assistants name a business, explain
         why, and help the owner improve it.
+      </p>
+      <p>
+        <Link href="/signup">Create account</Link> or <Link href="/login">sign in</Link>.
       </p>
       <section className={styles.card}>
         <h2>Services</h2>

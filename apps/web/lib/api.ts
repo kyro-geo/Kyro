@@ -1,18 +1,30 @@
 import "server-only";
 
-import type { paths } from "@kyro/shared";
+import type { components, paths } from "@kyro/shared";
+import { redirect } from "next/navigation";
 
+import { accessToken } from "@/lib/session";
+
+type Schemas = components["schemas"];
+export type Brand = Schemas["Brand"];
+export type CrawlStatus = Schemas["CrawlStatus"];
+export type EngineScore = Schemas["EngineScore"];
+export type Problem = Schemas["Problem"];
+export type Profile = Schemas["Profile"];
+export type QuestionList = Schemas["QuestionList"];
+export type Result = Schemas["Result"];
+export type SiteReadiness = Schemas["SiteReadiness"];
 export type Readiness = paths["/api/ready"]["get"]["responses"][200]["content"]["application/json"];
 
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 10_000;
+const base = () => process.env.API_URL ?? "http://localhost:8000";
 
 /** Reads the API's readiness. Returns null when the API cannot be reached or answers nonsense. */
 export async function getReadiness(): Promise<Readiness | null> {
-  const base = process.env.API_URL ?? "http://localhost:8000";
   try {
-    const response = await fetch(`${base}/api/ready`, {
+    const response = await fetch(`${base()}/api/ready`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(5000),
     });
     // 503 also carries a readiness body: it says which service is down.
     if (!response.ok && response.status !== 503) return null;
@@ -20,4 +32,48 @@ export async function getReadiness(): Promise<Readiness | null> {
   } catch {
     return null;
   }
+}
+
+export type Reply<T> = { ok: true; data: T } | { ok: false; status: number; problem: Problem };
+
+const FAILED: Problem = {
+  code: "unavailable",
+  message: "Something went wrong on our side. Try again in a moment.",
+};
+
+/** Calls the API as the signed-in customer. Goes to the login page when the session has ended. */
+export async function api<T>(
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  body?: unknown,
+): Promise<Reply<T>> {
+  const token = await accessToken();
+  if (!token) redirect("/login");
+  let response: Response;
+  try {
+    response = await fetch(`${base()}/api${path}`, {
+      method,
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.ok) return { ok: true, data: (await response.json()) as T };
+  } catch {
+    return { ok: false, status: 503, problem: FAILED };
+  }
+  if (response.status === 401) redirect("/login?notice=ended");
+  if (response.status === 422) {
+    const message = "Please check what you entered. Use one line of plain text in each field.";
+    return { ok: false, status: 422, problem: { code: "invalid_input", message } };
+  }
+  const detail = await response
+    .json()
+    .then((json: { detail?: Problem }) => json.detail)
+    .catch(() => undefined);
+  return {
+    ok: false,
+    status: response.status,
+    problem: typeof detail === "object" && detail.message ? detail : FAILED,
+  };
 }

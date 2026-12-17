@@ -4,22 +4,32 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 1: the thin slice**, from a website address to a scored dashboard. Start it in a new session, on a branch from an up-to-date `main`. The tasks are in `BACKLOG.md` under Phase 1. Begin with the parts that need no account or key.
+**Finish Phase 1: its exit check.** The code is built and merged. The check is open: on 3 real sites, a user sees true mentions and sources within 10 minutes. Phase 1 is not done and `v0.1.0` is not tagged until it passes. Do not start Phase 2 before that, unless the team decides otherwise.
 
-What the team must supply (details in `QUESTIONS.md`):
+It needs two things from the team:
+
+1. `OPENAI_API_KEY`, from an account with a monthly limit, written to `.env` on the development computer.
+2. Three real business sites, with the owners' agreement.
+
+Steps, when both are there:
+
+1. `docker compose --env-file .env -f infra/docker-compose.yml up --build --wait`, then `uv run python scripts/migrate.py`, `pnpm build` and `pnpm --filter @kyro/web start`.
+2. Run one question first: create an account, add a site, remove all questions but one, and measure. Compare the stored answer, sources and cost in `llm_calls` with the usage page of the OpenAI account. Stop if they differ: the adapter has only seen made-up replies.
+3. For each site, use a new account and the 10 questions. Expected cost: $0.11 to $0.35 for a site. With the default caps ($0.50 for an account, $1 for a day), spread the three sites over two days, or ask the team for a higher cap.
+4. Note the minutes from entering the address to the score. The target is 10.
+5. Read all 30 answers. Check by hand that each "Named" and "Not named" is true, that the position is right, and that each source opens. Record mistakes as tests, without the real text (D-020).
+6. Record times, costs and mistakes here. If all three pass, tick the last item in `BACKLOG.md`, mark Phase 1 done and tag `v0.1.0`.
+
+Other things the team must supply:
 
 | Needed | For | Without it |
 |---|---|---|
-| `OPENAI_API_KEY`, with a monthly limit set in the OpenAI account | real engine answers | The adapter is built against the official documentation and made-up responses. Nothing is measured, and the exit check fails |
-| `ANTHROPIC_API_KEY` | parsing mentions and sentiment with a model | Parsing is tested on made-up answers only |
-| A Supabase project on Postgres 17: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` | sign-in with email verification; staging | Data access works locally. Nobody can sign up |
-| A sending domain and `RESEND_API_KEY` | verification emails to real addresses | Supabase's own limited test emails |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | bot protection at sign-up | Cloudflare's published test keys, local only |
+| A Supabase project on Postgres 17: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` | staging | Accounts work locally only |
+| A sending domain and `RESEND_API_KEY` | emails to real addresses | A local mailbox |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | bot protection at sign-up | No bot protection: do not open sign-up to the public |
 | Vercel, Hetzner and `SENTRY_DSN` | a staging site | Local only |
-| The development budget for paid APIs (Q-006) | any paid call | $1 a day |
-| Three real business sites, with the owner's agreement | the exit check | The exit check stays open |
 
-Not needed to start, but urgent: the submission date (Q-001), protection of `main` (Q-002), and the Gemini decision (Q-003), because the Free plan has no approved engine.
+Urgent questions: the submission date (Q-001), protection of `main` (Q-002), the Gemini decision (Q-003), because the Free plan needs an approved engine, and the reading of OpenAI's terms (Q-012).
 
 ## Status of modules
 
@@ -27,16 +37,16 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 
 | Module | Status | First phase | Complete in |
 |---|---|---|---|
-| M1 Web Crawler | not started | 1 | 3 |
-| M2 Query Simulator (measurement) | not started | 1 | 3 |
+| M1 Web Crawler | demo-ready: up to 10 pages, without a browser for JavaScript pages | 1 | 3 |
+| M2 Query Simulator (measurement) | built for ChatGPT, never run with a real key | 1 | 3 |
 | M3 Competitor Intelligence | not started | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | not started | 6 | 7 |
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
-| M8 Reports and Analysis | not started | 1 | 14 |
+| M8 Reports and Analysis | first dashboard | 1 | 14 |
 | M9 Public site | not started | 9 | 9 |
-| M10 Accounts, plans and billing | not started | 1 | 12 |
+| M10 Accounts, plans and billing | sign-up with email, locally | 1 | 12 |
 | Admin console | not started | 2 | 9 |
 
 ## Status of phases
@@ -46,10 +56,32 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 0a Plan and documents | done on 17 December 2026 |
 | 0b Scaffold and CI | done on 17 December 2026, except staging (Q-006) |
 | 0c Schema and Row Level Security | done on 17 December 2026, except the hosted project (Q-006) |
-| 1 Thin slice | next |
+| 1 Thin slice | built on 17 December 2026; exit check open (key and sites missing) |
 | 2 to 14 | not started |
 
 ## Session log
+
+### Phase 1, 17 December 2026
+
+- **What works for a real user, on a local computer:** create an account, confirm the address, enter a website, check what Kyro found, edit the 10 suggested questions (with Back on every step), and see the readiness score with a reason for each point and the first fixes.
+- **What does not:** nothing has been measured on ChatGPT. Without a key, the dashboard says "Not measured yet" and the API refuses to measure. Asking, reading and scoring are tested only with made-up replies in the documented format.
+- **Real run:** one neutral public site (python.org) through the browser and Docker. 10 pages were read. The scan took 15 seconds and readiness was on the screen after 21 seconds; the first scan took 85 seconds, because it downloads the language model. The run found that the worker image could not store that model; fixed. This is not one of the three sites of the exit check.
+- **Delivered:** the network guard, the crawler, readiness, the ChatGPT adapter with spend guard, parser and score, accounts and the brands API, the setup screens and the dashboard.
+- **Tests:** 448 Python tests (238 without a database, the others on a real Postgres), 13 web tests, and 5 browser tests, of which one goes from sign-up to a filled dashboard in light, dark and at 360 px. 13 SRS tests now pass.
+- **Independent review:** two reviewers who did not write the code.
+  - Network guard: three rounds, no blocking problem left.
+  - Spend guard, jobs and sign-in: the first round found three blocking problems (a way around the limit of one brand, a deadlock that lost paid answers, answers that could not be stored and were paid again). All were fixed with tests. The second round found no blocking problem.
+- **Decisions:** D-028 to D-031.
+- **Terms of OpenAI:** nothing that was read clearly forbids storing, analysing or showing the answers. Two points are unclear, so no answer is shared between customers (D-030, Q-012). This is not legal advice.
+- **Measured costs:** none. No paid API was called.
+- **Known gaps and risks:**
+  - The real format, cost and quality of answers are unknown until the first run with a key.
+  - Pages that need JavaScript are reported, not read (D-029).
+  - The fixed suggested questions are in English.
+  - No password reset and no bot protection yet. Sign-up must stay closed to the public.
+  - A call that is cut off by a crash stays in the log as "running" with its highest cost. Two accounts can use up the daily cap of $1.
+  - `main` is still not protected (Q-002).
+- **Pull requests:** https://github.com/kyro-geo/Kyro/pull/14 (network guard), https://github.com/kyro-geo/Kyro/pull/15 (migration script), https://github.com/kyro-geo/Kyro/pull/16 (crawler), https://github.com/kyro-geo/Kyro/pull/17 (readiness), https://github.com/kyro-geo/Kyro/pull/18 (measurement), https://github.com/kyro-geo/Kyro/pull/19 (accounts and API), and the pull request with this entry. Each was merged with green checks.
 
 ### Phase 0c, 17 December 2026
 

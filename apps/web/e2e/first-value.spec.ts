@@ -1,0 +1,186 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+const MAIL = "http://localhost:8025/api/v1";
+const ROOT = join(import.meta.dirname, "../../..");
+
+async function confirmationLink(email: string): Promise<string> {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const found = await fetch(`${MAIL}/search?query=${encodeURIComponent(`to:${email}`)}`);
+        const { messages } = (await found.json()) as { messages: { ID: string }[] };
+        if (!messages[0]) return undefined;
+        const message = await fetch(`${MAIL}/message/${messages[0].ID}`);
+        const { Text } = (await message.json()) as { Text: string };
+        link = /http:\/\/localhost:54321\/auth\/v1\/verify\S+?(?=[\s)]|$)/.exec(Text)?.[0];
+        return link;
+      },
+      { timeout: 15_000 },
+    )
+    .toBeTruthy();
+  return link!;
+}
+
+async function signUp(page: Page, email: string, password: string) {
+  await page.goto("/signup");
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+}
+
+const noSidewaysScroll = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(0);
+
+test("from sign-up to the dashboard, with a website that cannot be read", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const shot = (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
+  const email = `e2e-${Date.now()}@example.test`;
+  const password = `local-${crypto.randomUUID()}`;
+
+  // Nobody gets in without an account, or before the address is confirmed.
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+  await shot("login");
+  await signUp(page, email, password);
+  await shot("check-email");
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+
+  await page.goto(await confirmationLink(email));
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+  const cookies = await page.context().cookies();
+  expect(cookies.filter((cookie) => cookie.name.startsWith("sb-")).length).toBeGreaterThan(0);
+  expect(cookies.every((cookie) => cookie.httpOnly)).toBe(true);
+
+  await page.getByLabel("Website").fill("http://127.0.0.1");
+  await page.getByRole("button", { name: "Analyze" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "public website" })).toBeVisible();
+  await expect(page.getByLabel("Website")).toHaveValue("http://127.0.0.1");
+
+  // This name never exists (RFC 2606), so the test needs no other website.
+  await page.getByLabel("Website").fill("example-dental.example");
+  await page.getByRole("button", { name: "Analyze" }).click();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText("We could not open this website")).toBeVisible();
+  await shot("details");
+
+  // Back keeps the address.
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page.getByLabel("Website")).toHaveValue("example-dental.example");
+  await page.getByRole("link", { name: "← Back" }).click();
+
+  await page.getByLabel("Business name").fill("Example Dental");
+  await page.getByLabel("What you are, in the plural").fill("dentists");
+  await page.getByLabel("City").fill("Lahore");
+  await page.getByLabel("Country").selectOption("PK");
+  await page.getByRole("button", { name: "Looks right, continue" }).click();
+  await expect(page.getByRole("heading", { name: "Questions your customers ask" })).toBeVisible();
+  await expect(page.getByLabel("Question 1", { exact: true })).toHaveValue(
+    "What are the best dentists in Lahore?",
+  );
+  await page.getByLabel("Question 2", { exact: true }).fill("Who fixes a broken tooth in Lahore?");
+  await page.getByRole("button", { name: "Remove question 3" }).click();
+  await shot("questions");
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page.getByLabel("Business name")).toHaveValue("Example Dental");
+  await page.getByRole("button", { name: "Looks right, continue" }).click();
+  await expect(page.getByRole("button", { name: /^Remove question/ })).toHaveCount(10);
+
+  // Without a key nothing is measured, and the screen says so.
+  await expect(page.getByText("Measuring is not switched on yet")).toBeVisible();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByText("Not measured yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("No question has been asked yet.")).toBeVisible();
+  await shot("dashboard-empty");
+
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "results.sql")) },
+  );
+  const state = await page.context().storageState();
+  for (const { name, colorScheme, width } of [
+    { name: "light", colorScheme: "light", width: 1280 },
+    { name: "dark", colorScheme: "dark", width: 1280 },
+    { name: "phone", colorScheme: "light", width: 360 },
+  ] as const) {
+    const context = await browser.newContext({
+      storageState: state,
+      colorScheme,
+      viewport: { width, height: 800 },
+    });
+    const view = await context.newPage();
+    await view.goto("/dashboard");
+    await expect(view.getByText("ChatGPT named you in 3 of 9 answers.")).toBeVisible();
+    await expect(view.getByText("95% band 6–41")).toBeVisible();
+    await expect(view.getByText("1 of 10 questions has no result")).toBeVisible();
+    await view.getByText("What are the best dentists in Lahore?").click();
+    await noSidewaysScroll(view);
+    await view.screenshot({
+      path: testInfo.outputPath(`dashboard-${name}.png`),
+      fullPage: true,
+    });
+    if (name === "light") {
+      // An answer is text. The tag in it is shown, not run.
+      const opened = view.locator("details[open]").filter({ hasText: "Sources" });
+      await expect(opened).toContainText("<script>alert(1)</script>");
+      await expect(opened.getByRole("link", { name: "Best clinics" })).toHaveAttribute(
+        "href",
+        "https://list.example/best-clinics",
+      );
+      await view.getByRole("button", { name: "Switch between light and dark" }).click();
+      await view.reload();
+      await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
+    }
+    await context.close();
+  }
+
+  // A measured brand has finished its setup.
+  await page.goto("/setup");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("a confirmation link opened in another browser still confirms", async ({ page, browser }) => {
+  const email = `e2e-other-${Date.now()}@example.test`;
+  const password = `local-${crypto.randomUUID()}`;
+  await signUp(page, email, password);
+  const phone = await browser.newContext();
+  const other = await phone.newPage();
+  await other.goto(await confirmationLink(email));
+  await expect(other.getByText("Your email address is confirmed")).toBeVisible();
+  await phone.close();
+
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill("a wrong password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("The email or the password is not right.")).toBeVisible();
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+});

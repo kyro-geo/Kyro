@@ -26,11 +26,16 @@ Needs Docker Desktop, Node 24 and [uv](https://docs.astral.sh/uv/).
 
 ```
 docker compose -f infra/docker-compose.yml up --build --wait
+uv run python scripts/migrate.py
 pnpm install
 pnpm dev
 ```
 
-This starts Postgres, Redis, the API and the worker in Docker, and the web app at http://localhost:3000. That page shows whether each service answers. Two more checks need these services:
+This starts Postgres, Redis, the sign-in service, the API and the worker in Docker, and the web app at http://localhost:3000. That page shows whether each service answers.
+
+To try it, create an account with any address. The confirmation email arrives in a local mailbox at http://localhost:8025; nothing is sent to the internet. The first scan downloads the language model (220 MB) once.
+
+Without `OPENAI_API_KEY`, Kyro reads the website and checks its readiness, but asks no questions. To measure, put the key in `.env` and start with `docker compose --env-file .env -f infra/docker-compose.yml up --build --wait`. Daily spend caps apply ($1 in total, $0.50 for one account). Two more checks need these services:
 
 ```
 uv run python scripts/smoke_queue.py

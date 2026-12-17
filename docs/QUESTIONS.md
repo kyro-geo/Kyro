@@ -41,8 +41,8 @@ Please create these in the team's name. Add keys to the secret store, and confir
 
 | Needed for | Account | Variable name |
 |---|---|---|
-| Phase 1 | Supabase (staging project, Postgres 17) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the connection string as `DATABASE_URL` |
-| Phase 1 | OpenAI | `OPENAI_API_KEY` |
+| Staging | Supabase (staging project, Postgres 17). Locally, Docker replaces it (D-031) | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the connection string as `DATABASE_URL` |
+| **Phase 1 exit check** | OpenAI, with a monthly limit set in the account | `OPENAI_API_KEY` |
 | Phase 3 | Anthropic. Phase 1 reads answers with OpenAI's model (D-030) | `ANTHROPIC_API_KEY` |
 | Phase 1 | Sending domain and Resend | `RESEND_API_KEY` |
 | Phase 1 | Cloudflare Turnstile | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |

@@ -13,9 +13,10 @@ COPY apps apps
 RUN uv sync --locked --no-dev --no-editable
 
 FROM public.ecr.aws/docker/library/python:3.12.16-slim-trixie
-RUN useradd --system --uid 10001 kyro
+RUN useradd --system --uid 10001 kyro && install -d -o kyro /models
 COPY --from=build /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 FASTEMBED_CACHE_PATH=/models \
+    HF_HOME=/models/hf HF_HUB_DISABLE_TELEMETRY=1
 WORKDIR /app
 USER kyro
 CMD ["uvicorn", "kyro_api.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -8,6 +8,7 @@ from kyro_api.crawler.detect import detect
 from kyro_api.crawler.embed import Vector, normalize
 from kyro_api.crawler.extract import Content, extract
 from kyro_api.crawler.readiness import Profile, Report, Site, assess
+from kyro_api.text import contains, mentions
 
 VOCABULARY = ["accountants", "tax", "lahore", "fees", "parking"]
 PROFILE = Profile(name="Example Books", category="accountants", city="Lahore")
@@ -92,12 +93,12 @@ def test_readiness_needs_pages_and_questions() -> None:
 
 
 def test_names_match_whole_words_in_any_script() -> None:
-    assert readiness._contains("Welcome to EXAMPLE-BOOKS!", ["Example Books"])
-    assert not readiness._contains("Artisan shop", ["Art"])
-    assert readiness._contains("لاہور میں دفتر", ["لاہور"])
-    assert readiness._mentions("An accountant you can trust", "accountants")
-    assert not readiness._mentions("We sell shoes", "accountants")
-    assert not readiness._mentions("anything", "")
+    assert contains("Welcome to EXAMPLE-BOOKS!", ["Example Books"])
+    assert not contains("Artisan shop", ["Art"])
+    assert contains("لاہور میں دفتر", ["لاہور"])
+    assert mentions("An accountant you can trust", "accountants")
+    assert not mentions("We sell shoes", "accountants")
+    assert not mentions("anything", "")
 
 
 def test_sentence_length_counts_every_script() -> None:

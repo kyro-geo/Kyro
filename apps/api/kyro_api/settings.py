@@ -1,9 +1,10 @@
 """Settings shared by the API and the worker, read from the environment or a local `.env` file."""
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_DATABASE_URL = "postgresql://postgres:kyro-local-only@127.0.0.1:5432/postgres"
@@ -18,6 +19,14 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     database_url: SecretStr = SecretStr(LOCAL_DATABASE_URL)
     redis_url: SecretStr = SecretStr(LOCAL_REDIS_URL)
+
+    # Without a key no question is asked and nothing is shown as measured.
+    openai_api_key: SecretStr = SecretStr("")
+    chatgpt_model: str = "gpt-6-luna"
+    parser_model: str = "gpt-6-luna"
+    # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
+    spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
+    spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)
 
     @model_validator(mode="after")
     def require_real_services_outside_local(self) -> Self:

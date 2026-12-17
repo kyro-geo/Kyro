@@ -378,6 +378,26 @@ def test_two_workers_ask_once(database_url: str, committed: Connection, payer: P
     assert len(engine.asked) == 1
 
 
+def test_a_rerun_is_kept_but_not_scored(committed: Connection, payer: Payer) -> None:
+    """D-044: a re-run depends on the first answer, so scoring it would bias the score."""
+    questions(committed, payer, 1)
+    run_all(committed, payer, FakeEngine(reply("Nobody.")), FakeReader(said()))
+    before = score(committed, payer)
+    assert (before[0], before[3], before[4]) == (0, 1, 0)
+    (prompt,) = committed.execute("select id from prompts").fetchone()
+    (rerun,) = committed.execute(
+        "insert into probe_runs (brand_id, prompt_id, engine, week, run_no) "
+        "values (%s, %s, 'chatgpt', %s, 2) returning id",
+        (payer.brand_id, prompt, WEEK),
+    ).fetchone()
+    measure(
+        committed, rerun, FakeEngine(reply("Shop is fine.")),  # type: ignore[arg-type]
+        FakeReader(said("Shop", tone="neutral", quote="Shop is fine")), guard(committed),
+    )  # fmt: skip
+    assert committed.execute("select count(*) from mentions where is_own").fetchone() == (1,)
+    assert score(committed, payer) == before
+
+
 def test_a_week_starts_on_monday_where_the_user_lives() -> None:
     sunday_evening_utc = datetime(2026, 12, 20, 20, tzinfo=UTC)  # Already Monday in Karachi.
     assert week_of(sunday_evening_utc, "Asia/Karachi") == date(2026, 12, 21)

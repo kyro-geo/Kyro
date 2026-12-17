@@ -11,6 +11,7 @@ from kyro_api.auth import CurrentUser
 from kyro_api.brands import ENGINE, OwnBrand
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
+from kyro_api.measure.run import STALE
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["results"])
 
@@ -21,6 +22,7 @@ class Progress(BaseModel):
     answered: int
     unread: int  # Answered, but the answer could not be read for businesses yet.
     failed: int
+    lost: int  # Of those waiting: sent long ago, so they can be asked again.
     failure_codes: list[str]
 
 
@@ -93,8 +95,11 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
             """
-            select r.engine, e.name as engine_name, r.week, s.measured, s.ci_low as low,
-              s.ci_high as high, coalesce(s.runs, 0) as answers,
+            select r.engine, e.name as engine_name, r.week,
+              -- While questions are asked again, the old score is out of date.
+              case when bool_and(r.status = 'failed' or r.parsed_at is not null)
+                then s.measured end as measured,
+              s.ci_low as low, s.ci_high as high, coalesce(s.runs, 0) as answers,
               coalesce(s.mentions, 0) as mentions,
               s.model_id, s.computed_at,
               jsonb_build_object(
@@ -103,6 +108,8 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
                 'answered', count(*) filter (where r.status = 'succeeded'),
                 'unread', count(*) filter (where r.status = 'succeeded' and r.parsed_at is null),
                 'failed', count(*) filter (where r.status = 'failed'),
+                'lost', count(*) filter (where r.status in ('queued', 'running')
+                  and r.queued_at < now() - %(stale)s::interval),
                 'failure_codes', coalesce(
                   jsonb_agg(distinct r.error_code) filter (where r.error_code is not null), '[]')
               ) as progress
@@ -114,7 +121,7 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
                             where brand_id = %(brand)s and engine = %(engine)s)
             group by r.engine, e.name, r.week, s.id
             """,
-            {"brand": brand.id, "engine": ENGINE},
+            {"brand": brand.id, "engine": ENGINE, "stale": STALE},
         ).fetchall()
     return [EngineScore.model_validate(row) for row in rows]
 

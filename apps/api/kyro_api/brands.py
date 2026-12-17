@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import jobs
 from kyro_api.auth import CurrentUser
+from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
 from kyro_api.db import Database, user_transaction
@@ -53,10 +54,17 @@ class Profile(Input):
     name: str = Field(min_length=1, max_length=200)
     category: str = Field(min_length=2, max_length=100)
     city: str | None = Field(default=None, max_length=100)
-    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
+    country: str | None = None
     aliases: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
         default=[], max_length=10
     )
+
+    @field_validator("country")
+    @classmethod
+    def known_country(cls, value: str | None) -> str | None:
+        if value is not None and value not in COUNTRY_CODES:
+            raise ValueError("Unknown country.")
+        return value
 
 
 class Questions(Input):
@@ -168,7 +176,8 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
                     402, "brand_limit", "Your plan includes one brand.", required_plan="agency"
                 )
             connection.execute(
-                "update brands set status = 'archived', archived_at = now() where id = any(%s)",
+                "update brands set status = 'archived', archived_at = now() "
+                "where id = any(%s) and status = 'setup'",
                 (unused,),
             )
             row = connection.execute(
@@ -311,7 +320,7 @@ def save_profile(
 def _lock_setup(connection: Connection, brand_id: UUID) -> None:
     """Refuses when the questions have been asked: the results belong to them (D-027)."""
     row = connection.execute(
-        "select status from brands where id = %s for update", (brand_id,)
+        "select status from brands where id = %s for no key update", (brand_id,)
     ).fetchone()
     if row is None or row[0] != "setup":
         raise problem(
@@ -441,11 +450,18 @@ def start_measurement(
             503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."
         )
     with connection.transaction():
-        # The same lock as for editing, so the list cannot change while it is sent.
+        # First the account, as in create_brand: together they could pass the limit of one brand.
+        connection.execute("select private.lock_account(%s)", (user,))
+        # Then the brand, as for editing, so the list cannot change while it is sent. "No key": the
+        # worker can still save answers for this brand.
         row = connection.execute(
-            "select name, category from brands where id = %s for update", (brand.id,)
+            "select name, category from brands where id = %s and archived_at is null "
+            "for no key update",
+            (brand.id,),
         ).fetchone()
-        if not (row and all(row)):
+        if row is None:
+            raise problem(404, "brand_not_found", "We can't find this brand.")
+        if not all(row):
             raise problem(409, "profile_missing", "Check your business details first.")
         connection.execute(
             "update prompts set status = 'active', activated_at = now() "
@@ -461,12 +477,15 @@ def start_measurement(
         if not runs and not (started and started[0]):
             raise problem(409, "no_questions", "Add at least one question first.")
         connection.execute("update brands set status = 'active' where id = %s", (brand.id,))
-    try:
-        for run in runs:
+    for number, run in enumerate(runs):
+        try:
             queue(jobs.MEASURE, str(run))
-    except jobs.QueueUnavailableError:
-        # The questions stay queued; starting again sends them again.
-        raise problem(
-            503, "queue_unavailable", "We can't start right now. Try again in a few minutes."
-        ) from None
+        except jobs.QueueUnavailableError:
+            # Shown as failed, with a button to ask them again.
+            connection.execute(
+                "update probe_runs set status = 'failed', error_code = 'queue_unavailable' "
+                "where id = any(%s) and status = 'queued'",
+                (runs[number:],),
+            )
+            break
     return own_brand(brand.id, user, connection)

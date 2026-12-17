@@ -36,6 +36,16 @@ def redact_sensitive(_: WrappedLogger, __: str, event: EventDict) -> EventDict:
     return redacted
 
 
+def hide_database_rows(_: WrappedLogger, __: str, event: EventDict) -> EventDict:
+    """Postgres repeats the customer's row in its error details."""
+    if isinstance(text := event.get("exception"), str):
+        event["exception"] = _ROW_DETAIL.sub(r"\1[redacted]", text)
+    return event
+
+
+_ROW_DETAIL = re.compile(r"^(\s*(?:\S+: )?DETAIL: ).*$", re.MULTILINE)
+
+
 def configure_logging(level: str) -> None:
     """Send every log line, including those of libraries, to stdout as one JSON object."""
     shared: list[structlog.typing.Processor] = [
@@ -57,6 +67,7 @@ def configure_logging(level: str) -> None:
             processors=[
                 structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                 structlog.processors.format_exc_info,
+                hide_database_rows,
                 redact_sensitive,
                 structlog.processors.JSONRenderer(),
             ],

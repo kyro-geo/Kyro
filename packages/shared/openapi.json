@@ -1511,8 +1511,7 @@
           "country": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[A-Z]{2}$"
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1562,6 +1561,10 @@
             "type": "integer",
             "title": "Failed"
           },
+          "lost": {
+            "type": "integer",
+            "title": "Lost"
+          },
           "failure_codes": {
             "items": {
               "type": "string"
@@ -1577,6 +1580,7 @@
           "answered",
           "unread",
           "failed",
+          "lost",
           "failure_codes"
         ],
         "title": "Progress"

@@ -64,14 +64,24 @@ def token_user(
         raise problem(401, "session_expired", "Your session has ended. Log in again.") from None
 
 
+# Read as JSON, because the empty local database has fewer columns than a running sign-in service.
+_ACCOUNT = """
+select coalesce(email, '') <> ''
+  and (case when account ? 'email_confirmed_at' then account ->> 'email_confirmed_at'
+       else account ->> 'confirmed_at' end) is not null
+from auth.users u cross join lateral to_jsonb(u) as account
+where u.id = %s and account ->> 'deleted_at' is null
+  and coalesce((account ->> 'banned_until')::timestamptz <= now(), true)
+"""
+
+
 def current_user(
     user_id: Annotated[UUID, Depends(token_user)],  # First: a bad token needs no database.
     connection: Database,
 ) -> UUID:
     """The signed-in account, which must still exist and have a confirmed email (BR-51)."""
     row = connection.execute(
-        "select confirmed_at is not null and coalesce(email, '') <> '' from auth.users "
-        "where id = %s",
+        _ACCOUNT,
         (user_id,),
     ).fetchone()
     if row is None:

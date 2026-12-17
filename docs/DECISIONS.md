@@ -472,3 +472,27 @@ Cost effect: none measurable; one indexed lookup per request.
 SRS replacement text: none.
 Reversible: yes. The audit log scan has no index on the actor; if it grows large, move to a Kyro-owned activity table. Noted in PROGRESS.
 
+
+## D-038: The admin console: three roles, 404 for everyone else, and every change audited
+Affects: CLAUDE.md Section 8, FR-10.7, BR-30, SEC-1
+Problem and evidence: Section 8 asks for an internal console where the team watches users, brands and plans, job failures with retry, provider health, spend by provider, day and customer, credit adjustments and refunds with an audit log, feature flags and support tickets. The schema already has `admin_roles` (viewer, operator, owner), the append-only `audit_log`, `feature_flags` and `ops_alerts`. These tables have Row Level Security and no policy, so only the server's database rights can reach them.
+Options: A) a role check in the API, then reads with the server's rights; B) policies that let `kyro_user` read admin tables when an admin role exists; C) a separate admin app with its own database login.
+Decision: A, in `/api/admin`.
+- A caller without a role, or without a high enough role, gets 404, so the console does not show that it exists.
+- Roles add up:
+  - a viewer reads everything;
+  - an operator also retries a failed crawl or probe, resolves an alert and turns an existing flag on or off;
+  - an owner also grants credits.
+- Credits go through the ledger as an `adjustment` grant:
+  - valid for 12 months, like a top-up;
+  - 1 to 500 credits a time (a guard against typing slips, not a business limit);
+  - one grant per form, keyed on the form's idempotency key, so a double click or a retry grants once.
+- Every change writes an `audit_log` row in the same transaction, with IDs only. The free-text reason of a credit grant is the team's own note, and the form says not to put personal data in it.
+- A retried probe is a paid call: the spend caps still apply.
+- New flags arrive in migrations with the code that reads them. The console only switches flags that exist.
+- The first role is given by `scripts/grant_admin.py` with the server's rights, audited as done by the system.
+- Refunds of payments arrive with billing (Phase 8). The console lists support tickets, which the assistant (M8) will open later.
+Customer effect: none directly; the team can see and fix problems without database access.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes. The router can be removed; roles are rows.

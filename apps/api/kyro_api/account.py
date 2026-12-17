@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from kyro_api.credits import ensure_monthly_credits
 from kyro_api.db import Database
 from kyro_api.entitlements import FeatureValue, Rights, Source
 from kyro_api.errors import responses
@@ -133,4 +134,126 @@ def get_entitlements(rights: Rights) -> AccountRights:
         engines=list(rights.engines),
         limits=dict(rights.limits),
         features=dict(rights.features),
+    )
+
+
+class CreditGrant(BaseModel):
+    kind: str
+    credits: int
+    left: int
+    expires_at: datetime
+
+
+class CreditUsage(BaseModel):
+    monthly: int  # Granted for this cycle.
+    monthly_left: int
+    extra: list[CreditGrant]  # Top-ups and adjustments that can still be spent.
+    held: int  # Reserved by generations that have not finished.
+    charged: int  # Charged in this cycle, after refunds.
+    left: int
+
+
+class Meter(BaseModel):
+    used: int
+    limit: int | None  # None: no limit.
+
+
+class Activity(BaseModel):
+    action: str
+    quantity: int
+    credits: int
+    state: str
+    at: datetime
+
+
+class Usage(BaseModel):
+    cycle_start: datetime
+    cycle_end: datetime
+    credits: CreditUsage
+    questions: Meter
+    brands: Meter
+    spot_checks: Meter
+    offsite_drafts: Meter
+    scans_today: Meter
+    recent: list[Activity]
+
+
+_USAGE = """
+select
+  coalesce(sum(credits) filter (where kind = 'monthly' and valid_from = %(start)s
+    and revoked_at is null), 0)::int,
+  coalesce(sum(remaining) filter (where kind = 'monthly' and live), 0)::int,
+  coalesce(sum(remaining) filter (where live), 0)::int,
+  (select coalesce(sum(credits), 0)::int from credit_reservations
+     where user_id = %(user)s and state = 'reserved'),
+  (select coalesce(sum(charged_credits), 0)::int from credit_reservations
+     where user_id = %(user)s and state = 'charged' and settled_at >= %(start)s),
+  (select count(*)::int from prompts p join brands b on b.id = p.brand_id
+     where b.user_id = %(user)s and b.archived_at is null and p.status in ('suggested', 'active')),
+  (select count(*)::int from brands where user_id = %(user)s and archived_at is null),
+  (select coalesce(sum(amount), 0)::int from usage_events where user_id = %(user)s
+     and metric = 'spot_checks_month' and period_start = %(start_day)s and released_at is null),
+  (select coalesce(sum(amount), 0)::int from usage_events where user_id = %(user)s
+     and metric = 'offsite_drafts_month' and period_start = %(start_day)s and released_at is null),
+  (select coalesce(sum(amount), 0)::int from usage_events where user_id = %(user)s
+     and metric = 'website_scan' and period_start = %(today)s and released_at is null)
+from credit_grants g
+cross join lateral (
+  select g.valid_from <= now() and g.expires_at > now() and g.revoked_at is null as live
+) l
+where g.user_id = %(user)s
+"""
+
+
+@router.get("/account/usage", operation_id="getUsage", responses=responses(401, 403))
+def get_usage(rights: Rights, connection: Database) -> Usage:
+    """FR-10.3, FR-10.11: every number is a sum of ledger rows (FT-97, FT-108). Questions and
+    credits are one pool for the account, so Agency shows pooled totals."""
+    ensure_monthly_credits(connection, rights)
+    user = rights.user_id
+    values = {
+        "user": user,
+        "start": rights.cycle.start,
+        "start_day": rights.period_start("spot_checks_month"),
+        "today": rights.period_start("scans_per_brand_day"),
+    }
+    row = connection.execute(_USAGE, values).fetchone()
+    assert row is not None  # noqa: S101 - an aggregate always returns a row
+    monthly, monthly_left, left, held, charged, questions, brands, spots, drafts, scans = row
+    extra = connection.execute(
+        "select kind, credits, remaining, expires_at from credit_grants where user_id = %s "
+        "and kind <> 'monthly' and remaining > 0 and revoked_at is null "
+        "and valid_from <= now() and expires_at > now() order by expires_at",
+        (user,),
+    ).fetchall()
+    recent = connection.execute(
+        "select action, quantity, coalesce(charged_credits, credits), state, created_at "
+        "from credit_reservations where user_id = %s order by created_at desc limit 20",
+        (user,),
+    ).fetchall()
+    # The limit that brands.py enforces: for the account, so a changed address gives no new scans.
+    daily_scans = (rights.limit("scans_per_brand_day") or 0) * (rights.limit("brands") or 0)
+    return Usage(
+        cycle_start=rights.cycle.start,
+        cycle_end=rights.cycle.end,
+        credits=CreditUsage(
+            monthly=monthly,
+            monthly_left=monthly_left,
+            extra=[
+                CreditGrant(kind=kind, credits=total, left=rest, expires_at=end)
+                for kind, total, rest, end in extra
+            ],
+            held=held,
+            charged=charged,
+            left=left,
+        ),
+        questions=Meter(used=questions, limit=rights.limit("questions")),
+        brands=Meter(used=brands, limit=rights.limit("brands")),
+        spot_checks=Meter(used=spots, limit=rights.limit("spot_checks_month")),
+        offsite_drafts=Meter(used=drafts, limit=rights.limit("offsite_drafts_month")),
+        scans_today=Meter(used=scans, limit=daily_scans),
+        recent=[
+            Activity(action=action, quantity=quantity, credits=amount, state=state, at=at)
+            for action, quantity, amount, state, at in recent
+        ],
     )

@@ -127,6 +127,53 @@
         ]
       }
     },
+    "/api/account/usage": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Get Usage",
+        "description": "FR-10.3, FR-10.11: every number is a sum of ledger rows (FT-97, FT-108). Questions and\ncredits are one pool for the account, so Agency shows pooled totals.",
+        "operationId": "getUsage",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/brands": {
       "get": {
         "tags": [
@@ -1243,6 +1290,40 @@
         ],
         "title": "AccountRights"
       },
+      "Activity": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "quantity",
+          "credits",
+          "state",
+          "at"
+        ],
+        "title": "Activity"
+      },
       "AddOn": {
         "properties": {
           "id": {
@@ -1532,6 +1613,76 @@
         ],
         "title": "CrawlStatus"
       },
+      "CreditGrant": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "credits",
+          "left",
+          "expires_at"
+        ],
+        "title": "CreditGrant"
+      },
+      "CreditUsage": {
+        "properties": {
+          "monthly": {
+            "type": "integer",
+            "title": "Monthly"
+          },
+          "monthly_left": {
+            "type": "integer",
+            "title": "Monthly Left"
+          },
+          "extra": {
+            "items": {
+              "$ref": "#/components/schemas/CreditGrant"
+            },
+            "type": "array",
+            "title": "Extra"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held"
+          },
+          "charged": {
+            "type": "integer",
+            "title": "Charged"
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "monthly",
+          "monthly_left",
+          "extra",
+          "held",
+          "charged",
+          "left"
+        ],
+        "title": "CreditUsage"
+      },
       "EngineScore": {
         "properties": {
           "engine": {
@@ -1658,6 +1809,31 @@
           "status"
         ],
         "title": "Health"
+      },
+      "Meter": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "limit"
+        ],
+        "title": "Meter"
       },
       "NewBrand": {
         "properties": {
@@ -2321,6 +2497,58 @@
           "is_own"
         ],
         "title": "Source"
+      },
+      "Usage": {
+        "properties": {
+          "cycle_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cycle Start"
+          },
+          "cycle_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cycle End"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/CreditUsage"
+          },
+          "questions": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "brands": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "spot_checks": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "offsite_drafts": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "scans_today": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cycle_start",
+          "cycle_end",
+          "credits",
+          "questions",
+          "brands",
+          "spot_checks",
+          "offsite_drafts",
+          "scans_today",
+          "recent"
+        ],
+        "title": "Usage"
       },
       "ValidationError": {
         "properties": {

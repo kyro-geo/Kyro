@@ -6,7 +6,7 @@ Jobs may run more than once (late acknowledgement, retries), so every job must b
 from typing import Any
 
 from celery import Celery, signals
-from kyro_api.jobs import CORRELATION_HEADER, SETTLE_CALLS
+from kyro_api.jobs import CORRELATION_HEADER, RELEASE_CREDITS, SETTLE_CALLS
 from kyro_api.logs import (
     bind_correlation_id,
     configure_logging,
@@ -39,6 +39,7 @@ app.conf.update(
     # Run by the `beat` service: exactly one process (infra/docker-compose.yml).
     # Each scheduled job is idempotent.
     beat_schedule={
+        "release-expired-credits": {"task": RELEASE_CREDITS, "schedule": 300.0},
         "settle-abandoned-calls": {"task": SETTLE_CALLS, "schedule": 600.0},
     },
 )

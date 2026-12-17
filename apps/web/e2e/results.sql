@@ -20,10 +20,11 @@ insert into probe_runs (brand_id, prompt_id, engine, week, status, answer_text, 
     E'Two clinics stand out:\n1. Smile Studio (made up)\n2. Example Dental <script>alert(1)</script>',
     '{}', 'test-model', now(), now(), 'test'
   from prompts where brand_id = :'brand' and status = 'active';
--- One question without a usable answer.
+-- One question without a usable answer: the last one, so the test always opens a question with one.
 update probe_runs set status = 'failed', error_code = 'provider_timeout', answer_text = null, raw = null,
     model_id = null, answered_at = null, parsed_at = null, parser_version = null
-  where id = (select id from probe_runs where brand_id = :'brand' order by id limit 1);
+  where id = (select r.id from probe_runs r join prompts p on p.id = r.prompt_id
+              where r.brand_id = :'brand' order by p.created_at desc, p.id desc limit 1);
 insert into mentions (brand_id, run_id, name, is_own, rank)
   select brand_id, id, 'Smile Studio', false, 1 from probe_runs where brand_id = :'brand' and status = 'succeeded';
 insert into mentions (brand_id, run_id, name, is_own, rank, sentiment)

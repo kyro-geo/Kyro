@@ -23,10 +23,10 @@ from kyro_api.entitlements import Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.measure.questions import is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
+from kyro_api.measure.schedule import usable_engines
 from kyro_api.settings import Settings, get_settings
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
-ENGINE = "chatgpt"
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
 
 router = APIRouter(prefix="/api/brands", tags=["brands"])
@@ -410,13 +410,16 @@ def list_prompts(
         questions=[Question.model_validate(row) for row in rows],
         # What this brand may use: on Agency, the pool minus the other brands' questions.
         limit=max(0, pool - elsewhere),
-        can_measure=_can_measure(connection, settings),
+        can_measure=bool(_engines(connection, user, settings)),
     )
 
 
-def _can_measure(connection: Connection, settings: Settings) -> bool:
-    row = connection.execute("select enabled from engines where id = %s", (ENGINE,)).fetchone()
-    return bool(row and row[0] and settings.openai_api_key.get_secret_value())
+def _engines(connection: Connection, user: UUID, settings: Settings) -> list[str]:
+    """The plan's engines whose terms were read and whose key exists (FR-2.6). The answers are
+    read by the parser, so nothing is asked without its key either."""
+    if not settings.openai_api_key.get_secret_value():
+        return []
+    return usable_engines(connection, limits(connection, user), settings)
 
 
 @router.put(
@@ -459,7 +462,8 @@ def start_measurement(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Brand:
     """Asks every question once (Free: "probed once"). Again only asks the ones that failed."""
-    if not _can_measure(connection, settings):
+    engines = _engines(connection, user, settings)
+    if not engines:
         raise problem(
             503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."
         )
@@ -482,12 +486,14 @@ def start_measurement(
             "where brand_id = %s and status = 'suggested'",
             (brand.id,),
         )
+        # The first measurement asks every question on every engine of the plan at once; then the
+        # weekly schedule takes over (FR-2.8). Again: only what failed or was lost is sent.
         started = connection.execute(
-            "select max(week) from probe_runs where brand_id = %s and engine = %s",
-            (brand.id, ENGINE),
+            "select max(week) from probe_runs where brand_id = %s and spot_check_id is null",
+            (brand.id,),
         ).fetchone()
         week = (started and started[0]) or current_week(connection, brand.id)
-        runs = queue_week(connection, brand.id, ENGINE, week)
+        runs = [run for engine in engines for run in queue_week(connection, brand.id, engine, week)]
         if not runs and not (started and started[0]):
             raise problem(409, "no_questions", "Add at least one question first.")
         connection.execute("update brands set status = 'active' where id = %s", (brand.id,))

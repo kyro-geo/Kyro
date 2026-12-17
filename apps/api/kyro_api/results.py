@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import ENGINE, OwnBrand
+from kyro_api.brands import OwnBrand
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.measure.run import STALE
@@ -59,6 +59,7 @@ class Result(BaseModel):
     question: str
     is_branded: bool
     engine: str
+    run_no: int  # 1 is the weekly run, which is scored; 2 is a re-run, shown but not scored.
     status: Literal["queued", "running", "succeeded", "failed"]
     read: bool
     error_code: str | None
@@ -91,7 +92,8 @@ class SiteReadiness(BaseModel):
 
 @router.get("/scores", operation_id="getScores", responses=responses(401, 403, 404))
 def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[EngineScore]:
-    """API-6, for the latest week. Empty when nothing was asked yet."""
+    """API-6: per engine, its latest week. Only the weekly first runs count here; a re-run is
+    shown with the answers but never moves the score (D-044). Empty when nothing was asked."""
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
             """
@@ -116,23 +118,26 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
             from probe_runs r join engines e on e.id = r.engine
             left join scores s on s.brand_id = r.brand_id and s.engine = r.engine
               and s.week = r.week
-            where r.brand_id = %(brand)s and r.spot_check_id is null and r.engine = %(engine)s
-              and r.week = (select max(week) from probe_runs
-                            where brand_id = %(brand)s and engine = %(engine)s)
+            where r.brand_id = %(brand)s and r.spot_check_id is null and r.run_no = 1
+              and r.week = (select max(l.week) from probe_runs l
+                            where l.brand_id = r.brand_id and l.engine = r.engine
+                              and l.spot_check_id is null)
             group by r.engine, e.name, r.week, s.id
+            order by r.engine
             """,
-            {"brand": brand.id, "engine": ENGINE, "stale": STALE},
+            {"brand": brand.id, "stale": STALE},
         ).fetchall()
     return [EngineScore.model_validate(row) for row in rows]
 
 
 @router.get("/results", operation_id="getResults", responses=responses(401, 403, 404))
 def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[Result]:
-    """API-7, for the latest week: each question with its answer, businesses and sources."""
+    """API-7: per engine, its latest week. Each question with its answers, businesses and
+    sources; a re-run follows its weekly run."""
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
             """
-            select p.text as question, p.is_branded, r.engine, r.status,
+            select p.text as question, p.is_branded, r.engine, r.run_no, r.status,
               r.parsed_at is not null as read, r.error_code, r.answer_text as answer,
               r.answered_at, r.model_id, own.rank, own.sentiment,
               case when r.parsed_at is not null then own.id is not null end as mentioned,
@@ -145,12 +150,13 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
                from citations c where c.run_id = r.id) as sources
             from probe_runs r join prompts p on p.id = r.prompt_id
             left join mentions own on own.run_id = r.id and own.is_own
-            where r.brand_id = %(brand)s and r.spot_check_id is null and r.engine = %(engine)s
-              and r.week = (select max(week) from probe_runs
-                            where brand_id = %(brand)s and engine = %(engine)s)
-            order by p.created_at, p.id
+            where r.brand_id = %(brand)s and r.spot_check_id is null
+              and r.week = (select max(l.week) from probe_runs l
+                            where l.brand_id = r.brand_id and l.engine = r.engine
+                              and l.spot_check_id is null)
+            order by p.created_at, p.id, r.engine, r.run_no
             """,
-            {"brand": brand.id, "engine": ENGINE},
+            {"brand": brand.id},
         ).fetchall()
     return [Result.model_validate(row) for row in rows]
 

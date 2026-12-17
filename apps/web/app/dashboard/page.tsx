@@ -9,6 +9,14 @@ import { DashboardView } from "./view";
 
 export const metadata: Metadata = { title: "Dashboard · Kyro" };
 
+/** Who runs each engine's official API, for the note on where answers come from. */
+const PROVIDERS: Record<string, string> = {
+  chatgpt: "OpenAI",
+  gemini: "Google",
+  perplexity: "Perplexity",
+  claude: "Anthropic",
+};
+
 export default async function DashboardPage() {
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok) return <Unavailable message={brands.problem.message} />;
@@ -21,7 +29,12 @@ export default async function DashboardPage() {
     api<Result[]>("GET", `${path}/results`),
     api<SiteReadiness>("GET", `${path}/readiness`),
   ]);
+  // One engine here, the first of the plan's that has a score; the full list with its engine
+  // filter is AI Queries. Re-runs are shown there too: the dashboard shows the scored answers.
   const score = scores.ok ? scores.data[0] : undefined;
+  const engine = score
+    ? { name: score.engine_name, provider: PROVIDERS[score.engine] ?? score.engine_name }
+    : null;
   const progress = score?.progress;
   const measuring = progress !== undefined && progress.waiting > progress.lost;
   const checking =
@@ -34,7 +47,12 @@ export default async function DashboardPage() {
       <DashboardView
         brand={brand}
         score={scores.ok ? (score ?? null) : "error"}
-        results={results.ok ? results.data : "error"}
+        results={
+          results.ok
+            ? results.data.filter((r) => r.engine === score?.engine && r.run_no === 1)
+            : "error"
+        }
+        engine={engine}
         readiness={
           readiness.ok
             ? readiness.data

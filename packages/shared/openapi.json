@@ -1274,7 +1274,7 @@
           "results"
         ],
         "summary": "Get Scores",
-        "description": "API-6, for the latest week. Empty when nothing was asked yet.",
+        "description": "API-6: per engine, its latest week. Only the weekly first runs count here; a re-run is\nshown with the answers but never moves the score (D-044). Empty when nothing was asked.",
         "operationId": "getScores",
         "security": [
           {
@@ -1357,7 +1357,7 @@
           "results"
         ],
         "summary": "Get Results",
-        "description": "API-7, for the latest week: each question with its answer, businesses and sources.",
+        "description": "API-7: per engine, its latest week. Each question with its answers, businesses and\nsources; a re-run follows its weekly run.",
         "operationId": "getResults",
         "security": [
           {
@@ -4178,6 +4178,10 @@
             "type": "string",
             "title": "Engine"
           },
+          "run_no": {
+            "type": "integer",
+            "title": "Run No"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -4290,6 +4294,7 @@
           "question",
           "is_branded",
           "engine",
+          "run_no",
           "status",
           "read",
           "error_code",

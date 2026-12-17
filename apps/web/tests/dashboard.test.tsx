@@ -65,6 +65,21 @@ describe("dashboard", () => {
     expect(screen.getByText(/data as of 17 Dec 2026, 10:00/)).toBeDefined();
   });
 
+  it("names the engine the answers came from", () => {
+    render(
+      <DashboardView
+        brand={brand}
+        score={score({ engine: "gemini", engine_name: "Gemini" })}
+        results={[]}
+        readiness={null}
+        engine={{ name: "Gemini", provider: "Google" }}
+      />,
+    );
+    expect(screen.getByText("Measured Score on Gemini")).toBeDefined();
+    expect(screen.getByText(/come from Google’s official API/)).toBeDefined();
+    expect(screen.queryByText(/ChatGPT/)).toBeNull();
+  });
+
   it("says which part could not be loaded", () => {
     render(<DashboardView brand={brand} score="error" results="error" readiness="error" />);
     expect(screen.getAllByRole("alert")).toHaveLength(4);

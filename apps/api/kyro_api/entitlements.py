@@ -58,6 +58,10 @@ _NOUNS = {
 }
 
 
+# Limits that a paid plan can raise with an add-on (FR-10.16).
+_ADD_ONS = {"questions": ("questions_25", "Add extra questions in Plan & billing.")}
+
+
 @dataclass(frozen=True)
 class Plan:
     id: str
@@ -85,10 +89,13 @@ def _add_months(anchor: datetime, months: int) -> datetime:
 
 
 def month_cycle(anchor: datetime, now: datetime) -> Cycle:
-    """The monthly cycle that contains `now`, counted from `anchor` (the billing date)."""
+    """The monthly cycle that contains `now`, counted from `anchor` (the billing date) in UTC."""
+    anchor, now = anchor.astimezone(UTC), now.astimezone(UTC)
     months = max(0, (now.year - anchor.year) * 12 + now.month - anchor.month)
     while months > 0 and _add_months(anchor, months) > now:
         months -= 1
+    while _add_months(anchor, months + 1) <= now:
+        months += 1
     return Cycle(_add_months(anchor, months), _add_months(anchor, months + 1))
 
 
@@ -128,12 +135,18 @@ class Entitlements:
     def require(self, feature: str, need: str = FULL) -> None:
         if self.allows(feature, need):
             return
+        # Only a higher plan: an override may have taken a feature away from this one.
         plan = next(
-            (p for p in self.catalog if _level(p.features.get(feature, False)) >= _NEEDED[need]),
+            (
+                p
+                for p in self.catalog
+                if p.rank > self.plan.rank
+                and _level(p.features.get(feature, False)) >= _NEEDED[need]
+            ),
             None,
         )
         if plan is None:
-            raise problem(403, "not_available", "This is not available on any plan.")
+            raise problem(403, "not_available", "This is not available on your account.")
         raise problem(
             402,
             "plan_required",
@@ -166,8 +179,12 @@ class Entitlements:
             if limit
             else f"Your plan does not include {noun}."
         )
+        if bigger is None and metric in _ADD_ONS and self.plan.rank > 0:
+            # BR-53: a paid plan can buy more of this, so it is a payment, not a wait.
+            add_on, offer = _ADD_ONS[metric]
+            raise problem(402, code, f"{message} {offer}", required_add_on=add_on)
         if bigger is None:
-            raise problem(429, code, message + " This limit is the same on every plan.")
+            raise problem(429, code, message + " No plan includes more.")
         raise problem(402, code, message, required_plan=bigger.id)
 
     def period_start(self, metric: str) -> date:
@@ -207,9 +224,11 @@ class Entitlements:
             "and metric = %s and scope = %s and period_start = %s and released_at is null",
             (self.user_id, metric, scope, start),
         ).fetchone()
-        self.require_room(metric, used[0] if used else 0, amount)
-        # use_allowance said no, so the limit must refuse it too.
-        raise RuntimeError("use_allowance refused an action that the limit allows")
+        # use_allowance said no under the account's lock. The count is only for the message: a
+        # release that committed since then must not turn the refusal into an error.
+        counted = used[0] if used else 0
+        self.require_room(metric, max(counted, limit or 0), amount)
+        raise RuntimeError("use_allowance refused an action without a limit")
 
 
 _ACCOUNT = """
@@ -256,8 +275,16 @@ def _plan_in_force(
     if subscription["cancel_at_period_end"] and period_end and now >= period_end:
         return FREE, "free", None  # BR-52: access to the end of the paid period.
     if status == "active":
-        # The payment provider renews the period; its webhook is the source of truth.
-        return subscription["plan_id"], "subscription", None
+        # The payment provider renews the period and its webhook moves it on. A period that was
+        # not renewed (a lost webhook, a wallet payment that does not renew) gets the same grace
+        # as a failed payment, then ends.
+        if period_end is None or now < period_end:
+            return subscription["plan_id"], "subscription", None
+        if now < period_end + GRACE:
+            log.warning("subscription_not_renewed", subscription_id=subscription["id"])
+            return subscription["plan_id"], "grace", None
+        log.warning("subscription_expired_without_webhook", subscription_id=subscription["id"])
+        return FREE, "free", None
     if status == "past_due":
         since = _when(subscription["past_due_since"])
         if since and now < since + GRACE:
@@ -266,12 +293,15 @@ def _plan_in_force(
 
 
 def _apply_overrides(
-    plan: Plan, overrides: Mapping[str, Any], user: UUID
+    plan: Plan, overrides: Mapping[str, Any], user: UUID, plan_limits: list[Mapping[str, Any]]
 ) -> tuple[dict[str, int | None], dict[str, FeatureValue]]:
     limits = dict(plan.limits)
     features = dict(plan.features)
     for key, value in overrides.items():
-        if key in limits and (value is None or (type(value) is int and value >= 0)):
+        # No limit (null) only where some plan has none: the code that uses the others needs a
+        # number, for example the page limit of a crawl.
+        unlimited = any(p.get(key, 0) is None for p in plan_limits)
+        if key in limits and ((value is None and unlimited) or (type(value) is int and value >= 0)):
             limits[key] = value
         elif key in features and value in _LEVELS and type(value) in (bool, str):
             features[key] = value
@@ -296,7 +326,7 @@ def load(
     catalog = _catalog(connection)
     plan_id, source, trial_end = _plan_in_force(subscription, now)
     plan = next(p for p in catalog if p.id == plan_id)
-    limits, features = _apply_overrides(plan, overrides, user_id)
+    limits, features = _apply_overrides(plan, overrides, user_id, [p.limits for p in catalog])
     # Add-ons are for paid plans only (FR-10.16), and add to the plan's limit.
     if plan.rank > 0 and extra_questions and limits.get("questions") is not None:
         limits["questions"] = (limits["questions"] or 0) + extra_questions

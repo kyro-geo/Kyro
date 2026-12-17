@@ -199,7 +199,6 @@ def test_a_limit_names_the_next_plan_that_fits(
 @pytest.mark.parametrize(
     ("metric", "plan", "used"),
     [
-        ("questions", "agency", 75),
         ("brands", "agency", 5),
         ("scans_per_brand_day", "pro", 5),  # Fair use: the same on every plan (BR-44).
         ("refreshes_per_section_day", "free", 2),
@@ -356,7 +355,7 @@ def test_a_retry_counts_once(db: Connection) -> None:
 
 def test_a_counted_limit_resets_with_the_cycle(db: Connection) -> None:
     user = create_user(db)
-    subscribe(db, user, "starter", start=NOW - timedelta(days=40))
+    subscribe(db, user, "starter", start=NOW - timedelta(days=40), period="year")
     old = plan_of(db, user, NOW - timedelta(days=20))
     with db.transaction():
         old.use(db, "spot_checks_month", amount=4, key="last month")
@@ -417,3 +416,74 @@ def test_a_customer_cannot_read_another_accounts_plan(database_url: str, db: Con
         connection.execute("set role kyro_user")
         with pytest.raises(RuntimeError, match="server"):
             load(connection, user)
+
+
+def test_the_cycle_is_the_same_in_any_time_zone() -> None:
+    """The database may return times in another zone. The cycle is counted in UTC."""
+    from zoneinfo import ZoneInfo
+
+    anchor = datetime(2026, 1, 1, 1, tzinfo=ZoneInfo("Asia/Karachi"))  # 31 Dec, 20:00 UTC
+    now = datetime(2026, 2, 28, 22, tzinfo=UTC)
+    cycle = entitlements.month_cycle(anchor, now)
+    assert cycle.start <= now < cycle.end
+    assert cycle.start == datetime(2026, 2, 28, 20, tzinfo=UTC)
+
+
+def test_an_active_plan_that_was_never_renewed_ends_after_the_grace(db: Connection) -> None:
+    """A lost webhook, or a wallet payment that does not renew, must not keep a plan forever."""
+    user = create_user(db)
+    subscribe(db, user, "pro", start=NOW - timedelta(days=31 + 6))
+    assert (plan_of(db, user).plan.id, plan_of(db, user).source) == ("pro", "grace")
+    assert plan_of(db, user, NOW + timedelta(days=1, hours=1)).plan.id == "free"
+
+
+def test_a_feature_taken_away_names_a_higher_plan(db: Connection) -> None:
+    user = create_user(db)
+    subscribe(db, user, "pro")
+    insert(
+        db, "entitlement_overrides", user_id=user, key="blog_writer", value=Jsonb(False),
+        reason="abuse", expires_at=NOW + timedelta(days=1),
+    )  # fmt: skip
+    with pytest.raises(HTTPException) as refused:
+        plan_of(db, user).require("blog_writer")
+    assert refused.value.detail["required_plan"] == "agency"
+
+
+def test_a_feature_no_higher_plan_has_is_403(db: Connection) -> None:
+    user = create_user(db)
+    subscribe(db, user, "agency")
+    insert(
+        db, "entitlement_overrides", user_id=user, key="white_label", value=Jsonb(False),
+        reason="abuse", expires_at=NOW + timedelta(days=1),
+    )  # fmt: skip
+    with pytest.raises(HTTPException) as refused:
+        plan_of(db, user).require("white_label")
+    assert refused.value.status_code == 403
+
+
+@pytest.mark.parametrize("key", ["pages_per_scan", "brands", "scans_per_brand_day", "questions"])
+def test_no_limit_is_only_allowed_where_a_plan_has_none(db: Connection, key: str) -> None:
+    """These limits have a number on every plan, so the code that uses them needs one."""
+    user = create_user(db)
+    insert(
+        db, "entitlement_overrides", user_id=user, key=key, value=Jsonb(None),
+        reason="typo", expires_at=NOW + timedelta(days=1),
+    )  # fmt: skip
+    assert plan_of(db, user).limit(key) is not None
+
+
+def test_a_limit_above_every_plan_does_not_claim_all_plans_agree(db: Connection) -> None:
+    user = create_user(db)
+    subscribe(db, user, "agency")
+    with pytest.raises(HTTPException) as refused:
+        plan_of(db, user).require_room("brands", 5)
+    assert "every plan" not in refused.value.detail["message"]
+
+
+def test_the_top_plan_can_still_buy_extra_questions(db: Connection) -> None:
+    user = create_user(db)
+    subscribe(db, user, "agency")
+    with pytest.raises(HTTPException) as refused:
+        plan_of(db, user).require_room("questions", 75)
+    assert (refused.value.status_code, refused.value.detail["required_plan"]) == (402, None)
+    assert refused.value.detail["required_add_on"] == "questions_25"

@@ -1815,6 +1815,17 @@
               }
             ],
             "title": "Required Plan"
+          },
+          "required_add_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Add On"
           }
         },
         "type": "object",

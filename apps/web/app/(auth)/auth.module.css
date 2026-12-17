@@ -60,3 +60,31 @@
   min-height: 48px;
   margin-top: 14px;
 }
+
+.or {
+  margin: 16px 0 12px;
+  text-align: center;
+}
+
+.providers {
+  display: grid;
+  gap: 8px;
+}
+
+.provider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.provider:hover {
+  background: var(--color-accent-soft);
+}

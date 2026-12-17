@@ -1,0 +1,302 @@
+"""The evaluation harness for Phase 3: evaluations 1, 2, 7 and 8 of CLAUDE.md, Section 9.
+
+Each evaluation reads people's labels from `eval/labels/<name>.jsonl` and, where the system's own
+output is compared, `eval/predictions/<name>.jsonl`. The formats are in `eval/labels/README.md`.
+Without labels an evaluation reports "Not run" and the number of items it needs: no result is ever
+invented. Nothing here calls a paid API; the system's output is read from what it stored.
+
+Usage: make eval   (or: uv run python eval/harness.py [parse|accuracy|repeatability|api_gap])
+"""
+
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+HERE = Path(__file__).parent
+Sentiment = Literal["promoted", "neutral", "caveated", "negative", "absent"]
+Verdict = Literal["supported", "contradicted", "unverifiable"]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# Evaluation 1: mention, rank and sentiment parsing -------------------------------------------
+
+
+class Parsed(Strict):
+    mentioned: bool
+    rank: int | None  # 1 is the first business named; None when not named.
+    sentiment: Sentiment
+
+
+class ParseLabel(Strict):
+    id: str  # The probe run's ID, as exported by eval/export_answers.py.
+    labeller: str
+    label: Parsed
+
+
+class ParsePrediction(Strict):
+    id: str
+    predicted: Parsed
+
+
+# Evaluation 2: Accuracy Check -----------------------------------------------------------------
+
+
+class ClaimLabel(Strict):
+    id: str  # The claim's ID.
+    labeller: str
+    verdict: Verdict
+
+
+class ClaimPrediction(Strict):
+    id: str
+    verdict: Verdict
+
+
+# Evaluation 7: repeatability ------------------------------------------------------------------
+
+
+class RepeatPair(Strict):
+    """The same question on the same engine, measured twice in one week."""
+
+    question_id: str
+    engine: str
+    week: str
+    first: bool  # Named in the first measurement.
+    second: bool  # Named in the second.
+    planned: bool  # True when both runs were planned in advance, not a re-run after a flip.
+
+
+# Evaluation 8: API answers against the consumer app -------------------------------------------
+
+
+class AppComparison(Strict):
+    """One question asked through the API and in the consumer app the same day, by a person."""
+
+    question: str
+    engine: str
+    day: str
+    api_mentioned: bool
+    app_mentioned: bool
+    labeller: str
+
+
+# Metrics --------------------------------------------------------------------------------------
+
+
+def share(hits: int, total: int) -> float | None:
+    return hits / total if total else None
+
+
+def macro_f1(truth: Sequence[str], guess: Sequence[str]) -> float | None:
+    """The mean F1 over the classes that occur in the truth or the guesses."""
+    if not truth:
+        return None
+    scores = []
+    for kind in sorted(set(truth) | set(guess)):
+        tp = sum(t == g == kind for t, g in zip(truth, guess, strict=True))
+        fp = sum(g == kind != t for t, g in zip(truth, guess, strict=True))
+        fn = sum(t == kind != g for t, g in zip(truth, guess, strict=True))
+        scores.append(2 * tp / (2 * tp + fp + fn) if tp + fp + fn else 0.0)
+    return sum(scores) / len(scores)
+
+
+def precision_recall(
+    truth: Sequence[str], guess: Sequence[str], kind: str
+) -> tuple[float | None, float | None]:
+    tp = sum(t == g == kind for t, g in zip(truth, guess, strict=True))
+    return share(tp, sum(g == kind for g in guess)), share(tp, sum(t == kind for t in truth))
+
+
+def cohen_kappa(a: Sequence[str], b: Sequence[str]) -> float | None:
+    """Agreement between two labellers beyond chance. None when it is undefined."""
+    if not a:
+        return None
+    seen = len(a)
+    observed = sum(x == y for x, y in zip(a, b, strict=True)) / seen
+    first, second = Counter(a), Counter(b)
+    expected = sum(first[k] * second[k] for k in first) / seen**2
+    return None if expected == 1 else (observed - expected) / (1 - expected)
+
+
+# Loading --------------------------------------------------------------------------------------
+
+
+def load[T: BaseModel](path: Path, model: type[T]) -> list[T]:
+    """Rows of a JSONL file; an empty list when it does not exist. A bad row stops the run, with
+    its line number: a silently skipped label would change the result."""
+    if not path.exists():
+        return []
+    rows = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if line.strip():
+            try:
+                rows.append(model.model_validate_json(line))
+            except ValueError as error:
+                raise SystemExit(f"{path}:{number}: {error}") from error
+    return rows
+
+
+def one_label_each[T: ParseLabel | ClaimLabel](labels: Iterable[T]) -> dict[str, T]:
+    """The first labeller's label per item. A second labeller's labels are for kappa only."""
+    chosen: dict[str, T] = {}
+    for label in labels:
+        chosen.setdefault(label.id, label)
+    return chosen
+
+
+# Reports --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Report:
+    title: str
+    lines: list[str]
+
+    def text(self) -> str:
+        return "\n".join([f"# {self.title}", "", *self.lines, ""])
+
+
+def _number(value: float | None) -> str:
+    return "not defined" if value is None else f"{value:.3f}"
+
+
+def not_run(title: str, needed: str, have: int) -> Report:
+    return Report(title, [f"**Not run.** It needs {needed}; {have} labelled so far."])
+
+
+def parse_report(labels: list[ParseLabel], predictions: list[ParsePrediction]) -> Report:
+    title = "Evaluation 1: mention, rank and sentiment parsing"
+    chosen = one_label_each(labels)
+    guessed = {p.id: p.predicted for p in predictions}
+    both = [(chosen[i].label, guessed[i]) for i in chosen if i in guessed]
+    if len(both) < 100:
+        return not_run(title, "100 hand-labelled answers with the parser's output", len(both))
+    named = sum(t.mentioned == g.mentioned for t, g in both)
+    ranked = [(t, g) for t, g in both if t.mentioned and g.mentioned]
+    accuracy = share(named, len(both))
+    return Report(
+        title,
+        [
+            f"Answers compared: {len(both)}.",
+            "",
+            f"- Mention accuracy: {_number(accuracy)} (target 0.95 or more: "
+            f"{'met' if accuracy is not None and accuracy >= 0.95 else 'not met'}).",
+            f"- Rank accuracy, where both say the brand is named: "
+            f"{_number(share(sum(t.rank == g.rank for t, g in ranked), len(ranked)))} "
+            f"over {len(ranked)} answers.",
+            f"- Sentiment macro-F1: "
+            f"{_number(macro_f1([t.sentiment for t, _ in both], [g.sentiment for _, g in both]))}.",
+        ],
+    )
+
+
+def accuracy_report(labels: list[ClaimLabel], predictions: list[ClaimPrediction]) -> Report:
+    title = "Evaluation 2: Accuracy Check"
+    by_item: dict[str, list[ClaimLabel]] = {}
+    for label in labels:
+        by_item.setdefault(label.id, []).append(label)
+    doubled = [rows for rows in by_item.values() if len({r.labeller for r in rows}) >= 2]
+    chosen = one_label_each(labels)
+    guessed = {p.id: p.verdict for p in predictions}
+    both = [(chosen[i].verdict, guessed[i]) for i in chosen if i in guessed]
+    if len(doubled) < 50 or len(both) < 50:
+        return not_run(
+            title,
+            "50 claims each labelled by two people, with the system's verdict",
+            min(len(doubled), len(both)),
+        )
+    first = [rows[0].verdict for rows in doubled]
+    second = [next(r for r in rows if r.labeller != rows[0].labeller).verdict for rows in doubled]
+    precision, recall = precision_recall([t for t, _ in both], [g for _, g in both], "contradicted")
+    return Report(
+        title,
+        [
+            f"Claims compared: {len(both)}; labelled twice: {len(doubled)}.",
+            "",
+            f'- Precision of "contradicted": {_number(precision)}.',
+            f'- Recall of "contradicted": {_number(recall)}.',
+            f"- Cohen's kappa between the two labellers: {_number(cohen_kappa(first, second))}.",
+        ],
+    )
+
+
+def repeatability_report(pairs: list[RepeatPair]) -> Report:
+    title = "Evaluation 7: repeatability"
+    planned = [p for p in pairs if p.planned]
+    if len(planned) < 30:
+        return not_run(
+            title, "30 questions measured twice in one week by plan, not after a flip", len(planned)
+        )
+    agree = sum(p.first == p.second for p in planned)
+    first = ["named" if p.first else "absent" for p in planned]
+    second = ["named" if p.second else "absent" for p in planned]
+    lines = [
+        f"Planned pairs: {len(planned)}.",
+        "",
+        f"- Same answer twice: {_number(share(agree, len(planned)))}.",
+        f"- Cohen's kappa between the two measurements: {_number(cohen_kappa(first, second))}.",
+    ]
+    reruns = len(pairs) - len(planned)
+    if reruns:
+        lines.append(
+            f"- {reruns} re-run pairs are left out: a re-run follows a flip or an uncertain "
+            "question, so it would make answers look less stable than they are (D-044)."
+        )
+    return Report(title, lines)
+
+
+def api_gap_report(rows: list[AppComparison]) -> Report:
+    title = "Evaluation 8: API answers against the consumer app"
+    if len(rows) < 30:
+        return not_run(title, "30 questions compared by hand in the API and in the app", len(rows))
+    agree = sum(r.api_mentioned == r.app_mentioned for r in rows)
+    lines = [f"Questions compared: {len(rows)}.", ""]
+    lines.append(f"- Same mention result in both: {_number(share(agree, len(rows)))}.")
+    for engine in sorted({r.engine for r in rows}):
+        mine = [r for r in rows if r.engine == engine]
+        lines.append(
+            f"- {engine}: named in the API {sum(r.api_mentioned for r in mine)} times, "
+            f"in the app {sum(r.app_mentioned for r in mine)} times, of {len(mine)}."
+        )
+    lines += ["", "This gap is shown as a standing note. Kyro never claims the two are the same."]
+    return Report(title, lines)
+
+
+EVALUATIONS: dict[str, Callable[[], Report]] = {
+    "parse": lambda: parse_report(
+        load(HERE / "labels" / "parse.jsonl", ParseLabel),
+        load(HERE / "predictions" / "parse.jsonl", ParsePrediction),
+    ),
+    "accuracy": lambda: accuracy_report(
+        load(HERE / "labels" / "accuracy.jsonl", ClaimLabel),
+        load(HERE / "predictions" / "accuracy.jsonl", ClaimPrediction),
+    ),
+    "repeatability": lambda: repeatability_report(
+        load(HERE / "labels" / "repeatability.jsonl", RepeatPair)
+    ),
+    "api_gap": lambda: api_gap_report(load(HERE / "labels" / "api_gap.jsonl", AppComparison)),
+}
+
+
+def main(names: list[str]) -> int:
+    for name in names or list(EVALUATIONS):
+        if name not in EVALUATIONS:
+            print(f"unknown evaluation {name!r}; choose from {', '.join(EVALUATIONS)}")
+            return 2
+        report = EVALUATIONS[name]()
+        path = HERE / "reports" / f"{name}.md"
+        path.write_text(report.text(), encoding="utf-8")
+        print(f"{report.title}: {report.lines[0]}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

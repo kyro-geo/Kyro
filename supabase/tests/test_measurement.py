@@ -198,11 +198,12 @@ def test_a_verdict_on_facts_quotes_its_evidence(connection: Connection, account:
 
 
 def test_only_engines_with_checked_terms_are_on(connection: Connection) -> None:
-    """D-030, D-039, D-041: no other engine is called. Answers are shared between customers only
-    for an engine whose terms allow it, and neither OpenAI's nor Google's do."""
+    """D-030, D-039, D-041, D-042: no other engine is called. Answers are shared between
+    customers only for an engine whose terms allow it; OpenAI's, Google's and Perplexity's do
+    not, or not clearly."""
     assert connection.execute(
         "select id from engines where enabled union all "
         "select e from plans, unnest(engines) e where e not in (select id from engines) "
         "order by 1"
-    ).fetchall() == [("chatgpt",), ("gemini",)]
+    ).fetchall() == [("chatgpt",), ("gemini",), ("perplexity",)]
     assert connection.execute("select count(*) from engines where may_cache").fetchone() == (0,)

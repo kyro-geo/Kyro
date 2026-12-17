@@ -327,3 +327,25 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** None.
 - **Reversible:** Yes
+
+## D-029: The crawler reads pages without Crawl4AI and without a browser in Phase 1
+
+- **Affects:** FR-1.1, FR-1.6, FR-1.9, FR-1.10, FR-2.9, BR-24, Algorithms 5 and 8, CLAUDE.md Section 6 (stack), W-05, K-09
+- **Problem and evidence:**
+  - Crawl4AI 0.9.6 requires `playwright-stealth`, `patchright` and `fake-useragent` (PyPI, 17 December 2026). These hide that a visitor is a robot, while Kyro must crawl under its own name. It also opens its own connections, outside the network guard.
+  - The SRS's `urllib.robotparser` does not understand `*` and `$` in a path, so it would request pages that owners have closed, such as WordPress search results.
+  - Raw cosine similarity never reaches 1 (W-05). With the real model, passages that answer a question score 0.79 in the median and 0.54 at the 10th percentile. Passages that do not score below 0.31 at the 90th (`eval/relevance.py`, 24 hand-written pairs in English, Urdu and Roman Urdu).
+  - The SRS gives a point for `llms.txt`. No assistant has confirmed that it reads that file. The SRS does not define "source presence" or the limits of the bands. Readability formulas are made for English.
+- **Options:** A: the SRS's tools as written. B: own code for a small crawler on top of the guard, with well-known libraries for the hard parts.
+- **Decision:** B.
+  - Reading: the network guard, `protego` for robots.txt (the library of Scrapy, RFC 9309), and `lxml` for the HTML. Passages follow the headings, so trafilatura, which drops them, is not used. Only JSON-LD is read, so extruct is not needed.
+  - No browser in Phase 1. Kyro reads what the server sends and reports a page that needs JavaScript as hard to read. A browser follows in Phase 3 for such pages, behind a proxy that applies the same guard.
+  - The same embedding model as in the SRS, run by ONNX through `fastembed`. It needs about 240 MB of disk instead of PyTorch.
+  - Relevance: no points at 0.30, full points at 0.80. A question counts as answered by a page's own question from 0.45.
+  - Readability is the average length of a sentence: full points up to 20 words, none from 35.
+  - "Source presence" is links to at least three kinds of outside profile. `llms.txt` is shown but not scored; its point goes to access for robots and readable pages, so the part still adds up to 15.
+  - Bands: Critical below 40, Foundation from 40, Good from 65, Excellent from 85.
+- **Customer effect:** A clear reason for each point. The screen says that readiness is a checklist, not a measured result. Sites drawn by JavaScript get a poor result, with the reason, until Phase 3.
+- **Cost effect:** None for calls. Much less memory than a browser: one crawl fits on the small server.
+- **SRS replacement text:** SC-23.
+- **Reversible:** Yes. The limits are constants with a version that is stored with each report.

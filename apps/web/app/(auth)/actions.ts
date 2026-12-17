@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { isProvider } from "@/lib/providers";
 import { sessionClient } from "@/lib/session";
 
 export type AuthState = { error?: string; sentTo?: string; resent?: boolean };
@@ -64,4 +65,21 @@ export async function logOut(): Promise<void> {
   const client = await sessionClient();
   await client.auth.signOut({ scope: "local" });
   redirect("/login");
+}
+
+/**
+ * Google or GitHub sign-in. The sign-in service sends the person to the provider and back to
+ * /auth/confirm with a one-time code; the code verifier stays in an HTTP-only cookie (PKCE). An
+ * identity with the same verified email opens the same account (FR-10.1, FT-76).
+ */
+export async function continueWith(form: FormData): Promise<void> {
+  const provider = form.get("provider");
+  if (!isProvider(provider)) redirect("/login?notice=oauth");
+  const client = await sessionClient();
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: `${siteUrl()}/auth/confirm?via=oauth`, skipBrowserRedirect: true },
+  });
+  if (error || !data.url) redirect("/login?notice=oauth");
+  redirect(data.url);
 }

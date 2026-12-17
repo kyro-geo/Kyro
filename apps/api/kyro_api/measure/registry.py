@@ -4,6 +4,7 @@ Whether an engine may be asked at all is the `enabled` column of its row, set on
 terms are read (D-011, D-039). Whether a customer may use it is the entitlement service's call.
 """
 
+from kyro_api.measure.claude import Claude
 from kyro_api.measure.engines import ChatGPT, Engine
 from kyro_api.measure.gemini import Gemini
 from kyro_api.measure.openai import OpenAI
@@ -18,6 +19,7 @@ def has_key(engine_id: str, settings: Settings) -> bool:
         "chatgpt": settings.openai_api_key,
         "gemini": settings.gemini_api_key,
         "perplexity": settings.perplexity_api_key,
+        "claude": settings.anthropic_api_key,
     }.get(engine_id)
     return bool(key and key.get_secret_value())
 
@@ -33,4 +35,6 @@ def build(engine_id: str, settings: Settings) -> Engine | None:
     if engine_id == "perplexity":
         key = settings.perplexity_api_key.get_secret_value()
         return Perplexity(key, settings.perplexity_model)
+    if engine_id == "claude":
+        return Claude(settings.anthropic_api_key.get_secret_value(), settings.claude_model)
     return None

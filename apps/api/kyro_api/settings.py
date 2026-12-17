@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # D-042: Perplexity's Agent API. Without a key Perplexity is not asked.
     perplexity_api_key: SecretStr = SecretStr("")
     perplexity_model: str = "perplexity/sonar"
+    # D-043: Claude with Anthropic's web search tool. Without a key Claude is not asked.
+    anthropic_api_key: SecretStr = SecretStr("")
+    claude_model: str = "claude-haiku-5-5"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

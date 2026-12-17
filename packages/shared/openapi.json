@@ -59,6 +59,74 @@
         }
       }
     },
+    "/api/plans": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "List Plans",
+        "description": "Public: the pricing page and the Plan & billing tab read the same configuration.",
+        "operationId": "listPlans",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/entitlements": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Get Entitlements",
+        "operationId": "getEntitlements",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountRights"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/brands": {
       "get": {
         "tags": [
@@ -1089,6 +1157,140 @@
   },
   "components": {
     "schemas": {
+      "AccountRights": {
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/PlanRef"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "free",
+              "trial",
+              "subscription",
+              "grace"
+            ],
+            "title": "Source"
+          },
+          "trial_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trial Ends At"
+          },
+          "cycle_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cycle Start"
+          },
+          "cycle_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Cycle End"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "limits": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Limits"
+          },
+          "features": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Features"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "source",
+          "trial_ends_at",
+          "cycle_start",
+          "cycle_end",
+          "engines",
+          "limits",
+          "features"
+        ],
+        "title": "AccountRights"
+      },
+      "AddOn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "grants": {
+            "type": "string",
+            "title": "Grants"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "valid_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Months"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "type": "array",
+            "title": "Prices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "grants",
+          "quantity",
+          "valid_months",
+          "prices"
+        ],
+        "title": "AddOn"
+      },
       "Brand": {
         "properties": {
           "id": {
@@ -1214,6 +1416,38 @@
           "rank"
         ],
         "title": "Business"
+      },
+      "Catalog": {
+        "properties": {
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanInfo"
+            },
+            "type": "array",
+            "title": "Plans"
+          },
+          "add_ons": {
+            "items": {
+              "$ref": "#/components/schemas/AddOn"
+            },
+            "type": "array",
+            "title": "Add Ons"
+          },
+          "credit_costs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Credit Costs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plans",
+          "add_ons",
+          "credit_costs"
+        ],
+        "title": "Catalog"
       },
       "CrawlStatus": {
         "properties": {
@@ -1441,6 +1675,126 @@
         ],
         "title": "NewBrand"
       },
+      "PlanInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "on_sale": {
+            "type": "boolean",
+            "title": "On Sale"
+          },
+          "trial_days": {
+            "type": "integer",
+            "title": "Trial Days"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "limits": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Limits"
+          },
+          "features": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Features"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/Price"
+            },
+            "type": "array",
+            "title": "Prices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rank",
+          "on_sale",
+          "trial_days",
+          "engines",
+          "limits",
+          "features",
+          "prices"
+        ],
+        "title": "PlanInfo"
+      },
+      "PlanRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PlanRef"
+      },
+      "Price": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "title": "Amount Minor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "period",
+          "amount_minor"
+        ],
+        "title": "Price"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -1461,6 +1815,17 @@
               }
             ],
             "title": "Required Plan"
+          },
+          "required_add_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Add On"
           }
         },
         "type": "object",

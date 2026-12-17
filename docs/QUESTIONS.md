@@ -98,6 +98,11 @@ The SRS refuses a second trial only for the same email address.
 - **Recommended:** also one trial per website domain.
 - **Default:** as recommended.
 
+### Q-013: May a Free account edit its suggested questions?
+Table 3.3 says Free has no question review: Free measures 10 recommended questions. The Phase 1 setup lets every account edit the 10 questions before the first measurement, and Phase 2 keeps that. Editing costs nothing: the limit of 10 questions is enforced either way.
+- **Recommended:** keep it. Owners know which questions their customers ask, and a better question gives a truer snapshot.
+- **Default:** kept until the full setup flow of Phase 3, which then follows the answer. If there is no answer by then, Free skips the review as the SRS says.
+
 ## Report and study
 
 ### Q-008: Corrections to the SRS document

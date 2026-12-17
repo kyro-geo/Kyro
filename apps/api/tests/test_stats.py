@@ -64,9 +64,9 @@ def test_cvi_weights_are_configurable_and_must_add_up() -> None:
 
 
 def test_a_re_run_counts_as_a_run_but_not_as_a_question() -> None:
-    """Question a was asked twice (named once), question b once (not named). The value is the
-    average over runs (Algorithm 1), which stays unbiased when a re-run follows a flipped answer.
-    The band counts 2 questions, not 3 runs (W-02, D-044)."""
+    """Question a given twice (named once), question b once (not named), as in the 4-week
+    rolling score. The value is the average over the runs given; the band counts 2 questions, not
+    3 runs (W-02, D-044). The weekly score never receives re-runs (D-044)."""
     runs = [
         Run(True, rank=1, sentiment="neutral", question="a"),
         Run(False, question="a"),
@@ -235,3 +235,11 @@ def test_probes_needed_matches_the_srs_example() -> None:
     for before, after in ((0.3, 0.3), (0.0, 1.0), (0.5, 1.2)):
         with pytest.raises(ValueError):
             probes_needed(before, after)
+
+
+def test_a_window_of_one_looks_only_at_this_answer() -> None:
+    # The flip rule still applies; the rate is this answer alone, so never 20% to 80%.
+    assert not needs_rerun(now=True, recent=[False, True], window=1)
+    assert needs_rerun(now=True, recent=[False], window=1)
+    with pytest.raises(ValueError):
+        needs_rerun(now=True, recent=[True], window=0)

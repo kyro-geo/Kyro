@@ -83,11 +83,13 @@ def needs_rerun(*, now: bool, recent: Sequence[bool], window: int = RERUN_WINDOW
     """FR-2.8: one more run when the answer flipped since the last one, or when the recent rate,
     this answer included, is between 20% and 80%. `recent` is oldest first, without this answer.
     A first answer has neither: its rate can only be 0 or 1."""
+    if window < 1:
+        raise ValueError("the window must hold at least this answer")
     if not recent:
         return False
     if recent[-1] != now:
         return True
-    answers = [*list(recent)[-(window - 1) :], now]
+    answers = [*list(recent)[len(recent) - (window - 1) :], now] if window > 1 else [now]
     rate = sum(answers) / len(answers)
     return RERUN_LOW <= rate <= RERUN_HIGH
 

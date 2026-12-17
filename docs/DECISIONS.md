@@ -591,7 +591,13 @@ Reversible: yes. The router can be removed; roles are rows.
   - The weekday of a question is SHA-1 of its ID modulo 7, the same in every process. Over 7,000 IDs no day carries 20% of the questions.
   - Probes needed for a change of a given size: the two-proportion formula, rounded up, 93 per group from 30% to 50% at 80% power, as the SRS says. Rates must be strictly between 0 and 1 and differ.
   - No forecast is shown in this version: FR-2.11 allows one only after about six weekly points, and none exist.
-- **Independent review:** first round found one blocking problem (the bias above) and nine smaller ones; all are addressed in PR #35.
+- **Known limits, recorded from the second review:**
+  - The re-run rule, the rolling score, the CVI and the overlap test are library code in this PR; the scheduler that makes re-runs and the screens that show them come in later Phase 3 pull requests.
+  - The re-run rule's "recent answers" are the question's first weekly runs only, so re-runs do not feed the rule that makes them. The simulation also adds re-runs to the history; that slightly raises its re-run rate, so its runs per question are an upper estimate.
+  - The band moves only the mention part (SRS 5.1.1). Citation, prominence and sentiment are sampled too, so a brand often cited but rarely named has a band narrower than its true noise. Kept as the SRS rule for now and listed as W-05 in the implementation plan.
+  - When the question set changes within the four weeks, questions active in more weeks weigh more in the rolling score.
+  - The cluster bootstrap is for the evaluation only and never reaches a screen.
+- **Independent review:** the first round found one blocking problem (the bias above) and nine smaller ones, all addressed. The second round found no blocking problem; its eight smaller points are addressed above or in code.
 - **Customer effect:** The weekly score is unbiased whether or not a question was re-run. Re-runs show how stable a question is without moving the score.
 - **Cost effect:** None. Re-runs cost the same; they now serve stability and history, not the score.
 - **SRS replacement text:** SC-29.

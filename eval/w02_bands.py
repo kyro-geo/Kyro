@@ -1,7 +1,7 @@
 """W-02: is the Measured Score's band honest when some questions are asked twice?
 
 Simulates panels of questions with different true mention rates. Each week every question is asked
-once, and once more under the re-run rule (FR-2.8). Three 95% intervals for the panel's true mention
+once, and once more under the re-run rule (FR-2.8). Five 95% intervals for the panel's true mention
 rate (the mean of the questions' rates) are compared:
 
 - A: the average over runs (Algorithm 1), Wilson on runs (a re-run counts as another question).

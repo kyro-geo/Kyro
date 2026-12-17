@@ -5,12 +5,14 @@ the Grounding with Google Search guide, the Interactions API reference and the p
 Not the Gemini app: its answers can differ.
 """
 
+import re
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
 import httpx2
 
-from kyro_api.measure.engines import Answer, Market, citations, without_links
+from kyro_api.measure.engines import Answer, Citation, Market, citations, without_links
 from kyro_api.measure.provider import (
     MILLION,
     CircuitBreaker,
@@ -42,6 +44,9 @@ PRICES = {
         search=Decimal("0.014"),
     ),
 }
+
+REDIRECT_HOST = "vertexaisearch.cloud.google.com"
+_DOMAIN = re.compile(r"^(?:[a-z0-9-]+\.)+[a-z]{2,}$")
 
 COUNTRIES = {"PK": "Pakistan", "GB": "the United Kingdom", "US": "the United States"}
 
@@ -120,6 +125,18 @@ def search_suggestions(raw: dict[str, Any]) -> str | None:
     return None
 
 
+def real_domains(found: list[Citation]) -> list[Citation]:
+    """FR-2.6: Google may link through its own redirect. Its title is then the source's domain.
+    The redirect is never opened: the terms bar collecting the links (D-041)."""
+    resolved = []
+    for citation in found:
+        title = citation.title.strip().lower().removeprefix("www.")
+        if citation.domain.endswith(REDIRECT_HOST) and _DOMAIN.match(title):
+            citation = replace(citation, domain=title)
+        resolved.append(citation)
+    return resolved
+
+
 def place_of(market: Market) -> str | None:
     """The API has no location field, so the place is said in words (D-041)."""
     country = COUNTRIES.get(market.country or "", market.country)
@@ -183,7 +200,7 @@ class Gemini:
         return Answer(
             text=text.replace("\x00", ""),
             names_text=without_links(text, links),
-            citations=citations(links),
+            citations=real_domains(citations(links)),
             raw=raw,
             usage=usage,
             search_suggestions=search_suggestions(raw),

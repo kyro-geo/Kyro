@@ -137,3 +137,14 @@ def test_a_model_without_a_price_cannot_be_used() -> None:
     assert highest_cost("gemini-3.5-flash-lite") == Decimal("0.14") + Decimal("0.03") + Decimal(
         "0.01"
     )
+
+
+def test_a_google_redirect_is_shown_with_the_real_domain() -> None:
+    reply = answer()
+    note = reply["steps"][2]["content"][0]["annotations"][0]
+    note["url"] = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc"
+    note["title"] = "rival.example"
+    gemini, requests = engine(reply)
+    (citation,) = gemini.ask("q", Market()).citations
+    assert citation.domain == "rival.example"
+    assert len(requests) == 1  # The redirect itself is never opened.

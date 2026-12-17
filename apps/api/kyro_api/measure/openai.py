@@ -185,7 +185,7 @@ class OpenAI:
         if response.status_code != 200:
             raise _status_error(response)
         try:
-            raw = _storable(response.json())
+            raw = storable(response.json())
         except ValueError:
             raw = None
         if not isinstance(raw, dict):
@@ -200,15 +200,15 @@ class OpenAI:
         return Reply(raw, usage)
 
 
-def _storable(value: Any) -> Any:
+def storable(value: Any) -> Any:
     """Postgres refuses these characters, and an answer that cannot be stored is paid for in vain.
     Each gives way to one other character, so the positions of the notes stay right."""
     if isinstance(value, str):
         return _UNSTORABLE.sub("\ufffd", value)
     if isinstance(value, list):
-        return [_storable(item) for item in value]
+        return [storable(item) for item in value]
     if isinstance(value, dict):
-        return {_storable(key): _storable(item) for key, item in value.items()}
+        return {storable(key): storable(item) for key, item in value.items()}
     return value
 
 

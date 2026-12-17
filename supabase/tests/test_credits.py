@@ -33,14 +33,16 @@ def db(database_url: str) -> Iterator[Connection]:
         connection.execute("delete from auth.users where email like '%@example.test'")
 
 
-def account(db: Connection, plan: str | None = "starter", days_ago: int = 3) -> tuple[UUID, UUID]:
+def account(
+    db: Connection, plan: str | None = "starter", days_ago: int = 3, days: int = 31
+) -> tuple[UUID, UUID]:
     user = create_user(db)
     if plan:
         now = datetime.now(UTC)
         insert(
             db, "subscriptions", user_id=user, plan_id=plan, status="active", provider="stripe",
             currency="USD", period="month", current_period_start=now - timedelta(days=days_ago),
-            current_period_end=now + timedelta(days=31 - days_ago),
+            current_period_end=now + timedelta(days=days - days_ago),
         )  # fmt: skip
     return user, insert(db, "brands", user_id=user, domain="shop.example")
 
@@ -106,7 +108,7 @@ def test_free_receives_no_credits(db: Connection) -> None:
 
 
 def test_last_cycles_credits_do_not_roll_over(db: Connection) -> None:
-    user, _ = account(db, "starter", days_ago=40)
+    user, _ = account(db, "starter", days_ago=40, days=365)
     old = load(db, user, now=datetime.now(UTC) - timedelta(days=20))
     credits.ensure_monthly_credits(db, old)
     credits.ensure_monthly_credits(db, load(db, user))
@@ -345,3 +347,11 @@ def test_the_service_needs_an_autocommit_connection(database_url: str, db: Conne
         rights = load(connection, user)
         with pytest.raises(RuntimeError, match="autocommit"):
             credits.ensure_monthly_credits(connection, rights)
+
+
+def test_no_new_monthly_credits_during_grace(db: Connection) -> None:
+    user, _ = account(db, "starter", days_ago=33)  # The period ended two days ago, unrenewed.
+    rights = load(db, user)
+    assert rights.source == "grace"
+    credits.ensure_monthly_credits(db, rights)
+    assert left(db, user) == 0

@@ -22,3 +22,10 @@ def test_lost_worker_does_not_lose_jobs() -> None:
     assert app.conf.task_acks_late
     assert app.conf.task_reject_on_worker_lost
     assert app.conf.accept_content == ["json"]
+
+
+def test_every_scheduled_job_exists() -> None:
+    import kyro_worker.tasks  # noqa: F401 - registers the jobs
+
+    for entry in app.conf.beat_schedule.values():
+        assert entry["task"] in app.tasks

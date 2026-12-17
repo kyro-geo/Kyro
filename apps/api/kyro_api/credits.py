@@ -93,7 +93,8 @@ def ensure_monthly_credits(connection: Connection, rights: Entitlements) -> None
     unused credits do not roll over (FR-10.15: yearly plans also get them every month)."""
     _autocommit(connection)
     amount = rights.limit("credits_month") or 0
-    if amount <= 0:
+    # During grace the month is not paid yet: credits already granted stay, no new ones (D-033).
+    if amount <= 0 or rights.source == "grace":
         return
     cycle = rights.cycle
     # One grant per plan and cycle: an upgrade adds the new plan's credits at once (FR-10.6).

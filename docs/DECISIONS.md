@@ -417,3 +417,20 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None. Two small queries per request that checks a limit.
 - **SRS replacement text:** SC-25.
 - **Reversible:** Yes
+
+## D-034: The credit service: monthly grants, one generation at a time, charge with the result
+
+- **Affects:** FR-10.3, FR-10.7, FR-10.11, FR-10.15, BR-7, BR-12, BR-53; builds on D-017 and D-026
+- **Problem and evidence:** The ledger functions of Phase 0c keep balances exact, but they do not know the plan, when monthly credits arrive, or how a generation and its charge fit together. A retry that arrives while the first request is still waiting for the provider would reserve nothing new, but it would call the provider a second time.
+- **Options:** A: let each feature call the ledger functions. B: one service, `kyro_api/credits.py`, that every paid action uses.
+- **Decision:** B.
+  - Monthly credits are granted lazily, once per plan and cycle (key `monthly:<plan>:<cycle start>`), valid for that cycle only. An upgrade adds the new plan's credits at once. Free gets none; no new grant during grace.
+  - Each priced action needs its feature first (rewrites, FAQ, JSON-LD and metadata: Improve Pages fixes; articles: Blog Writer; pages: Page Builder), so Free is asked to upgrade before anything is reserved.
+  - Without credits the answer is 402 `no_credits`, offering a top-up on paid plans and the next plan with more credits.
+  - `run_metered` reserves, then holds an advisory lock for the reservation while it generates: a second request with the same key gets 409 "in progress"; one after delivery gets the settled reservation and no new call. The charge is made in the transaction that saves the result. A failed generation, or a result that cannot be saved, releases the credits.
+  - A job (`celery beat`, every 5 minutes) releases reservations whose one-hour hold has passed.
+  - `GET /api/account/usage` adds up the ledger for the cycle. Questions and credits belong to the account, so Agency totals are pooled.
+- **Customer effect:** Credits are charged only for delivered results. The Usage tab equals the ledger.
+- **Cost effect:** A provider is called once per click, however often it is retried.
+- **SRS replacement text:** None beyond SC-14 and SC-21.
+- **Reversible:** Yes

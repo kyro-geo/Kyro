@@ -379,6 +379,8 @@ export interface components {
             unread: number;
             /** Failed */
             failed: number;
+            /** Lost */
+            lost: number;
             /** Failure Codes */
             failure_codes: string[];
         };

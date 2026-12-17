@@ -1,9 +1,10 @@
-"""Every paid call goes through `paid`: hold the highest cost, call, then record the real cost
-(BR-30, NFR-15). Nothing is spent once a daily cap is reached."""
+"""Every paid call goes through `paid`: hold the highest cost and write it down, call, then record
+the real cost (BR-30, NFR-15). Nothing is spent once a daily cap is reached. If the worker dies in
+between, the call stays in the log as "running" with its highest cost."""
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -55,7 +56,7 @@ class SpendGuard:
     ) -> T:
         if not self.connection.autocommit:
             raise RuntimeError("the spend guard needs an autocommit connection")
-        day = self._reserve(payer, highest_cost)
+        day, call_id = self._reserve(payer, purpose, provider, model, highest_cost)
         started = time.monotonic()
         error_code: str | None = None
         # If anything unforeseen happens, assume the highest cost rather than none.
@@ -76,26 +77,45 @@ class SpendGuard:
             raise
         finally:
             latency = round((time.monotonic() - started) * 1000)
-            self._record(day, payer, purpose, provider, usage, highest_cost, error_code, latency)
+            if not usage.known:
+                usage = replace(usage, cost_usd=highest_cost)
+            self._record(day, call_id, payer, usage, highest_cost, error_code, latency)
 
-    def _reserve(self, payer: Payer, amount: Decimal) -> date:
+    def _reserve(
+        self, payer: Payer, purpose: str, provider: str, model: str, amount: Decimal
+    ) -> tuple[date, UUID]:
         day = self.today()
-        row = self.connection.execute(
-            "select private.reserve_spend(%s, %s, %s, %s, %s)",
-            (day, payer.user_id, amount, self.user_cap, self.total_cap),
-        ).fetchone()
-        scope = row[0] if row else "total"
-        if scope is not None:
-            log.warning("spend_cap_reached", scope=scope)
-            raise SpendCapReachedError(scope)
-        return day
+        with self.connection.transaction():
+            row = self.connection.execute(
+                "select private.reserve_spend(%s, %s, %s, %s, %s)",
+                (day, payer.user_id, amount, self.user_cap, self.total_cap),
+            ).fetchone()
+            scope = row[0] if row else "total"
+            if scope is not None:
+                log.warning("spend_cap_reached", scope=scope)
+                raise SpendCapReachedError(scope)
+            call = self.connection.execute(
+                "insert into llm_calls (user_id, brand_id, provider, model_id, purpose, cost_usd, "
+                "status, correlation_id) values (%s, %s, %s, %s, %s, %s, 'running', %s) "
+                "returning id",
+                (
+                    payer.user_id,
+                    payer.brand_id,
+                    provider,
+                    model,
+                    purpose,
+                    amount,
+                    current_correlation_id(),
+                ),
+            ).fetchone()
+        assert call is not None  # noqa: S101 - the statement always returns the row
+        return day, call[0]
 
     def _record(
         self,
         day: date,
+        call_id: UUID,
         payer: Payer,
-        purpose: str,
-        provider: str,
         usage: Usage,
         reserved: Decimal,
         error_code: str | None,
@@ -108,17 +128,12 @@ class SpendGuard:
             )
             self.connection.execute(
                 """
-                insert into llm_calls (user_id, brand_id, provider, model_id, purpose, tokens_in,
-                  tokens_cached, tokens_out, searches, cost_usd, status, error_code, latency_ms,
-                  correlation_id)
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                update llm_calls set model_id = %s, tokens_in = %s, tokens_cached = %s,
+                  tokens_out = %s, searches = %s, cost_usd = %s, status = %s, error_code = %s,
+                  latency_ms = %s where id = %s
                 """,
                 (
-                    payer.user_id,
-                    payer.brand_id,
-                    provider,
                     usage.model_id,
-                    purpose,
                     usage.tokens_in,
                     usage.tokens_cached,
                     usage.tokens_out,
@@ -127,7 +142,7 @@ class SpendGuard:
                     "failed" if error_code else "succeeded",
                     error_code,
                     latency_ms,
-                    current_correlation_id(),
+                    call_id,
                 ),
             )
             row = self.connection.execute(

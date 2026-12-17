@@ -99,9 +99,15 @@ class Reader:
         )
         text, _ = output_text(reply.raw)
         try:
-            return Reading.model_validate(json.loads(text)), reply.usage
+            reading = Reading.model_validate(json.loads(text))
         except (ValueError, ValidationError):
             raise ProviderError("reading_invalid", retry=True, usage=reply.usage) from None
+        if any(
+            found.is_own and not found.sentiment for found in mentions(names_text, reading, brand)
+        ):
+            # Without a tone that the answer supports, the week would have no score for ever.
+            raise ProviderError("reading_without_tone", retry=True, usage=reply.usage)
+        return reading, reply.usage
 
 
 def _data(text: str) -> str:

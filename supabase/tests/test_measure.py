@@ -57,6 +57,17 @@ def pay(
     )  # fmt: skip
 
 
+def test_a_call_is_in_the_log_before_it_is_made(committed: Connection, payer: Payer) -> None:
+    """If the worker dies, the log still shows the call with its highest cost."""
+
+    def call() -> Usage:
+        row = committed.execute("select status, cost_usd from llm_calls").fetchone()
+        assert row == ("running", Decimal("0.1"))
+        return Usage("m")
+
+    pay(guard(committed), payer, call)
+
+
 def counters(connection: Connection) -> list[tuple[bool, Decimal, Decimal]]:
     return connection.execute(
         "select user_id is null, reserved_usd, spent_usd from spend_counters order by 1"
@@ -85,6 +96,7 @@ def test_a_call_is_recorded_with_its_real_cost(committed: Connection, payer: Pay
     [
         (ProviderError("refused"), "0"),
         (ProviderError("cut", usage=Usage("m", cost_usd=COST)), "0.01"),
+        (ProviderError("odd", usage=Usage("m", known=False)), "0.1"),
         (ProviderError("timeout", maybe_billed=True), "0.1"),  # Unknown: assume the highest.
         (RuntimeError("bug"), "0.1"),
         (KeyboardInterrupt(), "0.1"),
@@ -193,8 +205,8 @@ class FakeReader:
 
 
 def reply(text: str, *domains: str) -> Answer:
-    sources = [Citation(f"https://{domain}/\x00"[:-1], "", domain) for domain in domains]
-    return Answer(text, text, sources, {"t": "a\x00b"}, Usage("m-1", searches=1, cost_usd=COST))
+    sources = [Citation(f"https://{domain}/", "", domain) for domain in domains]
+    return Answer(text, text, sources, {"t": "a"}, Usage("m-1", searches=1, cost_usd=COST))
 
 
 def said(*names: str, tone: Any = "absent", quote: str = "") -> Reading:
@@ -282,6 +294,46 @@ def test_an_answer_that_was_not_read_gives_no_score(committed: Connection, payer
     run_all(committed, payer, engine, FakeReader(said(tone="neutral", quote="Shop")))
     assert engine.asked == []
     assert score(committed, payer)[0] == 67  # 35 + 20 + 12
+
+
+def test_a_job_that_runs_again_does_not_pay_again(committed: Connection, payer: Payer) -> None:
+    """Found by the independent review: copies of a job asked a failed question each time."""
+    questions(committed, payer, 1)
+    refused = ProviderError("provider_refused_request")
+    engine = FakeEngine(refused)
+    (run,) = run_all(committed, payer, engine, FakeReader())
+    measure(committed, run, engine, FakeReader(), guard(committed))  # type: ignore[arg-type]
+    assert len(engine.asked) == 1
+
+    (again,) = queue_week(committed, payer.brand_id, "chatgpt", WEEK)
+    assert again == run
+    assert queue_week(committed, payer.brand_id, "chatgpt", WEEK) == []  # It is on its way.
+    committed.execute("update probe_runs set queued_at = now() - interval '1 hour'")
+    assert queue_week(committed, payer.brand_id, "chatgpt", WEEK) == [run]  # It was lost.
+
+
+def test_an_unexpected_error_does_not_leave_a_question_running(
+    committed: Connection, payer: Payer
+) -> None:
+    questions(committed, payer, 1)
+    unstorable = reply("a")
+    object.__setattr__(unstorable, "text", "a\x00b")
+    with pytest.raises(Exception, match=r"NUL|0x00"):
+        run_all(committed, payer, FakeEngine(unstorable), FakeReader())
+    row = committed.execute("select status, error_code from probe_runs").fetchone()
+    assert row == ("failed", "internal_error")
+
+
+def test_a_disabled_engine_is_not_asked(committed: Connection, payer: Payer) -> None:
+    questions(committed, payer, 1)
+    engine = FakeEngine()
+    committed.execute("update engines set enabled = false where id = 'chatgpt'")
+    try:
+        run_all(committed, payer, engine, FakeReader())
+    finally:
+        committed.execute("update engines set enabled = true where id = 'chatgpt'")
+    assert engine.asked == []
+    assert committed.execute("select error_code from probe_runs").fetchone() == ("engine_disabled",)
 
 
 def test_a_tone_that_stays_unknown_gives_no_score(committed: Connection, payer: Payer) -> None:

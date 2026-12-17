@@ -7,10 +7,18 @@ update public.engines set enabled = true where id = 'chatgpt';
 alter table public.probe_runs
   add column parsed_at timestamptz,
   add column parser_version text,
+  add column queued_at timestamptz not null default now(),
   add column searches smallint check (searches >= 0),
   add check (parsed_at is null or (status = 'succeeded' and parser_version is not null));
+comment on column public.probe_runs.queued_at is
+  'When the job was last sent. A run that still waits long after it was lost and can be sent again.';
 comment on column public.probe_runs.parsed_at is
   'Null until the answer has been read for businesses. Only read answers enter a score.';
+
+-- Written before the call, with the highest cost, so a call is in the log even if its job dies.
+alter table public.llm_calls
+  drop constraint llm_calls_status_check,
+  add constraint llm_calls_status_check check (status in ('running', 'succeeded', 'failed'));
 
 -- Holds `p_amount` against both caps, or changes nothing. Returns the cap that stopped it, or null.
 -- Call settle_spend with the same day afterwards. If a job dies in between, its amount stays held

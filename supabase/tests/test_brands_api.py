@@ -1,5 +1,7 @@
 """The API from sign-in to results, against a real database. Jobs are recorded, not run."""
 
+import json
+import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -438,6 +440,88 @@ def test_results_show_the_answers_behind_the_score(
 def test_input_is_plain_text(api: TestClient, db: Connection, queue: Jobs) -> None:
     headers = login(db)
     path = f"/api/brands/{create(api, headers)['id']}"
-    for bad in ({"name": "a\x00b"}, {"name": " "}, {"country": "Pakistan"}, {"extra": "x"}):
+    for bad in ({"name": "a\x00b"}, {"name": " "}, {"country": "ZZ"}, {"extra": "x"}):
         response = api.put(f"{path}/profile", json=PROFILE | bad, headers=headers)
         assert response.status_code == 422, bad
+    # Half a character, which JSON allows.
+    response = api.put(
+        f"{path}/profile",
+        content=json.dumps(PROFILE | {"name": "a\ud800"}),
+        headers=headers | {"Content-Type": "application/json"},
+    )
+    assert response.status_code == 422
+    assert "input" not in response.text
+
+
+def test_adding_and_measuring_a_brand_wait_for_each_other(
+    api: TestClient, db: Connection, queue: Jobs, database_url: str
+) -> None:
+    """Found by the independent review: at the same moment, they passed the limit of one brand."""
+    headers = login(db)
+    path = prepare(api, headers)
+    requests = [(f"{path}/measure", None), ("/api/brands", {"url": "b.example.com"})]
+    for route, body in requests:
+        finished = threading.Event()
+
+        def call(route: str = route, body: Any = body, finished: Any = finished) -> None:
+            api.post(route, json=body, headers=headers)
+            finished.set()
+
+        with psycopg.connect(database_url) as other:
+            other.execute(
+                "select private.lock_account(user_id) from brands where id = %s",
+                (path.split("/")[-1],),
+            )
+            thread = threading.Thread(target=call)
+            thread.start()
+            assert not finished.wait(0.5), route
+        thread.join()
+    (brand,) = api.get("/api/brands", headers=headers).json()
+    assert (brand["domain"], brand["status"]) == ("shop.example.com", "active")
+
+
+def test_answers_are_saved_while_the_customer_starts_again(
+    api: TestClient, db: Connection, queue: Jobs, database_url: str
+) -> None:
+    """Found by the independent review: a deadlock lost answers that were already paid for."""
+    headers = login(db)
+    path = prepare(api, headers)
+    api.post(f"{path}/measure", headers=headers)
+    brand = path.split("/")[-1]
+    (run,) = db.execute("select min(id::text) from probe_runs where brand_id = %s", (brand,))
+    done = threading.Event()
+
+    def start_again() -> None:
+        while not done.is_set():
+            assert api.post(f"{path}/measure", headers=headers).status_code == 202
+
+    thread = threading.Thread(target=start_again)
+    thread.start()
+    try:
+        with psycopg.connect(database_url, autocommit=True) as worker:
+            for number in range(150):
+                with worker.transaction():
+                    worker.execute("update probe_runs set attempts = 1 where id = %s", run)
+                    worker.execute(
+                        "insert into citations (brand_id, run_id, position, url, domain, is_own) "
+                        "values (%s, %s, %s, 'https://a.example/', 'a.example', false)",
+                        (brand, run[0], number + 1),
+                    )
+    finally:
+        done.set()
+        thread.join()
+
+
+def test_questions_that_cannot_be_sent_can_be_asked_again(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    path = prepare(api, headers)
+    queue.down = True
+    assert api.post(f"{path}/measure", headers=headers).status_code == 202
+    (score,) = api.get(f"{path}/scores", headers=headers).json()
+    assert score["progress"]["failure_codes"] == ["queue_unavailable"]
+    queue.down = False
+    queue.sent.clear()
+    api.post(f"{path}/measure", headers=headers)
+    assert len(queue.sent) == 10

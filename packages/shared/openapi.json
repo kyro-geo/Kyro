@@ -187,7 +187,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile-Output"
+                  "$ref": "#/components/schemas/AccountProfile"
                 }
               }
             }
@@ -229,7 +229,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProfileChange"
+                "$ref": "#/components/schemas/AccountProfileChange"
               }
             }
           },
@@ -241,7 +241,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile-Output"
+                  "$ref": "#/components/schemas/AccountProfile"
                 }
               }
             }
@@ -297,7 +297,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Security"
+                  "$ref": "#/components/schemas/AccountSecurity"
                 }
               }
             }
@@ -361,7 +361,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ended"
+                  "$ref": "#/components/schemas/SessionsEnded"
                 }
               }
             }
@@ -423,7 +423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Ended"
+                  "$ref": "#/components/schemas/SessionsEnded"
                 }
               }
             }
@@ -895,7 +895,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Profile-Input"
+                "$ref": "#/components/schemas/Profile"
               }
             }
           }
@@ -1496,6 +1496,169 @@
   },
   "components": {
     "schemas": {
+      "AccountActivity": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "event"
+        ],
+        "title": "AccountActivity"
+      },
+      "AccountProfile": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur",
+              "ur_latn"
+            ],
+            "title": "Language"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "PKR",
+              "USD"
+            ],
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "display_name",
+          "company",
+          "country",
+          "timezone",
+          "language",
+          "currency"
+        ],
+        "title": "AccountProfile"
+      },
+      "AccountProfileChange": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "ur",
+                  "ur_latn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AccountProfileChange",
+        "description": "Only the fields sent are changed. An empty name or company clears it."
+      },
       "AccountRights": {
         "properties": {
           "plan": {
@@ -1581,6 +1744,176 @@
           "features"
         ],
         "title": "AccountRights"
+      },
+      "AccountSecurity": {
+        "properties": {
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          },
+          "sign_in_methods": {
+            "items": {
+              "$ref": "#/components/schemas/AccountSignInMethod"
+            },
+            "type": "array",
+            "title": "Sign In Methods"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/AccountSession"
+            },
+            "type": "array",
+            "title": "Sessions"
+          },
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/AccountActivity"
+            },
+            "type": "array",
+            "title": "Activity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "has_password",
+          "sign_in_methods",
+          "sessions",
+          "activity"
+        ],
+        "title": "AccountSecurity"
+      },
+      "AccountSession": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "last_active_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Active At"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "device",
+          "started_at",
+          "last_active_at",
+          "current"
+        ],
+        "title": "AccountSession"
+      },
+      "AccountSignInMethod": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "google",
+                  "github"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Provider"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "email",
+          "connected_at",
+          "last_used_at"
+        ],
+        "title": "AccountSignInMethod"
+      },
+      "Activity": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "quantity",
+          "credits",
+          "state",
+          "at"
+        ],
+        "title": "Activity"
       },
       "AddOn": {
         "properties": {
@@ -1941,19 +2274,6 @@
         ],
         "title": "CreditUsage"
       },
-      "Ended": {
-        "properties": {
-          "ended": {
-            "type": "integer",
-            "title": "Ended"
-          }
-        },
-        "type": "object",
-        "required": [
-          "ended"
-        ],
-        "title": "Ended"
-      },
       "EngineScore": {
         "properties": {
           "engine": {
@@ -2294,7 +2614,7 @@
         ],
         "title": "ProblemResponse"
       },
-      "Profile-Input": {
+      "Profile": {
         "properties": {
           "name": {
             "type": "string",
@@ -2350,150 +2670,6 @@
           "category"
         ],
         "title": "Profile"
-      },
-      "Profile-Output": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "display_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name"
-          },
-          "company": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "timezone": {
-            "type": "string",
-            "title": "Timezone"
-          },
-          "language": {
-            "type": "string",
-            "enum": [
-              "en",
-              "ur",
-              "ur_latn"
-            ],
-            "title": "Language"
-          },
-          "currency": {
-            "type": "string",
-            "enum": [
-              "PKR",
-              "USD"
-            ],
-            "title": "Currency"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "display_name",
-          "company",
-          "country",
-          "timezone",
-          "language",
-          "currency"
-        ],
-        "title": "Profile"
-      },
-      "ProfileChange": {
-        "properties": {
-          "display_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name"
-          },
-          "company": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Company"
-          },
-          "country": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Z]{2}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Country"
-          },
-          "timezone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timezone"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "en",
-                  "ur",
-                  "ur_latn"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "ProfileChange",
-        "description": "Only the fields sent are changed. An empty name or company clears it."
       },
       "Progress": {
         "properties": {
@@ -2835,141 +3011,18 @@
         ],
         "title": "Result"
       },
-      "Security": {
+      "SessionsEnded": {
         "properties": {
-          "has_password": {
-            "type": "boolean",
-            "title": "Has Password"
-          },
-          "sign_in_methods": {
-            "items": {
-              "$ref": "#/components/schemas/SignInMethod"
-            },
-            "type": "array",
-            "title": "Sign In Methods"
-          },
-          "sessions": {
-            "items": {
-              "$ref": "#/components/schemas/Session"
-            },
-            "type": "array",
-            "title": "Sessions"
-          },
-          "activity": {
-            "items": {
-              "$ref": "#/components/schemas/kyro_api__profile__Activity"
-            },
-            "type": "array",
-            "title": "Activity"
+          "ended": {
+            "type": "integer",
+            "title": "Ended"
           }
         },
         "type": "object",
         "required": [
-          "has_password",
-          "sign_in_methods",
-          "sessions",
-          "activity"
+          "ended"
         ],
-        "title": "Security"
-      },
-      "Session": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "device": {
-            "type": "string",
-            "title": "Device"
-          },
-          "started_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Started At"
-          },
-          "last_active_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Last Active At"
-          },
-          "current": {
-            "type": "boolean",
-            "title": "Current"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "device",
-          "started_at",
-          "last_active_at",
-          "current"
-        ],
-        "title": "Session"
-      },
-      "SignInMethod": {
-        "properties": {
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "email",
-                  "google",
-                  "github"
-                ]
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Provider"
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "connected_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connected At"
-          },
-          "last_used_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Used At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "provider",
-          "email",
-          "connected_at",
-          "last_used_at"
-        ],
-        "title": "SignInMethod"
+        "title": "SessionsEnded"
       },
       "SiteReadiness": {
         "properties": {
@@ -3081,7 +3134,7 @@
           },
           "recent": {
             "items": {
-              "$ref": "#/components/schemas/kyro_api__account__Activity"
+              "$ref": "#/components/schemas/Activity"
             },
             "type": "array",
             "title": "Recent"
@@ -3140,59 +3193,6 @@
           "type"
         ],
         "title": "ValidationError"
-      },
-      "kyro_api__account__Activity": {
-        "properties": {
-          "action": {
-            "type": "string",
-            "title": "Action"
-          },
-          "quantity": {
-            "type": "integer",
-            "title": "Quantity"
-          },
-          "credits": {
-            "type": "integer",
-            "title": "Credits"
-          },
-          "state": {
-            "type": "string",
-            "title": "State"
-          },
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "action",
-          "quantity",
-          "credits",
-          "state",
-          "at"
-        ],
-        "title": "Activity"
-      },
-      "kyro_api__profile__Activity": {
-        "properties": {
-          "at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "At"
-          },
-          "event": {
-            "type": "string",
-            "title": "Event"
-          }
-        },
-        "type": "object",
-        "required": [
-          "at",
-          "event"
-        ],
-        "title": "Activity"
       }
     },
     "securitySchemes": {

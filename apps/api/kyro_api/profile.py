@@ -1,4 +1,4 @@
-"""Settings: Profile, and Security & data (FR-10.1, FR-10.9, FR-10.19, BR-17).
+"""Settings: AccountProfile, and AccountSecurity & data (FR-10.1, FR-10.9, FR-10.19, BR-17).
 
 Sessions, sign-in methods and the activity log are read from the sign-in service's own tables
 (Supabase Auth), with the server's rights and always for the caller's account only. Ending a session
@@ -25,7 +25,7 @@ Language = Literal["en", "ur", "ur_latn"]
 Currency = Literal["PKR", "USD"]
 
 
-class Profile(BaseModel):
+class AccountProfile(BaseModel):
     email: str
     display_name: str | None
     company: str | None
@@ -35,7 +35,7 @@ class Profile(BaseModel):
     currency: Currency  # From the country: PKR in Pakistan, otherwise USD.
 
 
-class ProfileChange(BaseModel):
+class AccountProfileChange(BaseModel):
     """Only the fields sent are changed. An empty name or company clears it."""
 
     model_config = ConfigDict(extra="forbid")
@@ -59,7 +59,7 @@ class ProfileChange(BaseModel):
         return value
 
 
-def _profile(connection: Database, user: CurrentUser) -> Profile:
+def _profile(connection: Database, user: CurrentUser) -> AccountProfile:
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             "select display_name, company, country, timezone, language from profiles where id = %s",
@@ -68,16 +68,20 @@ def _profile(connection: Database, user: CurrentUser) -> Profile:
     email = connection.execute("select email from auth.users where id = %s", (user,)).fetchone()
     if row is None or email is None:
         raise problem(404, "not_found", "This account has no profile.")
-    return Profile(email=email[0] or "", currency="PKR" if row["country"] == "PK" else "USD", **row)
+    return AccountProfile(
+        email=email[0] or "", currency="PKR" if row["country"] == "PK" else "USD", **row
+    )
 
 
 @router.get("/profile", operation_id="getProfile", responses=responses(401, 403))
-def get_profile(connection: Database, user: CurrentUser) -> Profile:
+def get_profile(connection: Database, user: CurrentUser) -> AccountProfile:
     return _profile(connection, user)
 
 
 @router.patch("/profile", operation_id="updateProfile", responses=responses(401, 403, 422))
-def update_profile(connection: Database, user: CurrentUser, change: ProfileChange) -> Profile:
+def update_profile(
+    connection: Database, user: CurrentUser, change: AccountProfileChange
+) -> AccountProfile:
     fields = {name: getattr(change, name) for name in change.model_fields_set}
     if fields.get("timezone", "") is None or fields.get("language", "") is None:
         raise problem(422, "required", "Time zone and language cannot be empty.")
@@ -91,7 +95,7 @@ def update_profile(connection: Database, user: CurrentUser, change: ProfileChang
     return _profile(connection, user)
 
 
-class Session(BaseModel):
+class AccountSession(BaseModel):
     id: UUID
     device: str
     started_at: datetime
@@ -99,23 +103,23 @@ class Session(BaseModel):
     current: bool
 
 
-class SignInMethod(BaseModel):
+class AccountSignInMethod(BaseModel):
     provider: Literal["email", "google", "github"] | str
     email: str | None
     connected_at: datetime | None
     last_used_at: datetime | None
 
 
-class Activity(BaseModel):
+class AccountActivity(BaseModel):
     at: datetime
     event: str
 
 
-class Security(BaseModel):
+class AccountSecurity(BaseModel):
     has_password: bool
-    sign_in_methods: list[SignInMethod]
-    sessions: list[Session]
-    activity: list[Activity]
+    sign_in_methods: list[AccountSignInMethod]
+    sessions: list[AccountSession]
+    activity: list[AccountActivity]
 
 
 _BROWSERS = (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"))
@@ -168,7 +172,7 @@ def _event(action: str, provider: str | None) -> str:
 
 
 @router.get("/security", operation_id="getSecurity", responses=responses(401, 403))
-def get_security(connection: Database, caller: CurrentCaller) -> Security:
+def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity:
     user = caller.user_id
     methods: list[Any] = connection.execute(
         "select provider, email, created_at, last_sign_in_at from auth.identities "
@@ -184,14 +188,14 @@ def get_security(connection: Database, caller: CurrentCaller) -> Security:
     ).fetchall()
     events: list[Any] = connection.execute(_ACTIVITY, (str(user), ["login", *_EVENTS])).fetchall()
     now = datetime.now(UTC)
-    return Security(
+    return AccountSecurity(
         has_password=any(row[0] == "email" for row in methods),
         sign_in_methods=[
-            SignInMethod(provider=p, email=e, connected_at=c, last_used_at=u)
+            AccountSignInMethod(provider=p, email=e, connected_at=c, last_used_at=u)
             for p, e, c, u in methods
         ],
         sessions=[
-            Session(
+            AccountSession(
                 id=id,
                 device=device_of(agent),
                 started_at=started or now,
@@ -201,12 +205,13 @@ def get_security(connection: Database, caller: CurrentCaller) -> Security:
             for id, agent, started, active in sessions
         ],
         activity=[
-            Activity(at=at, event=_event(action, provider)) for at, action, provider in events
+            AccountActivity(at=at, event=_event(action, provider))
+            for at, action, provider in events
         ],
     )
 
 
-class Ended(BaseModel):
+class SessionsEnded(BaseModel):
     ended: int
 
 
@@ -217,7 +222,7 @@ class Ended(BaseModel):
 )
 def end_session(
     connection: Database, caller: CurrentCaller, session_id: Annotated[UUID, Path()]
-) -> Ended:
+) -> SessionsEnded:
     """Signs out one device. Ending the current session signs this browser out too."""
     row = connection.execute(
         "delete from auth.sessions where id = %s and user_id = %s returning id",
@@ -225,7 +230,7 @@ def end_session(
     ).fetchone()
     if row is None:
         raise problem(404, "not_found", "This session has already ended.")
-    return Ended(ended=1)
+    return SessionsEnded(ended=1)
 
 
 @router.post(
@@ -233,7 +238,7 @@ def end_session(
     operation_id="endOtherSessions",
     responses=responses(401, 403, 409),
 )
-def end_other_sessions(connection: Database, caller: CurrentCaller) -> Ended:
+def end_other_sessions(connection: Database, caller: CurrentCaller) -> SessionsEnded:
     """Sign out everywhere else: every session of this account except the caller's own."""
     if caller.session_id is None:
         raise problem(409, "no_session", "Sign in again, then try once more.")
@@ -241,4 +246,4 @@ def end_other_sessions(connection: Database, caller: CurrentCaller) -> Ended:
         "delete from auth.sessions where user_id = %s and id <> %s",
         (caller.user_id, caller.session_id),
     ).rowcount
-    return Ended(ended=ended)
+    return SessionsEnded(ended=ended)

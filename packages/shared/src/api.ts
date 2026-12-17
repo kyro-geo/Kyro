@@ -364,6 +364,55 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountActivity */
+        AccountActivity: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Event */
+            event: string;
+        };
+        /** AccountProfile */
+        AccountProfile: {
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Company */
+            company: string | null;
+            /** Country */
+            country: string | null;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "ur" | "ur_latn";
+            /**
+             * Currency
+             * @enum {string}
+             */
+            currency: "PKR" | "USD";
+        };
+        /**
+         * AccountProfileChange
+         * @description Only the fields sent are changed. An empty name or company clears it.
+         */
+        AccountProfileChange: {
+            /** Display Name */
+            display_name?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Country */
+            country?: string | null;
+            /** Timezone */
+            timezone?: string | null;
+            /** Language */
+            language?: ("en" | "ur" | "ur_latn") | null;
+        };
         /** AccountRights */
         AccountRights: {
             plan: components["schemas"]["PlanRef"];
@@ -394,6 +443,66 @@ export interface components {
             features: {
                 [key: string]: boolean | string;
             };
+        };
+        /** AccountSecurity */
+        AccountSecurity: {
+            /** Has Password */
+            has_password: boolean;
+            /** Sign In Methods */
+            sign_in_methods: components["schemas"]["AccountSignInMethod"][];
+            /** Sessions */
+            sessions: components["schemas"]["AccountSession"][];
+            /** Activity */
+            activity: components["schemas"]["AccountActivity"][];
+        };
+        /** AccountSession */
+        AccountSession: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Device */
+            device: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Last Active At
+             * Format: date-time
+             */
+            last_active_at: string;
+            /** Current */
+            current: boolean;
+        };
+        /** AccountSignInMethod */
+        AccountSignInMethod: {
+            /** Provider */
+            provider: ("email" | "google" | "github") | string;
+            /** Email */
+            email: string | null;
+            /** Connected At */
+            connected_at: string | null;
+            /** Last Used At */
+            last_used_at: string | null;
+        };
+        /** Activity */
+        Activity: {
+            /** Action */
+            action: string;
+            /** Quantity */
+            quantity: number;
+            /** Credits */
+            credits: number;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** AddOn */
         AddOn: {
@@ -509,11 +618,6 @@ export interface components {
             /** Left */
             left: number;
         };
-        /** Ended */
-        Ended: {
-            /** Ended */
-            ended: number;
-        };
         /**
          * EngineScore
          * @description `measured` is null until every answer is in and read. It is never a guess.
@@ -626,7 +730,7 @@ export interface components {
             detail: components["schemas"]["Problem"];
         };
         /** Profile */
-        "Profile-Input": {
+        Profile: {
             /** Name */
             name: string;
             /** Category */
@@ -640,45 +744,6 @@ export interface components {
              * @default []
              */
             aliases: string[];
-        };
-        /** Profile */
-        "Profile-Output": {
-            /** Email */
-            email: string;
-            /** Display Name */
-            display_name: string | null;
-            /** Company */
-            company: string | null;
-            /** Country */
-            country: string | null;
-            /** Timezone */
-            timezone: string;
-            /**
-             * Language
-             * @enum {string}
-             */
-            language: "en" | "ur" | "ur_latn";
-            /**
-             * Currency
-             * @enum {string}
-             */
-            currency: "PKR" | "USD";
-        };
-        /**
-         * ProfileChange
-         * @description Only the fields sent are changed. An empty name or company clears it.
-         */
-        ProfileChange: {
-            /** Display Name */
-            display_name?: string | null;
-            /** Company */
-            company?: string | null;
-            /** Country */
-            country?: string | null;
-            /** Timezone */
-            timezone?: string | null;
-            /** Language */
-            language?: ("en" | "ur" | "ur_latn") | null;
         };
         /** Progress */
         Progress: {
@@ -795,49 +860,10 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["Source"][];
         };
-        /** Security */
-        Security: {
-            /** Has Password */
-            has_password: boolean;
-            /** Sign In Methods */
-            sign_in_methods: components["schemas"]["SignInMethod"][];
-            /** Sessions */
-            sessions: components["schemas"]["Session"][];
-            /** Activity */
-            activity: components["schemas"]["kyro_api__profile__Activity"][];
-        };
-        /** Session */
-        Session: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Device */
-            device: string;
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /**
-             * Last Active At
-             * Format: date-time
-             */
-            last_active_at: string;
-            /** Current */
-            current: boolean;
-        };
-        /** SignInMethod */
-        SignInMethod: {
-            /** Provider */
-            provider: ("email" | "google" | "github") | string;
-            /** Email */
-            email: string | null;
-            /** Connected At */
-            connected_at: string | null;
-            /** Last Used At */
-            last_used_at: string | null;
+        /** SessionsEnded */
+        SessionsEnded: {
+            /** Ended */
+            ended: number;
         };
         /** SiteReadiness */
         SiteReadiness: {
@@ -888,7 +914,7 @@ export interface components {
             offsite_drafts: components["schemas"]["Meter"];
             scans_today: components["schemas"]["Meter"];
             /** Recent */
-            recent: components["schemas"]["kyro_api__account__Activity"][];
+            recent: components["schemas"]["Activity"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -902,32 +928,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /** Activity */
-        kyro_api__account__Activity: {
-            /** Action */
-            action: string;
-            /** Quantity */
-            quantity: number;
-            /** Credits */
-            credits: number;
-            /** State */
-            state: string;
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-        };
-        /** Activity */
-        kyro_api__profile__Activity: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** Event */
-            event: string;
         };
     };
     responses: never;
@@ -1098,7 +1098,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profile-Output"];
+                    "application/json": components["schemas"]["AccountProfile"];
                 };
             };
             /** @description Unauthorized */
@@ -1130,7 +1130,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProfileChange"];
+                "application/json": components["schemas"]["AccountProfileChange"];
             };
         };
         responses: {
@@ -1140,7 +1140,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Profile-Output"];
+                    "application/json": components["schemas"]["AccountProfile"];
                 };
             };
             /** @description Unauthorized */
@@ -1187,7 +1187,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Security"];
+                    "application/json": components["schemas"]["AccountSecurity"];
                 };
             };
             /** @description Unauthorized */
@@ -1227,7 +1227,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ended"];
+                    "application/json": components["schemas"]["SessionsEnded"];
                 };
             };
             /** @description Unauthorized */
@@ -1283,7 +1283,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ended"];
+                    "application/json": components["schemas"]["SessionsEnded"];
                 };
             };
             /** @description Unauthorized */
@@ -1634,7 +1634,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Profile-Input"];
+                "application/json": components["schemas"]["Profile"];
             };
         };
         responses: {

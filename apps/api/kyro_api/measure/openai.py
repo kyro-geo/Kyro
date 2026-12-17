@@ -4,6 +4,7 @@ Written from the official documentation read on 17 December 2026 (D-030).
 """
 
 import random
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,6 +47,7 @@ class Usage:
     tokens_out: int = 0
     searches: int = 0
     cost_usd: Decimal = Decimal(0)
+    known: bool = True  # False: the provider did not say what it used, so assume the highest cost.
 
 
 @dataclass(frozen=True)
@@ -117,7 +119,8 @@ def usage_of(model: str, raw: dict[str, Any]) -> Usage:
         )
         / MILLION
     )
-    return Usage(str(raw.get("model") or model), tokens_in, cached, tokens_out, searches, cost)
+    model_id = str(raw.get("model") or model)
+    return Usage(model_id, tokens_in, cached, tokens_out, searches, cost, known=bool(usage))
 
 
 class CircuitBreaker:
@@ -182,7 +185,7 @@ class OpenAI:
         if response.status_code != 200:
             raise _status_error(response)
         try:
-            raw = response.json()
+            raw = _storable(response.json())
         except ValueError:
             raw = None
         if not isinstance(raw, dict):
@@ -195,6 +198,21 @@ class OpenAI:
             code = "answer_cut_short" if reason == "max_output_tokens" else "answer_incomplete"
             raise ProviderError(code, retry=status == "failed", usage=usage)
         return Reply(raw, usage)
+
+
+def _storable(value: Any) -> Any:
+    """Postgres refuses these characters, and an answer that cannot be stored is paid for in vain.
+    Each gives way to one other character, so the positions of the notes stay right."""
+    if isinstance(value, str):
+        return _UNSTORABLE.sub("\ufffd", value)
+    if isinstance(value, list):
+        return [_storable(item) for item in value]
+    if isinstance(value, dict):
+        return {_storable(key): _storable(item) for key, item in value.items()}
+    return value
+
+
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
 
 
 def _status_error(response: httpx2.Response) -> ProviderError:
@@ -210,7 +228,10 @@ def _status_error(response: httpx2.Response) -> ProviderError:
     if status == 429:
         return ProviderError("provider_rate_limit", retry=True, wait=_wait(response))
     if status >= 500:
-        return ProviderError("provider_error", retry=True, wait=_wait(response))
+        # 503 means overloaded. After the others, an answer may have been made and billed.
+        return ProviderError(
+            "provider_error", retry=True, wait=_wait(response), maybe_billed=status != 503
+        )
     return ProviderError("provider_refused_request")
 
 

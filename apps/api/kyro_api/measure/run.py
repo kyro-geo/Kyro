@@ -38,6 +38,8 @@ class Question:
     brand: Brand
     payer: Payer
     status: str
+    error_code: str | None
+    enabled: bool
     names_text: str | None
     parsed: bool
 
@@ -46,11 +48,13 @@ def load_question(connection: Connection, run_id: UUID) -> Question:
     with connection.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """
-            select r.status, r.raw ->> 'names_text' as names_text, r.parsed_at, p.text,
+            select r.status, r.error_code, e.enabled,
+                   r.raw ->> 'names_text' as names_text, r.parsed_at, p.text,
                    b.id as brand_id, b.user_id, b.name, b.domain, b.aliases, b.city, b.country
             from probe_runs r
             join prompts p on p.id = r.prompt_id
             join brands b on b.id = r.brand_id
+            join engines e on e.id = r.engine
             where r.id = %s
             """,
             (run_id,),
@@ -64,6 +68,8 @@ def load_question(connection: Connection, run_id: UUID) -> Question:
         brand=Brand(row["name"] or row["domain"], row["domain"], tuple(row["aliases"])),
         payer=Payer(row["user_id"], row["brand_id"]),
         status=row["status"],
+        error_code=row["error_code"],
+        enabled=row["enabled"],
         names_text=row["names_text"],
         parsed=row["parsed_at"] is not None,
     )
@@ -82,11 +88,32 @@ def measure(
         if not mine:
             return
         question = load_question(connection, run_id)
-        if question.status != "succeeded":
-            _ask(connection, question, engine, guard, sleep)
-            question = load_question(connection, run_id)
-        if question.status == "succeeded" and not question.parsed:
-            _read(connection, question, reader, guard, sleep)
+        # A question that failed is asked again only after queue_week. This job may be a copy.
+        # "running" here means that an earlier worker died: nobody else holds the lock.
+        try:
+            if question.status in ("queued", "running"):
+                if question.enabled:
+                    _ask(connection, question, engine, guard, sleep)
+                else:
+                    _fail(connection, question, "engine_disabled")
+                question = load_question(connection, run_id)
+            if question.status == "succeeded" and not question.parsed and not question.error_code:
+                _read(connection, question, reader, guard, sleep)
+        except Exception:
+            connection.execute(
+                "update probe_runs set error_code = 'internal_error', status = "
+                "case when status = 'succeeded' then status else 'failed' end where id = %s",
+                (run_id,),
+            )
+            raise
+
+
+def _fail(connection: Connection, question: Question, code: str) -> None:
+    connection.execute(
+        "update probe_runs set status = 'failed', error_code = %s where id = %s",
+        (code, question.run_id),
+    )
+    log.warning("question_failed", error_code=code)
 
 
 def _attempts[T](call: Callable[[], T], sleep: Callable[[float], None]) -> T:
@@ -128,11 +155,7 @@ def _ask(
         answer = _attempts(attempt, sleep)
     except (ProviderError, SpendCapReachedError) as error:
         code = error.code if isinstance(error, ProviderError) else f"spend_cap_{error.scope}"
-        connection.execute(
-            "update probe_runs set status = 'failed', error_code = %s where id = %s",
-            (code, question.run_id),
-        )
-        log.warning("question_failed", error_code=code)
+        _fail(connection, question, code)
         return
 
     with connection.transaction():
@@ -144,7 +167,7 @@ def _ask(
             """,
             (
                 answer.text,
-                Jsonb({"names_text": answer.names_text, "response": _without_null(answer.raw)}),
+                Jsonb({"names_text": answer.names_text, "response": answer.raw}),
                 answer.usage.model_id,
                 answer.usage.searches,
                 question.run_id,
@@ -164,17 +187,6 @@ def _ask(
                     is_own_source(citation, question.brand),
                 ),
             )
-
-
-def _without_null(value: Any) -> Any:
-    """Postgres does not store the null character."""
-    if isinstance(value, str):
-        return value.replace("\x00", "")
-    if isinstance(value, list):
-        return [_without_null(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _without_null(item) for key, item in value.items()}
-    return value
 
 
 def _read(
@@ -228,27 +240,26 @@ def _read(
         )
 
 
+STALE = "20 minutes"  # Longer than a job may run and wait.
+
+
 def queue_week(connection: Connection, brand_id: UUID, engine_id: str, week: date) -> list[UUID]:
-    """One run for each active question. Runs that failed start again; answered ones stay."""
-    with connection.transaction():
-        connection.execute(
-            """
-            insert into probe_runs (brand_id, prompt_id, engine, week)
-            select brand_id, id, %s, %s from prompts where brand_id = %s and status = 'active'
-            on conflict (prompt_id, engine, week, run_no, spot_check_id) do update
-              set status = 'queued', attempts = 0, error_code = null
-              where probe_runs.status = 'failed'
-            """,
-            (engine_id, week, brand_id),
-        )
-        rows = connection.execute(
-            """
-            select r.id from probe_runs r join prompts p on p.id = r.prompt_id
-            where r.brand_id = %s and r.engine = %s and r.week = %s and r.spot_check_id is null
-              and r.parsed_at is null order by p.created_at, p.id
-            """,
-            (brand_id, engine_id, week),
-        ).fetchall()
+    """The questions to send now: new ones, and those that failed, could not be read or were lost.
+    What is on its way or finished is not sent again."""
+    rows = connection.execute(
+        """
+        insert into probe_runs (brand_id, prompt_id, engine, week)
+        select brand_id, id, %s, %s from prompts where brand_id = %s and status = 'active'
+        order by created_at, id
+        on conflict (prompt_id, engine, week, run_no, spot_check_id) do update
+          set status = case probe_runs.status when 'succeeded' then 'succeeded' else 'queued' end,
+            attempts = 0, error_code = null, queued_at = now()
+          where probe_runs.parsed_at is null and (
+            probe_runs.error_code is not null or probe_runs.queued_at < now() - %s::interval)
+        returning id
+        """,
+        (engine_id, week, brand_id, STALE),
+    ).fetchall()
     return [run_id for (run_id,) in rows]
 
 

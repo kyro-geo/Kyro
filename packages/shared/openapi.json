@@ -1819,7 +1819,7 @@
           "admin"
         ],
         "summary": "Retry Job",
-        "description": "Queues a failed job again. A probe is a paid call: the spend caps still apply (BR-30).",
+        "description": "Queues a failed job again. A probe is a paid call: the spend caps still apply (BR-30).\n\nA retry started by the team does not use the customer's daily scans.",
         "operationId": "retry_job_api_admin_jobs__kind___job_id__retry_post",
         "security": [
           {
@@ -1856,7 +1856,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Retried"
+                }
               }
             }
           },
@@ -3300,8 +3302,13 @@
           },
           "reason": {
             "type": "string",
-            "maxLength": 200,
-            "minLength": 3,
+            "enum": [
+              "goodwill",
+              "outage",
+              "billing_error",
+              "support_case",
+              "test"
+            ],
             "title": "Reason"
           },
           "idempotency_key": {
@@ -4296,6 +4303,29 @@
           "sources"
         ],
         "title": "Result"
+      },
+      "Retried": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "crawl",
+              "probe"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "Retried"
       },
       "SessionsEnded": {
         "properties": {

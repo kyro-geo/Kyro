@@ -510,3 +510,57 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None against the pricing model, which assumed Gemini.
 - **SRS replacement text:** None; the SRS stays as written.
 - **Reversible:** Yes (engine configuration)
+
+## D-040: Phase 3 starts before Phase 1's exit check passes
+
+- **Affects:** CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+- **Problem and evidence:** Phase 1's exit check still needs `OPENAI_API_KEY` and three agreed business sites (Q-006). Neither exists on 18 December 2026. Phase 3's adapters, scheduler, statistics and screens can be built and tested on recorded replies.
+- **Options:** A: wait for the key and the sites. B: start Phase 3 and keep Phase 1's exit check open, as D-032 did for Phase 2.
+- **Decision:** B, decided by the team on 18 December 2026. Phase 1 stays "built, exit check open", and `v0.1.0` is not tagged until it passes. Phase 3's own exit check (parser and accuracy evaluations, repeatability, cost per probe) also needs real keys and labels, so `v0.3.0` waits for it too.
+- **Customer effect:** None yet.
+- **Cost effect:** None.
+- **SRS replacement text:** None.
+- **Reversible:** Yes
+
+## D-041: Gemini's terms were read again; the adapter uses the Interactions API and shows Google's search suggestions
+
+- **Affects:** FR-2.2, FR-2.6, FR-2.13, BR-5, D-008, D-011, D-039
+- **Problem and evidence:** D-039 asks Phase 3 to read Google's terms again before the adapter and to stop if they became stricter. Read on 18 December 2026 (ai.google.dev now redirects to aistudio.google.com/docs): the Gemini API Additional Terms, the Grounding with Google Search guide, the pricing and models pages, and the Interactions API reference. This is a reading by the development side, not legal advice.
+  - The terms are the same version that D-011 read: "Effective March 23, 2026". Nothing is stricter than D-011 records on caching, analysis, learning, storage or paid and unpaid use. So the adapter is built, as D-039 decided.
+  - Details that D-011 did not list, and which Kyro must follow: grounded results are shown only with their Search Suggestions, to the user whose question it was; no click tracking on the links; the results are not changed or mixed with other content; storage of the text is allowed for up to two years for narrow purposes. These are the terms risk the team accepted (D-039).
+  - Google now recommends the Interactions API (`POST /v1beta/interactions`). Its answers come as steps: `google_search_call`, `google_search_result` (with `search_suggestions`, an HTML snippet) and `model_output` with `url_citation` notes. Usage gives token counts and `grounding_tool_count`.
+  - `gemini-3.1-flash-lite` is not in the table of models that support grounding. `gemini-2.5-flash` is deprecated and its calls go to `gemini-3.5-flash-lite`, which is in the table. Prices: `gemini-3.5-flash-lite` $0.30 input and $2.50 output per million tokens; grounding gives 5,000 free searches a month across Gemini 3 and newer, then $14 per 1,000, with a cap of 1,500 a day. Gemini 3 and newer bill every search the model runs.
+  - The guide names no control for country or city.
+- **Options:** A: `gemini-3.1-flash-lite` as the planning documents assume. B: `gemini-3.5-flash-lite`, which the guide lists for grounding.
+- **Decision:** B, in the setting `GEMINI_MODEL`.
+  - The spend guard counts every search as paid ($0.014), because the free quota is shared and cannot be checked per call. The real cost may be lower.
+  - The country and city go into the question's instructions ("The person asking is in Lahore, PK"), because the API has no location field. This is weaker than the location fields of the other engines, and the screen's standing note says so.
+  - `store: false` is sent. Google still keeps grounded prompts and answers for 30 days under its terms.
+  - The Search Suggestions snippet is stored with the answer and shown next to it in a sandboxed frame without scripts. Links are shown as returned, without tracking.
+  - Gemini's answers are never shared between customers: `may_cache` stays false (caching is barred).
+- **Customer effect:** Free and the paid plans get Gemini answers with their sources and Google's suggestions.
+- **Cost effect:** About $0.015 to $0.03 an answer with one or two searches, before the free quota. Higher than the pricing model's free-grounding assumption; measure it after the first weekly cycle.
+- **SRS replacement text:** SC-27.
+- **Reversible:** Yes (`GEMINI_MODEL`, and the engine row can be disabled)
+
+## D-042: Perplexity is asked through its Agent API
+
+- **Affects:** FR-2.6, FR-2.2, BR-5, CLAUDE.md Section 3.5
+- **Problem and evidence:** Read on 18 December 2026 at docs.perplexity.ai: Sonar's chat completions are legacy and are moving to the Agent API (`POST https://api.perplexity.ai/v1/agent`). There `"model": "sonar"` is refused; the model is `perplexity/sonar` with the `web_search` tool, which takes `user_location` with country and city. The answer has `search_results` steps and a `message`; usage has a `cost` object in US dollars. Price: $0.25 input and $2.50 output per million tokens, and $2.50 per 1,000 searches ($1 with `search_type: "fast"`). The API Terms of Service (updated 23 January 2026): the customer owns the output; Perplexity does not train on it; output is shown only within the customer's application; Perplexity may end an application that competes with it. Nothing read forbids storing or analysing answers, and nothing explicitly allows one answer to serve several customers. No country list was found, so it is not confirmed that Pakistan is served. This is not legal advice.
+- **Options:** A: the legacy endpoint until it closes. B: the Agent API now.
+- **Decision:** B. Model in `PERPLEXITY_MODEL` (`perplexity/sonar`), standard search, at most 3 searches. The cost that Perplexity reports is stored when present; otherwise it is computed from the price list. `may_cache` stays false until the team confirms sharing (Q-014).
+- **Customer effect:** Perplexity answers with sources on Starter and above.
+- **Cost effect:** About $0.01 an answer from the price list.
+- **SRS replacement text:** SC-28.
+- **Reversible:** Yes (`PERPLEXITY_MODEL`, engine row)
+
+## D-043: Claude is asked through the Messages API with Anthropic's web search tool
+
+- **Affects:** FR-2.6, FR-2.2, BR-5
+- **Problem and evidence:** Read on 18 December 2026 at platform.claude.com/docs and anthropic.com/legal: `claude-haiku-5-5` exists ($0.10 input and $0.50 output per million tokens up to 100,000 input tokens, $0.50 and $2.50 above) and supports the web search tool (`web_search_20250305`, with `max_uses` and `user_location` of city and country). Searches cost $10 per 1,000; failed searches are not billed. Citations come as `web_search_result_location` notes on the text. The tool's guide asks that citations be shown when outputs are shown to end users. Commercial Terms (effective 17 June 2025): the customer owns its outputs, may use the service to power products for its own customers, and may not build a competing model with it. The Usage Policy (8 December 2026) bars training on outputs without permission. Pakistan is a supported country (12 November 2026). This is not legal advice.
+- **Options:** A: Haiku for answers. B: Sonnet for answers.
+- **Decision:** A. Model in `CLAUDE_MODEL` (`claude-haiku-5-5`), at most 3 searches, the customer's city and country, citations always shown. The terms read allow serving one answer to several customers, so Claude's engine row sets `may_cache` true; the shared cache still applies only to generic questions in the same market and week (D-008).
+- **Customer effect:** Claude answers with sources on Pro and Agency.
+- **Cost effect:** About $0.01 to $0.04 an answer.
+- **SRS replacement text:** SC-28.
+- **Reversible:** Yes (`CLAUDE_MODEL`, `may_cache` in the engine row)

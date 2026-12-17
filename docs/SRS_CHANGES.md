@@ -41,6 +41,8 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-24 | FR-2.6, FR-2.13, BR-5, BR-30 | "An answer is shared between customers only when the terms of its provider clearly allow it. The sources of an answer are shown as clickable links. Before each call, its highest possible cost is held against a daily limit for the account and one for the whole service." | D-030 |
 | SC-25 | Algorithm 14, FR-10.2, BR-46 | "A limit that a larger plan raises returns HTTP 402 with the cheapest larger plan that allows the action. A limit that is the same on every plan, such as the fair-use caps, returns HTTP 429. A trial counts as Starter until it ends, a cancelled plan until the end of the paid period, and a failed payment for 7 days, even before the job or webhook that ends them has run." | D-033 |
 | SC-26 | FR-10.6, BR-52 | "An upgrade gives the new plan's full monthly credits at once. They replace what was left of the old plan's monthly credits, which do not roll over; top-ups are kept." | D-034 |
+| SC-27 | FR-2.6, Section 5.2 | "Gemini is asked through the Interactions API with Grounding with Google Search, model `gemini-3.5-flash-lite` (configurable). Its answers are shown with Google's Search Suggestions, are not shared between customers, and the place of the customer is given in the question, because the API has no location field." | D-041 |
+| SC-28 | FR-2.6, Section 5.2 | "Perplexity is asked through its Agent API with model `perplexity/sonar` and the `web_search` tool. Claude is asked through the Messages API with model `claude-haiku-5-5` and the web search tool. Model IDs are configuration and are stored with each answer." | D-042, D-043 |
 
 ## SC-09: corrected test references
 

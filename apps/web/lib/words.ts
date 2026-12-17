@@ -40,7 +40,9 @@ const CODES =
 
 const names = new Intl.DisplayNames("en", { type: "region" });
 
-export const countries = CODES.split(" ")
+export type Country = { code: string; name: string };
+
+export const countries: Country[] = CODES.split(" ")
   .map((code) => ({ code, name: names.of(code) ?? code }))
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
 

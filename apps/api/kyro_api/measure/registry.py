@@ -7,6 +7,7 @@ terms are read (D-011, D-039). Whether a customer may use it is the entitlement 
 from kyro_api.measure.engines import ChatGPT, Engine
 from kyro_api.measure.gemini import Gemini
 from kyro_api.measure.openai import OpenAI
+from kyro_api.measure.perplexity import Perplexity
 from kyro_api.settings import Settings
 
 ENGINES = ("chatgpt", "gemini", "perplexity", "claude")
@@ -16,6 +17,7 @@ def has_key(engine_id: str, settings: Settings) -> bool:
     key = {
         "chatgpt": settings.openai_api_key,
         "gemini": settings.gemini_api_key,
+        "perplexity": settings.perplexity_api_key,
     }.get(engine_id)
     return bool(key and key.get_secret_value())
 
@@ -28,4 +30,7 @@ def build(engine_id: str, settings: Settings) -> Engine | None:
         return ChatGPT(OpenAI(settings.openai_api_key.get_secret_value()), settings.chatgpt_model)
     if engine_id == "gemini":
         return Gemini(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+    if engine_id == "perplexity":
+        key = settings.perplexity_api_key.get_secret_value()
+        return Perplexity(key, settings.perplexity_model)
     return None

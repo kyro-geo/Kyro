@@ -1,4 +1,4 @@
-"""Settings: AccountProfile, and AccountSecurity & data (FR-10.1, FR-10.9, FR-10.19, BR-17).
+"""Settings: Profile, and Security & data (FR-10.1, FR-10.9, FR-10.19, BR-17).
 
 Sessions, sign-in methods and the activity log are read from the sign-in service's own tables
 (Supabase Auth), with the server's rights and always for the caller's account only. Ending a session
@@ -11,6 +11,8 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 from zoneinfo import available_timezones
 
+import psycopg
+import structlog
 from fastapi import APIRouter, Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -19,10 +21,12 @@ from kyro_api.auth import CurrentCaller, CurrentUser
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 
+log = structlog.stdlib.get_logger(__name__)
 router = APIRouter(prefix="/api/account", tags=["settings"])
 
 Language = Literal["en", "ur", "ur_latn"]
 Currency = Literal["PKR", "USD"]
+ZONES = frozenset(available_timezones())
 
 
 class AccountProfile(BaseModel):
@@ -54,7 +58,7 @@ class AccountProfileChange(BaseModel):
     @field_validator("timezone")
     @classmethod
     def _known_zone(cls, value: str | None) -> str | None:
-        if value is not None and value not in available_timezones():
+        if value is not None and value not in ZONES:
             raise ValueError("Choose a time zone from the list.")
         return value
 
@@ -73,12 +77,12 @@ def _profile(connection: Database, user: CurrentUser) -> AccountProfile:
     )
 
 
-@router.get("/profile", operation_id="getProfile", responses=responses(401, 403))
+@router.get("/profile", operation_id="getProfile", responses=responses(401, 403, 404))
 def get_profile(connection: Database, user: CurrentUser) -> AccountProfile:
     return _profile(connection, user)
 
 
-@router.patch("/profile", operation_id="updateProfile", responses=responses(401, 403, 422))
+@router.patch("/profile", operation_id="updateProfile", responses=responses(401, 403, 404, 422))
 def update_profile(
     connection: Database, user: CurrentUser, change: AccountProfileChange
 ) -> AccountProfile:
@@ -186,7 +190,14 @@ def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity
         "order by 4 desc nulls last limit 50",
         (user,),
     ).fetchall()
-    events: list[Any] = connection.execute(_ACTIVITY, (str(user), ["login", *_EVENTS])).fetchall()
+    # The sign-in service's log has no index on the account: never let it slow the page down.
+    events: list[Any] = []
+    try:
+        with connection.transaction():
+            connection.execute("set local statement_timeout = '2s'")
+            events = connection.execute(_ACTIVITY, (str(user), ["login", *_EVENTS])).fetchall()
+    except psycopg.errors.QueryCanceled:
+        log.warning("activity_log_too_slow")
     now = datetime.now(UTC)
     return AccountSecurity(
         has_password=any(row[0] == "email" for row in methods),

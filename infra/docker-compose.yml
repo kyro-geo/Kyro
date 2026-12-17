@@ -133,6 +133,8 @@ services:
     <<: *python
     command: ["celery", "-A", "kyro_worker.app", "worker", "--concurrency", "2"]
     stop_grace_period: 30s
+    # The embedding model (220 MB) is downloaded once, by the first scan.
+    volumes: ["models:/models"]
     healthcheck:
       test: ["CMD-SHELL", "celery -A kyro_worker.app inspect ping -d celery@$$HOSTNAME"]
       interval: 30s
@@ -143,4 +145,5 @@ services:
 
 volumes:
   db-data:
+  models:
   redis-data:

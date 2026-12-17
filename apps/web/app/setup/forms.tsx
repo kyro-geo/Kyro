@@ -140,9 +140,7 @@ export function ProfileForm({ brand }: { brand: Brand }) {
 }
 
 export function QuestionsForm({ brand, list }: { brand: string; list: QuestionList }) {
-  const [rows, setRows] = useState(() =>
-    list.questions.map(({ id, text }) => ({ key: id, text })),
-  );
+  const [rows, setRows] = useState(() => list.questions.map(({ id, text }) => ({ key: id, text })));
   return (
     <Step
       action={saveQuestions}

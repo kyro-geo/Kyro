@@ -51,8 +51,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
       <Frame current={1}>
         <h1>Reading {brand.domain}</h1>
         <p className="muted" role="status">
-          {status === "queued" ? "Waiting to start…" : "Reading pages and checking robots.txt…"} This
-          usually takes a minute or two. You can close this page and come back.
+          {status === "queued" ? "Waiting to start…" : "Reading pages and checking robots.txt…"}{" "}
+          This usually takes a minute or two. You can close this page and come back.
         </p>
         <div className={styles.working} aria-hidden="true">
           <span />

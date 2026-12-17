@@ -1,0 +1,156 @@
+.flat {
+  margin: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.columns hr {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.center {
+  text-align: center;
+}
+
+.ring {
+  position: relative;
+  width: 144px;
+  margin: 14px auto;
+}
+
+.ring circle {
+  fill: none;
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+
+.ring > div {
+  position: absolute;
+  inset: 24px;
+  display: grid;
+  place-content: center;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.ring strong {
+  color: var(--color-text);
+  font-size: 42px;
+  line-height: 1;
+}
+
+.big {
+  font-size: 30px;
+}
+
+.low > span {
+  background: #d97706;
+}
+
+.parts,
+.checks,
+.fixes,
+.questions {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 70px;
+  align-items: center;
+  gap: 10px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.parts li > strong {
+  text-align: right;
+}
+
+.parts small {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.checks li,
+.fixes li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.columns summary,
+.questions summary {
+  cursor: pointer;
+}
+
+.columns summary {
+  color: var(--color-accent);
+}
+
+.questions > li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.questions summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 12px 0;
+  font-weight: 600;
+}
+
+.questions summary::before {
+  content: "▸";
+  color: var(--color-accent);
+}
+
+.questions details[open] > summary::before {
+  content: "▾";
+}
+
+.questions summary > span:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.answer {
+  max-height: 360px;
+  margin-bottom: 12px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--color-background);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sources {
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sources a {
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .parts li {
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 60px;
+  }
+}

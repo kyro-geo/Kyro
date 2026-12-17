@@ -12,6 +12,8 @@ from kyro_api.measure.perplexity import URL, Perplexity
 from kyro_api.measure.provider import ProviderError
 from perplexity_samples import TEXT, answer
 
+MODEL = "perplexity/sonar"
+FAKE_KEY = "test-key"
 Reply = dict[str, Any] | Callable[[httpx2.Request], httpx2.Response]
 
 
@@ -22,8 +24,8 @@ def engine(reply: Reply, status: int = 200) -> tuple[Perplexity, list[httpx2.Req
         requests.append(request)
         return reply(request) if callable(reply) else httpx2.Response(status, json=reply)
 
-    api = Perplexity("test-key", "perplexity/sonar", transport=httpx2.MockTransport(handler))
-    return api, requests
+    adapter = Perplexity(FAKE_KEY, MODEL, transport=httpx2.MockTransport(handler))
+    return adapter, requests
 
 
 def error_of(call: Callable[[], object]) -> ProviderError:

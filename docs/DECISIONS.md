@@ -385,3 +385,32 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** None; the behaviour follows the SRS.
 - **Reversible:** Yes. The address of the sign-in service is a setting.
+
+## D-032: Phase 2 starts before Phase 1's exit check passes
+
+- **Affects:** CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+- **Problem and evidence:** Phase 1's exit check needs `OPENAI_API_KEY` and three agreed business sites (Q-006). Neither exists on 17 December 2026, and Phase 2's foundations (entitlements, ledger, spend caps, sign-in, Settings, admin) do not depend on a real engine answer.
+- **Options:** A: wait for the key and the sites. B: start Phase 2 and keep Phase 1's exit check open.
+- **Decision:** B, decided by the team on 17 December 2026. Phase 1 stays "built, exit check open" in `PROGRESS.md`, and `v0.1.0` is not tagged until the check passes. Releases need not be in order: `v0.2.0` may be tagged first, and its notes say that Phase 1's exit check is still open.
+- **Customer effect:** None yet.
+- **Cost effect:** None.
+- **SRS replacement text:** None.
+- **Reversible:** Yes
+
+## D-033: One entitlement service, read from the database
+
+- **Affects:** FR-10.2, FR-10.3, FR-10.14, BR-11, BR-44, BR-46, BR-48, BR-52, Algorithm 14
+- **Problem and evidence:** Phase 1 read the Free plan's limits directly and named the required plan by hand in each route. Algorithm 14 does not say which plan is "required" for a limit, what a trial or a failed payment counts as before a job or webhook has run, or what to answer for a limit that is the same on every plan (the fair-use caps of BR-44): a 402 there would promise that paying more helps.
+- **Options:** A: checks in each route. B: one service in Python that reads the plans table, the subscription, add-ons and overrides, with the decisions below. C: the same rules as a database function.
+- **Decision:** B (`kyro_api/entitlements.py`).
+  - The plan in force: no current subscription is Free. A trial counts as its plan until `trial_end`; a cancelled plan lasts until the end of its paid period; `past_due` keeps the plan for 7 days from `past_due_since`. These hold even when the job or webhook that ends them has not run. `active` keeps the plan, because the payment provider renews the period.
+  - A refused feature is 402 `plan_required` with the cheapest plan that has it. A feature that Free has in part ("snapshot", "view") passes a check that asks for any part, and needs Starter for all of it.
+  - A limit that a bigger plan raises enough is 402 with the cheapest such plan above the current one. A limit that no plan raises is 429, with no plan.
+  - Extra questions add to a paid plan's question limit while the add-on's period lasts. Overrides from the team change one key until they expire; an override of the wrong type changes nothing and is logged.
+  - Monthly limits and monthly credits follow a cycle from the billing date (the sign-up date on Free), also on yearly plans. A day is a UTC day, as for the spend caps.
+  - Counted limits go through `private.use_allowance`, which locks the account, so concurrent requests cannot pass a limit together. The service reads with the server's rights and refuses to run as `kyro_user`, whose Row Level Security would hide overrides.
+  - `GET /api/account/entitlements` mirrors the decisions for the web app; `GET /api/plans` gives the configuration to the pricing and billing screens.
+- **Customer effect:** A locked action names the plan that unlocks it. A fair-use limit says that it is the same on every plan.
+- **Cost effect:** None. Two small queries per request that checks a limit.
+- **SRS replacement text:** SC-25.
+- **Reversible:** Yes

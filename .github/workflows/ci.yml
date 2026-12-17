@@ -115,8 +115,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - name: Get the images, trying again if the registry is busy
+        # The images come from ECR Public without a login, which limits how fast one runner may
+        # pull. Pulling all of them at once kept hitting "toomanyrequests", so pull one at a time.
+        env:
+          COMPOSE_PARALLEL_LIMIT: "1"
         run: |
-          for wait in 10 30 60 0; do
+          for wait in 20 60 120 0; do
             docker compose -f infra/docker-compose.yml pull --ignore-buildable &&
               docker compose -f infra/docker-compose.yml build && exit 0
             sleep "$wait"
@@ -160,8 +164,9 @@ jobs:
           enable-cache: true
       - name: Get the images, trying again if the registry is busy
         run: |
-          for wait in 10 30 60 0; do
-            docker compose -f infra/docker-compose.yml pull db db-test && exit 0
+          for wait in 20 60 120 0; do
+            COMPOSE_PARALLEL_LIMIT=1 docker compose -f infra/docker-compose.yml pull db db-test &&
+              exit 0
             sleep "$wait"
           done
           exit 1

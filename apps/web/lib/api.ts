@@ -6,6 +6,12 @@ import { redirect } from "next/navigation";
 import { accessToken } from "@/lib/session";
 
 type Schemas = components["schemas"];
+export type AccountActivity = Schemas["AccountActivity"];
+export type AccountProfile = Schemas["AccountProfile"];
+export type AccountRights = Schemas["AccountRights"];
+export type AccountSecurity = Schemas["AccountSecurity"];
+export type AccountSession = Schemas["AccountSession"];
+export type Catalog = Schemas["Catalog"];
 export type Brand = Schemas["Brand"];
 export type CrawlStatus = Schemas["CrawlStatus"];
 export type EngineScore = Schemas["EngineScore"];
@@ -43,7 +49,7 @@ const FAILED: Problem = {
 
 /** Calls the API as the signed-in customer. Goes to the login page when the session has ended. */
 export async function api<T>(
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<Reply<T>> {

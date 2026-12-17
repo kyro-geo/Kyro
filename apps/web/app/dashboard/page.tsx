@@ -29,7 +29,7 @@ export default async function DashboardPage() {
     readiness.status === 404 &&
     (brand.crawl?.status === "succeeded" || brand.crawl?.status === "partial");
   return (
-    <Shell brand={brand}>
+    <Shell brand={brand} current="dashboard">
       {(measuring || checking) && <Refresh seconds={5} />}
       <DashboardView
         brand={brand}

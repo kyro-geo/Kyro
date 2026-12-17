@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { logOut } from "@/app/(auth)/actions";
-import type { Brand } from "@/lib/api";
+import { api, type AccountRights, type Brand } from "@/lib/api";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
@@ -16,11 +16,40 @@ const LATER = [
   "Blog Writer",
   "Page Builder",
   "Off-Site",
-  "Settings",
 ];
 
-/** The frame of the app. Screens that do not exist yet are named, but cannot be opened (D-019). */
-export function Shell({ brand, children }: { brand: Brand; children: ReactNode }) {
+const SCREENS = [
+  { id: "dashboard", name: "Dashboard", href: "/dashboard" },
+  { id: "settings", name: "Settings", href: "/settings" },
+] as const;
+
+type Screen = (typeof SCREENS)[number]["id"];
+
+/**
+ * The frame of the app. Screens that do not exist yet are named, but cannot be opened (D-019). The
+ * plan tag comes from the server's entitlements, never from the page.
+ */
+export async function Shell({
+  brand,
+  current,
+  children,
+}: {
+  brand?: Brand;
+  current: Screen;
+  children: ReactNode;
+}) {
+  const rights = await api<AccountRights>("GET", "/account/entitlements");
+  const links = (className?: string) =>
+    SCREENS.map((screen) => (
+      <a
+        key={screen.id}
+        href={screen.href}
+        className={className}
+        aria-current={screen.id === current ? "page" : undefined}
+      >
+        {screen.name}
+      </a>
+    ));
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -28,24 +57,26 @@ export function Shell({ brand, children }: { brand: Brand; children: ReactNode }
           <span aria-hidden="true">K</span> Kyro
         </p>
         <nav aria-label="Main">
-          <a href="/dashboard" aria-current="page">
-            Dashboard
-          </a>
+          {links()[0]}
           {LATER.map((name) => (
             <span key={name}>
               {name} <small>Coming soon</small>
             </span>
           ))}
+          {links()[1]}
         </nav>
       </aside>
       <div className={styles.body}>
         <header className={styles.top}>
           <div className={styles.brand}>
-            <strong>{brand.name ?? brand.domain}</strong>
-            <small>{place(brand.city, brand.country) || brand.domain}</small>
+            <strong>{brand ? (brand.name ?? brand.domain) : "Kyro"}</strong>
+            {brand && <small>{place(brand.city, brand.country) || brand.domain}</small>}
           </div>
+          <nav aria-label="Main, small screens" className={styles.phoneNav}>
+            {links()}
+          </nav>
           <div className="row push">
-            <span className="tag">Free plan</span>
+            {rights.ok && <span className="tag">{rights.data.plan.name} plan</span>}
             <ThemeButton />
             <form action={logOut}>
               <button type="submit">Sign out</button>

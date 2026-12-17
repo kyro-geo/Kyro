@@ -12,6 +12,12 @@ from typing import Any
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
+from kyro_api import jobs
+from kyro_api.db import request_connection
+from kyro_api.main import create_app
+from kyro_api.settings import Settings, get_settings
+from pydantic import SecretStr
 from seed import Account, seed_account
 
 MIGRATIONS = sorted((Path(__file__).parent.parent / "migrations").glob("*.sql"))
@@ -20,6 +26,8 @@ URL = os.environ.get(
 )
 
 Connection = psycopg.Connection[Any]
+SECRET = "a-test-secret-with-at-least-64-characters-because-one-test-uses-sha-512"  # noqa: S105
+AUTH_URL = "http://auth.test"
 
 
 @pytest.fixture(scope="session")
@@ -56,3 +64,55 @@ def connection(database_url: str) -> Iterator[Connection]:
 @pytest.fixture
 def account(connection: Connection) -> Account:
     return seed_account(connection, "a")
+
+
+# The API against this database: shared by the tests of its routes. -----------------------
+
+
+class Jobs:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.down = False
+
+    def __call__(self, job: str, id: str) -> None:
+        if self.down:
+            raise jobs.QueueUnavailableError
+        self.sent.append((job, id))
+
+
+@pytest.fixture
+def db(database_url: str) -> Iterator[Connection]:
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        yield connection
+        connection.execute("delete from auth.users where email like '%@example.test'")
+
+
+@pytest.fixture
+def queue() -> Jobs:
+    return Jobs()
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings(
+        _env_file=None,
+        supabase_url=AUTH_URL,
+        supabase_jwt_secret=SecretStr(SECRET),
+        openai_api_key=SecretStr("not-a-real-key"),
+    )
+
+
+@pytest.fixture
+def api(database_url: str, db: Connection, queue: Jobs, settings: Settings) -> TestClient:
+    app = create_app()
+
+    def connect() -> Iterator[Connection]:
+        with psycopg.connect(database_url, autocommit=True) as connection:
+            yield connection
+
+    app.dependency_overrides = {
+        get_settings: lambda: settings,
+        request_connection: connect,
+        jobs.get_queue: lambda: queue,
+    }
+    return TestClient(app)

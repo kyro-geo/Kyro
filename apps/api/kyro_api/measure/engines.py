@@ -41,6 +41,8 @@ class Answer:
     citations: list[Citation]
     raw: dict[str, Any]
     usage: Usage
+    # Gemini only: Google's snippet that must be shown with the answer (D-041).
+    search_suggestions: str | None = None
 
 
 class Engine(Protocol):

@@ -11,7 +11,8 @@ import structlog
 from kyro_api import credits, jobs, pipeline
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.logs import current_correlation_id
-from kyro_api.measure.engines import ChatGPT
+from kyro_api.measure import registry
+from kyro_api.measure.engines import Engine
 from kyro_api.measure.openai import OpenAI
 from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
@@ -32,11 +33,16 @@ def database() -> Iterator[psycopg.Connection[Any]]:
 
 
 @lru_cache
-def openai() -> tuple[ChatGPT, Reader]:
-    """One per process, so its questions share the circuit breaker."""
+def engine(engine_id: str) -> Engine | None:
+    """One per engine and process, so its questions share the circuit breaker."""
+    return registry.build(engine_id, get_settings())
+
+
+@lru_cache
+def reader() -> Reader | None:
     settings = get_settings()
-    client = OpenAI(settings.openai_api_key.get_secret_value())
-    return ChatGPT(client, settings.chatgpt_model), Reader(client, settings.parser_model)
+    key = settings.openai_api_key.get_secret_value()
+    return Reader(OpenAI(key), settings.parser_model) if key else None
 
 
 @app.task(name="kyro.ping")  # type: ignore[untyped-decorator]
@@ -61,17 +67,15 @@ def readiness(brand_id: str) -> None:
 @app.task(name=jobs.MEASURE, time_limit=900)  # type: ignore[untyped-decorator]
 def measure(run_id: str) -> None:
     settings = get_settings()
-    if not settings.openai_api_key.get_secret_value():
-        raise RuntimeError("OPENAI_API_KEY is not set")
-    engine, reader = openai()
     with database() as connection:
-        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
-        measure_one(connection, UUID(run_id), engine, reader, guard)
         row = connection.execute(
             "select brand_id, engine, week from probe_runs where id = %s", (run_id,)
         ).fetchone()
-        if row:
-            score_week(connection, *row)
+        if row is None:
+            return
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        measure_one(connection, UUID(run_id), engine(row[1]), reader(), guard)
+        score_week(connection, *row)
 
 
 @app.task(name=jobs.RELEASE_CREDITS, time_limit=120)  # type: ignore[untyped-decorator]

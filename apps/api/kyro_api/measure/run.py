@@ -15,8 +15,8 @@ from psycopg.types.json import Jsonb
 
 from kyro_api.db import only_one
 from kyro_api.measure.engines import Engine, Market
-from kyro_api.measure.openai import ATTEMPTS, ProviderError, backoff
 from kyro_api.measure.parse import PARSER_VERSION, Brand, Reader, is_own_source, mentions
+from kyro_api.measure.provider import ATTEMPTS, ProviderError, backoff
 from kyro_api.measure.score import SCORE_VERSION, Run, Score, measured_score
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
 
@@ -78,12 +78,13 @@ def load_question(connection: Connection, run_id: UUID) -> Question:
 def measure(
     connection: Connection,
     run_id: UUID,
-    engine: Engine,
-    reader: Reader,
+    engine: Engine | None,
+    reader: Reader | None,
     guard: SpendGuard,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Ask and read one question. `connection` must be in autocommit mode."""
+    """Ask and read one question. `connection` must be in autocommit mode. `engine` or `reader`
+    is None when this installation has no key for it: the question then fails, visibly."""
     with only_one(connection, run_id) as mine:
         if not mine:
             return
@@ -92,13 +93,21 @@ def measure(
         # "running" here means that an earlier worker died: nobody else holds the lock.
         try:
             if question.status in ("queued", "running"):
-                if question.enabled:
-                    _ask(connection, question, engine, guard, sleep)
-                else:
+                if not question.enabled:
                     _fail(connection, question, "engine_disabled")
+                elif engine is None:
+                    _fail(connection, question, "engine_not_configured")
+                else:
+                    _ask(connection, question, engine, guard, sleep)
                 question = load_question(connection, run_id)
             if question.status == "succeeded" and not question.parsed and not question.error_code:
-                _read(connection, question, reader, guard, sleep)
+                if reader is None:
+                    connection.execute(
+                        "update probe_runs set error_code = 'parser_not_configured' where id = %s",
+                        (run_id,),
+                    )
+                else:
+                    _read(connection, question, reader, guard, sleep)
         except Exception:
             connection.execute(
                 "update probe_runs set error_code = 'internal_error', status = "
@@ -167,7 +176,13 @@ def _ask(
             """,
             (
                 answer.text,
-                Jsonb({"names_text": answer.names_text, "response": answer.raw}),
+                Jsonb(
+                    {
+                        "names_text": answer.names_text,
+                        "response": answer.raw,
+                        "search_suggestions": answer.search_suggestions,
+                    }
+                ),
                 answer.usage.model_id,
                 answer.usage.searches,
                 question.run_id,

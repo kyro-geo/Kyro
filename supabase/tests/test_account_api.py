@@ -9,7 +9,7 @@ import psycopg
 from conftest import Jobs
 from fastapi.testclient import TestClient
 from seed import insert
-from test_brands_api import code, create, login, prepare
+from test_brands_api import PROFILE, code, create, login, prepare
 
 Connection = psycopg.Connection[Any]
 
@@ -82,3 +82,26 @@ def test_a_paid_plan_raises_the_limits_of_existing_actions(
         "select page_limit from crawls where brand_id = %s", (brand["id"],)
     ).fetchone()
     assert crawl == (100,)
+
+
+def test_agency_brands_share_one_pool_of_questions(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    """Table 3.3: Agency has 75 questions, shared by its brands."""
+    headers = login(db)
+    subscribe(db, user_of(headers), "agency")
+    first = prepare(api, headers)
+    many = {"questions": [f"Question number {n} about dentists" for n in range(70)]}
+    assert api.put(f"{first}/prompts", json=many, headers=headers).status_code == 200
+    # Measured, so a new address adds a brand instead of replacing this one.
+    assert api.post(f"{first}/measure", headers=headers).status_code == 202
+    second = f"/api/brands/{create(api, headers, 'second.example.com')['id']}"
+    response = api.put(f"{second}/profile", json=PROFILE, headers=headers)
+    assert response.status_code == 200
+    # Only 5 are left, so the suggestions stop at 5.
+    assert len(api.get(f"{second}/prompts", headers=headers).json()["questions"]) == 5
+    six = {"questions": [f"Another question {n} about dentists" for n in range(6)]}
+    response = api.put(f"{second}/prompts", json=six, headers=headers)
+    assert code(response) == (402, "question_limit")
+    five = {"questions": six["questions"][:5]}
+    assert api.put(f"{second}/prompts", json=five, headers=headers).status_code == 200

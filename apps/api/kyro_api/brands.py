@@ -113,6 +113,22 @@ def limits(connection: Connection, user: UUID) -> Entitlements:
     return load(connection, user)
 
 
+def _questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> int:
+    """Tracked questions of the account's other brands: on Agency, brands share one pool
+    (BR-47). Takes a lock for the account's questions until the transaction ends, so two brands
+    cannot fill the pool at the same time. Works with the customer's rights."""
+    connection.execute(
+        "select pg_advisory_xact_lock(hashtextextended('questions:' || %s, 0))", (str(user),)
+    )
+    row = connection.execute(
+        "select count(*) from prompts p join brands b on b.id = p.brand_id "
+        "where b.user_id = %s and b.archived_at is null and b.id <> %s "
+        "and p.status in ('suggested', 'active')",
+        (user, brand_id),
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
 _BRAND = """
 select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.status,
   (select jsonb_build_object(
@@ -281,6 +297,8 @@ def save_profile(
     plan = limits(connection, user)
     names = [body.name, *body.aliases]
     with user_transaction(connection, user):
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        room = max(0, (plan.limit("questions") or 0) - elsewhere)
         _lock_setup(connection, brand.id)
         connection.execute(
             "update brands set name = %s, category = %s, city = %s, country = %s, aliases = %s "
@@ -297,9 +315,7 @@ def save_profile(
         ).fetchall()
         # New suggestions, unless the owner has already worked on the list.
         if not own or (offer_changed and all(source == "suggested" for (source,) in own)):
-            suggestions = suggest(
-                body.category, body.city, body.country, plan.limit("questions") or 0
-            )
+            suggestions = suggest(body.category, body.city, body.country, room)
             _replace(connection, brand.id, [(s.text, s.stage) for s in suggestions], names)
         else:
             for id, text in connection.execute(
@@ -380,7 +396,9 @@ def list_prompts(
     connection: Database,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
+    pool = limits(connection, user).limit("questions") or 0
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
             "select id, text, status, is_branded from prompts where brand_id = %s "
             "and status <> 'removed' order by created_at, id",
@@ -388,7 +406,8 @@ def list_prompts(
         ).fetchall()
     return QuestionList(
         questions=[Question.model_validate(row) for row in rows],
-        limit=limits(connection, user).limit("questions") or 0,
+        # What this brand may use: on Agency, the pool minus the other brands' questions.
+        limit=max(0, pool - elsewhere),
         can_measure=_can_measure(connection, settings),
     )
 
@@ -413,8 +432,10 @@ def save_prompts(
 ) -> QuestionList:
     """Replaces the list before the first measurement."""
     wanted = len({normalized(text) for text in body.questions})
-    limits(connection, user).require_room("questions", 0, wanted, code="question_limit")
+    rights = limits(connection, user)
     with user_transaction(connection, user):
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        rights.require_room("questions", elsewhere, wanted, code="question_limit")
         _lock_setup(connection, brand.id)
         names = [name for name in (brand.name, *brand.aliases) if name]
         _replace(connection, brand.id, [(text, None) for text in body.questions], names)

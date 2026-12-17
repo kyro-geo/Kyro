@@ -50,6 +50,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 1 | Vercel, Hetzner, Sentry for staging | `SENTRY_DSN` |
 | Phase 2 | Google and GitHub sign-in apps (a Google OAuth client and a GitHub OAuth app; callback `<SUPABASE_URL>/auth/v1/callback`; sign-in only, email and name). Then set the two flags to true | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`; flags `GOOGLE_SIGN_IN_ENABLED`, `GITHUB_SIGN_IN_ENABLED` |
 | Phase 3 | Perplexity; Serper | `PERPLEXITY_API_KEY`, `SERPER_API_KEY` |
+| Phase 3 | Google AI Studio (Gemini API, paid tier, with a spending limit). Grounding with Google Search has no free tier on Gemini 3 and newer (D-041) | `GEMINI_API_KEY` |
 | Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
 | Phase 6 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` |
 | Phase 8 | Stripe test mode; Safepay sandbox | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
@@ -63,6 +64,11 @@ How much may development spend on paid APIs each month, and what daily cap shoul
 ### Q-012: Please confirm the reading of OpenAI's terms
 OpenAI's terms appear to allow storing, analysing and showing the answers, with conditions that Kyro follows (D-030). Two points are unclear: whether one stored answer may serve several customers, and how far the rule against extracting data reaches. Someone with legal knowledge should read the Services Agreement and the Service Terms before the first paying customer.
 - **Default:** ChatGPT is used, and no answer is shared between customers.
+- **Needed by:** the first paying customer.
+
+### Q-014: Perplexity: may one answer serve several customers, and is Pakistan served?
+Perplexity's API terms (updated 23 January 2026) let the customer own the output and show it in its own application. They neither allow nor forbid one stored answer serving several customers, and no list of countries was found (D-042). Please ask Perplexity (api@perplexity.ai) both questions, and have someone with legal knowledge read the terms.
+- **Default:** Perplexity is built and used, and its answers are not shared between customers (`may_cache` false).
 - **Needed by:** the first paying customer.
 
 ## Needed before launch

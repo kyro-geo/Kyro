@@ -41,10 +41,19 @@ const NOTICES: Record<string, string> = {
   not_open: "That alert is already resolved.",
   queue_unavailable: "Saved, but the job queue did not answer. The job stays queued.",
   key_reused: "That form was already used. Reload the page and try again.",
-  invalid_input: "Check the numbers: 1 to 500 credits, and a reason of 3 to 200 characters.",
+  invalid_input: "Check the numbers: 1 to 500 credits, and choose a reason.",
   failed: "That did not work. Try again in a moment.",
   gone: "Your admin role has changed. Reload the page.",
 };
+
+// The audit log takes fixed codes only, never free text (D-038).
+const REASONS = [
+  ["goodwill", "Goodwill"],
+  ["outage", "Outage"],
+  ["billing_error", "Billing error"],
+  ["support_case", "Support case"],
+  ["test", "Test"],
+] as const;
 
 const RANK = { viewer: 1, operator: 2, owner: 3 } as const;
 const usd = (value: string | number) => `$${Number(value).toFixed(4)}`;
@@ -281,16 +290,18 @@ async function Users({ search, canGrant }: { search: string; canGrant: boolean }
                           required
                         />
                         <label className={styles.srOnly} htmlFor={`reason-${user.id}`}>
-                          Reason, without personal data
+                          Reason
                         </label>
-                        <input
-                          id={`reason-${user.id}`}
-                          name="reason"
-                          placeholder="Reason, no personal data"
-                          minLength={3}
-                          maxLength={200}
-                          required
-                        />
+                        <select id={`reason-${user.id}`} name="reason" required defaultValue="">
+                          <option value="" disabled>
+                            Reason
+                          </option>
+                          {REASONS.map(([code, label]) => (
+                            <option key={code} value={code}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
                         <button type="submit">Grant</button>
                       </form>
                     </td>

@@ -77,7 +77,7 @@ def test_a_viewer_cannot_change_anything(api: TestClient, db: Connection) -> Non
         ("post", f"/jobs/crawl/{uuid4()}/retry", None),
         ("post", "/alerts/1/resolve", None),
         ("post", f"/users/{customer}/credits",
-         {"credits": 5, "reason": "support", "idempotency_key": str(uuid4())}),
+         {"credits": 5, "reason": "support_case", "idempotency_key": str(uuid4())}),
     ]  # fmt: skip
     for method, path, body in calls:
         response = api.request(method, f"/api/admin{path}", json=body, headers=viewer)
@@ -88,7 +88,7 @@ def test_an_operator_cannot_grant_credits(api: TestClient, db: Connection) -> No
     customer = account(db)
     response = api.post(
         f"/api/admin/users/{customer}/credits",
-        json={"credits": 5, "reason": "support", "idempotency_key": str(uuid4())},
+        json={"credits": 5, "reason": "support_case", "idempotency_key": str(uuid4())},
         headers=auth(admin(db, "operator")),
     )
     assert response.status_code == 404
@@ -111,7 +111,7 @@ def test_the_user_list_shows_plan_brands_and_credits(api: TestClient, db: Connec
 def test_credits_are_granted_once_per_form_and_audited(api: TestClient, db: Connection) -> None:
     owner = admin(db, "owner")
     customer = account(db)
-    body = {"credits": 10, "reason": "provider outage", "idempotency_key": str(uuid4())}
+    body = {"credits": 10, "reason": "outage", "idempotency_key": str(uuid4())}
     first = api.post(f"/api/admin/users/{customer}/credits", json=body, headers=auth(owner))
     again = api.post(f"/api/admin/users/{customer}/credits", json=body, headers=auth(owner))
     assert first.status_code == again.status_code == 200
@@ -124,8 +124,7 @@ def test_credits_are_granted_once_per_form_and_audited(api: TestClient, db: Conn
     assert kind == [("adjustment",)]
     [(action, target, target_id, detail)] = audit_rows(db, owner)
     assert (action, target, target_id) == ("credits.grant", "user", str(customer))
-    assert detail == {"grant_id": first.json()["grant_id"], "credits": 10,
-                      "reason": "provider outage"}  # fmt: skip
+    assert detail == {"grant_id": first.json()["grant_id"], "credits": 10, "reason": "outage"}
 
 
 def test_a_reused_form_with_other_credits_is_refused(api: TestClient, db: Connection) -> None:
@@ -181,11 +180,18 @@ def test_a_failed_crawl_is_retried_once_and_audited(
         ("crawl", str(crawl), "blocked")
     ]
     path = f"/api/admin/jobs/crawl/{crawl}/retry"
-    assert api.post(path, headers=auth(operator)).status_code == 202
-    assert api.post(path, headers=auth(operator)).status_code == 409  # A double click queues once.
-    assert queue.sent == [("kyro.crawl", str(crawl))]
-    assert db.execute("select status from crawls where id = %s", (crawl,)).fetchone() == ("queued",)
-    assert [r[0] for r in audit_rows(db, operator)] == ["job.retry"]
+    first = api.post(path, headers=auth(operator))
+    assert first.status_code == 202
+    # A double click: the new crawl replaced the failed one, so nothing more is queued.
+    assert api.post(path, headers=auth(operator)).json()["detail"]["code"] == "superseded"
+    retried = first.json()["id"]
+    assert queue.sent == [("kyro.crawl", retried)]
+    # The failed crawl stays as history; the new one is the latest and fresh.
+    rows = db.execute(
+        "select id::text, status from crawls where brand_id = %s order by created_at", (brand,)
+    ).fetchall()
+    assert rows == [(str(crawl), "failed"), (retried, "queued")]
+    assert audit_rows(db, operator) == [("job.retry", "crawl", str(crawl), {"queued": retried})]
 
 
 def test_a_retry_with_the_queue_down_says_so(api: TestClient, db: Connection, queue: Any) -> None:
@@ -320,3 +326,107 @@ def test_the_script_grants_changes_and_removes_a_role(database_url: str, db: Con
     assert logged == [(None, "viewer"), (None, "owner"), (None, None)]
     with pytest.raises(SystemExit):
         grant(database_url, "nobody@example.test", "viewer")
+
+
+def test_a_retried_crawl_survives_the_customers_next_scan_check(
+    api: TestClient, db: Connection
+) -> None:
+    """start_crawl fails queued crawls older than 20 minutes; a retry must not look old."""
+    operator = admin(db, "operator")
+    brand = brand_of(db, account(db))
+    row = db.execute(
+        "insert into crawls (brand_id, trigger, page_limit, status, created_at) values"
+        " (%s, 'setup', 10, 'failed', now() - interval '3 days') returning id",
+        (brand,),
+    ).fetchone()
+    assert row
+    retried = api.post(f"/api/admin/jobs/crawl/{row[0]}/retry", headers=auth(operator)).json()
+    stale = db.execute(
+        "select from crawls where id = %s"
+        " and coalesce(started_at, created_at) < now() - interval '20 minutes'",
+        (retried["id"],),
+    ).fetchone()
+    assert stale is None
+
+
+def test_an_older_failed_crawl_is_not_retried(api: TestClient, db: Connection) -> None:
+    operator = admin(db, "operator")
+    brand = brand_of(db, account(db))
+    row = db.execute(
+        "insert into crawls (brand_id, trigger, page_limit, status, created_at) values"
+        " (%s, 'setup', 10, 'failed', now() - interval '1 day') returning id",
+        (brand,),
+    ).fetchone()
+    assert row
+    db.execute(
+        "insert into crawls (brand_id, trigger, page_limit, status) values"
+        " (%s, 'manual', 10, 'running')",
+        (brand,),
+    )
+    response = api.post(f"/api/admin/jobs/crawl/{row[0]}/retry", headers=auth(operator))
+    assert (response.status_code, response.json()["detail"]["code"]) == (409, "superseded")
+
+
+def probe_run(db: Connection, brand: UUID, *, paused: bool = False) -> UUID:
+    prompt = db.execute(
+        "insert into prompts (brand_id, text, normalized_text, is_branded, source, status,"
+        " pause_reason, activated_at) values (%s, 'best accountants', 'best accountants', false,"
+        " 'user', %s, %s, now()) returning id",
+        (brand, "paused" if paused else "active", "user" if paused else None),
+    ).fetchone()
+    assert prompt
+    week = TODAY - timedelta(days=TODAY.weekday() + 14)
+    run = db.execute(
+        "insert into probe_runs (brand_id, prompt_id, engine, week, status, error_code, attempts,"
+        " queued_at) values (%s, %s, 'chatgpt', %s, 'failed', 'provider_error', 3,"
+        " now() - interval '2 weeks') returning id",
+        (brand, prompt[0], week),
+    ).fetchone()
+    assert run
+    return UUID(str(run[0]))
+
+
+def test_a_failed_probe_is_reset_like_the_weekly_queue(
+    api: TestClient, db: Connection, queue: Any
+) -> None:
+    operator = admin(db, "operator")
+    run = probe_run(db, brand_of(db, account(db)))
+    path = f"/api/admin/jobs/probe/{run}/retry"
+    assert api.post(path, headers=auth(operator)).status_code == 202
+    assert api.post(path, headers=auth(operator)).status_code == 409
+    assert queue.sent == [("kyro.measure", str(run))]
+    assert db.execute(
+        "select status, error_code, attempts, queued_at > now() - interval '1 minute'"
+        " from probe_runs where id = %s",
+        (run,),
+    ).fetchone() == ("queued", None, 0, True)
+
+
+def test_a_probe_of_a_paused_question_is_not_retried(api: TestClient, db: Connection) -> None:
+    run = probe_run(db, brand_of(db, account(db)), paused=True)
+    response = api.post(f"/api/admin/jobs/probe/{run}/retry", headers=auth(admin(db, "operator")))
+    assert response.status_code == 409
+
+
+def test_a_free_text_reason_is_refused(api: TestClient, db: Connection) -> None:
+    """The audit log is append-only, so it must never receive a name or a phone number."""
+    response = api.post(
+        f"/api/admin/users/{account(db)}/credits",
+        json={
+            "credits": 5,
+            "reason": "goodwill for Ali, 0300 1234567",
+            "idempotency_key": str(uuid4()),
+        },
+        headers=auth(admin(db, "owner")),
+    )
+    assert response.status_code == 422
+
+
+def test_removing_a_role_that_is_not_there_writes_nothing(
+    database_url: str, db: Connection
+) -> None:
+    from grant_admin import grant
+
+    user = account(db)
+    assert grant(database_url, f"{user}@example.test", None).startswith("no role")
+    assert db.execute("select from audit_log where target_id = %s", (str(user),)).fetchone() is None

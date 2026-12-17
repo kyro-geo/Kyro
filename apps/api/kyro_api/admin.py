@@ -28,6 +28,7 @@ from kyro_api.auth import CurrentUser
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
 from kyro_api.logs import current_correlation_id
+from kyro_api.measure.spend import NOT_A_CALL
 from kyro_api.settings import Settings, get_settings
 
 log = structlog.stdlib.get_logger(__name__)
@@ -130,7 +131,8 @@ def list_users(
               (select count(*) from brands b where b.user_id = p.id) as brands,
               (select coalesce(sum(e.amount), 0) from credit_entries e
                  join credit_grants g on g.id = e.grant_id
-                 where e.user_id = p.id and g.expires_at > now()) as credits_left
+                 where e.user_id = p.id and g.revoked_at is null and g.valid_from <= now()
+                   and g.expires_at > now()) as credits_left
             from profiles p join auth.users u on u.id = p.id
             where %(search)s = '' or u.email ilike '%%' || %(search)s || '%%'
             order by p.created_at desc limit %(limit)s
@@ -190,18 +192,20 @@ def spend(
             select coalesce(spend_day, created_at::date) as day, provider, count(*) as calls,
               count(*) filter (where status = 'failed') as failed, sum(cost_usd) as cost_usd
             from llm_calls where coalesce(spend_day, created_at::date) >= %s
+              and coalesce(error_code, '') <> all(%s)
             group by 1, 2 order by 1 desc, 2
             """,
-            (since,),
+            (since, list(NOT_A_CALL)),
         ).fetchall()
         by_customer = cursor.execute(
             """
             select c.user_id, u.email, count(*) as calls, sum(c.cost_usd) as cost_usd
             from llm_calls c left join auth.users u on u.id = c.user_id
             where coalesce(c.spend_day, c.created_at::date) >= %s
+              and coalesce(c.error_code, '') <> all(%s)
             group by 1, 2 order by 4 desc limit 20
             """,
-            (since,),
+            (since, list(NOT_A_CALL)),
         ).fetchall()
         today = cursor.execute(
             "select spent_usd, reserved_usd from spend_counters"
@@ -238,8 +242,7 @@ def providers(admin: Viewer, connection: Database) -> list[ProviderHealth]:
             with recent as (
               select provider, status, error_code, created_at from llm_calls
               where created_at > now() - interval '24 hours'
-                and coalesce(error_code, '') not in
-                  ('circuit_open', 'provider_paused', 'provider_rate_limit')
+                and coalesce(error_code, '') <> all(%(not_a_call)s)
             ), names as (
               select distinct provider from llm_calls
               union select key from ops_alerts
@@ -256,7 +259,8 @@ def providers(admin: Viewer, connection: Database) -> list[ProviderHealth]:
               exists (select from ops_alerts a where a.kind = 'provider_paused'
                  and a.key = n.provider and a.resolved_at is null) as paused
             from names n order by n.provider
-            """
+            """,
+            {"not_a_call": list(NOT_A_CALL)},
         ).fetchall()
     return [ProviderHealth(**row) for row in rows]
 
@@ -295,18 +299,62 @@ def failed_jobs(admin: Viewer, connection: Database) -> list[FailedJob]:
     return [FailedJob(**row) for row in rows]
 
 
-_RETRY = {
-    "crawl": (
-        "update crawls set status = 'queued', error_code = null, started_at = null,"
-        " finished_at = null where id = %s and status = 'failed' returning id",
-        jobs.CRAWL,
-    ),
-    "probe": (
-        "update probe_runs set status = 'queued', error_code = null"
-        " where id = %s and status = 'failed' returning id",
-        jobs.MEASURE,
-    ),
-}
+class Retried(BaseModel):
+    kind: JobKind
+    id: UUID  # The job that was queued: for a crawl, a new one.
+
+
+def _retry_crawl(connection: psycopg.Connection[Any], crawl_id: UUID) -> UUID:
+    """A new crawl of the same site, so it is the latest one and the stale check judges it fresh.
+
+    The failed crawl stays as it was, as history. A crawl that a newer one has replaced is not
+    retried: the newer one already answers for the site.
+    """
+    failed = connection.execute(
+        "select c.brand_id, c.competitor_id, c.page_limit, b.user_id from crawls c"
+        " join brands b on b.id = c.brand_id where c.id = %s and c.status = 'failed'",
+        (crawl_id,),
+    ).fetchone()
+    if failed is None:
+        raise problem(409, "not_failed", "This job is not failed.")
+    brand_id, competitor_id, page_limit, owner = failed
+    # The same lock as a customer's own scan (brands.start_crawl).
+    connection.execute("select private.lock_account(%s)", (owner,))
+    newer = connection.execute(
+        "select from crawls where brand_id = %s and competitor_id is not distinct from %s"
+        " and created_at > (select created_at from crawls where id = %s)",
+        (brand_id, competitor_id, crawl_id),
+    ).fetchone()
+    if newer is not None:
+        raise problem(409, "superseded", "A newer scan of this site exists.")
+    try:
+        with connection.transaction():
+            row = connection.execute(
+                "insert into crawls (brand_id, competitor_id, trigger, page_limit)"
+                " values (%s, %s, 'manual', %s) returning id",
+                (brand_id, competitor_id, page_limit),
+            ).fetchone()
+    except psycopg.errors.UniqueViolation:
+        raise problem(409, "already_scanning", "This site is being read already.") from None
+    assert row is not None  # noqa: S101 - insert ... returning always returns a row.
+    return UUID(str(row[0]))
+
+
+def _retry_probe(connection: psycopg.Connection[Any], run_id: UUID) -> UUID:
+    """The same run, reset as the weekly queue resets one (measure/run.py queue_week)."""
+    row = connection.execute(
+        """
+        update probe_runs r set status = 'queued', error_code = null, attempts = 0,
+          queued_at = now()
+        where r.id = %s and r.status = 'failed'
+          and exists (select from prompts p where p.id = r.prompt_id and p.status = 'active')
+        returning r.id
+        """,
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        raise problem(409, "not_failed", "This job is not failed, or its question is paused.")
+    return run_id
 
 
 @router.post("/jobs/{kind}/{job_id}/retry", status_code=202, responses=responses(409, 503))
@@ -316,18 +364,25 @@ def retry_job(
     queue: Annotated[jobs.Queue, Depends(jobs.get_queue)],
     kind: JobKind,
     job_id: UUID,
-) -> None:
-    """Queues a failed job again. A probe is a paid call: the spend caps still apply (BR-30)."""
-    reset, job = _RETRY[kind]
+) -> Retried:
+    """Queues a failed job again. A probe is a paid call: the spend caps still apply (BR-30).
+
+    A retry started by the team does not use the customer's daily scans.
+    """
     with connection.transaction():
-        if connection.execute(reset, (job_id,)).fetchone() is None:
-            raise problem(409, "not_failed", "This job is not failed, or was already retried.")
-        _audit(connection, admin, "job.retry", kind, str(job_id), {})
+        queued = (
+            _retry_crawl(connection, job_id)
+            if kind == "crawl"
+            else _retry_probe(connection, job_id)
+        )
+        detail = {"queued": str(queued)} if queued != job_id else {}
+        _audit(connection, admin, "job.retry", kind, str(job_id), detail)
     try:
-        queue(job, str(job_id))
+        queue(jobs.CRAWL if kind == "crawl" else jobs.MEASURE, str(queued))
     except jobs.QueueUnavailableError:
-        # The row stays queued; the stale-job checks pick it up, or the team retries later.
+        # The row stays queued. A crawl ends as "interrupted" after 20 minutes; retry it then.
         raise problem(503, "queue_unavailable", "Saved, but the queue did not answer.") from None
+    return Retried(kind=kind, id=queued)
 
 
 # Alerts --------------------------------------------------------------------------------------
@@ -419,9 +474,13 @@ def set_flag(
 # Credit adjustments --------------------------------------------------------------------------
 
 
+# A fixed list: the audit log can never be edited or erased, so it takes no free text (D-038).
+Reason = Literal["goodwill", "outage", "billing_error", "support_case", "test"]
+
+
 class CreditAdjustment(BaseModel):
     credits: int = Field(ge=1, le=MAX_ADJUSTMENT)
-    reason: str = Field(min_length=3, max_length=200)  # For the team. No personal data.
+    reason: Reason
     idempotency_key: UUID  # One per form: a double click or a retry grants once.
 
 

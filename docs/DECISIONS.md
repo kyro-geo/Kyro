@@ -487,8 +487,9 @@ Decision: A, in `/api/admin`.
   - valid for 12 months, like a top-up;
   - 1 to 500 credits a time (a guard against typing slips, not a business limit);
   - one grant per form, keyed on the form's idempotency key, so a double click or a retry grants once.
-- Every change writes an `audit_log` row in the same transaction, with IDs only. The free-text reason of a credit grant is the team's own note, and the form says not to put personal data in it.
-- A retried probe is a paid call: the spend caps still apply.
+- Every change writes an `audit_log` row in the same transaction, with IDs and fixed codes only. The audit log can never be edited or erased, so it takes no free text: a credit grant's reason is one of `goodwill`, `outage`, `billing_error`, `support_case`, `test`.
+- A retried crawl is a new crawl of the same site, so it is the latest one and the 20-minute stale check sees it as fresh; the failed crawl stays as history. A failed crawl that a newer crawl has replaced is not retried (409). A retry started by the team does not use the customer's daily scans.
+- A retried probe is reset as the weekly queue resets one (`attempts = 0`, `queued_at = now()`), only while its question is active. It is a paid call: the spend caps still apply.
 - New flags arrive in migrations with the code that reads them. The console only switches flags that exist.
 - The first role is given by `scripts/grant_admin.py` with the server's rights, audited as done by the system.
 - Refunds of payments arrive with billing (Phase 8). The console lists support tickets, which the assistant (M8) will open later.

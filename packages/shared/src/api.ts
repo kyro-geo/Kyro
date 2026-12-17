@@ -466,6 +466,8 @@ export interface paths {
         /**
          * Retry Job
          * @description Queues a failed job again. A probe is a paid call: the spend caps still apply (BR-30).
+         *
+         *     A retry started by the team does not use the customer's daily scans.
          */
         post: operations["retry_job_api_admin_jobs__kind___job_id__retry_post"];
         delete?: never;
@@ -935,8 +937,11 @@ export interface components {
         CreditAdjustment: {
             /** Credits */
             credits: number;
-            /** Reason */
-            reason: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "goodwill" | "outage" | "billing_error" | "support_case" | "test";
             /**
              * Idempotency Key
              * Format: uuid
@@ -1289,6 +1294,19 @@ export interface components {
             businesses: components["schemas"]["Business"][];
             /** Sources */
             sources: components["schemas"]["Source"][];
+        };
+        /** Retried */
+        Retried: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "crawl" | "probe";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** SessionsEnded */
         SessionsEnded: {
@@ -2829,7 +2847,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Retried"];
                 };
             };
             /** @description Unauthorized */

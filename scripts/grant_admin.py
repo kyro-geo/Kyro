@@ -27,7 +27,11 @@ def grant(url: str, email: str, role: str | None) -> str:
             raise SystemExit("No account with this email. Sign up first.")
         user = row[0]
         if role is None:
-            connection.execute("delete from admin_roles where user_id = %s", (user,))
+            removed = connection.execute(
+                "delete from admin_roles where user_id = %s returning role", (user,)
+            ).fetchone()
+            if removed is None:
+                return f"no role to remove for {user}"
         else:
             connection.execute(
                 "insert into admin_roles (user_id, role) values (%s, %s)"

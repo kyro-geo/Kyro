@@ -51,9 +51,26 @@
 }
 
 .sidebar nav > a {
-  background: #3a3fcf;
   color: #fff;
+}
+
+.sidebar nav > a:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.sidebar nav > a[aria-current] {
+  background: #3a3fcf;
   font-weight: 600;
+}
+
+.phoneNav {
+  display: none;
+  gap: 14px;
+}
+
+.phoneNav a[aria-current] {
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .sidebar small {
@@ -95,6 +112,10 @@
 
   .sidebar {
     display: none;
+  }
+
+  .phoneNav {
+    display: flex;
   }
 
   .top,

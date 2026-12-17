@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { Refresh } from "@/components/refresh";
 import { api, type Brand, type CrawlStatus, type QuestionList } from "@/lib/api";
-import { scanError } from "@/lib/words";
+import { countries, scanError } from "@/lib/words";
 
 import { ProfileForm, QuestionsForm, ScanAgainForm, WebsiteForm } from "./forms";
 import styles from "./setup.module.css";
@@ -101,7 +101,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
       ) : (
         brand.crawl && <ScanSummary crawl={brand.crawl} />
       )}
-      <ProfileForm brand={brand} />
+      <ProfileForm brand={brand} countries={countries} />
     </Frame>
   );
 }

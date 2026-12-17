@@ -565,25 +565,34 @@ Reversible: yes. The router can be removed; roles are rows.
 - **SRS replacement text:** SC-28.
 - **Reversible:** Yes (`CLAUDE_MODEL`, `may_cache` in the engine row)
 
-## D-044: The score averages each question's runs first, keeps the Wilson band, and the measurement statistics
+## D-044: The score uses each question's first weekly run, keeps the Wilson band, and the measurement statistics
 
 - **Affects:** FR-2.3, FR-2.5, FR-2.7, FR-2.8, FR-2.11, BR-10, BR-20, Algorithms 1, 2, 4 and 5, W-02, W-03
 - **Problem and evidence:**
-  - W-02: from Phase 3 a question can be asked twice in a week (the re-run rule of FR-2.8). Algorithm 1 averages over runs, so an uncertain question would weigh twice as much as a settled one, and the Wilson band would treat two answers to one question as two independent questions.
-  - `eval/w02_bands.py` simulated 2,000 weeks for four panels (15 and 40 questions, mostly absent, mixed or uncertain), with the re-run rule applied over three weeks of history. Results in `eval/reports/w02_bands.md`. When the truth is the market's rate, of which the panel is a sample, Wilson on all runs covered 92.1% and 92.7% on two panels (below 95%), the cluster bootstrap 89.7% on the small panel, and Wilson on per-question rates covered 95.7% to 98.6% on every panel. When the truth is the exact panel's rate, all three covered 95.9% or more.
+  - W-02: from Phase 3 a question can be asked twice in a week (the re-run rule of FR-2.8). Algorithm 1 averages over runs, and the Wilson band treats every run as an independent question.
+  - The independent review of PR #35 found that the re-run is conditional on the first answer (a flip, or an uncertain recent rate), so any score that uses re-runs is biased. Averaging each question's runs first under-states a rarely named brand: in the review's simulation a true rate of 0.2 showed as 0.14. Pooling all runs over-states it: uncertain questions get more runs and so weigh more.
+  - `eval/w02_bands.py` simulates 2,000 weeks for five panels (15 and 40 questions: mostly absent, mixed, uncertain, rarely named) with the re-run rule applied over three weeks of history. Results are in `eval/reports/w02_bands.md`. Bias is the mean estimate minus the true rate:
+    - A, all runs, Wilson on runs: bias up to +0.030; coverage as low as 92.7% when the panel is a sample of the market.
+    - B, each question's runs averaged first, Wilson on questions: bias down to -0.046 on the rarely named panel.
+    - C, as B with a cluster bootstrap: the same bias; coverage 78.5% on the rarely named panel.
+    - D, all runs, Wilson on n = questions: bias up to +0.030.
+    - E, the first run of each question only, Wilson on questions: bias within ±0.003 on every panel; coverage 93.6% to 100%.
   - The simulated panels averaged 1.15 to 1.73 runs per question a week. The cost model assumes about 1.3; panels with many uncertain questions cost more.
-- **Options:** A: Wilson on runs (Phase 1). B: average each question's runs, then Wilson with k = the sum of the questions' rates and n = the number of questions. C: a cluster bootstrap over questions.
-- **Decision:** B.
-  - The Measured Score averages each question's runs, then the questions. With one run per question it equals Algorithm 1. Score version `2026-12-2`.
-  - The band is Wilson on the questions. It is conservative on panels with many uncertain questions; that is preferred to a band that is too narrow. The bootstrap stays in code for the evaluation only.
-  - CVI = 0.50 M + 0.35 R + 0.15 G; a missing part's weight is spread over the others in proportion, and the screen names the missing part. Before any measurement only "Readiness (estimate)" is shown. The band of the CVI carries the measured part's band. Weights are configuration (`CVI_WEIGHTS`), not validated.
-  - The 4-week rolling score pools the last four weeks, each question-week counted once, with the same band.
+- **Options:** A to E above.
+- **Decision:** E.
+  - The weekly Measured Score and its band use only run 1 of each question, the run the weekly schedule makes. Spot-checks are never scored (as before). Score version `2026-12-2`.
+  - Re-runs are still made, stored and shown: in AI Queries a question's answers over the week show whether it is stable, and the re-runs feed the re-run rule's own history. They do not change the weekly score. A question whose true rate is 0.1 still gets re-runs after flips; that is expected and costs about the 1.3 runs a week of the cost model.
+  - The band is Wilson on the questions (k = questions naming the brand on run 1, n = questions). Coverage on 15-question panels sampled from the market is 93.6% to 97.2%; two of the three are slightly under 95%: Wilson is approximate at n = 15. The screen keeps the standing small-sample note.
+  - The bootstrap stays in code for the evaluation only.
+  - CVI = 0.50 M + 0.35 R + 0.15 G; a missing part's weight is spread over the others in proportion, and the screen names the missing part. Weights must be positive, sum to 1, and give the measured part weight. Before any measurement only "Readiness (estimate)" is shown. The band of the CVI carries the measured part's band. Weights are configuration (`CVI_WEIGHTS`), not validated.
+  - The 4-week rolling score scores the first runs of the last four weeks together. Its band counts each question once over the four weeks (n = distinct questions), because the same question in four weeks is not four questions. This is conservative.
   - A weekly change is "within noise" while the bands overlap (touching counts). Only a change whose band does not overlap the previous week's is alerted (Algorithm 2). W-03 still holds: on 15 questions a score of 3 must reach 11 before an alert. The product says so, and no paired test replaces the rule: it would alert more often on the same evidence, and the SRS rule is the honest default.
   - Re-run: one more run when the answer flipped since the last one, or when the rate over the last 8 answers, this one included, is between 20% and 80%. A first answer never triggers one.
   - The weekday of a question is SHA-1 of its ID modulo 7, the same in every process. Over 7,000 IDs no day carries 20% of the questions.
-  - Probes needed for a change of a given size: the two-proportion formula, 93 per group from 30% to 50% at 80% power, as the SRS says.
+  - Probes needed for a change of a given size: the two-proportion formula, rounded up, 93 per group from 30% to 50% at 80% power, as the SRS says. Rates must be strictly between 0 and 1 and differ.
   - No forecast is shown in this version: FR-2.11 allows one only after about six weekly points, and none exist.
-- **Customer effect:** A re-run makes a question's result more certain without making it count more. Bands stay honest on small panels.
-- **Cost effect:** None directly. The re-run rate is measured from the first weekly cycles.
+- **Independent review:** first round found one blocking problem (the bias above) and nine smaller ones; all are addressed in PR #35.
+- **Customer effect:** The weekly score is unbiased whether or not a question was re-run. Re-runs show how stable a question is without moving the score.
+- **Cost effect:** None. Re-runs cost the same; they now serve stability and history, not the score.
 - **SRS replacement text:** SC-29.
 - **Reversible:** Yes (`SCORE_VERSION`, `STATS_VERSION` and the constants in `kyro_api/measure/stats.py`)

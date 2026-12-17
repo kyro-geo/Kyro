@@ -55,16 +55,18 @@ def test_cvi_without_readiness_and_google_is_the_measured_score() -> None:
 def test_cvi_weights_are_configurable_and_must_add_up() -> None:
     result = cvi(Band(100, 100, 100), readiness=0, google=0, weights=(0.6, 0.3, 0.1))
     assert result is not None and result.value == 60
-    with pytest.raises(ValueError, match="sum"):
-        cvi(Band(1, 1, 1), readiness=1, google=1, weights=(0.5, 0.5, 0.5))
+    for weights in ((0.5, 0.5, 0.5), (0.0, 1.0, 0.0), (1.2, -0.1, -0.1)):
+        with pytest.raises(ValueError, match="sum to 1"):
+            cvi(Band(1, 1, 1), readiness=None, google=None, weights=weights)
 
 
 # --- Repeated runs of one question (W-02) --------------------------------------------------------
 
 
-def test_a_re_run_does_not_give_its_question_more_weight() -> None:
-    """Question a was asked twice (named once), question b once (not named). Per question first:
-    a = 0.5, b = 0. Plain counting would give 1/3; per question gives 0.25."""
+def test_a_re_run_counts_as_a_run_but_not_as_a_question() -> None:
+    """Question a was asked twice (named once), question b once (not named). The value is the
+    average over runs (Algorithm 1), which stays unbiased when a re-run follows a flipped answer.
+    The band counts 2 questions, not 3 runs (W-02, D-044)."""
     runs = [
         Run(True, rank=1, sentiment="neutral", question="a"),
         Run(False, question="a"),
@@ -72,14 +74,16 @@ def test_a_re_run_does_not_give_its_question_more_weight() -> None:
     ]
     score = measured_score(runs)
     assert score is not None
-    # Mention 0.25, prominence (1 + 0) / 2 / 2 = 0.25, sentiment 0.6 / 2 / 2 = 0.15, citation 0.
-    # 100 * (0.35 * 0.25 + 0.20 * 0.25 + 0.20 * 0.15) = 8.75 + 5 + 3 = 16.75
-    assert score.value == 16.75
+    # Mention 1/3, prominence 1/3, sentiment 0.6/3, citation 0:
+    # 100 * (0.35 + 0.20 + 0.12) / 3 = 22.33
+    assert score.value == 22.33
     assert (score.runs, score.mentions, score.questions) == (3, 1, 2)
-    # The band is Wilson on 2 questions with 0.5 mentions in all.
-    low, high = wilson(0.5, 2)
-    assert score.low == round(100 * (0.35 * low + 0.08), 2)
-    assert score.high == round(100 * (0.35 * high + 0.08), 2)
+    low, high = wilson(2 / 3, 2)  # The rate of 1/3 on 2 questions.
+    rest = 0.32 / 3
+    assert score.low == round(100 * (0.35 * low + rest), 2)
+    assert score.high == round(100 * (0.35 * high + rest), 2)
+    # Narrower if the re-run were counted as a third question.
+    assert wilson(1, 3)[1] - wilson(1, 3)[0] < high - low
 
 
 def test_without_question_ids_each_run_counts_once() -> None:
@@ -91,9 +95,14 @@ def test_without_question_ids_each_run_counts_once() -> None:
 
 
 def test_wilson_accepts_a_fractional_count_and_refuses_impossible_ones() -> None:
-    assert wilson(2.5, 5) == pytest.approx(wilson(1, 2), abs=0.2)
-    with pytest.raises(ValueError):
-        wilson(5.5, 5)
+    # k = 0.5, n = 2, z = 1.96: p = 0.25, scale = 2.9208, centre = (0.25 + 0.9604) / 2.9208,
+    # half = 1.96 * sqrt(0.09375 + 0.2401) / 2.9208.
+    low, high = wilson(0.5, 2)
+    # = 0.41441 -+ 0.38773
+    assert (round(low, 4), round(high, 4)) == (0.0267, 0.8021)
+    for bad in (5.5, -0.1, float("nan")):
+        with pytest.raises(ValueError):
+            wilson(bad, 5)
 
 
 def test_cluster_bootstrap_is_repeatable_and_brackets_the_rate() -> None:
@@ -125,20 +134,19 @@ def test_w03_three_of_fifteen_needs_eleven_to_separate() -> None:
 
 
 def test_the_rolling_score_pools_the_last_four_weeks() -> None:
+    named = [Run(True, rank=1, sentiment="neutral", question=q) for q in "ab"]
     weeks = [
-        measured_score(
-            [Run(True, rank=1, sentiment="neutral", question=q) for q in "ab"]
-            + [Run(False, question=q) for q in "cd"]
-        ),
-        measured_score([Run(False, question=q) for q in "abcd"]),
+        [*named, *(Run(False, question=q) for q in "cd")],
+        [Run(False, question=q) for q in "abcd"],
     ]
-    result = rolling([week for week in weeks if week])
+    result = rolling(weeks)
     assert result is not None
-    # Week 1: 2 of 4 named, rest = (0.20 * 2 + 0.20 * 0.6 * 2) / 4 = 0.16. Week 2: nothing.
-    # Pooled: 2 of 8 named, rest = 0.64 / 8 = 0.08 -> 100 * (0.35 * 0.25 + 0.08) = 16.75
+    # 2 of 8 runs named, rest = (0.20 * 2 + 0.20 * 0.6 * 2) / 8 = 0.08:
+    # 100 * (0.35 * 0.25 + 0.08) = 16.75
     assert result.value == 16.75
-    assert result.questions == 8
-    low, high = wilson(2, 8)
+    # The same 4 questions in both weeks: the band counts 4, not 8.
+    assert (result.runs, result.questions) == (8, 4)
+    low, high = wilson(1, 4)
     assert (result.low, result.high) == (
         round(100 * (0.35 * low + 0.08), 2),
         round(100 * (0.35 * high + 0.08), 2),
@@ -147,12 +155,11 @@ def test_the_rolling_score_pools_the_last_four_weeks() -> None:
 
 
 def test_the_rolling_score_uses_at_most_four_weeks() -> None:
-    named = measured_score([Run(True, rank=1, sentiment="promoted", question="a")])
-    missed = measured_score([Run(False, question="a")])
-    assert named and missed
+    named = [Run(True, rank=1, sentiment="promoted", question="a")]
+    missed = [Run(False, question="a")]
     result = rolling([missed, named, named, named, named])  # Oldest first.
     # Named first with a good word, never cited: 100 * (0.35 + 0.20 + 0.20) = 75.
-    assert result is not None and result.value == 75
+    assert result is not None and result.value == 75 and result.questions == 1
 
 
 # --- Re-run rule and weekly slices (FR-2.8, Algorithm 4, UT-04) ---------------------------------
@@ -169,9 +176,16 @@ def test_an_uncertain_question_is_asked_again() -> None:
 
 
 def test_a_stable_question_is_not_asked_again() -> None:
-    # 1 of 10 = 0.1, and this answer agrees with the last one.
+    # The last 8 answers: 1 of 8 = 0.125, and this answer agrees with the last one.
     assert not needs_rerun(now=False, recent=[False] * 8 + [True, False])
     assert not needs_rerun(now=True, recent=[True, True, True, True])
+
+
+def test_the_rate_rule_alone() -> None:
+    """FT-54 without a flip: a rate of 0.5 gets a re-run, a rate of 0.1 does not. A question that
+    is truly at 0.1 still gets one in a week where its answer flips (D-044)."""
+    assert needs_rerun(now=True, recent=[False, True, True, False, True, False, False, True])
+    assert not needs_rerun(now=False, recent=[False] * 9 + [True] + [False] * 3, window=10)
 
 
 def test_a_first_answer_is_not_asked_again() -> None:
@@ -218,5 +232,6 @@ def test_each_question_has_one_fixed_day() -> None:
 def test_probes_needed_matches_the_srs_example() -> None:
     """About 93 per group to detect a rise from 30% to 50% at 80% power."""
     assert probes_needed(0.30, 0.50) == 93
-    with pytest.raises(ValueError):
-        probes_needed(0.3, 0.3)
+    for before, after in ((0.3, 0.3), (0.0, 1.0), (0.5, 1.2)):
+        with pytest.raises(ValueError):
+            probes_needed(before, after)

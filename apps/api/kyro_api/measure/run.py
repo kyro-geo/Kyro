@@ -288,14 +288,18 @@ def score_week(connection: Connection, brand_id: UUID, engine_id: str, week: dat
 
 
 def _score_week(connection: Connection, brand_id: UUID, engine_id: str, week: date) -> Score | None:
+    """Only the first scheduled run of each question is scored. A re-run happens because of the
+    first answer, so scoring it would bias the score (D-044); re-runs are kept and shown."""
     with connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
             """
-            select r.status, r.parsed_at is not null as parsed, r.model_id, m.rank, m.sentiment,
+            select r.status, r.parsed_at is not null as parsed, r.model_id, r.prompt_id, m.rank,
+                   m.sentiment,
                    m.id is not null as mentioned,
                    exists (select from citations c where c.run_id = r.id and c.is_own) as cited
             from probe_runs r left join mentions m on m.run_id = r.id and m.is_own
             where r.brand_id = %s and r.engine = %s and r.week = %s and r.spot_check_id is null
+              and r.run_no = 1
             """,
             (brand_id, engine_id, week),
         ).fetchall()
@@ -304,7 +308,10 @@ def _score_week(connection: Connection, brand_id: UUID, engine_id: str, week: da
     score = None
     if not waiting and all(row["parsed"] for row in answered):
         score = measured_score(
-            [Run(row["mentioned"], row["cited"], row["rank"], row["sentiment"]) for row in answered]
+            [
+                Run(row["mentioned"], row["cited"], row["rank"], row["sentiment"], row["prompt_id"])
+                for row in answered
+            ]
         )
     models = {row["model_id"] for row in answered}
     connection.execute(

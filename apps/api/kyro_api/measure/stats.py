@@ -8,11 +8,11 @@ import hashlib
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import sqrt
+from math import ceil, sqrt
 from statistics import NormalDist
 from uuid import UUID
 
-from kyro_api.measure.score import Score, from_counts
+from kyro_api.measure.score import Run, Score, measured_score
 
 STATS_VERSION = "2026-12-1"
 # Measured Score, Readiness and Google presence (SRS 5.1.1). Design defaults, not fitted.
@@ -44,8 +44,8 @@ def cvi(
 ) -> Cvi | None:
     """None before any measurement: then only "Readiness (estimate)" is shown. A missing part's
     weight is spread over the others in proportion. The band carries the measured part's band."""
-    if abs(sum(weights) - 1) > 1e-9:
-        raise ValueError("CVI weights must sum to 1")
+    if abs(sum(weights) - 1) > 1e-9 or min(weights) < 0 or weights[0] <= 0:
+        raise ValueError("CVI weights must be positive and sum to 1")
     if measured is None:
         return None
     w_measured, w_readiness, w_google = weights
@@ -71,20 +71,12 @@ def overlaps(before: Band, after: Band) -> bool:
     return after.low <= before.high and before.low <= after.high
 
 
-def rolling(weeks: Sequence[Score]) -> Score | None:
-    """FR-2.11: the last four weekly scores pooled, each question-week counted once.
-    `weeks` is oldest first."""
-    recent = list(weeks)[-ROLLING_WEEKS:]
-    questions = sum(week.questions for week in recent)
-    if not questions:
-        return None
-    return from_counts(
-        sum(week.mention_rate_sum for week in recent),
-        questions,
-        sum(week.rest * week.questions for week in recent) / questions,
-        runs=sum(week.runs for week in recent),
-        mentions=sum(week.mentions for week in recent),
-    )
+def rolling(weeks: Sequence[Sequence[Run]]) -> Score | None:
+    """FR-2.11: the first runs of the last four weeks scored together, oldest week first. The
+    band counts each question once over the four weeks, not once a week: the same question asked
+    in four weeks is not four questions (W-02, D-044). Runs need their `question` set; re-runs
+    must not be passed (D-044)."""
+    return measured_score([run for week in list(weeks)[-ROLLING_WEEKS:] for run in week])
 
 
 def needs_rerun(*, now: bool, recent: Sequence[bool], window: int = RERUN_WINDOW) -> bool:
@@ -110,8 +102,8 @@ def day_of(prompt_id: UUID) -> int:
 def probes_needed(before: float, after: float, *, alpha: float = 0.05, power: float = 0.80) -> int:
     """Probes in each group to detect a change from `before` to `after` with a two-sided test of
     two proportions (FR-2.11). From 30% to 50%: about 93."""
-    if before == after:
-        raise ValueError("the two rates must differ")
+    if before == after or not (0 < before < 1 and 0 < after < 1):
+        raise ValueError("the rates must differ and lie strictly between 0 and 1")
     normal = NormalDist()
     z_alpha = normal.inv_cdf(1 - alpha / 2)
     z_power = normal.inv_cdf(power)
@@ -119,7 +111,7 @@ def probes_needed(before: float, after: float, *, alpha: float = 0.05, power: fl
     spread = z_alpha * sqrt(2 * mean * (1 - mean)) + z_power * sqrt(
         before * (1 - before) + after * (1 - after)
     )
-    return round(spread**2 / (after - before) ** 2)
+    return ceil(spread**2 / (after - before) ** 2)  # A sample size is rounded up.
 
 
 def cluster_bootstrap(
@@ -133,4 +125,5 @@ def cluster_bootstrap(
     count = len(rates)
     means = sorted(sum(rng.choices(rates, k=count)) / count for _ in range(samples))
     tail = (1 - level) / 2
-    return means[int(tail * (samples - 1))], means[round((1 - tail) * (samples - 1))]
+    edge = round(tail * (samples - 1))
+    return means[edge], means[samples - 1 - edge]

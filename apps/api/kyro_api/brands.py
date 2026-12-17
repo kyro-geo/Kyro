@@ -116,7 +116,9 @@ def limits(connection: Connection, user: UUID) -> Entitlements:
 def _questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> int:
     """Tracked questions of the account's other brands: on Agency, brands share one pool
     (BR-47). Takes a lock for the account's questions until the transaction ends, so two brands
-    cannot fill the pool at the same time. Works with the customer's rights."""
+    cannot fill the pool at the same time. Works with the customer's rights.
+
+    Lock order: this lock first, then the brand's row (_lock_setup). Never the other way round."""
     connection.execute(
         "select pg_advisory_xact_lock(hashtextextended('questions:' || %s, 0))", (str(user),)
     )

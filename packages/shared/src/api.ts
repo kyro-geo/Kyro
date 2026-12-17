@@ -481,6 +481,8 @@ export interface components {
             message: string;
             /** Required Plan */
             required_plan?: string | null;
+            /** Required Add On */
+            required_add_on?: string | null;
         };
         /** ProblemResponse */
         ProblemResponse: {

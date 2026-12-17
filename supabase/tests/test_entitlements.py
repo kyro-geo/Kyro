@@ -486,4 +486,4 @@ def test_the_top_plan_can_still_buy_extra_questions(db: Connection) -> None:
     with pytest.raises(HTTPException) as refused:
         plan_of(db, user).require_room("questions", 75)
     assert (refused.value.status_code, refused.value.detail["required_plan"]) == (402, None)
-    assert "extra questions" in refused.value.detail["message"]
+    assert refused.value.detail["required_add_on"] == "questions_25"

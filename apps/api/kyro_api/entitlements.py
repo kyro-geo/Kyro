@@ -59,7 +59,7 @@ _NOUNS = {
 
 
 # Limits that a paid plan can raise with an add-on (FR-10.16).
-_ADD_ONS = {"questions": "Add extra questions in Plan & billing."}
+_ADD_ONS = {"questions": ("questions_25", "Add extra questions in Plan & billing.")}
 
 
 @dataclass(frozen=True)
@@ -181,7 +181,8 @@ class Entitlements:
         )
         if bigger is None and metric in _ADD_ONS and self.plan.rank > 0:
             # BR-53: a paid plan can buy more of this, so it is a payment, not a wait.
-            raise problem(402, code, message + " " + _ADD_ONS[metric])
+            add_on, offer = _ADD_ONS[metric]
+            raise problem(402, code, f"{message} {offer}", required_add_on=add_on)
         if bigger is None:
             raise problem(429, code, message + " No plan includes more.")
         raise problem(402, code, message, required_plan=bigger.id)

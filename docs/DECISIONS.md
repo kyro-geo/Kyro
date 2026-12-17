@@ -126,6 +126,7 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** Free moves from a free grounding quota to paid calls if another engine replaces Gemini. Estimate it in Phase 1.
 - **SRS replacement text:** Pending Q-003.
 - **Reversible:** Yes (engine configuration)
+- **Superseded:** by D-039 on 18 December 2026, after the team answered Q-003.
 
 ## D-012: The Reddit API monitor is not built
 
@@ -497,3 +498,15 @@ Customer effect: none directly; the team can see and fix problems without databa
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes. The router can be removed; roles are rows.
+
+## D-039: The team keeps Gemini as specified and accepts the terms risk
+
+- **Affects:** FR-2.2, FR-2.6, FR-2.13, FR-3.1 to FR-3.4, FR-9.6, BR-5, BR-21, BR-31; supersedes D-011
+- **Problem and evidence:** D-011 kept Gemini off because the Gemini API Additional Terms appear to bar caching and analysing answers grounded with Google Search, and to limit storing them. Kyro does all three, and Gemini is the only engine on the Free plan.
+- **Options:** A: keep Gemini as specified and accept the risk. B: ask Google for written permission. C: use another licensed route to Google's answers. D: use ungrounded Gemini. E: give the Free plan another engine.
+- **Decision:** A. On 18 December 2026 the team answered Q-003: keep Gemini, as the SRS and the plans specify. The team was told of the terms risk and accepted it. Gemini stays the engine on Free and one of the engines on the paid plans.
+- **Conditions:** Phase 3 reads the current terms again before writing the adapter, records any change here, and stops to ask the team if the terms have become stricter. The engine stays switchable in configuration, so it can be turned off quickly if Google objects. No engine is called in production before the team provides its key.
+- **Customer effect:** None; the plans stay as specified.
+- **Cost effect:** None against the pricing model, which assumed Gemini.
+- **SRS replacement text:** None; the SRS stays as written.
+- **Reversible:** Yes (engine configuration)

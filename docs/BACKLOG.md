@@ -47,7 +47,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Admin console, first version
 
 ## Phase 3: measurement core
-- [ ] Settle Q-003, then one adapter per pull request with a contract test
+- [x] Settle Q-003: keep Gemini, terms risk accepted (D-039)
+- [ ] Re-read Google's current Gemini terms, then one adapter per pull request with a contract test
 - [ ] Scheduler, re-run rule, shared cache
 - [ ] CVI, rolling score, model markers; compare Wilson with a cluster bootstrap (W-02)
 - [ ] Full setup flow with Back

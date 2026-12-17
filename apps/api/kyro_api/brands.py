@@ -483,8 +483,9 @@ def start_measurement(
         except jobs.QueueUnavailableError:
             # Shown as failed, with a button to ask them again.
             connection.execute(
-                "update probe_runs set status = 'failed', error_code = 'queue_unavailable' "
-                "where id = any(%s) and status = 'queued'",
+                "update probe_runs set error_code = 'queue_unavailable', status = "
+                "case when status = 'queued' then 'failed' else status end "
+                "where id = any(%s) and parsed_at is null",
                 (runs[number:],),
             )
             break

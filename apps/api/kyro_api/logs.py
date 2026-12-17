@@ -37,13 +37,15 @@ def redact_sensitive(_: WrappedLogger, __: str, event: EventDict) -> EventDict:
 
 
 def hide_database_rows(_: WrappedLogger, __: str, event: EventDict) -> EventDict:
-    """Postgres repeats the customer's row in its error details."""
-    if isinstance(text := event.get("exception"), str):
-        event["exception"] = _ROW_DETAIL.sub(r"\1[redacted]", text)
+    """Postgres repeats the customer's row in its error details, and a row can have many lines.
+    So everything after the mark goes. Celery puts the error in the message itself."""
+    for key in ("event", "exception", "error"):
+        if isinstance(text := event.get(key), str):
+            event[key] = _ROW_DETAIL.sub("DETAIL: [redacted]", text)
     return event
 
 
-_ROW_DETAIL = re.compile(r"^(\s*(?:\S+: )?DETAIL: ).*$", re.MULTILINE)
+_ROW_DETAIL = re.compile(r"DETAIL: .*", re.DOTALL)
 
 
 def configure_logging(level: str) -> None:

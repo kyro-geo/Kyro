@@ -525,3 +525,16 @@ def test_questions_that_cannot_be_sent_can_be_asked_again(
     queue.sent.clear()
     api.post(f"{path}/measure", headers=headers)
     assert len(queue.sent) == 10
+
+    # The same for answers that could not be read.
+    db.execute(
+        "update probe_runs set status = 'succeeded', answer_text = 'a', raw = '{}', "
+        "model_id = 'm', answered_at = now(), error_code = 'reading_invalid' where brand_id = %s",
+        (path.split("/")[-1],),
+    )
+    queue.down = True
+    api.post(f"{path}/measure", headers=headers)
+    queue.down = False
+    queue.sent.clear()
+    api.post(f"{path}/measure", headers=headers)
+    assert len(queue.sent) == 10

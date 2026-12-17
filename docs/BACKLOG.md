@@ -40,11 +40,11 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Run on 3 real sites and record time and cost. Steps in `PROGRESS.md`; needs `OPENAI_API_KEY` and three agreed sites (Q-006)
 
 ## Phase 2: foundations
-- [ ] Plans configuration and entitlement service
-- [ ] Credit ledger with concurrency tests, independent review
-- [ ] Per-user and global spend caps
-- [ ] Google and GitHub sign-in; Settings shell; lock components
-- [ ] Admin console, first version
+- [x] Plans configuration and entitlement service
+- [x] Credit ledger with concurrency tests, independent review
+- [x] Per-user and global spend caps
+- [x] Google and GitHub sign-in; Settings shell; lock components
+- [x] Admin console, first version
 
 ## Phase 3: measurement core
 - [ ] Settle Q-003, then one adapter per pull request with a contract test
@@ -90,16 +90,20 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
-- [ ] Password reset, and a change of email address (with the Settings shell, Phase 2)
+- [ ] Password reset (the change of email address is done, in Settings)
 - [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist
 - [ ] Decide whether Google and GitHub sign-ups also pass Turnstile and the disposable-email block (BR-51, D-036)
 - [ ] Before staging: pass the customer's IP address to the sign-in service, so its limits count each customer and not the web server
 - [ ] "Email me when it is ready" after the scan, when Resend is set up
 - [ ] Content Security Policy for the web app, before staging
-- [ ] Phase 2 spend caps: an alert when a cap is reached, and a longer pause after repeated provider errors. Five server errors in a row use most of an account's daily cap, because each counts as paid (review of Phase 1)
+- [x] Phase 2 spend caps: an alert when a cap is reached, and a longer pause after repeated provider errors. Five server errors in a row use most of an account's daily cap, because each counts as paid (review of Phase 1)
 - [ ] A menu for small screens, with the second screen of the app
 - [ ] Before staging: refuse the public addresses of Kyro's own servers in the network guard (review of Phase 1)
 - [ ] Decide where private recordings and saved sites are stored (D-020)
 - [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`
 - [ ] Move to ESLint 10 and TypeScript 7 when the Next.js configuration accepts them (D-022)
-- [ ] Add a Celery beat service to Docker Compose with the first scheduled job (Phase 3)
+- [x] Add a Celery beat service to Docker Compose with the first scheduled job (done in Phase 2, D-035)
+- [ ] Admin console: recheck the engine against the customer's plan before retrying a probe; show the competitor's domain for competitor crawls (Phase 5); an index for the audit log's grant check (review of Phase 2)
+- [ ] A Kyro-owned activity table for Settings, before launch (D-037)
+- [ ] CI: confirm that pulling images one at a time (#29) stopped the "toomanyrequests" failures; if not, log in to ECR or cache the images
+- [ ] Settings: keep what was typed after an error; ask for the password again before a password change, and offer to sign out other sessions after one (review of Phase 2)

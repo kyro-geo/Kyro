@@ -451,6 +451,17 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **SRS replacement text:** None; this implements FR-10.8 and SEC-6.
 - **Reversible:** Yes (constants in `measure/spend.py`)
 
+## D-036: Google and GitHub sign-in through the sign-in service, off until its app exists
+Affects: FR-10.1, FT-76, SEC-1, D-031
+Problem and evidence: FR-10.1 asks for Google and GitHub sign-in, with one account per verified email. No OAuth apps exist yet (Q-006). Supabase Auth documents that it "automatically links identities with the same email address to a single user", and that it removes unconfirmed identities of that user when it links, which prevents a pre-account takeover. On the pinned GoTrue (v2.199.0), an empty `GOTRUE_EXTERNAL_*_ENABLED` stops the service from starting, so the switch must be an explicit true or false.
+Options: A) Supabase Auth's own Google and GitHub providers, with the server-side PKCE flow already used for email links; B) Kyro's own OAuth code in the API, linking accounts itself; C) wait for the apps.
+Decision: A. Each provider is off until `GOOGLE_SIGN_IN_ENABLED` or `GITHUB_SIGN_IN_ENABLED` is true, with its client ID and secret. The sign-in page asks the service which providers are on and shows only those buttons; if the service cannot be asked, none show, and email sign-in still works. The button posts a server action, which asks for the provider's address with a PKCE challenge and keeps the verifier in an HTTP-only cookie. The provider returns to `/auth/confirm?via=oauth`, which exchanges the code; any failure or cancel returns to the sign-in page with a plain notice. Scopes are the defaults: GitHub `user:email`; Google email and profile. These apps are for sign-in only. The GitHub App for pull requests (Phase 6) and the Google access for Analytics (Phase 4) are separate.
+Customer effect: "Continue with Google" and "Continue with GitHub" on the sign-in and sign-up pages, as in the prototype, once the apps exist. Signing in with either opens the same account as the same verified email.
+Cost effect: none.
+SRS replacement text: none needed. FR-10.1 is met as written once the apps are supplied.
+Deployment: staging and production set the sign-in service's site URL to the exact web address (and an allow-list with `/auth/confirm` if the hosts differ), and register `<SUPABASE_URL>/auth/v1/callback` in each app; the local compose values are for local use only. FT-76 must include the takeover case once the apps exist: a password account registered but never confirmed for someone's email must stop working after that person signs in with Google.
+Reversible: yes (`GOOGLE_SIGN_IN_ENABLED`, `GITHUB_SIGN_IN_ENABLED`).
+
 ## D-037: Settings read sessions and sign-in methods from the sign-in service, and a signed-out session ends at once
 Affects: FR-10.1, FR-10.9, FR-10.19, SEC-1
 Problem and evidence: FR-10.1 says "sign out everywhere ends other sessions", and FR-10.19 asks for a session list with sign out per session, the sign-in methods and an activity log. Supabase Auth keeps these in its own tables: `auth.sessions`, `auth.identities` and `auth.audit_log_entries` (checked on GoTrue v2.199.0, where the API's database role can read them and delete sessions). Deleting a session there stops its refresh token, because `auth.refresh_tokens` cascades. An access token, however, stays valid until it expires (up to an hour), so a stolen token would outlive "sign out".

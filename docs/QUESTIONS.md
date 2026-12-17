@@ -47,7 +47,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 1 | Sending domain and Resend | `RESEND_API_KEY` |
 | Phase 1 | Cloudflare Turnstile | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
 | Phase 1 | Vercel, Hetzner, Sentry for staging | `SENTRY_DSN` |
-| Phase 2 | Google and GitHub sign-in apps | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Phase 2 | Google and GitHub sign-in apps (a Google OAuth client and a GitHub OAuth app; callback `<SUPABASE_URL>/auth/v1/callback`; sign-in only, email and name). Then set the two flags to true | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`; flags `GOOGLE_SIGN_IN_ENABLED`, `GITHUB_SIGN_IN_ENABLED` |
 | Phase 3 | Perplexity; Serper | `PERPLEXITY_API_KEY`, `SERPER_API_KEY` |
 | Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
 | Phase 6 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` |

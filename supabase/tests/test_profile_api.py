@@ -120,9 +120,9 @@ def test_security_lists_sessions_methods_and_activity(api: TestClient, db: Conne
     session(db, user, IPHONE)
     session(db, user, not_after=datetime.now(UTC) - timedelta(minutes=1))  # Ended.
     db.execute(
-        "insert into auth.identities (provider_id, user_id, identity_data, provider, email) "
-        "values (%s, %s, '{}', 'email', %s), ('4711', %s, '{}', 'github', %s)",
-        (str(user), user, f"{user}@example.test", user, f"{user}@example.test"),
+        "insert into auth.identities (provider_id, user_id, identity_data, provider) "
+        "values (%s, %s, %s, 'email'), ('4711', %s, %s, 'github')",
+        (str(user), user, json.dumps({"email": f"{user}@example.test"}), user, "{}"),
     )
     for action, traits in (
         ("user_signedup", {}),
@@ -136,8 +136,17 @@ def test_security_lists_sessions_methods_and_activity(api: TestClient, db: Conne
         )
     other = account(db)
     session(db, other)
+    stranger = {"actor_id": str(other), "action": "login", "traits": {"provider": "google"}}
+    old = {"actor_id": str(user), "action": "logout", "traits": {}}
+    for payload, age in ((stranger, "0 days"), (old, "91 days")):
+        db.execute(
+            "insert into auth.audit_log_entries (id, payload, created_at) "
+            "values (%s, %s, now() - %s::interval)",
+            (uuid4(), json.dumps(payload), age),
+        )
     security = api.get("/api/account/security", headers=headers(user, here)).json()
     assert security["has_password"] is True
+    assert security["sign_in_methods"][0]["email"] == f"{user}@example.test"
     assert [m["provider"] for m in security["sign_in_methods"]] == ["email", "github"]
     assert sorted((s["device"], s["current"]) for s in security["sessions"]) == [
         ("Chrome on Windows", True), ("Safari on iPhone", False),
@@ -197,3 +206,19 @@ def test_sign_out_everywhere_needs_a_session(api: TestClient, db: Connection) ->
     user = account(db)
     response = api.post("/api/account/sessions/end-others", headers=headers(user, None))
     assert code(response) == (409, "no_session")
+
+
+def test_ending_this_session_signs_this_token_out(api: TestClient, db: Connection) -> None:
+    user = account(db)
+    here = session(db, user)
+    auth = headers(user, here)
+    assert api.delete(f"/api/account/sessions/{here}", headers=auth).status_code == 200
+    assert code(api.post("/api/account/sessions/end-others", headers=auth)) == (
+        401, "session_expired",
+    )  # fmt: skip
+
+
+def test_a_session_claim_that_is_not_an_id_is_refused(api: TestClient, db: Connection) -> None:
+    user = account(db)
+    bad = {"Authorization": f"Bearer {token(user, session_id='not-a-uuid')}"}
+    assert code(api.get("/api/account/profile", headers=bad)) == (401, "session_expired")

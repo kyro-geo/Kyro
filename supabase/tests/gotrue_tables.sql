@@ -20,7 +20,8 @@ create table if not exists auth.identities (
   last_sign_in_at timestamptz,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
-  email text,
+  email text generated always as (lower(identity_data ->> 'email')) stored,
   unique (provider_id, provider)
 );
+create index if not exists sessions_user_id_idx on auth.sessions (user_id);
 grant all on auth.sessions, auth.identities to postgres;

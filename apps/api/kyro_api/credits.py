@@ -115,19 +115,30 @@ def ensure_monthly_credits(connection: Connection, rights: Entitlements) -> None
         ).fetchone()
         if known is not None:
             return
+        # A live allowance for this cycle that is at least as large already covers it: rights read
+        # before an upgrade committed must not replace the bigger grant (D-034).
+        covered = connection.execute(
+            "select from credit_grants where user_id = %s and kind = 'monthly' "
+            "and valid_from = %s and credits >= %s and revoked_at is null and expires_at > now()",
+            (rights.user_id, cycle.start, amount),
+        ).fetchone()
+        if covered is not None:
+            return
         row = connection.execute(
             "select id from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
             (rights.user_id, amount, cycle.start, expires, key),
         ).fetchone()
         assert row is not None  # noqa: S101 - the function returns the grant
         # A new allowance replaces the one before it (a trial that became paid, an upgrade, an
-        # early renewal), so two months' credits are never live at once. Only earlier or equal
-        # cycles: a request with stale rights must never end a later month's credits. Credits
-        # held by a reservation in a replaced grant can still be charged (D-026).
+        # early renewal), so two months' credits are never live at once. Only earlier cycles, or
+        # a smaller grant in this cycle: a request with stale rights must never end a later or a
+        # bigger allowance. Credits held by a reservation in a replaced grant can still be charged
+        # (D-026).
         for (old,) in connection.execute(
             "select id from credit_grants where user_id = %s and kind = 'monthly' and id <> %s "
-            "and valid_from <= %s and revoked_at is null and expires_at > now()",
-            (rights.user_id, row[0], cycle.start),
+            "and (valid_from < %s or (valid_from = %s and credits < %s)) "
+            "and revoked_at is null and expires_at > now()",
+            (rights.user_id, row[0], cycle.start, cycle.start, amount),
         ).fetchall():
             connection.execute("select from private.revoke_grant(%s)", (old,))
 

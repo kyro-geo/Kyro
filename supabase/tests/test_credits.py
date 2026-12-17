@@ -482,6 +482,31 @@ def test_stale_rights_never_end_a_later_months_credits(db: Connection, stale_fir
     assert now < fresh.cycle.end
 
 
+@pytest.mark.parametrize("stale_first", [True, False])
+def test_stale_rights_from_before_an_upgrade_never_end_the_new_allowance(
+    db: Connection, stale_first: bool
+) -> None:
+    """A request that read Starter rights just before the upgrade committed, in either order."""
+    user, _ = account(db, "starter")
+    stale = load(db, user)
+    db.execute("update subscriptions set plan_id = 'pro' where user_id = %s", (user,))
+    fresh = load(db, user)
+    assert stale.cycle.start == fresh.cycle.start
+    order = [stale, fresh] if stale_first else [fresh, stale]
+    for rights in order:
+        credits.ensure_monthly_credits(db, rights)
+    credits.ensure_monthly_credits(db, fresh)
+    assert left(db, user) == 60
+
+
+def test_a_smaller_allowance_in_the_same_cycle_adds_nothing(db: Connection) -> None:
+    user, _ = account(db, "pro")
+    credits.ensure_monthly_credits(db, load(db, user))
+    db.execute("update subscriptions set plan_id = 'starter' where user_id = %s", (user,))
+    credits.ensure_monthly_credits(db, load(db, user))
+    assert left(db, user) == 60
+
+
 def test_usage_after_an_upgrade_counts_only_the_live_allowance(
     db: Connection, database_url: str
 ) -> None:

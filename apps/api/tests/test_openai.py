@@ -132,7 +132,7 @@ def test_an_answer_needs_text_and_a_search() -> None:
 def test_errors_of_the_provider(status: int, code: Any, expected: str, retry: bool) -> None:
     chatgpt, _ = engine({"error": {"code": code, "message": "secret detail"}}, status)
     error = error_of(lambda: chatgpt.ask("q", Market()))
-    assert (error.code, error.retry, error.maybe_billed) == (expected, retry, False)
+    assert (error.code, error.retry, error.maybe_billed) == (expected, retry, status == 500)
     assert "secret detail" not in str(error)
 
 
@@ -251,6 +251,30 @@ def test_urdu_names_are_found() -> None:
     assert mentions("لاہور میں مثال بکس بہترین ہے\u06d4", read, brand) == [
         Mention("مثال بکس", True, 1, "promoted")
     ]
+
+
+def test_a_named_customer_without_a_tone_is_read_again() -> None:
+    said = json.dumps({"businesses": ["Example Books"], "sentiment": "absent", "quote": ""})
+    api, _ = client(reading(said))
+    error = error_of(lambda: Reader(api, "gpt-6-luna").read("q", names_text(), OWN))
+    assert (error.code, error.retry) == ("reading_without_tone", True)
+
+
+def test_characters_that_cannot_be_stored_are_replaced() -> None:
+    """Found by the independent review: such an answer was paid for again and again."""
+    odd = "Example\x00 \ud800" + TEXT
+    content = json.dumps(answer(odd)).encode()
+    chatgpt, _ = engine(lambda _: httpx2.Response(200, content=content))
+    result = chatgpt.ask("q", Market())
+    for text in (result.text, result.names_text, json.dumps(result.raw, ensure_ascii=False)):
+        text.encode()  # No half characters.
+        assert "\x00" not in text
+    assert LINK not in result.names_text  # The positions of the sources are still right.
+
+
+def test_an_unknown_use_is_marked() -> None:
+    chatgpt, _ = engine(answer(usage=None))
+    assert not chatgpt.ask("q", Market()).usage.known
 
 
 def test_an_answer_cannot_close_its_own_tag() -> None:

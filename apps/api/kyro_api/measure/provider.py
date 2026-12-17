@@ -180,9 +180,12 @@ def status_error(
     if status == 429:
         return ProviderError("provider_rate_limit", retry=True, wait=_wait(response))
     if status >= 500:
-        # 503 means overloaded. After the others, an answer may have been made and billed.
+        # 503 and 529 mean overloaded. After the others, an answer may have been made and billed.
         return ProviderError(
-            "provider_error", retry=True, wait=_wait(response), maybe_billed=status != 503
+            "provider_error",
+            retry=True,
+            wait=_wait(response),
+            maybe_billed=status not in (503, 529),
         )
     return ProviderError("provider_refused_request")
 

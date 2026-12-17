@@ -4,12 +4,13 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 3 (measurement core) cannot start yet.** It needs two things first:
+**Phase 3 (measurement core) cannot start yet.** It needs one thing first:
 
 1. **Phase 1's exit check**, still open. On 3 real sites, a user must see true mentions and sources within 10 minutes. Phase 2 started before it on the team's decision of 17 December 2026 (D-032). `v0.1.0` is not tagged.
-2. **An answer to Q-003 (Gemini).** The Free plan needs an approved engine, and Phase 3 writes the other engine adapters.
 
-When both are settled, start Phase 3 in a new session from this file. Its first item in `BACKLOG.md` is "Settle Q-003, then one adapter per pull request with a contract test".
+Q-003 is answered: the team keeps Gemini as specified and accepts the terms risk (D-039). Phase 3 re-reads Google's current terms before writing the Gemini adapter.
+
+When it passes, start Phase 3 in a new session from this file. Its first open item in `BACKLOG.md` is "Re-read Google's current Gemini terms, then one adapter per pull request with a contract test".
 
 ### The Phase 1 exit check
 
@@ -38,7 +39,7 @@ Other things the team must supply:
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | bot protection at sign-up | No bot protection: do not open sign-up to the public |
 | Vercel, Hetzner and `SENTRY_DSN` | a staging site | Local only |
 
-Urgent questions: the submission date (Q-001), protection of `main` (Q-002), the Gemini decision (Q-003), because the Free plan needs an approved engine, and the reading of OpenAI's terms (Q-012).
+Urgent questions: the submission date (Q-001), protection of `main` (Q-002), and the reading of OpenAI's terms (Q-012).
 
 ## Status of modules
 

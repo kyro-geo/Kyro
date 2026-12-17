@@ -35,6 +35,7 @@ Google's terms for Gemini answers grounded with Google Search appear to forbid c
 - **Recommended:** 3 now, and 1 in parallel.
 - **Default:** Gemini is built as a disabled option, and Phase 1 uses ChatGPT.
 - **Needed by:** the start of Phase 3. Please have someone with legal knowledge read the terms.
+- **Answer (18 December 2026):** keep Gemini as specified. The team accepts the terms risk (D-039). Asking Google for written permission is still advised, and someone with legal knowledge should read the terms before launch.
 
 ### Q-006: Accounts, keys and a development budget
 Please create these in the team's name. Add keys to the secret store, and confirm here by name only.

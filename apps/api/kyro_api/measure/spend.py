@@ -26,6 +26,9 @@ log = structlog.stdlib.get_logger(__name__)
 WARN_SHARE = Decimal("0.8")  # SEC-6
 PAUSE_AFTER = 5  # Failures in a row, across workers.
 PAUSE = timedelta(minutes=10)  # From the last failure; then one call may try again.
+# Outcomes that say nothing about the provider: logged by one worker without calling it. They
+# neither count towards a pause nor end one.
+NOT_A_CALL = ("circuit_open", "provider_paused", "provider_rate_limit")
 # Failures that point to the provider, not to one question. Each may have been billed.
 PROVIDER_FAILURES = (
     "provider_error",
@@ -46,10 +49,15 @@ class ProviderPausedError(ProviderError):
 def raise_alert(
     connection: psycopg.Connection[Any], kind: str, key: str, message: str, **detail: Any
 ) -> None:
-    """For the team (CLAUDE.md Section 8). `detail` must hold no personal data."""
-    connection.execute(
-        "select private.raise_alert(%s, %s, %s, %s)", (kind, key, message, Jsonb(detail))
-    )
+    """For the team (CLAUDE.md Section 8). `detail` must hold no personal data. An alert that
+    cannot be written is logged and never hides the result of the call around it."""
+    try:
+        connection.execute(
+            "select private.raise_alert(%s, %s, %s, %s)", (kind, key, message, Jsonb(detail))
+        )
+    except psycopg.Error as error:
+        log.error("alert_not_saved", kind=kind, key=key, error=type(error).__name__)
+        return
     log.warning("alert", kind=kind, key=key)
 
 
@@ -114,12 +122,15 @@ class SpendGuard:
             if not usage.known:
                 usage = replace(usage, cost_usd=highest_cost)
             self._record(day, call_id, payer, usage, highest_cost, error_code, latency)
+            if error_code is None:
+                self._provider_works(provider)
 
     def _check_provider(self, provider: str) -> None:
         rows = self.connection.execute(
             "select status, error_code, created_at > now() - %s from llm_calls "
-            "where provider = %s and status <> 'running' order by created_at desc limit %s",
-            (PAUSE, provider, PAUSE_AFTER),
+            "where provider = %s and status <> 'running' "
+            "and coalesce(error_code, '') <> all(%s) order by created_at desc limit %s",
+            (PAUSE, provider, list(NOT_A_CALL), PAUSE_AFTER),
         ).fetchall()
         failing = len(rows) == PAUSE_AFTER and all(
             status == "failed" and code in PROVIDER_FAILURES for status, code, _ in rows
@@ -132,6 +143,17 @@ class SpendGuard:
                 last_error=rows[0][1],
             )  # fmt: skip
             raise ProviderPausedError
+
+    def _provider_works(self, provider: str) -> None:
+        """A success ends the pause alert, so the next outage opens a new one and is emailed."""
+        try:
+            self.connection.execute(
+                "update ops_alerts set resolved_at = now() where kind = 'provider_paused' "
+                "and key = %s and resolved_at is null",
+                (provider,),
+            )
+        except psycopg.Error as error:
+            log.error("alert_not_resolved", error=type(error).__name__)
 
     def _reserve(
         self, payer: Payer, purpose: str, provider: str, model: str, amount: Decimal
@@ -147,8 +169,8 @@ class SpendGuard:
             if scope is None:
                 call = self.connection.execute(
                     "insert into llm_calls (user_id, brand_id, provider, model_id, purpose, "
-                    "cost_usd, status, correlation_id) "
-                    "values (%s, %s, %s, %s, %s, %s, 'running', %s) returning id",
+                    "cost_usd, status, correlation_id, spend_day) "
+                    "values (%s, %s, %s, %s, %s, %s, 'running', %s, %s) returning id",
                     (
                         payer.user_id,
                         payer.brand_id,
@@ -157,6 +179,7 @@ class SpendGuard:
                         purpose,
                         amount,
                         current_correlation_id(),
+                        day,
                     ),
                 ).fetchone()
         if scope is not None:

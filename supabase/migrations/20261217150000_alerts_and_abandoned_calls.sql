@@ -37,6 +37,11 @@ as $$
   returning id
 $$;
 
+-- The day whose counters hold the call's money: the guard's day, which can differ from the day of
+-- created_at when the call starts at midnight or the clocks differ. Null on older rows.
+alter table public.llm_calls add column spend_day date;
+comment on column public.llm_calls.spend_day is 'The spend_counters day that holds this call''s cost.';
+
 -- A call that is still "running" after `p_older_than` belongs to a worker that died. It is marked
 -- failed and keeps its highest cost, which moves from held to spent: the provider may have billed
 -- it (D-030). Returns how many calls it ended.
@@ -49,15 +54,31 @@ declare
   ended integer := 0;
 begin
   for call in
-    select id, user_id, cost_usd, (created_at at time zone 'UTC')::date as day
+    select id, user_id, cost_usd, coalesce(spend_day, (created_at at time zone 'UTC')::date) as day
     from public.llm_calls
     where status = 'running' and created_at < now() - p_older_than
     order by created_at
     for update skip locked
   loop
-    update public.llm_calls set status = 'failed', error_code = 'abandoned' where id = call.id;
-    perform private.settle_spend(call.day, call.user_id, call.cost_usd, call.cost_usd);
-    ended := ended + 1;
+    -- Each call on its own: one that cannot be settled stays "running", raises an alert and
+    -- never stops the others.
+    begin
+      if not exists (
+        select from public.spend_counters
+        where day = call.day and user_id is null and reserved_usd >= call.cost_usd
+      ) then
+        raise exception 'no hold for this call on %', call.day;
+      end if;
+      update public.llm_calls set status = 'failed', error_code = 'abandoned' where id = call.id;
+      perform private.settle_spend(call.day, call.user_id, call.cost_usd, call.cost_usd);
+      ended := ended + 1;
+    exception when others then
+      perform private.raise_alert(
+        'abandoned_call_unsettled', call.id::text,
+        'A paid call left running could not be settled: no matching hold in the counters.',
+        jsonb_build_object('day', call.day, 'error', sqlstate)
+      );
+    end;
   end loop;
   return ended;
 end

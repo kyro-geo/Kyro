@@ -13,6 +13,7 @@ from kyro_api.measure.spend import (
     ProviderPausedError,
     SpendCapReachedError,
     SpendGuard,
+    raise_alert,
     settle_abandoned_calls,
 )
 from seed import create_user, insert
@@ -168,12 +169,72 @@ def test_an_abandoned_call_is_ended_with_its_highest_cost(
     assert counters == [(0, Decimal("0.1"))] * 2
 
 
-def test_customers_cannot_see_alerts(database_url: str) -> None:
+def test_an_abandoned_call_is_settled_on_the_day_that_holds_its_money(
+    committed: Connection, payer: Payer
+) -> None:
+    """The guard's day and the row's own date differ (midnight, or clocks that disagree)."""
+    _, call = guard(committed)._reserve(payer, "probe", "openai", "m", Decimal("0.1"))
+    committed.execute(
+        "update llm_calls set created_at = %s::date - interval '1 minute' where id = %s",
+        (DAY, call),
+    )
+    assert settle_abandoned_calls(committed) == 1
+    counters = committed.execute(
+        "select day, reserved_usd, spent_usd from spend_counters order by user_id nulls first"
+    ).fetchall()
+    assert counters == [(DAY, 0, Decimal("0.1"))] * 2
+
+
+def test_one_call_that_cannot_be_settled_never_stops_the_others(
+    committed: Connection, payer: Payer
+) -> None:
+    spender = guard(committed)
+    _, broken = spender._reserve(payer, "probe", "openai", "m", Decimal("0.1"))
+    _, fine = spender._reserve(payer, "probe", "openai", "m", Decimal("0.1"))
+    committed.execute(
+        "update llm_calls set created_at = now() - interval '2 hours', "
+        "spend_day = case when id = %s then %s::date - 3 else spend_day end",
+        (broken, DAY),
+    )
+    assert settle_abandoned_calls(committed) == 1
+    states = dict(committed.execute("select id, status from llm_calls").fetchall())
+    assert (states[broken], states[fine]) == ("running", "failed")
+    assert ("abandoned_call_unsettled", str(broken), 1) in alerts(committed)
+
+
+def test_a_local_open_circuit_neither_counts_nor_ends_a_pause(
+    committed: Connection, payer: Payer
+) -> None:
+    for number in range(PAUSE_AFTER + 1):
+        with pytest.raises(ProviderError):
+            pay(guard(committed), payer, fail("circuit_open" if number == 3 else "provider_error"))
+    with pytest.raises(ProviderPausedError):
+        pay(guard(committed), payer, lambda: Usage("m"))
+
+
+def test_a_success_closes_the_pause_alert(committed: Connection, payer: Payer) -> None:
+    for _ in range(PAUSE_AFTER):
+        with pytest.raises(ProviderError):
+            pay(guard(committed), payer, fail())
+    with pytest.raises(ProviderPausedError):
+        pay(guard(committed), payer, lambda: Usage("m"))
+    committed.execute("update llm_calls set created_at = created_at - interval '11 minutes'")
+    pay(guard(committed), payer, lambda: Usage("m"))
+    assert ("provider_paused", "openai", 1) not in alerts(committed)
+
+
+def test_a_failed_alert_never_hides_the_result(committed: Connection, payer: Payer) -> None:
+    raise_alert(committed, "Not A Valid Kind", "", "x")
+    assert alerts(committed) == []
+
+
+@pytest.mark.parametrize("role", ["kyro_user", "anon", "authenticated"])
+def test_customers_cannot_see_alerts(database_url: str, role: str) -> None:
     with psycopg.connect(database_url) as connection:
-        connection.execute("set role kyro_user")
+        connection.execute(f"set role {role}")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("select * from ops_alerts")
         connection.rollback()
-        connection.execute("set role kyro_user")
+        connection.execute(f"set role {role}")
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("select private.raise_alert('x', '', 'y')")

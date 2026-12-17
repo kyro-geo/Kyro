@@ -36,7 +36,8 @@ app.conf.update(
     timezone="UTC",
     enable_utc=True,
     broker_connection_retry_on_startup=True,
-    # Run by `celery beat` (one process in Docker Compose). Each scheduled job is idempotent.
+    # Run by the `beat` service: exactly one process (infra/docker-compose.yml).
+    # Each scheduled job is idempotent.
     beat_schedule={
         "settle-abandoned-calls": {"task": SETTLE_CALLS, "schedule": 600.0},
     },

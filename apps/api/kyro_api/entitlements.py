@@ -121,6 +121,7 @@ class Entitlements:
     cycle: Cycle
     now: datetime
     trial_ends_at: datetime | None = None
+    paid_until: datetime | None = None  # End of the trial or the paid period, if any.
 
     @property
     def engines(self) -> tuple[str, ...]:
@@ -335,7 +336,11 @@ def load(
         if subscription and source != "free"
         else created_at
     )
+    paid_until = None
+    if subscription and source != "free":
+        paid_until = trial_end if source == "trial" else _when(subscription["current_period_end"])
     return Entitlements(
+        paid_until=paid_until,
         user_id=user_id,
         plan=plan,
         source=source,

@@ -28,6 +28,8 @@ from kyro_api.errors import problem
 
 log = structlog.stdlib.get_logger(__name__)
 HOLD = timedelta(hours=1)  # Longer than any generation may take; the job releases it after.
+HOLD_PER_UNIT = timedelta(minutes=5)  # More for a batch, such as a Page Builder run.
+TOP_UP = "credits_10"
 
 # The feature that each priced action needs (Table 3.3). JSON-LD and FAQ belong to Improve Pages.
 FEATURES = {
@@ -97,12 +99,31 @@ def ensure_monthly_credits(connection: Connection, rights: Entitlements) -> None
     if amount <= 0 or rights.source == "grace":
         return
     cycle = rights.cycle
+    # Never past the end of the trial or the paid period: what follows has its own grant.
+    expires = cycle.end
+    if rights.paid_until and cycle.start < rights.paid_until < expires:
+        expires = rights.paid_until
     # One grant per plan and cycle: an upgrade adds the new plan's credits at once (FR-10.6).
     key = f"monthly:{rights.plan.id}:{cycle.start.isoformat()}"
-    connection.execute(
-        "select from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
-        (rights.user_id, amount, cycle.start, cycle.end, key),
-    )
+    with connection.transaction():
+        row = connection.execute(
+            "select id, created_at = now() "
+            "from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
+            (rights.user_id, amount, cycle.start, expires, key),
+        ).fetchone()
+        assert row is not None  # noqa: S101 - the function returns the grant
+        grant, new = row
+        if not new:
+            return
+        # A new allowance replaces the one before it (a trial that became paid, an upgrade, an
+        # early renewal), so two months' credits are never live at once. Credits held by a
+        # reservation in a replaced grant can still be charged (D-026).
+        for (old,) in connection.execute(
+            "select id from credit_grants where user_id = %s and kind = 'monthly' and id <> %s "
+            "and revoked_at is null and expires_at > now()",
+            (rights.user_id, grant),
+        ).fetchall():
+            connection.execute("select from private.revoke_grant(%s)", (old,))
 
 
 def _no_credits(rights: Entitlements) -> Exception:
@@ -116,14 +137,22 @@ def _no_credits(rights: Entitlements) -> Exception:
         None,
     )
     offers = []
-    if rights.plan.rank > 0:
-        offers.append("buy 10 credits")  # Top-ups are for paid plans only (FR-10.16).
+    # Top-ups are for paid plans only (FR-10.16): not during a trial or an unpaid grace period.
+    top_up = rights.plan.rank > 0 and rights.source == "subscription"
+    if top_up:
+        offers.append("buy 10 credits")
     if bigger:
         offers.append(f"move to {bigger.name}")
     message = "You have used your credits for this month."
     if offers:
         message += " To continue, " + " or ".join(offers) + "."
-    return problem(402, "no_credits", message, required_plan=bigger.id if bigger else None)
+    return problem(
+        402,
+        "no_credits",
+        message,
+        required_plan=bigger.id if bigger else None,
+        required_add_on=TOP_UP if top_up else None,
+    )
 
 
 def reserve(
@@ -151,6 +180,8 @@ def reserve(
         raise problem(
             409, "key_reused", "This request was already used for something else."
         ) from None
+    except psycopg.errors.NoDataFound:
+        raise problem(404, "brand_not_found", "We can't find this brand.") from None
     if found is None:
         raise _no_credits(rights)
     return found
@@ -214,8 +245,9 @@ def run_metered[T](
 ) -> Delivered[T]:
     """Reserve, generate, then save and charge together. `save` returns how many units were
     delivered (None for all). Any failure releases the credits and is raised again."""
+    hold = HOLD + HOLD_PER_UNIT * quantity
     reservation = reserve(
-        connection, rights, brand_id=brand_id, action=action, quantity=quantity, key=key
+        connection, rights, brand_id=brand_id, action=action, quantity=quantity, key=key, hold=hold
     )
     with only_one(connection, reservation.id) as mine:
         if not mine:
@@ -235,6 +267,12 @@ def run_metered[T](
                 if delivered == 0:
                     raise ValueError("nothing was delivered; release instead of charging")
                 charged = charge(connection, reservation.id, delivered)
+        except psycopg.errors.ObjectNotInPrerequisiteState:
+            # The hold ran out and the job released it: nothing is kept and nothing is charged.
+            log.warning("generation_outlived_its_hold", action=action)
+            raise problem(
+                409, "generation_expired", "This took too long and was not charged. Try again."
+            ) from None
         except BaseException:
             release(connection, reservation.id, "not_saved")
             raise

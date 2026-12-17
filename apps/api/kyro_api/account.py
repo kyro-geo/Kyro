@@ -230,6 +230,7 @@ def get_usage(rights: Rights, connection: Database) -> Usage:
         "from credit_reservations where user_id = %s order by created_at desc limit 20",
         (user,),
     ).fetchall()
+    # The limit that brands.py enforces: for the account, so a changed address gives no new scans.
     daily_scans = (rights.limit("scans_per_brand_day") or 0) * (rights.limit("brands") or 0)
     return Usage(
         cycle_start=rights.cycle.start,

@@ -355,3 +355,113 @@ def test_no_new_monthly_credits_during_grace(db: Connection) -> None:
     assert rights.source == "grace"
     credits.ensure_monthly_credits(db, rights)
     assert left(db, user) == 0
+
+
+def subscribe_now(db: Connection, user: UUID, plan: str, status: str = "active") -> None:
+    """Ends the current subscription and starts a new one today, as a webhook would."""
+    now = datetime.now(UTC)
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user,))
+    insert(
+        db, "subscriptions", user_id=user, plan_id=plan, status=status, provider="stripe",
+        currency="USD", period="month", current_period_start=now - timedelta(seconds=1),
+        current_period_end=now + timedelta(days=31),
+    )  # fmt: skip
+
+
+def test_trial_credits_end_when_the_paid_plan_starts(db: Connection) -> None:
+    """BR-12: two months' credits are never live at once."""
+    user = create_user(db)
+    now = datetime.now(UTC)
+    insert(
+        db, "subscriptions", user_id=user, plan_id="starter", status="trialing",
+        current_period_start=now - timedelta(days=13), current_period_end=now + timedelta(days=1),
+        trial_end=now + timedelta(days=1),
+    )  # fmt: skip
+    brand = insert(db, "brands", user_id=user, domain="shop.example")
+    rights = load(db, user)
+    credits.ensure_monthly_credits(db, rights)
+    expires = db.execute(
+        "select expires_at from credit_grants where user_id = %s", (user,)
+    ).fetchone()
+    assert expires == (rights.trial_ends_at,)  # Not a month from the start of the trial.
+    run(db, user, brand)
+    assert left(db, user) == 18
+    subscribe_now(db, user, "starter")
+    credits.ensure_monthly_credits(db, load(db, user))
+    assert left(db, user) == 20
+
+
+def test_an_upgrade_replaces_the_allowance_once(db: Connection) -> None:
+    user, brand = account(db, "starter")
+    run(db, user, brand)
+    subscribe_now(db, user, "pro")
+    for _ in range(3):
+        credits.ensure_monthly_credits(db, load(db, user))
+    assert left(db, user) == 60
+
+
+def test_a_reservation_in_a_replaced_grant_can_still_be_charged(db: Connection) -> None:
+    user, brand = account(db, "starter")
+    rights = load(db, user)
+    held = credits.reserve(db, rights, brand_id=brand, action="article", quantity=1, key="held")
+    subscribe_now(db, user, "pro")
+    credits.ensure_monthly_credits(db, load(db, user))
+    assert credits.charge(db, held.id).state == "charged"
+    assert left(db, user) == 60
+
+
+@pytest.mark.parametrize(("plan", "add_on"), [("starter", "credits_10"), ("agency", "credits_10")])
+def test_the_top_up_offer_is_machine_readable(db: Connection, plan: str, add_on: str) -> None:
+    user, brand = account(db, plan)
+    db.execute("select private.revoke_grant(id) from credit_grants where user_id = %s", (user,))
+    credits.ensure_monthly_credits(db, load(db, user))
+    db.execute("select private.revoke_grant(id) from credit_grants where user_id = %s", (user,))
+    with pytest.raises(HTTPException) as refused:
+        run(db, user, brand)
+    assert refused.value.detail["required_add_on"] == add_on
+
+
+def test_a_trial_is_not_offered_a_top_up(db: Connection) -> None:
+    user = create_user(db)
+    now = datetime.now(UTC)
+    insert(
+        db, "subscriptions", user_id=user, plan_id="starter", status="trialing",
+        current_period_start=now - timedelta(days=2), current_period_end=now + timedelta(days=12),
+        trial_end=now + timedelta(days=12),
+    )  # fmt: skip
+    brand = insert(db, "brands", user_id=user, domain="shop.example")
+    for _ in range(10):
+        run(db, user, brand)
+    with pytest.raises(HTTPException) as refused:
+        run(db, user, brand)
+    assert refused.value.detail["required_add_on"] is None
+    assert refused.value.detail["required_plan"] == "pro"
+
+
+def test_an_action_that_costs_nothing_is_still_recorded(db: Connection) -> None:
+    user, brand = account(db, "starter")
+    outcome = run(db, user, brand, action="json_ld")
+    assert (outcome.reservation.state, outcome.reservation.charged_credits) == ("charged", 0)
+    assert left(db, user) == 20
+
+
+def test_another_accounts_brand_is_404(db: Connection) -> None:
+    user, _ = account(db, "starter")
+    _, other_brand = account(db, "starter")
+    with pytest.raises(HTTPException) as refused:
+        run(db, user, other_brand)
+    assert refused.value.status_code == 404
+
+
+def test_a_generation_that_outlives_its_hold_is_not_charged(db: Connection) -> None:
+    user, brand = account(db, "starter")
+
+    def slow() -> str:
+        db.execute("update credit_reservations set expires_at = now() where user_id = %s", (user,))
+        credits.release_expired(db)
+        return "late"
+
+    with pytest.raises(HTTPException) as refused:
+        run(db, user, brand, generate=slow)
+    assert (refused.value.status_code, refused.value.detail["code"]) == (409, "generation_expired")
+    assert left(db, user) == 20

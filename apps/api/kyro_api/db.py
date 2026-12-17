@@ -47,6 +47,10 @@ def only_one(connection: psycopg.Connection[Any], row_id: UUID) -> Iterator[bool
             connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
 
 
+def _unlock_all(connection: psycopg.Connection[Any]) -> None:
+    connection.execute("select pg_advisory_unlock_all()")
+
+
 @lru_cache
 def _pool() -> ConnectionPool:
     """For the API. Opened by the first request, so the process starts without a database."""
@@ -55,6 +59,8 @@ def _pool() -> ConnectionPool:
         min_size=1, max_size=10, timeout=5, open=True,
         kwargs={"autocommit": True, "connect_timeout": 5},
         check=ConnectionPool.check_connection,
+        # A session lock (db.only_one) must never pass to the next request on this connection.
+        reset=_unlock_all,
     )  # fmt: skip
 
 

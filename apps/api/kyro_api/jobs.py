@@ -14,6 +14,7 @@ CORRELATION_HEADER = "kyro_correlation_id"
 CRAWL = "kyro.crawl"
 READINESS = "kyro.readiness"
 MEASURE = "kyro.measure"
+RELEASE_CREDITS = "kyro.release_expired_credits"
 
 
 class QueueUnavailableError(Exception):

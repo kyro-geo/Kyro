@@ -418,6 +418,39 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **SRS replacement text:** SC-25.
 - **Reversible:** Yes
 
+## D-034: The credit service: monthly grants, one generation at a time, charge with the result
+
+- **Affects:** FR-10.3, FR-10.7, FR-10.11, FR-10.15, BR-7, BR-12, BR-53; builds on D-017 and D-026
+- **Problem and evidence:** The ledger functions of Phase 0c keep balances exact, but they do not know the plan, when monthly credits arrive, or how a generation and its charge fit together. A retry that arrives while the first request is still waiting for the provider would reserve nothing new, but it would call the provider a second time.
+- **Options:** A: let each feature call the ledger functions. B: one service, `kyro_api/credits.py`, that every paid action uses.
+- **Decision:** B.
+  - Monthly credits are granted lazily, once per plan and cycle (key `monthly:<plan>:<cycle start>`), valid for that cycle and never past the end of the trial or paid period. A new allowance replaces the one before it (a trial that became paid, an upgrade, an early renewal): the earlier grant is revoked, so two months' credits are never live at once, and credits already held by a reservation can still be charged. An upgrade therefore gives the new plan's full allowance at once, instead of adding it to what was left (SC-26). Only grants of an earlier cycle, or smaller grants of the same cycle, are replaced; a live grant of the same cycle that is at least as large means no new grant. So a request that read the plan just before a new cycle, or just before an upgrade, can never end the newer or bigger allowance, and a downgrade within a cycle adds nothing. Free gets none; no new grant during grace.
+  - Each priced action needs its feature first (rewrites, FAQ, JSON-LD and metadata: Improve Pages fixes; articles: Blog Writer; pages: Page Builder), so Free is asked to upgrade before anything is reserved.
+  - Without credits the answer is 402 `no_credits`, with `required_add_on: credits_10` on a paid subscription (not during a trial or grace, FR-10.16) and `required_plan` for the next plan with more credits.
+  - `run_metered` reserves, then holds an advisory lock for the reservation while it generates: a second request with the same key gets 409 "in progress"; one after delivery gets the settled reservation and no new call. The charge is made in the transaction that saves the result. A failed generation, or a result that cannot be saved, releases the credits.
+  - A job (`celery beat`, every 5 minutes) releases reservations whose hold has passed: one hour plus five minutes for each unit of a batch. A generation that outlives its hold is not saved and not charged (409).
+  - API connections release every session lock when they return to the pool.
+  - `GET /api/account/usage` adds up the ledger for the cycle. Questions and credits belong to the account, so Agency totals are pooled.
+- **Customer effect:** Credits are charged only for delivered results. The Usage tab equals the ledger.
+- **Cost effect:** A provider is called once per click, however often it is retried.
+- **SRS replacement text:** SC-26, with SC-14 and SC-21.
+- **Reversible:** Yes
+
+## D-035: Alerts for the team, a provider pause for every worker, and an end for abandoned calls
+
+- **Affects:** FR-10.8, BR-30, SEC-6, NFR-15, CLAUDE.md Section 8; completes D-030
+- **Problem and evidence:** The Phase 1 review found three gaps. Reaching a cap only wrote a log line, so nobody would know. Each worker has its own circuit breaker, and a failure that may be billed counts at its highest cost, so five server errors in a row could use most of an account's daily cap. A call cut off by a crash stayed "running" with its cost held until the day ended.
+- **Options:** A: email at once from the guard. B: an `ops_alerts` table with one open row per kind and key, shown in the admin console, emailed when Resend exists. C: an outside monitoring service.
+- **Decision:** B.
+  - Alerts: a cap reached (one row a day for each cap, naming no account), spend at 80% of the daily total cap, a paused provider, and calls ended as abandoned. Repeats count up on the open row. Email follows with Resend (Q-006); until then the admin console shows them.
+  - Provider pause: when the last 5 finished calls to a provider, from any worker, all failed with errors that point to the provider (server errors, timeouts, lost connections, unreadable answers, access or quota refused), and the last one was less than 10 minutes ago, the guard refuses before holding any money. After 10 minutes calls may try again; the callers waiting at that moment may each try, so more than one call can get through, still within the caps. A worker's own open circuit, a rate limit and a refused pause are not calls to the provider: they neither count nor end a pause. A success closes the pause alert, so the next outage is reported again. An abandoned call is settled on the day that holds its money (`llm_calls.spend_day`), each call on its own, and one that cannot be settled raises an alert instead of stopping the job. The jobs are started by one `beat` service in Docker Compose. Errors of one question, such as a refused request, do not count.
+  - A job (`celery beat`, every 10 minutes) ends calls still "running" after one hour: failed, `abandoned`, highest cost spent. A worker that comes back later changes nothing more. The guard updates the call before the counters, in the same order as the job, so the two cannot deadlock.
+  - Customers see "Temporarily paused, try again later" for a cap and for a paused provider (FR-10.8).
+- **Customer effect:** The FR-10.8 wording; fewer wasted retries during an outage.
+- **Cost effect:** Lower: no calls during an outage.
+- **SRS replacement text:** None; this implements FR-10.8 and SEC-6.
+- **Reversible:** Yes (constants in `measure/spend.py`)
+
 ## D-036: Google and GitHub sign-in through the sign-in service, off until its app exists
 Affects: FR-10.1, FT-76, SEC-1, D-031
 Problem and evidence: FR-10.1 asks for Google and GitHub sign-in, with one account per verified email. No OAuth apps exist yet (Q-006). Supabase Auth documents that it "automatically links identities with the same email address to a single user", and that it removes unconfirmed identities of that user when it links, which prevents a pre-account takeover. On the pinned GoTrue (v2.199.0), an empty `GOTRUE_EXTERNAL_*_ENABLED` stops the service from starting, so the switch must be an explicit true or false.

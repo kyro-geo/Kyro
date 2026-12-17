@@ -105,3 +105,72 @@ def test_agency_brands_share_one_pool_of_questions(
     assert code(response) == (402, "question_limit")
     five = {"questions": six["questions"][:5]}
     assert api.put(f"{second}/prompts", json=five, headers=headers).status_code == 200
+
+
+def test_usage_equals_the_ledger(api: TestClient, db: Connection, queue: Jobs) -> None:
+    """FT-97, FT-108: each number on the Usage tab is a sum of ledger rows for the cycle."""
+    from kyro_api import credits
+    from kyro_api.entitlements import load
+
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "starter")
+    brand = create(api, headers)["id"]
+    rights = load(db, user)
+    first = credits.run_metered(
+        db, rights, brand_id=brand, action="article", quantity=1, key="a",
+        generate=lambda: "x", save=lambda c, r: None,
+    )  # fmt: skip
+    credits.run_metered(
+        db, rights, brand_id=brand, action="rewrite_section", quantity=1, key="b",
+        generate=lambda: "x", save=lambda c, r: None,
+    )  # fmt: skip
+    credits.refund(db, first.reservation.id, "all_edits_rejected")
+    credits.reserve(db, rights, brand_id=brand, action="suggest_metadata", quantity=1, key="c")
+    now = datetime.now(UTC)
+    db.execute(
+        "select private.grant_credits(%s, 'top_up', 10, %s, %s, 'top-up 1')",
+        (user, now - timedelta(minutes=1), now + timedelta(days=365)),
+    )
+    usage = api.get("/api/account/usage", headers=headers).json()
+    assert usage["credits"]["monthly"] == 20
+    assert usage["credits"]["charged"] == 2
+    assert usage["credits"]["held"] == 1
+    assert usage["credits"]["monthly_left"] == 17
+    assert usage["credits"]["left"] == 27
+    assert [(g["kind"], g["left"]) for g in usage["credits"]["extra"]] == [("top_up", 10)]
+    ledger = db.execute(
+        "select sum(remaining) from credit_grants where user_id = %s", (user,)
+    ).fetchone()
+    assert ledger == (usage["credits"]["left"],)
+    assert [(a["action"], a["state"]) for a in usage["recent"]] == [
+        ("suggest_metadata", "reserved"),
+        ("rewrite_section", "charged"),
+        ("article", "refunded"),
+    ]
+    assert usage["brands"] == {"used": 1, "limit": 1}
+    assert usage["scans_today"] == {"used": 1, "limit": 5}
+    assert usage["questions"]["limit"] == 15
+    assert usage["spot_checks"] == {"used": 0, "limit": 4}
+
+
+def test_free_usage_has_no_credits(api: TestClient, db: Connection) -> None:
+    usage = api.get("/api/account/usage", headers=login(db)).json()
+    assert usage["credits"]["left"] == 0
+    assert usage["recent"] == []
+
+
+def test_usage_after_an_upgrade_shows_the_new_allowance(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    from kyro_api import credits
+    from kyro_api.entitlements import load
+
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "starter")
+    credits.ensure_monthly_credits(db, load(db, user))
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user,))
+    subscribe(db, user, "pro")
+    usage = api.get("/api/account/usage", headers=headers).json()
+    assert usage["credits"]["monthly"] == usage["credits"]["monthly_left"] == 60

@@ -81,6 +81,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Usage
+         * @description FR-10.3, FR-10.11: every number is a sum of ledger rows (FT-97, FT-108). Questions and
+         *     credits are one pool for the account, so Agency shows pooled totals.
+         */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands": {
         parameters: {
             query?: never;
@@ -299,6 +320,22 @@ export interface components {
                 [key: string]: boolean | string;
             };
         };
+        /** Activity */
+        Activity: {
+            /** Action */
+            action: string;
+            /** Quantity */
+            quantity: number;
+            /** Credits */
+            credits: number;
+            /** State */
+            state: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** AddOn */
         AddOn: {
             /** Id */
@@ -384,6 +421,35 @@ export interface components {
             /** Finished At */
             finished_at: string | null;
         };
+        /** CreditGrant */
+        CreditGrant: {
+            /** Kind */
+            kind: string;
+            /** Credits */
+            credits: number;
+            /** Left */
+            left: number;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /** CreditUsage */
+        CreditUsage: {
+            /** Monthly */
+            monthly: number;
+            /** Monthly Left */
+            monthly_left: number;
+            /** Extra */
+            extra: components["schemas"]["CreditGrant"][];
+            /** Held */
+            held: number;
+            /** Charged */
+            charged: number;
+            /** Left */
+            left: number;
+        };
         /**
          * EngineScore
          * @description `measured` is null until every answer is in and read. It is never a guess.
@@ -426,6 +492,13 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** Meter */
+        Meter: {
+            /** Used */
+            used: number;
+            /** Limit */
+            limit: number | null;
         };
         /** NewBrand */
         NewBrand: {
@@ -649,6 +722,27 @@ export interface components {
             /** Is Own */
             is_own: boolean;
         };
+        /** Usage */
+        Usage: {
+            /**
+             * Cycle Start
+             * Format: date-time
+             */
+            cycle_start: string;
+            /**
+             * Cycle End
+             * Format: date-time
+             */
+            cycle_end: string;
+            credits: components["schemas"]["CreditUsage"];
+            questions: components["schemas"]["Meter"];
+            brands: components["schemas"]["Meter"];
+            spot_checks: components["schemas"]["Meter"];
+            offsite_drafts: components["schemas"]["Meter"];
+            scans_today: components["schemas"]["Meter"];
+            /** Recent */
+            recent: components["schemas"]["Activity"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -756,6 +850,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountRights"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
                 };
             };
             /** @description Unauthorized */

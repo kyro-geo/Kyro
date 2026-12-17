@@ -9,10 +9,10 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 10 | 0 | 9 |
-| Functional | 120 | 2 | 0 | 118 |
+| Functional | 120 | 6 | 0 | 114 |
 | Business rules | 12 | 4 | 0 | 8 |
 | Integration | 10 | 0 | 0 | 10 |
-| Non-functional | 20 | 2 | 0 | 18 |
+| Non-functional | 20 | 3 | 0 | 17 |
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 
@@ -71,7 +71,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-21 | Off-page targets | 11 | Not written |  |
 | FT-22 | Dashboard and weekly email | 9 | Not written | Dashboard part from Phase 3 |
 | FT-23 | Assistant | 9 | Not written |  |
-| FT-24 | Plan limits and upgrade | 2 | Not written |  |
+| FT-24 | Plan limits and upgrade | 2 | Passing | `supabase/tests/test_credits.py`: no credits gives 402 with the offer; a provider failure charges nothing. The upgrade prompt on screen comes with the first paid action (Phase 6) |
 | FT-25 | Page diagnosis | 6 | Not written |  |
 | FT-26 | Task routing | 6 | Not written |  |
 | FT-27 | Context pack | 6 | Not written |  |
@@ -144,7 +144,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-94 | Outcome check | 14 | Not written |  |
 | FT-95 | Account | 8 | Not written |  |
 | FT-96 | Billing | 8 | Not written |  |
-| FT-97 | Usage | 8 | Not written |  |
+| FT-97 | Usage | 8 | Passing | `supabase/tests/test_account_api.py::test_usage_equals_the_ledger` (API); the Usage tab follows in Phase 2 |
 | FT-98 | Theme toggle | 1 | Not written |  |
 | FT-99 | AI Queries per plan | 3 | Not written |  |
 | FT-100 | Question pool | 3 | Not written | Agency part completes in Phase 12 |
@@ -155,10 +155,10 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-105 | Pricing toggles | 9 | Not written |  |
 | FT-106 | Email verification | 1 | Not written |  |
 | FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |
-| FT-108 | Usage ledger | 2 | Not written |  |
+| FT-108 | Usage ledger | 2 | Passing | `supabase/tests/test_account_api.py`, `supabase/tests/test_credits.py` (cycles, no rollover). Agency pooling: one pool per account |
 | FT-109 | Payment webhooks | 8 | Not written |  |
 | FT-110 | Plan changes | 8 | Not written | Agency part completes in Phase 12 |
-| FT-111 | Credit charging | 2 | Not written |  |
+| FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
 | FT-112 | Spot-checks | 3 | Not written |  |
 | FT-113 | Brands | 12 | Not written |  |
 | FT-114 | Lock states | 2 | Not written |  |
@@ -218,7 +218,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | NF-11 | Data export and deletion request | 8 | Not written |  |
 | NF-12 | Usability test, 5 users | 9 | Not written |  |
 | NF-13 | UI inspection checklist | 1 | Not written |  |
-| NF-14 | llm_calls audit and spend cap test | 2 | Not written |  |
+| NF-14 | llm_calls audit and spend cap test | 2 | Passing | `supabase/tests/test_spend_caps.py`, `supabase/tests/test_measure.py` |
 | NF-15 | Coverage report, CI review | 0b | Not written |  |
 | NF-16 | Cross-browser smoke test | 0b | Not written |  |
 | NF-17 | Cache hit-rate report | 3 | Not written |  |

@@ -2,7 +2,7 @@ name: Nightly live smoke test
 
 # Calls the real engine APIs with a tiny budget, to notice when a provider changes something.
 # Off until the team adds the provider keys (Q-006) and sets the repository variable
-# LIVE_SMOKE_ENABLED to "true". Phase 1 replaces the step below with the first adapter's test.
+# LIVE_SMOKE_ENABLED to "true". Engines without a key are skipped.
 
 on:
   schedule:
@@ -19,7 +19,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Fail until a live test exists
-        run: |
-          echo "::error::LIVE_SMOKE_ENABLED is set, but no engine adapter exists yet (Phase 1)."
-          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Ask each engine one question
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: uv run python scripts/live_smoke.py

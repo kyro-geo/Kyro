@@ -382,3 +382,43 @@ def test_a_week_starts_on_monday_where_the_user_lives() -> None:
     sunday_evening_utc = datetime(2026, 12, 20, 20, tzinfo=UTC)  # Already Monday in Karachi.
     assert week_of(sunday_evening_utc, "Asia/Karachi") == date(2026, 12, 21)
     assert week_of(sunday_evening_utc, "UTC") == date(2026, 12, 14)
+
+
+def test_an_engine_without_a_key_fails_visibly(committed: Connection, payer: Payer) -> None:
+    questions(committed, payer, 1)
+    (run,) = queue_week(committed, payer.brand_id, "chatgpt", WEEK)
+    measure(committed, run, None, FakeReader(), guard(committed))
+    row = committed.execute("select status, error_code from probe_runs").fetchone()
+    assert row == ("failed", "engine_not_configured")
+    assert committed.execute("select count(*) from llm_calls").fetchone() == (0,)
+
+
+def test_an_answer_waits_when_no_reader_has_a_key(committed: Connection, payer: Payer) -> None:
+    questions(committed, payer, 1)
+    (run,) = queue_week(committed, payer.brand_id, "chatgpt", WEEK)
+    measure(committed, run, FakeEngine(reply("Shop.")), None, guard(committed))  # type: ignore[arg-type]
+    row = committed.execute("select status, error_code, parsed_at from probe_runs").fetchone()
+    assert row == ("succeeded", "parser_not_configured", None)
+    assert score(committed, payer)[0] is None
+    # Once a reader exists, only the reading is done: the answer is already paid for.
+    (again,) = queue_week(committed, payer.brand_id, "chatgpt", WEEK)
+    engine = FakeEngine()
+    measure(
+        committed, again, engine, FakeReader(said(tone="neutral", quote="Shop")), guard(committed)
+    )  # type: ignore[arg-type]
+    assert engine.asked == []
+    assert score(committed, payer)[0] == 67
+
+
+def test_google_suggestions_are_kept_with_the_answer(committed: Connection, payer: Payer) -> None:
+    questions(committed, payer, 1)
+    answer = reply("Shop.")
+    object.__setattr__(answer, "search_suggestions", "<div>suggestions</div>")
+    run_all(committed, payer, FakeEngine(answer), FakeReader(said()))
+    row = committed.execute("select raw ->> 'search_suggestions' from probe_runs").fetchone()
+    assert row == ("<div>suggestions</div>",)
+
+
+def test_engines_whose_terms_were_read_are_enabled(committed: Connection) -> None:
+    rows = committed.execute("select id, enabled, may_cache from engines order by id").fetchall()
+    assert ("gemini", True, False) in rows  # D-041: caching is barred.

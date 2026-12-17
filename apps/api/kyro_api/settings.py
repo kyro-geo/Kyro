@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     chatgpt_model: str = "gpt-6-luna"
     parser_model: str = "gpt-6-luna"
+    # D-041: grounded with Google Search. Without a key Gemini is not asked.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.5-flash-lite"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

@@ -105,23 +105,29 @@ def ensure_monthly_credits(connection: Connection, rights: Entitlements) -> None
         expires = rights.paid_until
     # One grant per plan and cycle: an upgrade adds the new plan's credits at once (FR-10.6).
     key = f"monthly:{rights.plan.id}:{cycle.start.isoformat()}"
+    if expires <= rights.now:
+        return  # Rights read before a boundary: this cycle is already over.
     with connection.transaction():
+        connection.execute("select private.lock_account(%s)", (rights.user_id,))
+        known = connection.execute(
+            "select from credit_grants where user_id = %s and idempotency_key = %s",
+            (rights.user_id, key),
+        ).fetchone()
+        if known is not None:
+            return
         row = connection.execute(
-            "select id, created_at = now() "
-            "from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
+            "select id from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
             (rights.user_id, amount, cycle.start, expires, key),
         ).fetchone()
         assert row is not None  # noqa: S101 - the function returns the grant
-        grant, new = row
-        if not new:
-            return
         # A new allowance replaces the one before it (a trial that became paid, an upgrade, an
-        # early renewal), so two months' credits are never live at once. Credits held by a
-        # reservation in a replaced grant can still be charged (D-026).
+        # early renewal), so two months' credits are never live at once. Only earlier or equal
+        # cycles: a request with stale rights must never end a later month's credits. Credits
+        # held by a reservation in a replaced grant can still be charged (D-026).
         for (old,) in connection.execute(
             "select id from credit_grants where user_id = %s and kind = 'monthly' and id <> %s "
-            "and revoked_at is null and expires_at > now()",
-            (rights.user_id, grant),
+            "and valid_from <= %s and revoked_at is null and expires_at > now()",
+            (rights.user_id, row[0], cycle.start),
         ).fetchall():
             connection.execute("select from private.revoke_grant(%s)", (old,))
 
@@ -269,6 +275,8 @@ def run_metered[T](
                 charged = charge(connection, reservation.id, delivered)
         except psycopg.errors.ObjectNotInPrerequisiteState:
             # The hold ran out and the job released it: nothing is kept and nothing is charged.
+            # If the error came from elsewhere in `save`, the credits are still held: free them.
+            release(connection, reservation.id, "not_saved")
             log.warning("generation_outlived_its_hold", action=action)
             raise problem(
                 409, "generation_expired", "This took too long and was not charged. Try again."

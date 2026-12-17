@@ -465,3 +465,33 @@ def test_a_generation_that_outlives_its_hold_is_not_charged(db: Connection) -> N
         run(db, user, brand, generate=slow)
     assert (refused.value.status_code, refused.value.detail["code"]) == (409, "generation_expired")
     assert left(db, user) == 20
+
+
+@pytest.mark.parametrize("stale_first", [True, False])
+def test_stale_rights_never_end_a_later_months_credits(db: Connection, stale_first: bool) -> None:
+    """Two requests around a cycle boundary, in either order: this month's credits stay."""
+    user, _ = account(db, "starter", days_ago=31, days=365)
+    now = datetime.now(UTC)
+    fresh = load(db, user)
+    stale = load(db, user, now=fresh.cycle.start - timedelta(seconds=1))
+    assert stale.cycle.end == fresh.cycle.start
+    order = [stale, fresh] if stale_first else [fresh, stale]
+    for rights in order:
+        credits.ensure_monthly_credits(db, rights)
+    assert left(db, user) == 20
+    assert now < fresh.cycle.end
+
+
+def test_usage_after_an_upgrade_counts_only_the_live_allowance(
+    db: Connection, database_url: str
+) -> None:
+    user, brand = account(db, "starter")
+    run(db, user, brand)
+    subscribe_now(db, user, "pro")
+    credits.ensure_monthly_credits(db, load(db, user))
+    row = db.execute(
+        "select coalesce(sum(credits), 0) from credit_grants where user_id = %s "
+        "and kind = 'monthly' and revoked_at is null",
+        (user,),
+    ).fetchone()
+    assert row == (60,)

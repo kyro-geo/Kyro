@@ -158,3 +158,19 @@ def test_free_usage_has_no_credits(api: TestClient, db: Connection) -> None:
     usage = api.get("/api/account/usage", headers=login(db)).json()
     assert usage["credits"]["left"] == 0
     assert usage["recent"] == []
+
+
+def test_usage_after_an_upgrade_shows_the_new_allowance(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    from kyro_api import credits
+    from kyro_api.entitlements import load
+
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "starter")
+    credits.ensure_monthly_credits(db, load(db, user))
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user,))
+    subscribe(db, user, "pro")
+    usage = api.get("/api/account/usage", headers=headers).json()
+    assert usage["credits"]["monthly"] == usage["credits"]["monthly_left"] == 60

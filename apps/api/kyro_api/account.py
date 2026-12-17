@@ -180,7 +180,8 @@ class Usage(BaseModel):
 
 _USAGE = """
 select
-  coalesce(sum(credits) filter (where kind = 'monthly' and valid_from = %(start)s), 0)::int,
+  coalesce(sum(credits) filter (where kind = 'monthly' and valid_from = %(start)s
+    and revoked_at is null), 0)::int,
   coalesce(sum(remaining) filter (where kind = 'monthly' and live), 0)::int,
   coalesce(sum(remaining) filter (where live), 0)::int,
   (select coalesce(sum(credits), 0)::int from credit_reservations

@@ -14,8 +14,9 @@ export function scanError(code: string | null | undefined): string {
 }
 
 export function questionError(code: string | null | undefined): string {
-  if (code?.startsWith("spend_cap"))
-    return "Today's measuring budget is used up. You can ask again tomorrow.";
+  // FR-10.8: the same words whether a spend cap or a failing provider stopped it.
+  if (code?.startsWith("spend_cap") || code === "provider_paused")
+    return "Temporarily paused, try again later. This question does not count in your score.";
   return "The assistant did not give a usable answer. This does not count in your score.";
 }
 

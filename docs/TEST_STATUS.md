@@ -123,7 +123,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-73 | Dashboard with and without Google | 4 | Not written |  |
 | FT-74 | Before/after report | 7 | Not written |  |
 | FT-75 | Assistant | 9 | Not written |  |
-| FT-76 | Google and GitHub sign-in | 2 | Not written |  |
+| FT-76 | Google and GitHub sign-in | 2 | Written, not run | Needs the OAuth apps (Q-006). Checked locally with a dummy GitHub app: only switched-on buttons show, the redirect carries a PKCE challenge, state and scope `user:email`, and a cancelled or failed return lands on a clear notice. The browser test checks that no button shows while sign-in is off. Linking by verified email is GoTrue behaviour (D-036), not yet seen with a real provider |
 | FT-77 | Setup resume | 3 | Not written |  |
 | FT-78 | Website Scan order | 3 | Not written |  |
 | FT-79 | Keyword tables | 12 | Not written |  |

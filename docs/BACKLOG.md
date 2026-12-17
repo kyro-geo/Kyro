@@ -92,6 +92,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 ## Follow-ups
 - [ ] Password reset, and a change of email address (with the Settings shell, Phase 2)
 - [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist
+- [ ] Decide whether Google and GitHub sign-ups also pass Turnstile and the disposable-email block (BR-51, D-036)
 - [ ] Before staging: pass the customer's IP address to the sign-in service, so its limits count each customer and not the web server
 - [ ] "Email me when it is ready" after the scan, when Resend is set up
 - [ ] Content Security Policy for the web app, before staging

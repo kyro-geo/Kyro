@@ -10,6 +10,7 @@ class Problem(BaseModel):
     code: str
     message: str
     required_plan: str | None = None  # With 402: the cheapest plan that allows it.
+    required_add_on: str | None = None  # With 402 when no plan is larger: the add-on to buy.
 
 
 class ProblemResponse(BaseModel):
@@ -17,9 +18,15 @@ class ProblemResponse(BaseModel):
 
 
 def problem(
-    status: int, code: str, message: str, required_plan: str | None = None
+    status: int,
+    code: str,
+    message: str,
+    required_plan: str | None = None,
+    required_add_on: str | None = None,
 ) -> HTTPException:
-    detail = Problem(code=code, message=message, required_plan=required_plan)
+    detail = Problem(
+        code=code, message=message, required_plan=required_plan, required_add_on=required_add_on
+    )
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
     return HTTPException(status, detail.model_dump(), headers)
 

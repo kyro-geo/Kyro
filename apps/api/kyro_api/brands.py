@@ -1,7 +1,7 @@
 """Setting up a brand: address, profile, questions, first measurement (UC-2, FR-2.1, FR-2.2).
 
-The plan limits come from the plans table. Until the entitlement service of Phase 2, every account
-has the limits of the Free plan.
+Plan limits come from the entitlement service (BR-46). Without billing (Phase 8), accounts are on
+Free unless the team gives them a subscription or an override.
 """
 
 from datetime import UTC, datetime
@@ -19,12 +19,12 @@ from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
 from kyro_api.db import Database, user_transaction
+from kyro_api.entitlements import Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.measure.questions import is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
 from kyro_api.settings import Settings, get_settings
 
-PLAN = "free"
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
 ENGINE = "chatgpt"
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
@@ -109,10 +109,26 @@ class QuestionList(BaseModel):
     can_measure: bool  # False when this server has no engine to ask.
 
 
-def limits(connection: Connection) -> dict[str, Any]:
-    row = connection.execute("select limits from plans where id = %s", (PLAN,)).fetchone()
-    assert row is not None  # noqa: S101 - inserted by a migration
-    return dict(row[0])
+def limits(connection: Connection, user: UUID) -> Entitlements:
+    return load(connection, user)
+
+
+def _questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> int:
+    """Tracked questions of the account's other brands: on Agency, brands share one pool
+    (BR-47). Takes a lock for the account's questions until the transaction ends, so two brands
+    cannot fill the pool at the same time. Works with the customer's rights.
+
+    Lock order: this lock first, then the brand's row (_lock_setup). Never the other way round."""
+    connection.execute(
+        "select pg_advisory_xact_lock(hashtextextended('questions:' || %s, 0))", (str(user),)
+    )
+    row = connection.execute(
+        "select count(*) from prompts p join brands b on b.id = p.brand_id "
+        "where b.user_id = %s and b.archived_at is null and b.id <> %s "
+        "and p.status in ('suggested', 'active')",
+        (user, brand_id),
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 _BRAND = """
@@ -158,7 +174,7 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         raise problem(
             400, "invalid_url", "Enter the address of a public website, such as example.com."
         ) from None
-    plan = limits(connection)
+    plan = limits(connection, user)
     crawl_id = None
     with connection.transaction():
         # One change at a time for each account, so two clicks cannot pass the limit together.
@@ -171,10 +187,7 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         if brand_id is None:
             # "Back" in the setup: an address that was never measured can be replaced.
             unused = [id for id, _, status in live if status == "setup"]
-            if len(live) - len(unused) >= plan["brands"]:
-                raise problem(
-                    402, "brand_limit", "Your plan includes one brand.", required_plan="agency"
-                )
+            plan.require_room("brands", len(live) - len(unused), code="brand_limit")
             connection.execute(
                 "update brands set status = 'archived', archived_at = now() "
                 "where id = any(%s) and status = 'setup'",
@@ -192,7 +205,7 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
 
 
 def _new_crawl(
-    connection: Connection, user: UUID, brand_id: UUID, trigger: str, plan: dict[str, Any]
+    connection: Connection, user: UUID, brand_id: UUID, trigger: str, plan: Entitlements
 ) -> UUID:
     crawl_id = uuid4()
     # For the account, not the brand: changing the address must not give new scans.
@@ -201,7 +214,7 @@ def _new_crawl(
         (
             user,
             datetime.now(UTC).date(),
-            plan["scans_per_brand_day"] * plan["brands"],
+            (plan.limit("scans_per_brand_day") or 0) * (plan.limit("brands") or 0),
             str(crawl_id),
         ),
     ).fetchone()
@@ -209,7 +222,7 @@ def _new_crawl(
         raise problem(429, "scan_limit", "You have used today's scans. Try again tomorrow.")
     connection.execute(
         "insert into crawls (id, brand_id, trigger, page_limit) values (%s, %s, %s, %s)",
-        (crawl_id, brand_id, trigger, plan["pages_per_scan"]),
+        (crawl_id, brand_id, trigger, plan.limit("pages_per_scan")),
     )
     return crawl_id
 
@@ -267,7 +280,7 @@ def start_crawl(brand: OwnBrand, user: CurrentUser, connection: Database, queue:
         ).fetchone()
         if active is not None:
             raise problem(409, "already_scanning", "We are already reading this site.")
-        crawl_id = _new_crawl(connection, user, brand.id, "manual", limits(connection))
+        crawl_id = _new_crawl(connection, user, brand.id, "manual", limits(connection, user))
     _send_crawl(connection, queue, crawl_id)
     return own_brand(brand.id, user, connection)
 
@@ -283,9 +296,11 @@ def save_profile(
     queue: Queue,
 ) -> Brand:
     """The owner checks what Kyro found. The first questions are made from it."""
-    plan = limits(connection)
+    plan = limits(connection, user)
     names = [body.name, *body.aliases]
     with user_transaction(connection, user):
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        room = max(0, (plan.limit("questions") or 0) - elsewhere)
         _lock_setup(connection, brand.id)
         connection.execute(
             "update brands set name = %s, category = %s, city = %s, country = %s, aliases = %s "
@@ -302,7 +317,7 @@ def save_profile(
         ).fetchall()
         # New suggestions, unless the owner has already worked on the list.
         if not own or (offer_changed and all(source == "suggested" for (source,) in own)):
-            suggestions = suggest(body.category, body.city, body.country, plan["questions"])
+            suggestions = suggest(body.category, body.city, body.country, room)
             _replace(connection, brand.id, [(s.text, s.stage) for s in suggestions], names)
         else:
             for id, text in connection.execute(
@@ -383,7 +398,9 @@ def list_prompts(
     connection: Database,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
+    pool = limits(connection, user).limit("questions") or 0
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
             "select id, text, status, is_branded from prompts where brand_id = %s "
             "and status <> 'removed' order by created_at, id",
@@ -391,7 +408,8 @@ def list_prompts(
         ).fetchall()
     return QuestionList(
         questions=[Question.model_validate(row) for row in rows],
-        limit=limits(connection)["questions"],
+        # What this brand may use: on Agency, the pool minus the other brands' questions.
+        limit=max(0, pool - elsewhere),
         can_measure=_can_measure(connection, settings),
     )
 
@@ -415,15 +433,11 @@ def save_prompts(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
     """Replaces the list before the first measurement."""
-    limit = limits(connection)["questions"]
-    if len({normalized(text) for text in body.questions}) > limit:
-        raise problem(
-            402,
-            "question_limit",
-            f"Your plan includes {limit} questions.",
-            required_plan="starter",
-        )
+    wanted = len({normalized(text) for text in body.questions})
+    rights = limits(connection, user)
     with user_transaction(connection, user):
+        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        rights.require_room("questions", elsewhere, wanted, code="question_limit")
         _lock_setup(connection, brand.id)
         names = [name for name in (brand.name, *brand.aliases) if name]
         _replace(connection, brand.id, [(text, None) for text in body.questions], names)

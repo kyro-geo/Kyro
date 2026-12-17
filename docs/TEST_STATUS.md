@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 10 | 0 | 9 |
-| Functional | 120 | 1 | 0 | 119 |
+| Functional | 120 | 2 | 0 | 118 |
 | Business rules | 12 | 4 | 0 | 8 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 2 | 0 | 18 |
@@ -154,7 +154,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-104 | Draft caps | 11 | Not written |  |
 | FT-105 | Pricing toggles | 9 | Not written |  |
 | FT-106 | Email verification | 1 | Not written |  |
-| FT-107 | Entitlements | 2 | Not written |  |
+| FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |
 | FT-108 | Usage ledger | 2 | Not written |  |
 | FT-109 | Payment webhooks | 8 | Not written |  |
 | FT-110 | Plan changes | 8 | Not written | Agency part completes in Phase 12 |

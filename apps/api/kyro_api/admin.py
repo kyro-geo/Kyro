@@ -380,8 +380,16 @@ def retry_job(
     try:
         queue(jobs.CRAWL if kind == "crawl" else jobs.MEASURE, str(queued))
     except jobs.QueueUnavailableError:
-        # The row stays queued. A crawl ends as "interrupted" after 20 minutes; retry it then.
-        raise problem(503, "queue_unavailable", "Saved, but the queue did not answer.") from None
+        if kind == "crawl":
+            # As a customer's scan (brands._send_crawl): fail it now, so it does not block the
+            # customer's next scan for 20 minutes. The team can retry it once the queue is back.
+            connection.execute(
+                "update crawls set status = 'failed', error_code = 'queue_unavailable',"
+                " finished_at = now() where id = %s",
+                (queued,),
+            )
+        # A probe stays queued: the weekly queue sends it again while its week is current.
+        raise problem(503, "queue_unavailable", "The queue did not answer. Retry later.") from None
     return Retried(kind=kind, id=queued)
 
 

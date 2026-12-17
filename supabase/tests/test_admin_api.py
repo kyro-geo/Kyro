@@ -206,6 +206,11 @@ def test_a_retry_with_the_queue_down_says_so(api: TestClient, db: Connection, qu
     queue.down = True
     response = api.post(f"/api/admin/jobs/crawl/{row[0]}/retry", headers=auth(operator))
     assert response.status_code == 503
+    # The new crawl is failed at once, so the customer can scan again without waiting.
+    active = db.execute(
+        "select from crawls where brand_id = %s and status in ('queued', 'running')", (brand,)
+    ).fetchone()
+    assert active is None
 
 
 def test_flags_change_only_when_they_exist_and_are_audited(api: TestClient, db: Connection) -> None:

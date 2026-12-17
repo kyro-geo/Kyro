@@ -20,6 +20,15 @@ export type Profile = Schemas["Profile"];
 export type QuestionList = Schemas["QuestionList"];
 export type Result = Schemas["Result"];
 export type SiteReadiness = Schemas["SiteReadiness"];
+export type Admin = Schemas["Admin"];
+export type AdminUsers = Schemas["AdminUsers"];
+export type AdminSpend = Schemas["Spend"];
+export type ProviderHealth = Schemas["ProviderHealth"];
+export type FailedJob = Schemas["FailedJob"];
+export type OpsAlert = Schemas["Alert"];
+export type Flag = Schemas["Flag"];
+export type AuditEntry = Schemas["AuditEntry"];
+export type Ticket = Schemas["Ticket"];
 export type Readiness = paths["/api/ready"]["get"]["responses"][200]["content"]["application/json"];
 
 const TIMEOUT_MS = 10_000;

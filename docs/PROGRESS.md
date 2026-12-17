@@ -4,7 +4,14 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Finish Phase 1: its exit check.** The code is built and merged. The check is open: on 3 real sites, a user sees true mentions and sources within 10 minutes. Phase 1 is not done and `v0.1.0` is not tagged until it passes. Do not start Phase 2 before that, unless the team decides otherwise.
+**Phase 3 (measurement core) cannot start yet.** It needs two things first:
+
+1. **Phase 1's exit check**, still open. On 3 real sites, a user must see true mentions and sources within 10 minutes. Phase 2 started before it on the team's decision of 17 December 2026 (D-032). `v0.1.0` is not tagged.
+2. **An answer to Q-003 (Gemini).** The Free plan needs an approved engine, and Phase 3 writes the other engine adapters.
+
+When both are settled, start Phase 3 in a new session from this file. Its first item in `BACKLOG.md` is "Settle Q-003, then one adapter per pull request with a contract test".
+
+### The Phase 1 exit check
 
 It needs two things from the team:
 
@@ -25,7 +32,9 @@ Other things the team must supply:
 | Needed | For | Without it |
 |---|---|---|
 | A Supabase project on Postgres 17: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` | staging | Accounts work locally only |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, then `GOOGLE_SIGN_IN_ENABLED=true` and `GITHUB_SIGN_IN_ENABLED=true`. Callback URL for both apps: `<SUPABASE_URL>/auth/v1/callback` (D-036) | Google and GitHub sign-in | Email sign-in only; the buttons stay hidden |
 | A sending domain and `RESEND_API_KEY` | emails to real addresses | A local mailbox |
+| `RESEND_API_KEY` for the team's alert emails (spend cap, provider pause) | alerts by email | Alerts are shown in the admin console only |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | bot protection at sign-up | No bot protection: do not open sign-up to the public |
 | Vercel, Hetzner and `SENTRY_DSN` | a staging site | Local only |
 
@@ -46,8 +55,8 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M7 Off-Site | not started | 11 | 11 |
 | M8 Reports and Analysis | first dashboard | 1 | 14 |
 | M9 Public site | not started | 9 | 9 |
-| M10 Accounts, plans and billing | sign-up with email, locally | 1 | 12 |
-| Admin console | not started | 2 | 9 |
+| M10 Accounts, plans and billing | demo-ready without payments: entitlements with 402, the credit ledger, spend caps, Settings, email sign-in; Google and GitHub sign-in built but off | 1 | 12 |
+| Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
 ## Status of phases
 
@@ -57,9 +66,76 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 0b Scaffold and CI | done on 17 December 2026, except staging (Q-006) |
 | 0c Schema and Row Level Security | done on 17 December 2026, except the hosted project (Q-006) |
 | 1 Thin slice | built on 17 December 2026; exit check open (key and sites missing) |
-| 2 to 14 | not started |
+| 2 Foundations | done on 17 December 2026, `v0.2.0`; Phase 1's exit check is still open (D-032) |
+| 3 to 14 | not started |
 
 ## Session log
+
+### Phase 2, 17 December 2026
+
+Started before Phase 1's exit check passed, on the team's decision (D-032). That check is still open.
+
+- **What works for a real user, on a local computer:**
+  - Every plan limit and feature is decided by one server-side entitlement service. A refused request gets 402 with the plan that allows it (D-033).
+  - Credits are granted monthly, reserved before writing, charged only with the result and released on failure. Retries never charge twice (D-034).
+  - Spend caps hold per account and for the whole service. A provider that keeps failing is paused for every worker. Calls cut off by a crash are settled. The team gets an alert in the admin console (D-035).
+  - The Settings screen has seven tabs:
+    - profile, with the currency taken from the country;
+    - email change, which needs a link from both the old and the new address;
+    - password;
+    - brands;
+    - plan;
+    - connections and notifications, with locks that name the plan to unlock them;
+    - security, with the session list, sign out per session, "Sign out everywhere" and the activity log.
+  - A signed-out session is refused by the API at once, not an hour later (D-037).
+  - The admin console for the team:
+    - roles viewer, operator and owner, with 404 for anyone else;
+    - users and plans, spend by day, provider and customer, and provider health;
+    - failed jobs with retry, open alerts, feature flags;
+    - credit grants with fixed reason codes, and the audit log (D-038).
+- **Built but off:** Google and GitHub sign-in, until the team creates the apps (D-036). It was checked against the real sign-in service with a dummy GitHub app: the redirect carries PKCE, state and the `user:email` scope.
+- **Real runs** (local Compose stack and browser):
+  - Sign-up and confirmation, then a profile change; the currency became PKR.
+  - A second session from a phone. After "Sign out everywhere", its access token got 401 at once and its refresh token was refused.
+  - An email change through both mailed links.
+  - In the admin console, an owner granted credits through the ledger, and the audit row held only IDs and a code.
+  - Light and dark themes and 360 px with no sideways scroll on every Settings and admin tab.
+  - Two real bugs were found this way and fixed:
+    - country names that broke hydration;
+    - sessions that all showed "Unknown device".
+  - A third, found in review and confirmed locally: email-change links missed `/auth/v1`.
+- **Tests:** the exit check passes. Entitlement and ledger tests pass on real Postgres, including concurrency:
+  - 100 retries charge once;
+  - parallel reservations never overdraw;
+  - four concurrent credit grants grant once.
+  - Totals: 241 API and worker tests, 417 database tests, 20 web unit tests and the browser tests. The browser tests now cover Settings (profile, locks, email change, sign out everywhere) and the admin console (404 for a customer, an owner's grant, 360 px).
+- **Independent review:** a reviewer that did not write the code reviewed each pull request. Blocking problems were found and fixed in:
+  - credits: three rounds;
+  - spend caps: one round;
+  - Settings web: the email-change flow;
+  - admin API: job retry, and free text in the append-only audit log.
+  - Each pull request was merged only after a round with no blocking problem, recorded in the pull request.
+- **Decisions:** D-032 to D-038.
+- **Measured costs:** none. No paid API was called.
+- **Known gaps and risks:**
+  - FT-76 (Google and GitHub sign-in) is written but not run with real providers.
+  - The activity log reads the sign-in service's audit table, which has no index on the actor. Move to a Kyro-owned table before launch (D-037).
+  - A paid call whose money cannot be settled stays "running" and is retried every 10 minutes, with an alert.
+  - A retried probe does not recheck the engine against the customer's current plan.
+  - Refunds of payments and the Plan & billing actions arrive with Phase 8. Lock buttons lead to a Plan & billing tab that says so.
+  - CI's end-to-end job often failed while pulling images from ECR Public ("toomanyrequests: Rate exceeded"), before any test ran. #29 pulls one image at a time with longer waits. Its first runs were green, but more runs are needed to call it fixed. If it comes back, logging in to ECR (an AWS secret, from the team) or cached images would stop it.
+  - Password reset is still missing. Sign-up must stay closed to the public.
+- **Pull requests:** each was merged with green checks.
+  - https://github.com/kyro-geo/Kyro/pull/21 (entitlements)
+  - https://github.com/kyro-geo/Kyro/pull/22 (credits)
+  - https://github.com/kyro-geo/Kyro/pull/23 (spend caps and alerts)
+  - https://github.com/kyro-geo/Kyro/pull/24 (Google and GitHub sign-in)
+  - https://github.com/kyro-geo/Kyro/pull/25 (Settings API)
+  - https://github.com/kyro-geo/Kyro/pull/26 (Settings web)
+  - https://github.com/kyro-geo/Kyro/pull/27 (admin API)
+  - https://github.com/kyro-geo/Kyro/pull/28 (admin web)
+  - https://github.com/kyro-geo/Kyro/pull/29 (CI: pull images one at a time)
+  - the pull request with this entry
 
 ### Phase 1, 17 December 2026
 

@@ -161,7 +161,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
 | FT-112 | Spot-checks | 3 | Not written |  |
 | FT-113 | Brands | 12 | Not written |  |
-| FT-114 | Lock states | 2 | Not written |  |
+| FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
 | FT-115 | Trial | 8 | Not written |  |
 | FT-116 | Top-ups | 8 | Not written |  |
 | FT-117 | Connections | 4 | Not written |  |

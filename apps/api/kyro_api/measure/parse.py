@@ -13,7 +13,14 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from kyro_api.measure.engines import Citation
-from kyro_api.measure.openai import OpenAI, ProviderError, Usage, highest_cost, output_text
+from kyro_api.measure.openai import (
+    OpenAI,
+    ProviderError,
+    Usage,
+    highest_cost,
+    output_text,
+    storable,
+)
 from kyro_api.measure.score import Sentiment
 from kyro_api.text import fold, position
 
@@ -99,7 +106,7 @@ class Reader:
         )
         text, _ = output_text(reply.raw)
         try:
-            reading = Reading.model_validate(json.loads(text))
+            reading = Reading.model_validate(storable(json.loads(text)))
         except (ValueError, ValidationError):
             raise ProviderError("reading_invalid", retry=True, usage=reply.usage) from None
         if any(

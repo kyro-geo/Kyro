@@ -272,6 +272,14 @@ def test_characters_that_cannot_be_stored_are_replaced() -> None:
     assert LINK not in result.names_text  # The positions of the sources are still right.
 
 
+def test_a_reading_with_hidden_characters_can_be_stored() -> None:
+    """Found by the independent review: JSON inside the reply hides them behind an escape."""
+    said = '{"businesses": ["A\\u0000 \\ud800"], "sentiment": "absent", "quote": ""}'
+    api, _ = client(reading(said))
+    result, _ = Reader(api, "gpt-6-luna").read("q", "Nothing here.", OWN)
+    assert result.businesses == ["A\ufffd \ufffd"]
+
+
 def test_an_unknown_use_is_marked() -> None:
     chatgpt, _ = engine(answer(usage=None))
     assert not chatgpt.ask("q", Market()).usage.known

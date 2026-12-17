@@ -8,9 +8,9 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
-| Unit | 19 | 1 | 0 | 18 |
-| Functional | 120 | 0 | 0 | 120 |
-| Business rules | 12 | 1 | 0 | 11 |
+| Unit | 19 | 10 | 0 | 9 |
+| Functional | 120 | 1 | 0 | 119 |
+| Business rules | 12 | 4 | 0 | 8 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 2 | 0 | 18 |
 
@@ -24,25 +24,25 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 
 | ID | Test | Phase | Status | Change to the SRS expectation |
 |---|---|---|---|---|
-| UT-01 | wilson(k, n) with n = 0 | 1 | Not written |  |
-| UT-02 | wilson(k, n) typical value | 1 | Not written |  |
-| UT-03 | Prominence value | 1 | Not written |  |
-| UT-04 | Sentiment mapping | 1 | Not written |  |
-| UT-05 | Measured Score bounds | 1 | Not written |  |
+| UT-01 | wilson(k, n) with n = 0 | 1 | Passing | `apps/api/tests/test_score.py` |
+| UT-02 | wilson(k, n) typical value | 1 | Passing | `apps/api/tests/test_score.py` |
+| UT-03 | Prominence value | 1 | Passing | `apps/api/tests/test_score.py` |
+| UT-04 | Sentiment mapping | 1 | Passing | `apps/api/tests/test_score.py` |
+| UT-05 | Measured Score bounds | 1 | Passing | `apps/api/tests/test_score.py` |
 | UT-06 | CVI formula | 3 | Not written |  |
 | UT-07 | Probe day scheduling | 3 | Not written |  |
 | UT-08 | Credit reservation limit | 2 | Passing | `supabase/tests/test_ledger.py` |
 | UT-09 | Fact guard | 6 | Not written |  |
-| UT-10 | URL validation | 1 | Not written |  |
-| UT-11 | robots.txt check | 1 | Not written |  |
-| UT-12 | Thin content rule | 1 | Not written |  |
+| UT-10 | URL validation | 1 | Passing | `apps/api/tests/test_network.py` |
+| UT-11 | robots.txt check | 1 | Passing | `apps/api/tests/test_crawl.py` |
+| UT-12 | Thin content rule | 1 | Passing | `apps/api/tests/test_extract.py` |
 | UT-13 | Edit validation: unsupported number | 6 | Not written |  |
 | UT-14 | Edit validation: new entity | 6 | Not written |  |
 | UT-15 | Edit validation: protected element | 6 | Not written |  |
 | UT-16 | Edit validation: length bound | 6 | Not written | Flagged (D-014) |
 | UT-17 | Edit validation: meaning preservation | 6 | Not written | A contradiction is rejected, a weaker mismatch is flagged (D-014) |
 | UT-18 | Task routing: JavaScript-only page | 6 | Not written |  |
-| UT-19 | Passage ID stability | 1 | Not written |  |
+| UT-19 | Passage ID stability | 1 | Passing | `apps/api/tests/test_extract.py` |
 
 ## Functional tests
 
@@ -56,7 +56,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-06 | Shared cache | 3 | Not written |  |
 | FT-07 | Measured Score per engine | 1 | Not written |  |
 | FT-08 | CVI and estimate label | 3 | Not written |  |
-| FT-09 | Readiness rubric | 1 | Not written |  |
+| FT-09 | Readiness rubric | 1 | Passing | `apps/api/tests/test_readiness.py` and the dashboard in `apps/web/tests` |
 | FT-10 | Google presence | 3 | Not written |  |
 | FT-11 | Rolling score and band | 3 | Not written |  |
 | FT-12 | Alert only beyond band | 3 | Not written |  |
@@ -174,12 +174,12 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | ID | Test | Phase | Status | Change to the SRS expectation |
 |---|---|---|---|---|
 | BR-T01 | Free user, site with 30 pages | 2 | Not written | Crawl stops at 10 pages, not 20 |
-| BR-T02 | Path disallowed by robots.txt | 1 | Not written |  |
+| BR-T02 | Path disallowed by robots.txt | 1 | Passing | `apps/api/tests/test_crawl.py`. The setup screen counts the closed paths |
 | BR-T03 | Brand-specific prompt | 3 | Not written |  |
 | BR-T04 | Starter user adds a third competitor | 5 | Not written |  |
 | BR-T05 | Concurrent retries of one reservation | 2 | Passing | `supabase/tests/test_ledger.py` |
-| BR-T06 | User A requests user B brand | 1 | Not written | The database part passes (NF-08). The API answer needs the first brand route |
-| BR-T07 | Brand never mentioned | 1 | Not written |  |
+| BR-T06 | User A requests user B brand | 1 | Passing | `supabase/tests/test_brands_api.py` and NF-08 |
+| BR-T07 | Brand never mentioned | 1 | Passing | `apps/api/tests/test_score.py` |
 | BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Not written |  |
 | BR-T09 | Generated number or new entity absent from the evidence store, protected element changed | 6 | Not written |  |
 | BR-T10 | Dashboard and methodology page | 9 | Not written | Documentation page replaces the methodology page |

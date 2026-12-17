@@ -369,3 +369,19 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** From the price list, an answer with one search costs a little over $0.01, so 10 questions cost about $0.11 to $0.35. Nothing was measured yet, because there is no key. Without the shared cache, the 20% saving at typical use in the cost model does not apply to ChatGPT.
 - **SRS replacement text:** SC-24.
 - **Reversible:** Yes. Model names and caps are settings, and the engine can be disabled in its table.
+
+## D-031: Sign-in runs on the server, with the same sign-in service on the development computer
+
+- **Affects:** FR-10.1, FR-2.1, SEC-1, BR-13, BR-51, CLAUDE.md Sections 2.9 and 7
+- **Problem and evidence:** Phase 1 needs accounts with a confirmed email address, and no hosted Supabase project exists yet (Q-006). The usual setup also keeps the login in the browser, where any script on the page can read it.
+- **Options:** A: wait for the hosted project. B: an own password system. C: run Supabase's sign-in service locally in Docker and use the same code for both.
+- **Decision:** C.
+  - Docker Compose runs Supabase Auth and Mailpit, a mailbox that shows the emails at http://localhost:8025 and sends nothing to the internet.
+  - Only the web server talks to the sign-in service. The login is kept in HTTP-only cookies with `SameSite=Lax`. Changes go through server actions, for which Next.js compares the origin of the request with the host.
+  - The API trusts nobody: it checks the signature, issuer, audience and expiry of each token, and reads from the database that the address is confirmed and the account is not banned or deleted.
+  - Hosted projects sign with a private key that the API never has. The shared secret of the local service is refused when `ENVIRONMENT` is not `local`.
+  - The sign-up page gives the same answer for a known address. A confirmation link also works in another browser; the customer then signs in.
+- **Customer effect:** Create an account, confirm the address, enter a website.
+- **Cost effect:** None.
+- **SRS replacement text:** None; the behaviour follows the SRS.
+- **Reversible:** Yes. The address of the sign-in service is a setting.

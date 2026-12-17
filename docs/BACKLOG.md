@@ -27,17 +27,17 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
 - [ ] Apply the migrations to the hosted staging project (waits for Q-006)
 
-## Phase 1: thin slice (next)
+## Phase 1: thin slice (built; the exit check waits for the team)
 - [x] Choose and write the script that applies migrations to the local and staging databases
 - [x] Read OpenAI's terms on storing and analysing answers; record the result before writing the adapter (D-011)
 - [x] Network guard against SSRF, tested first, with independent review
 - [x] Crawler: robots, page cap, time limits, extraction, passages
-- [ ] Email sign-up with verification, and brand creation from a URL
+- [x] Email sign-up with verification, and brand creation from a URL
 - [x] Readiness score with calibrated scale (W-05)
 - [x] First engine adapter, cost log and spend guard
 - [x] Parser, Measured Score, Wilson band (UT-01 to UT-05)
-- [ ] Basic dashboard, light and dark
-- [ ] Run on 3 real sites and record time and cost
+- [x] Basic dashboard, light and dark
+- [ ] Run on 3 real sites and record time and cost. Steps in `PROGRESS.md`; needs `OPENAI_API_KEY` and three agreed sites (Q-006)
 
 ## Phase 2: foundations
 - [ ] Plans configuration and entitlement service
@@ -90,6 +90,13 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Password reset, and a change of email address (with the Settings shell, Phase 2)
+- [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist
+- [ ] Before staging: pass the customer's IP address to the sign-in service, so its limits count each customer and not the web server
+- [ ] "Email me when it is ready" after the scan, when Resend is set up
+- [ ] Content Security Policy for the web app, before staging
+- [ ] Phase 2 spend caps: an alert when a cap is reached, and a longer pause after repeated provider errors. Five server errors in a row use most of an account's daily cap, because each counts as paid (review of Phase 1)
+- [ ] A menu for small screens, with the second screen of the app
 - [ ] Before staging: refuse the public addresses of Kyro's own servers in the network guard (review of Phase 1)
 - [ ] Decide where private recordings and saved sites are stored (D-020)
 - [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`

@@ -385,3 +385,18 @@ All entries below were recorded on 16 December 2026 in Phase 0a. D-001 and D-002
 - **Cost effect:** None.
 - **SRS replacement text:** None; the behaviour follows the SRS.
 - **Reversible:** Yes. The address of the sign-in service is a setting.
+
+## D-035: Alerts for the team, a provider pause for every worker, and an end for abandoned calls
+
+- **Affects:** FR-10.8, BR-30, SEC-6, NFR-15, CLAUDE.md Section 8; completes D-030
+- **Problem and evidence:** The Phase 1 review found three gaps. Reaching a cap only wrote a log line, so nobody would know. Each worker has its own circuit breaker, and a failure that may be billed counts at its highest cost, so five server errors in a row could use most of an account's daily cap. A call cut off by a crash stayed "running" with its cost held until the day ended.
+- **Options:** A: email at once from the guard. B: an `ops_alerts` table with one open row per kind and key, shown in the admin console, emailed when Resend exists. C: an outside monitoring service.
+- **Decision:** B.
+  - Alerts: a cap reached (one row a day for each cap, naming no account), spend at 80% of the daily total cap, a paused provider, and calls ended as abandoned. Repeats count up on the open row. Email follows with Resend (Q-006); until then the admin console shows them.
+  - Provider pause: when the last 5 finished calls to a provider, from any worker, all failed with errors that point to the provider (server errors, timeouts, lost connections, unreadable answers, access or quota refused), and the last one was less than 10 minutes ago, the guard refuses before holding any money. After 10 minutes one call may try again. Errors of one question, such as a refused request, do not count.
+  - A job (`celery beat`, every 10 minutes) ends calls still "running" after one hour: failed, `abandoned`, highest cost spent. A worker that comes back later changes nothing more. The guard updates the call before the counters, in the same order as the job, so the two cannot deadlock.
+  - Customers see "Temporarily paused, try again later" for a cap and for a paused provider (FR-10.8).
+- **Customer effect:** The FR-10.8 wording; fewer wasted retries during an outage.
+- **Cost effect:** Lower: no calls during an outage.
+- **SRS replacement text:** None; this implements FR-10.8 and SEC-6.
+- **Reversible:** Yes (constants in `measure/spend.py`)

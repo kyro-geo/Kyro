@@ -12,7 +12,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Functional | 120 | 1 | 0 | 119 |
 | Business rules | 12 | 4 | 0 | 8 |
 | Integration | 10 | 0 | 0 | 10 |
-| Non-functional | 20 | 2 | 0 | 18 |
+| Non-functional | 20 | 3 | 0 | 17 |
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 
@@ -218,7 +218,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | NF-11 | Data export and deletion request | 8 | Not written |  |
 | NF-12 | Usability test, 5 users | 9 | Not written |  |
 | NF-13 | UI inspection checklist | 1 | Not written |  |
-| NF-14 | llm_calls audit and spend cap test | 2 | Not written |  |
+| NF-14 | llm_calls audit and spend cap test | 2 | Passing | `supabase/tests/test_spend_caps.py`, `supabase/tests/test_measure.py` |
 | NF-15 | Coverage report, CI review | 0b | Not written |  |
 | NF-16 | Cross-browser smoke test | 0b | Not written |  |
 | NF-17 | Cache hit-rate report | 3 | Not written |  |

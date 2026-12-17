@@ -142,15 +142,12 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     });
     if (name === "light") {
       // An answer is text. The tag in it is shown, not run.
-      const answer = view.getByText("Two clinics stand out").locator("visible=true").first();
-      const opened = view.locator("details[open]").filter({ hasText: "Sources" }).first();
-      if (await answer.isVisible()) {
-        await expect(answer).toContainText("<script>alert(1)</script>");
-        await expect(opened.getByRole("link", { name: "Best clinics" })).toHaveAttribute(
-          "href",
-          "https://list.example/best-clinics",
-        );
-      }
+      const opened = view.locator("details[open]").filter({ hasText: "Sources" });
+      await expect(opened).toContainText("<script>alert(1)</script>");
+      await expect(opened.getByRole("link", { name: "Best clinics" })).toHaveAttribute(
+        "href",
+        "https://list.example/best-clinics",
+      );
       await view.getByRole("button", { name: "Switch between light and dark" }).click();
       await view.reload();
       await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");

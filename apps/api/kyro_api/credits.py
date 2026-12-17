@@ -1,0 +1,241 @@
+"""Credits for AI writing: reserved, charged only on delivery, released on failure (FR-10.7, BR-12).
+
+Built on the ledger functions of D-017 and D-026, which lock the account and keep every balance
+exact. This module adds what the database cannot know:
+
+- the monthly allowance of the plan in force, granted once per cycle and never rolled over;
+- the feature that each action needs, checked before anything is reserved (BR-46);
+- one generation per reservation at a time, so that retries never call a provider twice;
+- the charge in the same transaction that saves the result, so a result is never kept unpaid and a
+  charge is never made without a result.
+
+Measuring never uses credits (BR-7).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
+from uuid import UUID
+
+import psycopg
+import structlog
+from psycopg.rows import class_row
+
+from kyro_api.db import only_one
+from kyro_api.entitlements import Entitlements
+from kyro_api.errors import problem
+
+log = structlog.stdlib.get_logger(__name__)
+HOLD = timedelta(hours=1)  # Longer than any generation may take; the job releases it after.
+
+# The feature that each priced action needs (Table 3.3). JSON-LD and FAQ belong to Improve Pages.
+FEATURES = {
+    "rewrite_section": "improve_fixes",
+    "faq": "improve_fixes",
+    "json_ld": "improve_fixes",
+    "suggest_metadata": "improve_fixes",
+    "article": "blog_writer",
+    "article_refresh": "blog_writer",
+    "page_builder_page": "page_builder",
+}
+
+Connection = psycopg.Connection[Any]
+
+
+@dataclass(frozen=True)
+class Reservation:
+    id: UUID
+    user_id: UUID
+    brand_id: UUID | None
+    action: str
+    quantity: int
+    credits: int
+    charged_credits: int | None
+    state: str
+
+
+@dataclass(frozen=True)
+class Delivered[T]:
+    reservation: Reservation
+    result: T
+
+
+class GenerationInProgressError(Exception):
+    """Another request is generating for this reservation. The API answers 409."""
+
+
+class ReservationSettledError(Exception):
+    """This key was already delivered, refunded or released. Show the saved result, or start a
+    new attempt with a new key."""
+
+    def __init__(self, reservation: Reservation) -> None:
+        super().__init__(reservation.state)
+        self.reservation = reservation
+
+
+def _autocommit(connection: Connection) -> None:
+    # Each step must count for every other request at once, and charge_credits needs READ
+    # COMMITTED (private.lock_account).
+    if not connection.autocommit:
+        raise RuntimeError("the credit service needs an autocommit connection")
+
+
+def _reservation(connection: Connection, query: str, values: tuple[Any, ...]) -> Reservation | None:
+    with connection.cursor(row_factory=class_row(Reservation)) as cursor:
+        columns = "id, user_id, brand_id, action, quantity, credits, charged_credits, state"
+        statement = f"select {columns} from {query}"  # noqa: S608 - callers pass fixed text
+        return cursor.execute(statement, values).fetchone()
+
+
+def ensure_monthly_credits(connection: Connection, rights: Entitlements) -> None:
+    """Grants the plan's credits for the current cycle, once. They expire when the cycle ends, so
+    unused credits do not roll over (FR-10.15: yearly plans also get them every month)."""
+    _autocommit(connection)
+    amount = rights.limit("credits_month") or 0
+    if amount <= 0:
+        return
+    cycle = rights.cycle
+    # One grant per plan and cycle: an upgrade adds the new plan's credits at once (FR-10.6).
+    key = f"monthly:{rights.plan.id}:{cycle.start.isoformat()}"
+    connection.execute(
+        "select from private.grant_credits(%s, 'monthly', %s, %s, %s, %s)",
+        (rights.user_id, amount, cycle.start, cycle.end, key),
+    )
+
+
+def _no_credits(rights: Entitlements) -> Exception:
+    monthly = rights.limit("credits_month") or 0
+    bigger = next(
+        (
+            p
+            for p in rights.catalog
+            if p.rank > rights.plan.rank and (p.limits.get("credits_month") or 0) > monthly
+        ),
+        None,
+    )
+    offers = []
+    if rights.plan.rank > 0:
+        offers.append("buy 10 credits")  # Top-ups are for paid plans only (FR-10.16).
+    if bigger:
+        offers.append(f"move to {bigger.name}")
+    message = "You have used your credits for this month."
+    if offers:
+        message += " To continue, " + " or ".join(offers) + "."
+    return problem(402, "no_credits", message, required_plan=bigger.id if bigger else None)
+
+
+def reserve(
+    connection: Connection,
+    rights: Entitlements,
+    *,
+    brand_id: UUID,
+    action: str,
+    quantity: int,
+    key: str,
+    hold: timedelta = HOLD,
+) -> Reservation:
+    """Holds the price of the action. 402 when the plan lacks the feature or the credits are gone.
+    A retry with the same key returns the first reservation, in whatever state it is."""
+    _autocommit(connection)
+    rights.require(FEATURES[action])
+    ensure_monthly_credits(connection, rights)
+    try:
+        found = _reservation(
+            connection,
+            "private.reserve_credits(%s, %s, %s, %s, %s, %s)",
+            (rights.user_id, brand_id, action, quantity, key, hold),
+        )
+    except psycopg.errors.UniqueViolation:
+        raise problem(
+            409, "key_reused", "This request was already used for something else."
+        ) from None
+    if found is None:
+        raise _no_credits(rights)
+    return found
+
+
+def _current(connection: Connection, reservation_id: UUID) -> Reservation:
+    found = _reservation(connection, "credit_reservations where id = %s", (reservation_id,))
+    if found is None:
+        raise LookupError("no such reservation")
+    return found
+
+
+def charge(
+    connection: Connection, reservation_id: UUID, delivered: int | None = None
+) -> Reservation:
+    """Call inside the transaction that saves the result."""
+    found = _reservation(connection, "private.charge_credits(%s, %s)", (reservation_id, delivered))
+    assert found is not None  # noqa: S101 - the function returns the row or raises
+    return found
+
+
+def release(connection: Connection, reservation_id: UUID, reason: str) -> Reservation:
+    found = _reservation(connection, "private.release_credits(%s, %s)", (reservation_id, reason))
+    assert found is not None  # noqa: S101
+    return found
+
+
+def refund(connection: Connection, reservation_id: UUID, reason: str) -> Reservation:
+    """The user rejected every edit of a delivered result (BR-12). Safe to repeat."""
+    _autocommit(connection)
+    found = _reservation(connection, "private.refund_credits(%s, %s)", (reservation_id, reason))
+    assert found is not None  # noqa: S101
+    log.info("credits_refunded", reservation_id=str(reservation_id), reason=reason)
+    return found
+
+
+def release_expired(connection: Connection, batch: int = 50) -> int:
+    """For the job: frees what crashed workers left behind. Returns how many it released."""
+    _autocommit(connection)
+    total = 0
+    while True:
+        row = connection.execute(
+            "select private.release_expired_reservations(%s)", (batch,)
+        ).fetchone()
+        released = row[0] if row else 0
+        total += released
+        if released < batch:
+            return total
+
+
+def run_metered[T](
+    connection: Connection,
+    rights: Entitlements,
+    *,
+    brand_id: UUID,
+    action: str,
+    quantity: int,
+    key: str,
+    generate: Callable[[], T],
+    save: Callable[[Connection, T], int | None],
+) -> Delivered[T]:
+    """Reserve, generate, then save and charge together. `save` returns how many units were
+    delivered (None for all). Any failure releases the credits and is raised again."""
+    reservation = reserve(
+        connection, rights, brand_id=brand_id, action=action, quantity=quantity, key=key
+    )
+    with only_one(connection, reservation.id) as mine:
+        if not mine:
+            raise GenerationInProgressError
+        # Again under the lock: the request that held it may have settled it.
+        reservation = _current(connection, reservation.id)
+        if reservation.state != "reserved":
+            raise ReservationSettledError(reservation)
+        try:
+            result = generate()
+        except BaseException:
+            release(connection, reservation.id, "generation_failed")
+            raise
+        try:
+            with connection.transaction():
+                delivered = save(connection, result)
+                if delivered == 0:
+                    raise ValueError("nothing was delivered; release instead of charging")
+                charged = charge(connection, reservation.id, delivered)
+        except BaseException:
+            release(connection, reservation.id, "not_saved")
+            raise
+    log.info("credits_charged", action=action, credits=charged.charged_credits, quantity=quantity)
+    return Delivered(charged, result)

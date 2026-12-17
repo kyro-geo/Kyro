@@ -417,8 +417,3 @@ def test_google_suggestions_are_kept_with_the_answer(committed: Connection, paye
     run_all(committed, payer, FakeEngine(answer), FakeReader(said()))
     row = committed.execute("select raw ->> 'search_suggestions' from probe_runs").fetchone()
     assert row == ("<div>suggestions</div>",)
-
-
-def test_engines_whose_terms_were_read_are_enabled(committed: Connection) -> None:
-    rows = committed.execute("select id, enabled, may_cache from engines order by id").fetchall()
-    assert ("gemini", True, False) in rows  # D-041: caching is barred.

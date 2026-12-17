@@ -37,6 +37,8 @@ type Tab = (typeof TABS)[number]["id"];
 const NOTICES: Record<string, string> = {
   ended: "Every other session is signed out.",
   failed: "That did not work. Try again in a moment.",
+  "email-half": "One link opened. Now open the link sent to your other address.",
+  email: "Your email address is changed.",
 };
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -75,7 +77,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </p>
       )}
       {tab === "profile" && <ProfileTab />}
-      {tab === "brands" && <BrandsTab brands={brands} rights={rights} />}
+      {tab === "brands" && <BrandsTab brands={brands} rights={rights} catalog={catalog} />}
       {tab === "billing" && <BillingTab rights={rights} />}
       {tab === "usage" && <Later title="Plan usage" phase="the billing update (Phase 8)" />}
       {tab === "connections" && <ConnectionsTab lock={lock} />}
@@ -149,17 +151,26 @@ async function ProfileTab() {
 function BrandsTab({
   brands,
   rights,
+  catalog,
 }: {
   brands: Awaited<ReturnType<typeof api<Brand[]>>>;
   rights: Awaited<ReturnType<typeof api<AccountRights>>>;
+  catalog: Awaited<ReturnType<typeof api<Catalog>>>;
 }) {
   if (!brands.ok) return <Failed message={brands.problem.message} />;
   const limit = rights.ok ? rights.data.limits.brands : null;
+  // The plan with the most brands, from the plans configuration.
+  const most = catalog.ok
+    ? catalog.data.plans.reduce<Catalog["plans"][number] | undefined>(
+        (best, plan) => ((plan.limits.brands ?? 0) > (best?.limits.brands ?? 0) ? plan : best),
+        undefined,
+      )
+    : undefined;
   return (
     <Card title="Brands">
       <p className="muted">
         {limit === 1
-          ? "Your plan covers one brand. Agency covers up to 5 client brands in one account."
+          ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
           : "Each brand has its own questions, scores and connections."}{" "}
         {limit !== null && limit !== undefined && (
           <span className="tag">
@@ -175,7 +186,7 @@ function BrandsTab({
         brands.data.map((brand) => (
           <Line key={brand.id} title={brand.name ?? brand.domain} detail={brand.domain}>
             <span className={brand.status === "active" ? "tag success" : "tag warning"}>
-              {brand.status === "active" ? "Measured" : "Setting up"}
+              {brand.status === "active" ? "Active" : "Setting up"}
             </span>
           </Line>
         ))
@@ -192,7 +203,8 @@ function BillingTab({ rights }: { rights: Awaited<ReturnType<typeof api<AccountR
     source === "trial" && trial_ends_at
       ? `Trial until ${dateTime(trial_ends_at)}. Then Free, unless you choose a plan. Your data is kept.`
       : source === "grace"
-        ? "Payment is overdue. Your plan stays for 7 days while the payment is retried."
+        ? // 7 days: GRACE in apps/api/kyro_api/entitlements.py (BR-52).
+          "Payment is overdue. Your plan stays for 7 days while the payment is retried."
         : plan.id === "free"
           ? "Free forever. Your data and history are kept."
           : `Current period ends ${dateTime(cycle_end)}.`;
@@ -272,9 +284,9 @@ function NotificationsTab({ lock }: { lock: (feature: string) => Lock | null }) 
       <Card title="Billing emails">
         <Line
           title="Payment succeeded, payment failed, renewal reminder"
-          detail="Always sent for paid plans. A failed payment starts a 7-day grace period."
+          detail="Payment receipts and failed-payment warnings. They arrive with payments (Phase 8)."
         >
-          <span className="tag">Always on</span>
+          <span className="tag">Cannot be turned off</span>
         </Line>
       </Card>
     </>
@@ -336,7 +348,9 @@ async function SecurityTab() {
             <form action={endSession}>
               <input type="hidden" name="session" value={session.id} />
               <input type="hidden" name="current" value={String(session.current)} />
-              <button type="submit">Sign out</button>
+              <button type="submit" aria-label={`Sign out ${session.device}`}>
+                Sign out
+              </button>
             </form>
           </Line>
         ))}

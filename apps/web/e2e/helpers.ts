@@ -33,3 +33,28 @@ export const noSidewaysScroll = async (page: Page) =>
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(0);
+
+/** The newest link of one kind (`signup`, `email_change`) sent to an address. */
+export async function mailLink(email: string, kind: string): Promise<string> {
+  let link: string | undefined;
+  const pattern = new RegExp(
+    `http://localhost:54321/auth/v1/verify\\S+?type=${kind}\\S*?(?=[\\s)]|$)`,
+  );
+  await expect
+    .poll(
+      async () => {
+        const found = await fetch(`${MAIL}/search?query=${encodeURIComponent(`to:${email}`)}`);
+        const { messages } = (await found.json()) as { messages: { ID: string }[] };
+        for (const { ID } of messages) {
+          const message = await fetch(`${MAIL}/message/${ID}`);
+          const { Text } = (await message.json()) as { Text: string };
+          link = pattern.exec(Text)?.[0];
+          if (link) return link;
+        }
+        return undefined;
+      },
+      { timeout: 15_000 },
+    )
+    .toBeTruthy();
+  return link!;
+}

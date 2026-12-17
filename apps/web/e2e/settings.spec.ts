@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { confirmationLink, noSidewaysScroll, signUp } from "./helpers";
+import { confirmationLink, mailLink, noSidewaysScroll, signUp } from "./helpers";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto("/login");
@@ -40,13 +40,25 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
     "Needs Starter",
   );
 
+  // Email change (FR-10.9): links go to both addresses; the change needs both, then Settings again.
+  const moved = email.replace("e2e-settings-", "e2e-moved-");
+  await page.goto("/settings");
+  await page.getByRole("textbox", { name: "Email" }).fill(moved);
+  await page.getByRole("button", { name: "Change email" }).click();
+  await expect(page.getByText("Open both")).toBeVisible();
+  await page.goto(await mailLink(email, "email_change"));
+  await expect(page.getByText("Now open the link sent to your other address")).toBeVisible();
+  await page.goto(await mailLink(moved, "email_change"));
+  await expect(page.getByText("Your email address is changed.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue(moved);
+
   // Security & data (FR-10.1, FR-10.19): a second device, then sign out everywhere.
   const phone = await browser.newContext({
     userAgent:
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
   });
   const other = await phone.newPage();
-  await signIn(other, email, password);
+  await signIn(other, moved, password);
   await page.goto("/settings?tab=security");
   await expect(page.getByText("Safari on iPhone")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Account created" })).toBeVisible();

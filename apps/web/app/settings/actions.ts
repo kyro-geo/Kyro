@@ -25,19 +25,22 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   return { done: "Profile saved." };
 }
 
-/** Through the sign-in service: a link goes to the new address, and the old one stays until then. */
+/**
+ * Through the sign-in service. Links go to both the current and the new address, and the address
+ * changes only once both are opened ("secure email change", on in Compose and in hosted Supabase).
+ */
 export async function changeEmail(_: SettingsState, form: FormData): Promise<SettingsState> {
   const email = text(form, "email");
   const client = await sessionClient();
   const { error } = await client.auth.updateUser(
     { email },
-    { emailRedirectTo: `${siteUrl()}/auth/confirm` },
+    { emailRedirectTo: `${siteUrl()}/auth/confirm?next=settings` },
   );
   if (error?.status === 429) return { error: "Too many tries. Wait a few minutes." };
   if (error?.code === "email_exists") return { error: "This address belongs to another account." };
   if (error) return { error: "Enter a valid email address." };
   return {
-    done: `We sent a confirmation link to ${email}. Your current address stays active until you open it.`,
+    done: `We sent a link to your current address and one to ${email}. Open both: your address changes after the second, and stays as it is until then.`,
   };
 }
 

@@ -58,6 +58,16 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
         text=f"Text of account {label}",
     )
     insert(connection, "page_diagnostics", brand_id=brand, page_id=page, crawl_id=crawl)
+    insert(
+        connection,
+        "readiness_reports",
+        brand_id=brand,
+        crawl_id=crawl,
+        score=50,
+        band="foundation",
+        checks="[]",
+        rubric_version="1",
+    )
     passage = insert(
         connection,
         "passages",

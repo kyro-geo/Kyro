@@ -34,13 +34,18 @@ AUTH_URL = "http://auth.test"
 def database_url() -> str:
     if psycopg.conninfo.conninfo_to_dict(URL).get("host") not in ("127.0.0.1", "localhost"):
         pytest.exit("TEST_DATABASE_URL must be a local database", returncode=1)
-    fingerprint = hashlib.sha256(b"".join(file.read_bytes() for file in MIGRATIONS)).hexdigest()
+    sources = [Path(__file__).parent / "gotrue_tables.sql", *MIGRATIONS]
+    fingerprint = hashlib.sha256(b"".join(file.read_bytes() for file in sources)).hexdigest()
     with psycopg.connect(URL) as connection:
         applied = connection.execute(
             "select obj_description(oid, 'pg_class') from pg_class "
             "where oid = to_regclass('public.profiles')"
         ).fetchone()
         if applied is None:
+            # The auth schema belongs to the database's owner, as in Supabase.
+            owner = psycopg.conninfo.make_conninfo(URL, user="supabase_admin")
+            with psycopg.connect(owner, autocommit=True) as admin:
+                admin.execute((Path(__file__).parent / "gotrue_tables.sql").read_bytes())
             for file in MIGRATIONS:
                 connection.execute(file.read_bytes())
             connection.execute(f"comment on table public.profiles is '{fingerprint}'")

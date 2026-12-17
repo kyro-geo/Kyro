@@ -23,7 +23,7 @@ from kyro_api.entitlements import Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.measure.questions import is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
-from kyro_api.measure.schedule import usable_engines
+from kyro_api.measure.schedule import WEEKLY, usable_engines
 from kyro_api.settings import Settings, get_settings
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
@@ -461,7 +461,9 @@ def start_measurement(
     queue: Queue,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Brand:
-    """Asks every question once (Free: "probed once"). Again only asks the ones that failed."""
+    """The first measurement: every question on every usable engine of the plan. Pressed again,
+    Free asks only what failed in its one measurement; a weekly plan asks this week's runs that
+    are missing or failed, never a second run of one already answered (FR-2.8, D-045)."""
     engines = _engines(connection, user, settings)
     if not engines:
         raise problem(
@@ -492,7 +494,8 @@ def start_measurement(
             "select max(week) from probe_runs where brand_id = %s and spot_check_id is null",
             (brand.id,),
         ).fetchone()
-        week = (started and started[0]) or current_week(connection, brand.id)
+        weekly = limits(connection, user).allows(WEEKLY)
+        week = (not weekly and started and started[0]) or current_week(connection, brand.id)
         runs = [run for engine in engines for run in queue_week(connection, brand.id, engine, week)]
         if not runs and not (started and started[0]):
             raise problem(409, "no_questions", "Add at least one question first.")

@@ -14,13 +14,15 @@ type Props = {
   readiness: SiteReadiness | "checking" | "error" | null;
   /** The engine shown: the one the score and answers come from. Null before any question. */
   engine?: Engine | null;
+  /** Whether the plan asks every week; null when the plan could not be read. */
+  weekly?: boolean | null;
 };
 
 type Engine = { name: string; provider: string };
 const ANY_ENGINE: Engine = { name: "the AI engine", provider: "the engine’s maker" };
 
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
-export function DashboardView({ brand, score, results, readiness, engine }: Props) {
+export function DashboardView({ brand, score, results, readiness, engine, weekly }: Props) {
   const { name, provider } = engine ?? ANY_ENGINE;
   const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
   return (
@@ -33,9 +35,10 @@ export function DashboardView({ brand, score, results, readiness, engine }: Prop
         </p>
       </div>
       <p className={`note info ${styles.flat}`}>
-        Free plan: your questions are asked once. The answers come from {provider}’s official API
-        with web search on. The {name} app can answer differently, and each answer can change from
-        day to day.
+        {weekly === true && "Each question is asked once a week on every engine of your plan. "}
+        {weekly === false && "Free plan: your questions are asked once. "}
+        The answers come from {provider}’s official API with web search on. The {name} app can
+        answer differently, and each answer can change from day to day.
       </p>
       <div className={styles.columns}>
         <ScoreCard brand={brand} score={score} name={name} />

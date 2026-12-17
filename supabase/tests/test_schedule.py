@@ -150,12 +150,12 @@ def test_a_flip_gets_one_rerun(committed: Connection) -> None:
     for weeks_ago in (3, 2, 1):
         answered(committed, shop, prompt, WEEK - timedelta(weeks=weeks_ago), named=True)
     now = answered(committed, shop, prompt, WEEK, named=False)
-    rerun = plan_rerun(committed, now)
+    rerun = plan_rerun(committed, now, SUNDAY)
     assert rerun is not None
     assert committed.execute(
         "select week, run_no, status from probe_runs where id = %s", (rerun,)
     ).fetchone() == (WEEK, 2, "queued")
-    assert plan_rerun(committed, now) is None  # Once.
+    assert plan_rerun(committed, now, SUNDAY) is None  # Once.
 
 
 def test_a_settled_question_gets_no_rerun(committed: Connection) -> None:
@@ -163,7 +163,9 @@ def test_a_settled_question_gets_no_rerun(committed: Connection) -> None:
     (prompt,) = questions(committed, shop, 1)
     for weeks_ago in (3, 2, 1):
         answered(committed, shop, prompt, WEEK - timedelta(weeks=weeks_ago), named=False)
-    assert plan_rerun(committed, answered(committed, shop, prompt, WEEK, named=False)) is None
+    assert (
+        plan_rerun(committed, answered(committed, shop, prompt, WEEK, named=False), SUNDAY) is None
+    )
 
 
 def test_a_rerun_does_not_feed_the_rule(committed: Connection) -> None:
@@ -174,18 +176,57 @@ def test_a_rerun_does_not_feed_the_rule(committed: Connection) -> None:
     for weeks_ago in (3, 2, 1):
         answered(committed, shop, prompt, WEEK - timedelta(weeks=weeks_ago), named=False)
     answered(committed, shop, prompt, WEEK - timedelta(weeks=1), named=True, run_no=2)
-    assert plan_rerun(committed, answered(committed, shop, prompt, WEEK, named=False)) is None
+    assert (
+        plan_rerun(committed, answered(committed, shop, prompt, WEEK, named=False), SUNDAY) is None
+    )
 
 
 def test_no_rerun_on_free_or_for_a_rerun(committed: Connection) -> None:
     free = brand(committed, plan=None)
     (prompt,) = questions(committed, free, 1)
     answered(committed, free, prompt, WEEK - timedelta(weeks=1), named=True)
-    assert plan_rerun(committed, answered(committed, free, prompt, WEEK, named=False)) is None
+    assert (
+        plan_rerun(committed, answered(committed, free, prompt, WEEK, named=False), SUNDAY) is None
+    )
 
     shop = brand(committed)
     (prompt,) = questions(committed, shop, 1)
     answered(committed, shop, prompt, WEEK - timedelta(weeks=1), named=True)
     answered(committed, shop, prompt, WEEK, named=False)
     second = answered(committed, shop, prompt, WEEK, named=True, run_no=2)
-    assert plan_rerun(committed, second) is None
+    assert plan_rerun(committed, second, SUNDAY) is None
+
+
+def test_a_lost_send_is_sent_again(committed: Connection) -> None:
+    """Found by the independent review: a run inserted while the queue was down was never sent."""
+    shop = brand(committed)
+    questions(committed, shop, 1)
+    (lost, *_) = plan_due(committed, KEYS, SUNDAY)
+    assert plan_due(committed, KEYS, SUNDAY) == []  # Just sent: not again.
+    committed.execute(
+        "update probe_runs set queued_at = now() - interval '1 hour' where id = %s", (lost,)
+    )
+    assert plan_due(committed, KEYS, SUNDAY) == [lost]
+    assert plan_due(committed, KEYS, SUNDAY) == []
+
+
+def test_no_rerun_for_an_old_week_a_paused_question_or_a_dropped_engine(
+    committed: Connection,
+) -> None:
+    shop = brand(committed)
+    (prompt,) = questions(committed, shop, 1)
+    before = WEEK - timedelta(weeks=2)
+    answered(committed, shop, prompt, before - timedelta(weeks=1), named=True)
+    old = answered(committed, shop, prompt, before, named=False)
+    assert plan_rerun(committed, old, SUNDAY) is None  # A flip, but two weeks ago.
+
+    now = answered(committed, shop, prompt, WEEK, named=True)
+    committed.execute(
+        "update prompts set status = 'paused', pause_reason = 'user' where id = %s", (prompt,)
+    )
+    assert plan_rerun(committed, now, SUNDAY) is None
+    committed.execute(
+        "update prompts set status = 'active', pause_reason = null where id = %s", (prompt,)
+    )
+    committed.execute("update probe_runs set engine = 'claude' where id = %s", (now,))
+    assert plan_rerun(committed, now, SUNDAY) is None  # Claude is not in Starter.

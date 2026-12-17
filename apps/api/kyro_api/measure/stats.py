@@ -18,7 +18,7 @@ STATS_VERSION = "2026-12-1"
 # Measured Score, Readiness and Google presence (SRS 5.1.1). Design defaults, not fitted.
 CVI_WEIGHTS = (0.50, 0.35, 0.15)
 RERUN_LOW, RERUN_HIGH = 0.20, 0.80
-RERUN_WINDOW = 8  # Answers that make the "recent" rate: about four weeks with re-runs.
+RERUN_WINDOW = 8  # Answers that make the "recent" rate: the last 8 weekly first runs (D-044).
 ROLLING_WEEKS = 4
 FORECAST_AFTER_WEEKS = 6  # No forecast is shown before this many weekly points (FR-2.11).
 

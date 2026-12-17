@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import sqrt
 from typing import Literal
 
-SCORE_VERSION = "2026-12-1"
+SCORE_VERSION = "2026-12-2"  # Runs are averaged per question first (W-02, D-044).
 
 Sentiment = Literal["promoted", "neutral", "caveated", "negative"]
 
@@ -28,6 +28,9 @@ class Run:
     cited: bool = False
     rank: int | None = None
     sentiment: Sentiment | None = None
+    # Runs of one question are averaged before the questions are (W-02).
+    # None: the run is a question of its own.
+    question: object = None
 
     @property
     def complete(self) -> bool:
@@ -40,10 +43,15 @@ class Score:
     low: float
     high: float
     runs: int
-    mentions: int
+    mentions: int  # Runs that named the business.
+    questions: int = 0
+    # The sum over questions of each one's mention rate: the "k" of the band, out of `questions`.
+    mention_rate_sum: float = 0.0
+    rest: float = 0.0  # Citation, prominence and tone, as a share, averaged over questions.
 
 
-def wilson(successes: int, trials: int, z: float = Z) -> tuple[float, float]:
+def wilson(successes: float, trials: int, z: float = Z) -> tuple[float, float]:
+    """`successes` may be a sum of per-question rates (W-02), so it need not be whole."""
     if not 0 <= successes <= trials:
         raise ValueError("successes must be between 0 and trials")
     if trials == 0:
@@ -65,24 +73,45 @@ def sentiment_value(sentiment: Sentiment | None) -> float:
 
 def measured_score(runs: Sequence[Run]) -> Score | None:
     """None when there is nothing to score, or when an answer is not fully read yet. A missing
-    part is never counted as zero."""
+    part is never counted as zero. A question asked twice counts once: its runs are averaged first,
+    so a re-run (FR-2.8) does not give an uncertain question more weight (W-02)."""
     if not runs or not all(run.complete for run in runs):
         return None
-    total = len(runs)
-    named = [run for run in runs if run.mentioned]
-    rest = (
-        CITATION * sum(run.cited for run in runs)
-        + PROMINENCE * sum(prominence(run.rank) for run in named)
-        + SENTIMENT * sum(sentiment_value(run.sentiment) for run in named)
-    ) / total
-    # The band moves the mention rate and keeps the other parts (SRS 5.1.1).
-    low, high = wilson(len(named), total)
+    groups: dict[object, list[Run]] = {}
+    for number, run in enumerate(runs):
+        groups.setdefault(run.question if run.question is not None else ("run", number), []).append(
+            run
+        )
+    mention_sum = rest_sum = 0.0
+    for group in groups.values():
+        size = len(group)
+        mention_sum += sum(run.mentioned for run in group) / size
+        rest_sum += (
+            CITATION * sum(run.cited for run in group)
+            + PROMINENCE * sum(prominence(run.rank) for run in group if run.mentioned)
+            + SENTIMENT * sum(sentiment_value(run.sentiment) for run in group if run.mentioned)
+        ) / size
+    return from_counts(
+        mention_sum, len(groups), rest_sum / len(groups), runs=len(runs),
+        mentions=sum(run.mentioned for run in runs),
+    )  # fmt: skip
+
+
+def from_counts(
+    mention_rate_sum: float, questions: int, rest: float, *, runs: int, mentions: int
+) -> Score:
+    """The score and its band: the band moves the mention rate and keeps the other parts
+    (SRS 5.1.1)."""
+    low, high = wilson(mention_rate_sum, questions)
     return Score(
-        value=_points(MENTION * len(named) / total + rest),
+        value=_points(MENTION * mention_rate_sum / questions + rest),
         low=_points(MENTION * low + rest),
         high=_points(MENTION * high + rest),
-        runs=total,
-        mentions=len(named),
+        runs=runs,
+        mentions=mentions,
+        questions=questions,
+        mention_rate_sum=mention_rate_sum,
+        rest=rest,
     )
 
 

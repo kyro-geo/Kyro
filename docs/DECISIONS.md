@@ -564,3 +564,26 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** About $0.01 to $0.04 an answer.
 - **SRS replacement text:** SC-28.
 - **Reversible:** Yes (`CLAUDE_MODEL`, `may_cache` in the engine row)
+
+## D-044: The score averages each question's runs first, keeps the Wilson band, and the measurement statistics
+
+- **Affects:** FR-2.3, FR-2.5, FR-2.7, FR-2.8, FR-2.11, BR-10, BR-20, Algorithms 1, 2, 4 and 5, W-02, W-03
+- **Problem and evidence:**
+  - W-02: from Phase 3 a question can be asked twice in a week (the re-run rule of FR-2.8). Algorithm 1 averages over runs, so an uncertain question would weigh twice as much as a settled one, and the Wilson band would treat two answers to one question as two independent questions.
+  - `eval/w02_bands.py` simulated 2,000 weeks for four panels (15 and 40 questions, mostly absent, mixed or uncertain), with the re-run rule applied over three weeks of history. Results in `eval/reports/w02_bands.md`. When the truth is the market's rate, of which the panel is a sample, Wilson on all runs covered 92.1% and 92.7% on two panels (below 95%), the cluster bootstrap 89.7% on the small panel, and Wilson on per-question rates covered 95.7% to 98.6% on every panel. When the truth is the exact panel's rate, all three covered 95.9% or more.
+  - The simulated panels averaged 1.15 to 1.73 runs per question a week. The cost model assumes about 1.3; panels with many uncertain questions cost more.
+- **Options:** A: Wilson on runs (Phase 1). B: average each question's runs, then Wilson with k = the sum of the questions' rates and n = the number of questions. C: a cluster bootstrap over questions.
+- **Decision:** B.
+  - The Measured Score averages each question's runs, then the questions. With one run per question it equals Algorithm 1. Score version `2026-12-2`.
+  - The band is Wilson on the questions. It is conservative on panels with many uncertain questions; that is preferred to a band that is too narrow. The bootstrap stays in code for the evaluation only.
+  - CVI = 0.50 M + 0.35 R + 0.15 G; a missing part's weight is spread over the others in proportion, and the screen names the missing part. Before any measurement only "Readiness (estimate)" is shown. The band of the CVI carries the measured part's band. Weights are configuration (`CVI_WEIGHTS`), not validated.
+  - The 4-week rolling score pools the last four weeks, each question-week counted once, with the same band.
+  - A weekly change is "within noise" while the bands overlap (touching counts). Only a change whose band does not overlap the previous week's is alerted (Algorithm 2). W-03 still holds: on 15 questions a score of 3 must reach 11 before an alert. The product says so, and no paired test replaces the rule: it would alert more often on the same evidence, and the SRS rule is the honest default.
+  - Re-run: one more run when the answer flipped since the last one, or when the rate over the last 8 answers, this one included, is between 20% and 80%. A first answer never triggers one.
+  - The weekday of a question is SHA-1 of its ID modulo 7, the same in every process. Over 7,000 IDs no day carries 20% of the questions.
+  - Probes needed for a change of a given size: the two-proportion formula, 93 per group from 30% to 50% at 80% power, as the SRS says.
+  - No forecast is shown in this version: FR-2.11 allows one only after about six weekly points, and none exist.
+- **Customer effect:** A re-run makes a question's result more certain without making it count more. Bands stay honest on small panels.
+- **Cost effect:** None directly. The re-run rate is measured from the first weekly cycles.
+- **SRS replacement text:** SC-29.
+- **Reversible:** Yes (`SCORE_VERSION`, `STATS_VERSION` and the constants in `kyro_api/measure/stats.py`)

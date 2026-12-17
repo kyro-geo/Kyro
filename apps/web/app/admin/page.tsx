@@ -39,12 +39,16 @@ const NOTICES: Record<string, string> = {
   done: "Done. The change is in the audit log.",
   not_failed: "That job is not failed any more, or was already retried.",
   not_open: "That alert is already resolved.",
-  queue_unavailable: "Saved, but the job queue did not answer. The job stays queued.",
+  queue_unavailable:
+    "The job queue did not answer. A crawl was marked failed again; a probe stays queued. Retry later.",
+  superseded: "A newer scan of this site exists, so this one is not retried.",
+  already_scanning: "This site is being read already.",
+  missing: "That item no longer exists. The list below is current.",
   key_reused: "That form was already used. Reload the page and try again.",
   invalid_input: "Check the numbers: 1 to 500 credits, and choose a reason.",
   failed: "That did not work. Try again in a moment.",
-  gone: "Your admin role has changed. Reload the page.",
 };
+const FALLBACK = "That did not work. Try again in a moment.";
 
 // The audit log takes fixed codes only, never free text (D-038).
 const REASONS = [
@@ -56,24 +60,28 @@ const REASONS = [
 ] as const;
 
 const RANK = { viewer: 1, operator: 2, owner: 3 } as const;
-const usd = (value: string | number) => `$${Number(value).toFixed(4)}`;
+/** Dollars: cents for caps and totals, four places where single calls cost fractions of a cent. */
+const usd = (value: string | number, places = 2) => `$${Number(value).toFixed(places)}`;
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const me = await api<Admin>("GET", "/admin/me");
   if (!me.ok && me.status === 404) notFound();
+  // Any other failure shows nothing of the console: it must not show that it exists.
+  if (!me.ok) return <Failed message={me.problem.message} />;
   const params = await searchParams;
   const asked = typeof params.tab === "string" ? params.tab : "overview";
   const tab: Tab = TABS.some(({ id }) => id === asked) ? (asked as Tab) : "overview";
-  const notice = typeof params.notice === "string" ? NOTICES[params.notice] : undefined;
+  const notice =
+    typeof params.notice === "string" ? (NOTICES[params.notice] ?? FALLBACK) : undefined;
   const search = typeof params.search === "string" ? params.search.slice(0, 200) : "";
-  const role = me.ok ? me.data.role : "viewer";
-  const can = (needed: keyof typeof RANK) => me.ok && RANK[role] >= RANK[needed];
+  const role = me.data.role;
+  const can = (needed: keyof typeof RANK) => RANK[role] >= RANK[needed];
 
   return (
     <main className={styles.page}>
       <header className="row">
         <h1>Kyro admin</h1>
-        {me.ok && <span className="tag push">{role}</span>}
+        <span className="tag push">{role}</span>
         <Link href="/dashboard">Back to the app</Link>
       </header>
       <p className="muted">
@@ -92,19 +100,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           {notice}
         </p>
       )}
-      {!me.ok ? (
-        <Failed message={me.problem.message} />
-      ) : (
-        <>
-          {tab === "overview" && <Overview canAct={can("operator")} />}
-          {tab === "users" && <Users search={search} canGrant={can("owner")} />}
-          {tab === "spend" && <Spend />}
-          {tab === "jobs" && <Jobs canAct={can("operator")} />}
-          {tab === "flags" && <Flags canAct={can("operator")} />}
-          {tab === "audit" && <Audit />}
-          {tab === "tickets" && <Tickets />}
-        </>
-      )}
+      {tab === "overview" && <Overview canAct={can("operator")} />}
+      {tab === "users" && <Users search={search} canGrant={can("owner")} />}
+      {tab === "spend" && <Spend />}
+      {tab === "jobs" && <Jobs canAct={can("operator")} />}
+      {tab === "flags" && <Flags canAct={can("operator")} />}
+      {tab === "audit" && <Audit />}
+      {tab === "tickets" && <Tickets />}
     </main>
   );
 }
@@ -138,7 +140,7 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
           <tr>
             {head.map((name) => (
               <th key={name} scope="col">
-                {name}
+                {name || <span className={styles.srOnly}>Action</span>}
               </th>
             ))}
           </tr>
@@ -213,8 +215,8 @@ async function Overview({ canAct }: { canAct: boolean }) {
           <Failed message={spend.problem.message} />
         ) : (
           <p>
-            {usd(spend.data.today_spent_usd)} spent and {usd(spend.data.today_reserved_usd)} held,
-            of a daily cap of {usd(spend.data.cap_total_usd)}. Each customer may use up to{" "}
+            {usd(spend.data.today_spent_usd, 4)} spent and {usd(spend.data.today_reserved_usd, 4)}{" "}
+            held, of a daily cap of {usd(spend.data.cap_total_usd)}. Each customer may use up to{" "}
             {usd(spend.data.cap_user_usd)} a day. From <code>spend_counters</code>.
           </p>
         )}
@@ -287,6 +289,7 @@ async function Users({ search, canGrant }: { search: string; canGrant: boolean }
                           type="number"
                           min={1}
                           max={500}
+                          placeholder="1–500"
                           required
                         />
                         <label className={styles.srOnly} htmlFor={`reason-${user.id}`}>
@@ -332,7 +335,7 @@ async function Spend() {
                 <td>{row.provider}</td>
                 <td>{row.calls}</td>
                 <td>{row.failed}</td>
-                <td>{usd(row.cost_usd)}</td>
+                <td>{usd(row.cost_usd, 4)}</td>
               </tr>
             ))}
           </Table>
@@ -347,7 +350,7 @@ async function Spend() {
               <tr key={row.user_id ?? "none"}>
                 <td>{row.email ?? "No single customer (shared work)"}</td>
                 <td>{row.calls}</td>
-                <td>{usd(row.cost_usd)}</td>
+                <td>{usd(row.cost_usd, 4)}</td>
               </tr>
             ))}
           </Table>
@@ -416,7 +419,12 @@ async function Flags({ canAct }: { canAct: boolean }) {
               <form action={setFlag}>
                 <input type="hidden" name="key" value={flag.key} />
                 <input type="hidden" name="enabled" value={String(!flag.enabled)} />
-                <button type="submit">{flag.enabled ? "Turn off" : "Turn on"}</button>
+                <button
+                  type="submit"
+                  aria-label={`${flag.enabled ? "Turn off" : "Turn on"} ${flag.key}`}
+                >
+                  {flag.enabled ? "Turn off" : "Turn on"}
+                </button>
               </form>
             )}
           </div>

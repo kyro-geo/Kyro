@@ -73,6 +73,8 @@ export async function api<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // 204 No Content (for example resolving an alert) has no body to read.
+    if (response.status === 204) return { ok: true, data: undefined as T };
     if (response.ok) return { ok: true, data: (await response.json()) as T };
   } catch {
     return { ok: false, status: 503, problem: FAILED };

@@ -17,6 +17,22 @@ function grantRole(email: string, role: string) {
   });
 }
 
+/** One statement on the database, for data the browser cannot make (an alert). */
+function sql(statement: string) {
+  execFileSync(
+    "uv",
+    [
+      "run",
+      "python",
+      "-c",
+      "import psycopg, sys; psycopg.connect(sys.argv[1], autocommit=True).execute(sys.argv[2])",
+      DATABASE_URL,
+      statement,
+    ],
+    { cwd: ROOT },
+  );
+}
+
 test("the admin console: 404 for a customer, then an owner sees and grants", async ({ page }) => {
   test.setTimeout(90_000);
   const email = `e2e-admin-${Date.now()}@example.test`;
@@ -34,6 +50,14 @@ test("the admin console: 404 for a customer, then an owner sees and grants", asy
   await expect(page.getByText("owner", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Open alerts" })).toBeVisible();
 
+  // Resolving an alert: the API answers 204, which the page must read as success.
+  const key = `e2e-${Date.now()}`;
+  sql(`select private.raise_alert('test_alert', '${key}', 'A test alert.')`);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: `Resolve test_alert ${key}` }).click();
+  await expect(page.getByText("Done. The change is in the audit log.")).toBeVisible();
+  await expect(page.getByRole("button", { name: `Resolve test_alert ${key}` })).toHaveCount(0);
+
   // Credits through the ledger, audited with a fixed reason code.
   await page.goto(`/admin?tab=users&search=${encodeURIComponent(email)}`);
   await page.getByLabel(`Credits for ${email}`).fill("5");
@@ -42,6 +66,17 @@ test("the admin console: 404 for a customer, then an owner sees and grants", asy
   await expect(page.getByText("Done. The change is in the audit log.")).toBeVisible();
   await page.goto("/admin?tab=audit");
   await expect(page.getByRole("cell", { name: "credits.grant" }).first()).toBeVisible();
+
+  // A viewer reads, and sees no button that changes anything.
+  grantRole(email, "viewer");
+  sql(`select private.raise_alert('test_alert', '${key}-2', 'A test alert.')`);
+  await page.goto("/admin");
+  await expect(page.getByText("viewer", { exact: true })).toBeVisible();
+  await expect(page.getByText(`${key}-2`)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Resolve/ })).toHaveCount(0);
+  await page.goto(`/admin?tab=users&search=${encodeURIComponent(email)}`);
+  await expect(page.getByRole("button", { name: "Grant", exact: true })).toHaveCount(0);
+  sql(`update ops_alerts set resolved_at = now() where key = '${key}-2'`);
 
   await page.setViewportSize({ width: 360, height: 800 });
   for (const tab of ["overview", "users", "spend", "jobs", "flags", "audit", "tickets"]) {

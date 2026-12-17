@@ -8,45 +8,51 @@ import { api } from "@/lib/api";
 // The result comes back as a notice code from a fixed list (page.tsx), never as free text.
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FLAG = /^[a-z][a-z0-9_]{0,99}$/;
 
-function back(tab: string, ok: boolean, status: number, code?: string): never {
-  if (status === 404) redirect("/admin?notice=gone");
-  redirect(`/admin?tab=${tab}&notice=${ok ? "done" : (code ?? "failed")}`);
+type Reply = { ok: true } | { ok: false; status: number; problem: { code: string } };
+
+/** Back to the tab with a notice code. A 404 is a missing item, or a role taken away: the page
+ * checks the role again on load and answers 404 itself in that case. */
+function back(tab: string, reply: Reply): never {
+  const notice = reply.ok ? "done" : reply.status === 404 ? "missing" : reply.problem.code;
+  redirect(`/admin?tab=${tab}&notice=${encodeURIComponent(notice)}`);
 }
+
+const refuse = (tab: string): never => redirect(`/admin?tab=${tab}&notice=missing`);
 
 export async function retryJob(form: FormData) {
   const kind = text(form, "kind") === "probe" ? "probe" : "crawl";
-  const reply = await api(
-    "POST",
-    `/admin/jobs/${kind}/${encodeURIComponent(text(form, "id"))}/retry`,
-  );
-  back("jobs", reply.ok, reply.ok ? 202 : reply.status, reply.ok ? undefined : reply.problem.code);
+  const id = text(form, "id");
+  if (!UUID.test(id)) refuse("jobs");
+  back("jobs", await api("POST", `/admin/jobs/${kind}/${id}/retry`));
 }
 
 export async function resolveAlert(form: FormData) {
-  const reply = await api("POST", `/admin/alerts/${Number(text(form, "id"))}/resolve`);
-  back(
-    "overview",
-    reply.ok,
-    reply.ok ? 204 : reply.status,
-    reply.ok ? undefined : reply.problem.code,
-  );
+  const id = text(form, "id");
+  if (!/^\d{1,18}$/.test(id)) refuse("overview");
+  back("overview", await api("POST", `/admin/alerts/${id}/resolve`));
 }
 
 export async function setFlag(form: FormData) {
-  const key = encodeURIComponent(text(form, "key"));
-  const reply = await api("PUT", `/admin/flags/${key}`, {
-    enabled: text(form, "enabled") === "true",
-  });
-  back("flags", reply.ok, reply.ok ? 200 : reply.status, reply.ok ? undefined : reply.problem.code);
+  const key = text(form, "key");
+  if (!FLAG.test(key)) refuse("flags");
+  back(
+    "flags",
+    await api("PUT", `/admin/flags/${key}`, { enabled: text(form, "enabled") === "true" }),
+  );
 }
 
 export async function grantCredits(form: FormData) {
-  const user = encodeURIComponent(text(form, "user"));
-  const reply = await api("POST", `/admin/users/${user}/credits`, {
-    credits: Number(text(form, "credits")),
-    reason: text(form, "reason"),
-    idempotency_key: text(form, "key"),
-  });
-  back("users", reply.ok, reply.ok ? 200 : reply.status, reply.ok ? undefined : reply.problem.code);
+  const user = text(form, "user");
+  if (!UUID.test(user)) refuse("users");
+  back(
+    "users",
+    await api("POST", `/admin/users/${user}/credits`, {
+      credits: Number(text(form, "credits")),
+      reason: text(form, "reason"),
+      idempotency_key: text(form, "key"),
+    }),
+  );
 }

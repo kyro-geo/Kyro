@@ -1,11 +1,42 @@
-"""Background jobs. Crawl, probe, score and the others arrive with their phases."""
+"""Background jobs. Each takes the ID of a row, and can safely run more than once."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from functools import lru_cache
+from typing import Any
+from uuid import UUID
+
+import psycopg
 import structlog
+from kyro_api import jobs, pipeline
+from kyro_api.crawler.embed import local_embedder
 from kyro_api.logs import current_correlation_id
+from kyro_api.measure.engines import ChatGPT
+from kyro_api.measure.openai import OpenAI
+from kyro_api.measure.parse import Reader
+from kyro_api.measure.run import measure as measure_one
+from kyro_api.measure.run import score_week
+from kyro_api.measure.spend import SpendGuard
+from kyro_api.settings import get_settings
 
 from kyro_worker.app import app
 
 log = structlog.stdlib.get_logger(__name__)
+
+
+@contextmanager
+def database() -> Iterator[psycopg.Connection[Any]]:
+    url = get_settings().database_url.get_secret_value()
+    with psycopg.connect(url, autocommit=True, connect_timeout=10) as connection:
+        yield connection
+
+
+@lru_cache
+def openai() -> tuple[ChatGPT, Reader]:
+    """One per process, so its questions share the circuit breaker."""
+    settings = get_settings()
+    client = OpenAI(settings.openai_api_key.get_secret_value())
+    return ChatGPT(client, settings.chatgpt_model), Reader(client, settings.parser_model)
 
 
 @app.task(name="kyro.ping")  # type: ignore[untyped-decorator]
@@ -13,3 +44,31 @@ def ping() -> str | None:
     """Prove that the queue and a worker are connected. Returns the correlation ID it ran under."""
     log.info("ping")
     return current_correlation_id()
+
+
+@app.task(name=jobs.CRAWL, time_limit=900)  # type: ignore[untyped-decorator]
+def crawl(crawl_id: str) -> None:
+    with database() as connection:
+        pipeline.crawl(connection, UUID(crawl_id), local_embedder)
+
+
+@app.task(name=jobs.READINESS, time_limit=300)  # type: ignore[untyped-decorator]
+def readiness(brand_id: str) -> None:
+    with database() as connection:
+        pipeline.readiness(connection, UUID(brand_id), local_embedder)
+
+
+@app.task(name=jobs.MEASURE, time_limit=900)  # type: ignore[untyped-decorator]
+def measure(run_id: str) -> None:
+    settings = get_settings()
+    if not settings.openai_api_key.get_secret_value():
+        raise RuntimeError("OPENAI_API_KEY is not set")
+    engine, reader = openai()
+    with database() as connection:
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        measure_one(connection, UUID(run_id), engine, reader, guard)
+        row = connection.execute(
+            "select brand_id, engine, week from probe_runs where id = %s", (run_id,)
+        ).fetchone()
+        if row:
+            score_week(connection, *row)

@@ -1,8 +1,7 @@
 """Asks one question, reads the answer, and scores a week. Every step can be repeated safely."""
 
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -14,6 +13,7 @@ import structlog
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from kyro_api.db import only_one
 from kyro_api.measure.engines import Engine, Market
 from kyro_api.measure.openai import ATTEMPTS, ProviderError, backoff
 from kyro_api.measure.parse import PARSER_VERSION, Brand, Reader, is_own_source, mentions
@@ -73,20 +73,6 @@ def load_question(connection: Connection, run_id: UUID) -> Question:
         names_text=row["names_text"],
         parsed=row["parsed_at"] is not None,
     )
-
-
-@contextmanager
-def only_one(connection: Connection, run_id: UUID) -> Iterator[bool]:
-    """False when another worker has this question. The lock ends with the connection, so a
-    crashed worker does not keep it."""
-    key = (str(run_id),)
-    row = connection.execute("select pg_try_advisory_lock(hashtextextended(%s, 0))", key).fetchone()
-    locked = bool(row and row[0])
-    try:
-        yield locked
-    finally:
-        if locked:
-            connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
 
 
 def measure(

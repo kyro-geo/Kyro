@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 import structlog
@@ -27,3 +28,16 @@ def test_unsafe_correlation_ids_are_replaced(unsafe: str | None) -> None:
 
 def test_safe_correlation_id_is_kept() -> None:
     assert bind_correlation_id("request-12345") == "request-12345"
+
+
+def test_rows_in_database_errors_are_not_logged(capsys: pytest.CaptureFixture[str]) -> None:
+    configure_logging("INFO")
+    try:
+        raise ValueError("bad row\nDETAIL:  Failing row contains (1, First line\nExample Dental).")
+    except ValueError as error:
+        structlog.stdlib.get_logger("test").exception("failed")
+        logging.getLogger("celery").error("Task raised unexpected: %r", error)
+        logging.getLogger("celery").error("Task raised unexpected: %s", error)
+    output = capsys.readouterr().out
+    assert "Example Dental" not in output
+    assert "bad row" in output

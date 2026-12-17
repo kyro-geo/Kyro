@@ -13,6 +13,13 @@ x-python: &python
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-kyro-local-only}@db:5432/postgres
     REDIS_URL: redis://redis:6379/0
+    SUPABASE_URL: http://localhost:54321
+    SUPABASE_JWT_SECRET: &jwt-secret kyro-local-only-secret-for-signing-login-tokens
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    CHATGPT_MODEL: ${CHATGPT_MODEL:-gpt-6-luna}
+    PARSER_MODEL: ${PARSER_MODEL:-gpt-6-luna}
+    SPEND_CAP_TOTAL_USD: ${SPEND_CAP_TOTAL_USD:-1}
+    SPEND_CAP_USER_USD: ${SPEND_CAP_USER_USD:-0.5}
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -26,7 +33,9 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kyro-local-only}
     ports: ["127.0.0.1:5432:5432"]
-    volumes: ["db-data:/var/lib/postgresql/data"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./auth/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-auth-password.sql:ro
     healthcheck:
       # Over TCP, because the temporary server used during first start has only a socket.
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
@@ -48,6 +57,52 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+
+  # Sign-in. Supabase's own service, as in a hosted project, with made-up local secrets.
+  auth:
+    image: public.ecr.aws/supabase/gotrue:v2.199.0
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://localhost:54321/auth/v1
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:-kyro-local-only}@db:5432/postgres
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_JWT_SECRET: *jwt-secret
+      GOTRUE_JWT_ISSUER: http://localhost:54321/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: 10
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_ADMIN_EMAIL: kyro@example.test
+      GOTRUE_SMTP_SENDER_NAME: Kyro (local)
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 1000
+    depends_on:
+      db: { condition: service_healthy }
+      mail: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  auth-gateway:
+    image: public.ecr.aws/docker/library/nginx:1.29-alpine
+    ports: ["127.0.0.1:54321:8080"]
+    volumes: ["./auth/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      auth: { condition: service_healthy }
+
+  # Catches every email. Nothing leaves this computer. Read them at http://localhost:8025
+  mail:
+    image: public.ecr.aws/supabase/mailpit:v1.31.3
+    ports: ["127.0.0.1:8025:8025"]
 
   redis:
     image: public.ecr.aws/docker/library/redis:8.2-alpine

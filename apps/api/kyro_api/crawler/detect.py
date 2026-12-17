@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.extract import Content, clean, types
 from kyro_api.crawler.readiness import is_organization
 
@@ -116,6 +117,6 @@ def _country(nodes: Sequence[dict[str, Any]], domain: str) -> str | None:
         if isinstance(country, str):
             if clean(country).casefold() == "pakistan":
                 return "PK"
-            if re.fullmatch(r"[A-Za-z]{2}", clean(country)):
+            if clean(country).upper() in COUNTRY_CODES:
                 return clean(country).upper()
     return "PK" if domain.endswith(".pk") else None

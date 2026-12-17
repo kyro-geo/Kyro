@@ -1,11 +1,22 @@
 """Entry point: `uvicorn kyro_api.main:app`."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from kyro_api import health
+from kyro_api import brands, health, results
 from kyro_api.logs import configure_logging
 from kyro_api.middleware import CorrelationMiddleware
 from kyro_api.settings import get_settings
+
+
+def refuse_input(_: Request, error: Exception) -> JSONResponse:
+    """Which field is wrong and why, without repeating what was sent."""
+    assert isinstance(error, RequestValidationError)  # noqa: S101 - registered for this type
+    detail = [
+        {"loc": item["loc"], "msg": item["msg"], "type": item["type"]} for item in error.errors()
+    ]
+    return JSONResponse({"detail": detail}, 422)
 
 
 def create_app() -> FastAPI:
@@ -20,8 +31,11 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json" if local else None,
     )
+    app.add_exception_handler(RequestValidationError, refuse_input)
     app.add_middleware(CorrelationMiddleware)
     app.include_router(health.router)
+    app.include_router(brands.router)
+    app.include_router(results.router)
     return app
 
 

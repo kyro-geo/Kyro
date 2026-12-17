@@ -1,0 +1,492 @@
+"""Setting up a brand: address, profile, questions, first measurement (UC-2, FR-2.1, FR-2.2).
+
+The plan limits come from the plans table. Until the entitlement service of Phase 2, every account
+has the limits of the Free plan.
+"""
+
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID, uuid4
+
+import psycopg
+from fastapi import APIRouter, Depends, Path
+from psycopg.rows import dict_row
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from kyro_api import jobs
+from kyro_api.auth import CurrentUser
+from kyro_api.countries import COUNTRY_CODES
+from kyro_api.crawler.crawl import site_domain
+from kyro_api.crawler.network import FetchError
+from kyro_api.db import Database, user_transaction
+from kyro_api.errors import problem, responses
+from kyro_api.measure.questions import is_branded, normalized, suggest
+from kyro_api.measure.run import current_week, queue_week
+from kyro_api.settings import Settings, get_settings
+
+PLAN = "free"
+# The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
+ENGINE = "chatgpt"
+STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
+
+router = APIRouter(prefix="/api/brands", tags=["brands"])
+Queue = Annotated[jobs.Queue, Depends(jobs.get_queue)]
+Connection = psycopg.Connection[Any]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("*")
+    @classmethod
+    def storable(cls, value: Any) -> Any:
+        for text in value if isinstance(value, list) else [value]:
+            if isinstance(text, str) and not text.isprintable():
+                raise ValueError("Use one line of plain text.")
+        return value
+
+
+class NewBrand(Input):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class Profile(Input):
+    name: str = Field(min_length=1, max_length=200)
+    category: str = Field(min_length=2, max_length=100)
+    city: str | None = Field(default=None, max_length=100)
+    country: str | None = None
+    aliases: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
+        default=[], max_length=10
+    )
+
+    @field_validator("country")
+    @classmethod
+    def known_country(cls, value: str | None) -> str | None:
+        if value is not None and value not in COUNTRY_CODES:
+            raise ValueError("Unknown country.")
+        return value
+
+
+class Questions(Input):
+    questions: list[Annotated[str, Field(min_length=5, max_length=300)]] = Field(
+        min_length=1, max_length=200
+    )
+
+
+class CrawlStatus(BaseModel):
+    status: Literal["queued", "running", "succeeded", "partial", "failed"]
+    error_code: str | None
+    page_limit: int
+    pages_read: int
+    excluded_paths: list[str]
+    skipped: dict[str, str]
+    robots_reachable: bool | None
+    finished_at: datetime | None
+
+
+class Brand(BaseModel):
+    id: UUID
+    domain: str
+    name: str | None
+    category: str | None
+    city: str | None
+    country: str | None
+    aliases: list[str]
+    status: Literal["setup", "active", "archived"]
+    crawl: CrawlStatus | None
+
+
+class Question(BaseModel):
+    id: UUID
+    text: str
+    status: Literal["suggested", "active", "paused"]
+    is_branded: bool
+
+
+class QuestionList(BaseModel):
+    questions: list[Question]
+    limit: int
+    can_measure: bool  # False when this server has no engine to ask.
+
+
+def limits(connection: Connection) -> dict[str, Any]:
+    row = connection.execute("select limits from plans where id = %s", (PLAN,)).fetchone()
+    assert row is not None  # noqa: S101 - inserted by a migration
+    return dict(row[0])
+
+
+_BRAND = """
+select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.status,
+  (select jsonb_build_object(
+     'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
+     'pages_read', (select count(*) from page_diagnostics d where d.crawl_id = c.id),
+     'excluded_paths', c.excluded_paths, 'skipped', c.skipped,
+     'robots_reachable', c.robots_reachable, 'finished_at', c.finished_at)
+   from crawls c where c.brand_id = b.id and c.competitor_id is null
+   order by c.created_at desc limit 1) as crawl
+from brands b where b.archived_at is null
+"""
+
+
+def own_brand(brand_id: Annotated[UUID, Path()], user: CurrentUser, connection: Database) -> Brand:
+    """404 for another account's brand too, so nobody can find out which ones exist."""
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        row = cursor.execute(_BRAND + " and b.id = %s", (brand_id,)).fetchone()
+    if row is None:
+        raise problem(404, "brand_not_found", "We can't find this brand.")
+    return Brand.model_validate(row)
+
+
+OwnBrand = Annotated[Brand, Depends(own_brand)]
+
+
+@router.get("", operation_id="listBrands", responses=responses(401, 403))
+def list_brands(user: CurrentUser, connection: Database) -> list[Brand]:
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(_BRAND + " order by b.created_at").fetchall()
+    return [Brand.model_validate(row) for row in rows]
+
+
+@router.post(
+    "", status_code=201, operation_id="createBrand", responses=responses(400, 401, 402, 403, 429)
+)
+def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue: Queue) -> Brand:
+    """API-48. Starts reading the site. Repeating the same address returns the same brand."""
+    try:
+        domain = site_domain(body.url)
+    except FetchError:
+        raise problem(
+            400, "invalid_url", "Enter the address of a public website, such as example.com."
+        ) from None
+    plan = limits(connection)
+    crawl_id = None
+    with connection.transaction():
+        # One change at a time for each account, so two clicks cannot pass the limit together.
+        connection.execute("select private.lock_account(%s)", (user,))
+        live = connection.execute(
+            "select id, domain, status from brands where user_id = %s and archived_at is null",
+            (user,),
+        ).fetchall()
+        brand_id = next((id for id, known, _ in live if known == domain), None)
+        if brand_id is None:
+            # "Back" in the setup: an address that was never measured can be replaced.
+            unused = [id for id, _, status in live if status == "setup"]
+            if len(live) - len(unused) >= plan["brands"]:
+                raise problem(
+                    402, "brand_limit", "Your plan includes one brand.", required_plan="agency"
+                )
+            connection.execute(
+                "update brands set status = 'archived', archived_at = now() "
+                "where id = any(%s) and status = 'setup'",
+                (unused,),
+            )
+            row = connection.execute(
+                "insert into brands (user_id, domain) values (%s, %s) returning id", (user, domain)
+            ).fetchone()
+            assert row is not None  # noqa: S101
+            brand_id = row[0]
+            crawl_id = _new_crawl(connection, user, brand_id, "setup", plan)
+    if crawl_id:
+        _send_crawl(connection, queue, crawl_id)
+    return own_brand(brand_id, user, connection)
+
+
+def _new_crawl(
+    connection: Connection, user: UUID, brand_id: UUID, trigger: str, plan: dict[str, Any]
+) -> UUID:
+    crawl_id = uuid4()
+    # For the account, not the brand: changing the address must not give new scans.
+    row = connection.execute(
+        "select private.use_allowance(%s, 'website_scan', '', %s, 1, %s, %s)",
+        (
+            user,
+            datetime.now(UTC).date(),
+            plan["scans_per_brand_day"] * plan["brands"],
+            str(crawl_id),
+        ),
+    ).fetchone()
+    if not (row and row[0]):
+        raise problem(429, "scan_limit", "You have used today's scans. Try again tomorrow.")
+    connection.execute(
+        "insert into crawls (id, brand_id, trigger, page_limit) values (%s, %s, %s, %s)",
+        (crawl_id, brand_id, trigger, plan["pages_per_scan"]),
+    )
+    return crawl_id
+
+
+def _send_crawl(connection: Connection, queue: Queue, crawl_id: UUID) -> None:
+    try:
+        queue(jobs.CRAWL, str(crawl_id))
+    except jobs.QueueUnavailableError:
+        connection.execute(
+            "update crawls set status = 'failed', error_code = 'queue_unavailable', "
+            "finished_at = now() where id = %s",
+            (crawl_id,),
+        )
+        # The scan did not happen, so it does not count.
+        connection.execute(
+            "select private.release_allowance(b.user_id, 'website_scan', c.id::text) "
+            "from crawls c join brands b on b.id = c.brand_id where c.id = %s",
+            (crawl_id,),
+        )
+
+
+@router.get("/{brand_id}", operation_id="getBrand", responses=responses(401, 403, 404))
+def get_brand(brand: OwnBrand) -> Brand:
+    return brand
+
+
+@router.get("/{brand_id}/crawl", operation_id="getCrawl", responses=responses(401, 403, 404))
+def get_crawl(brand: OwnBrand) -> CrawlStatus:
+    """API-2."""
+    if brand.crawl is None:
+        raise problem(404, "never_scanned", "This site has not been scanned yet.")
+    return brand.crawl
+
+
+@router.post(
+    "/{brand_id}/crawl",
+    status_code=202,
+    operation_id="startCrawl",
+    responses=responses(401, 403, 404, 409, 429),
+)
+def start_crawl(brand: OwnBrand, user: CurrentUser, connection: Database, queue: Queue) -> Brand:
+    """API-1's action for an existing brand: read the site again."""
+    with connection.transaction():
+        connection.execute("select private.lock_account(%s)", (user,))
+        connection.execute(
+            "update crawls set status = 'failed', error_code = 'interrupted', finished_at = now() "
+            "where brand_id = %s and competitor_id is null and status in ('queued', 'running') "
+            "and coalesce(started_at, created_at) < now() - %s::interval",
+            (brand.id, STALE_CRAWL),
+        )
+        active = connection.execute(
+            "select from crawls where brand_id = %s and competitor_id is null "
+            "and status in ('queued', 'running')",
+            (brand.id,),
+        ).fetchone()
+        if active is not None:
+            raise problem(409, "already_scanning", "We are already reading this site.")
+        crawl_id = _new_crawl(connection, user, brand.id, "manual", limits(connection))
+    _send_crawl(connection, queue, crawl_id)
+    return own_brand(brand.id, user, connection)
+
+
+@router.put(
+    "/{brand_id}/profile", operation_id="saveProfile", responses=responses(401, 403, 404, 409)
+)
+def save_profile(
+    body: Profile,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    queue: Queue,
+) -> Brand:
+    """The owner checks what Kyro found. The first questions are made from it."""
+    plan = limits(connection)
+    names = [body.name, *body.aliases]
+    with user_transaction(connection, user):
+        _lock_setup(connection, brand.id)
+        connection.execute(
+            "update brands set name = %s, category = %s, city = %s, country = %s, aliases = %s "
+            "where id = %s",
+            (body.name, body.category, body.city or None, body.country, body.aliases, brand.id),
+        )
+        offer_changed = (brand.category, brand.city, brand.country) != (
+            body.category,
+            body.city or None,
+            body.country,
+        )
+        own = connection.execute(
+            "select source from prompts where brand_id = %s and status = 'suggested'", (brand.id,)
+        ).fetchall()
+        # New suggestions, unless the owner has already worked on the list.
+        if not own or (offer_changed and all(source == "suggested" for (source,) in own)):
+            suggestions = suggest(body.category, body.city, body.country, plan["questions"])
+            _replace(connection, brand.id, [(s.text, s.stage) for s in suggestions], names)
+        else:
+            for id, text in connection.execute(
+                "select id, text from prompts where brand_id = %s and status = 'suggested'",
+                (brand.id,),
+            ).fetchall():
+                connection.execute(
+                    "update prompts set is_branded = %s where id = %s",
+                    (is_branded(text, names), id),
+                )
+    _refresh_readiness(queue, brand.id)
+    return own_brand(brand.id, user, connection)
+
+
+def _lock_setup(connection: Connection, brand_id: UUID) -> None:
+    """Refuses when the questions have been asked: the results belong to them (D-027)."""
+    row = connection.execute(
+        "select status from brands where id = %s for no key update", (brand_id,)
+    ).fetchone()
+    if row is None or row[0] != "setup":
+        raise problem(
+            409,
+            "already_measured",
+            "These questions have been asked. Editing them comes in a later version.",
+        )
+
+
+def _replace(
+    connection: Connection,
+    brand_id: UUID,
+    questions: list[tuple[str, str | None]],
+    names: list[str],
+) -> None:
+    """Keep the rows of unchanged questions, remove the others, add the new ones."""
+    wanted = {normalized(text): (text, stage) for text, stage in questions}
+    known = dict(
+        connection.execute(
+            "select normalized_text, id from prompts where brand_id = %s and status = 'suggested'",
+            (brand_id,),
+        ).fetchall()
+    )
+    connection.execute(
+        "update prompts set status = 'removed' where id = any(%s)",
+        ([id for text, id in known.items() if text not in wanted],),
+    )
+    for key, (text, stage) in wanted.items():
+        if key in known:
+            connection.execute(
+                "update prompts set text = %s, is_branded = %s where id = %s",
+                (text, is_branded(text, names), known[key]),
+            )
+        else:
+            connection.execute(
+                "insert into prompts (brand_id, text, normalized_text, funnel_stage, is_branded, "
+                "source, created_at) values (%s, %s, %s, %s, %s, %s, clock_timestamp())",
+                (
+                    brand_id,
+                    text,
+                    key,
+                    stage,
+                    is_branded(text, names),
+                    "suggested" if stage else "user",
+                ),
+            )
+
+
+def _refresh_readiness(queue: Queue, brand_id: UUID) -> None:
+    try:
+        queue(jobs.READINESS, str(brand_id))
+    except jobs.QueueUnavailableError:
+        pass  # It is calculated again when the questions are saved or the site is read.
+
+
+@router.get("/{brand_id}/prompts", operation_id="listPrompts", responses=responses(401, 403, 404))
+def list_prompts(
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> QuestionList:
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            "select id, text, status, is_branded from prompts where brand_id = %s "
+            "and status <> 'removed' order by created_at, id",
+            (brand.id,),
+        ).fetchall()
+    return QuestionList(
+        questions=[Question.model_validate(row) for row in rows],
+        limit=limits(connection)["questions"],
+        can_measure=_can_measure(connection, settings),
+    )
+
+
+def _can_measure(connection: Connection, settings: Settings) -> bool:
+    row = connection.execute("select enabled from engines where id = %s", (ENGINE,)).fetchone()
+    return bool(row and row[0] and settings.openai_api_key.get_secret_value())
+
+
+@router.put(
+    "/{brand_id}/prompts",
+    operation_id="savePrompts",
+    responses=responses(401, 402, 403, 404, 409),
+)
+def save_prompts(
+    body: Questions,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    queue: Queue,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> QuestionList:
+    """Replaces the list before the first measurement."""
+    limit = limits(connection)["questions"]
+    if len({normalized(text) for text in body.questions}) > limit:
+        raise problem(
+            402,
+            "question_limit",
+            f"Your plan includes {limit} questions.",
+            required_plan="starter",
+        )
+    with user_transaction(connection, user):
+        _lock_setup(connection, brand.id)
+        names = [name for name in (brand.name, *brand.aliases) if name]
+        _replace(connection, brand.id, [(text, None) for text in body.questions], names)
+    _refresh_readiness(queue, brand.id)
+    return list_prompts(brand, user, connection, settings)
+
+
+@router.post(
+    "/{brand_id}/measure",
+    status_code=202,
+    operation_id="startMeasurement",
+    responses=responses(401, 403, 404, 409, 503),
+)
+def start_measurement(
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    queue: Queue,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Brand:
+    """Asks every question once (Free: "probed once"). Again only asks the ones that failed."""
+    if not _can_measure(connection, settings):
+        raise problem(
+            503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."
+        )
+    with connection.transaction():
+        # First the account, as in create_brand: together they could pass the limit of one brand.
+        connection.execute("select private.lock_account(%s)", (user,))
+        # Then the brand, as for editing, so the list cannot change while it is sent. "No key": the
+        # worker can still save answers for this brand.
+        row = connection.execute(
+            "select name, category from brands where id = %s and archived_at is null "
+            "for no key update",
+            (brand.id,),
+        ).fetchone()
+        if row is None:
+            raise problem(404, "brand_not_found", "We can't find this brand.")
+        if not all(row):
+            raise problem(409, "profile_missing", "Check your business details first.")
+        connection.execute(
+            "update prompts set status = 'active', activated_at = now() "
+            "where brand_id = %s and status = 'suggested'",
+            (brand.id,),
+        )
+        started = connection.execute(
+            "select max(week) from probe_runs where brand_id = %s and engine = %s",
+            (brand.id, ENGINE),
+        ).fetchone()
+        week = (started and started[0]) or current_week(connection, brand.id)
+        runs = queue_week(connection, brand.id, ENGINE, week)
+        if not runs and not (started and started[0]):
+            raise problem(409, "no_questions", "Add at least one question first.")
+        connection.execute("update brands set status = 'active' where id = %s", (brand.id,))
+    for number, run in enumerate(runs):
+        try:
+            queue(jobs.MEASURE, str(run))
+        except jobs.QueueUnavailableError:
+            # Shown as failed, with a button to ask them again.
+            connection.execute(
+                "update probe_runs set error_code = 'queue_unavailable', status = "
+                "case when status = 'queued' then 'failed' else status end "
+                "where id = any(%s) and parsed_at is null",
+                (runs[number:],),
+            )
+            break
+    return own_brand(brand.id, user, connection)

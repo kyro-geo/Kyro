@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # D-043: Claude with Anthropic's web search tool. Without a key Claude is not asked.
     anthropic_api_key: SecretStr = SecretStr("")
     claude_model: str = "claude-haiku-5-5"
+    # D-061: the model that writes Improve Pages edits, with the same key. Without a key no
+    # rewrite can start, and no credit is reserved.
+    writer_model: str = "claude-sonnet-5-5"
     # D-052: read-only GA4 and Search Console. Without all three, Google cannot be connected.
     # The redirect URI registered with Google is SITE_URL + /settings/google/callback.
     site_url: str = "http://localhost:3000"

@@ -1007,6 +1007,8 @@ export interface components {
             mentions: number;
             /** Model Id */
             model_id: string | null;
+            /** Previous Model Id */
+            previous_model_id: string | null;
             /** Computed At */
             computed_at: string | null;
             progress: components["schemas"]["Progress"];

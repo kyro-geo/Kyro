@@ -625,3 +625,22 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None beyond the cost model: one run per question, engine and week, plus re-runs.
 - **SRS replacement text:** none; Algorithm 4 is kept, with "or the first planning pass after it" added in SC-30.
 - **Reversible:** Yes (the beat entry in `kyro_worker/app.py`; `_due` in `kyro_api/measure/schedule.py`)
+
+## D-046: The shared answer cache is built behind a flag, and a model change is reported with each score
+
+- **Affects:** FR-2.2, FR-2.8, FR-2.11, BR-5, BR-13, D-008, D-042, D-043
+- **Problem and evidence:**
+  - The cost model assumes 20% of probes are answered from a shared cache. D-008 designed the table, but nothing used it.
+  - Only Claude's terms clearly allow one answer to serve several customers (D-043). OpenAI, Google and Perplexity stay excluded (`may_cache` false).
+  - A model change can move a score by itself, and FR-2.11 asks for model changes to be marked.
+- **Options:** A: no cache until there is real traffic. B: build it, off by default, so the team can turn it on in the admin console after the first weekly cycle. C: build it on by default.
+- **Decision:** B.
+  - The cache is used only when all of these hold: the `shared_cache` flag is on; the engine's `may_cache` is true; the question does not contain the brand's name; and the run is not a spot-check.
+  - The cache key is the normalized question, engine, country, city (both case- and space-folded), language, UTC ISO week and run number. The lookup takes the newest answer for the key from any model. The run then records that answer's exact model, so an answer is never shown as another model's.
+  - A reused answer makes no paid call and logs no cost. The run stores a pointer to the shared copy. Each brand gets its own citations, with "your website" worked out for that brand, and its own reading by the parser.
+  - When two workers store at once, the second keeps its own copy. No answer is lost or paid twice.
+  - `GET /scores` returns `previous_model_id`, the model of the engine's previous scored week. A week whose model differs is marked as a model change. The trend chart that draws the marker comes with AI Queries.
+- **Customer effect:** None until the flag is on. After that, the same generic question gets the same answer for every brand in the same market and week, which is the honest result.
+- **Cost effect:** Fewer paid Claude probes once the flag is on. The hit rate is measured against the 20% assumption.
+- **SRS replacement text:** none (D-008's SC-05 covers the key).
+- **Reversible:** Yes (`shared_cache` feature flag)

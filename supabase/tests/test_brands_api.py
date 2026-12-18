@@ -377,6 +377,7 @@ def test_results_show_the_answers_behind_the_score(
     (score,) = api.get(f"{path}/scores", headers=headers).json()
     assert (score["measured"], score["answers"], score["mentions"]) == (67, 1, 1)
     assert score["low"] < 67 <= score["high"]
+    assert score["previous_model_id"] is None  # No earlier week: no model change to mark.
     assert score["progress"]["failed"] == 1
     assert score["progress"]["failure_codes"] == ["provider_timeout"]
     answered, failed = api.get(f"{path}/results", headers=headers).json()

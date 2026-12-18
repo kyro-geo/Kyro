@@ -14,7 +14,8 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from kyro_api.db import only_one
-from kyro_api.measure.engines import Engine, Market
+from kyro_api.measure import cache
+from kyro_api.measure.engines import Answer, Citation, Engine, Market
 from kyro_api.measure.parse import PARSER_VERSION, Brand, Reader, is_own_source, mentions
 from kyro_api.measure.provider import ATTEMPTS, ProviderError, backoff
 from kyro_api.measure.score import SCORE_VERSION, Run, Score, measured_score
@@ -49,12 +50,13 @@ def load_question(connection: Connection, run_id: UUID) -> Question:
         row = cursor.execute(
             """
             select r.status, r.error_code, e.enabled,
-                   r.raw ->> 'names_text' as names_text, r.parsed_at, p.text,
+                   coalesce(r.raw, s.raw) ->> 'names_text' as names_text, r.parsed_at, p.text,
                    b.id as brand_id, b.user_id, b.name, b.domain, b.aliases, b.city, b.country
             from probe_runs r
             join prompts p on p.id = r.prompt_id
             join brands b on b.id = r.brand_id
             join engines e on e.id = r.engine
+            left join shared_answers s on s.id = r.shared_answer_id
             where r.id = %s
             """,
             (run_id,),
@@ -160,6 +162,17 @@ def _ask(
             highest_cost=engine.highest_cost,
         )
 
+    key = cache.key_for(connection, question.run_id)
+    shared = cache.find(connection, key) if key is not None else None
+    if shared is not None:
+        # Already paid for by another brand's identical generic question (D-008, D-046).
+        _save(
+            connection, question, model_id=shared.model_id, searches=0,
+            citations=shared.citations, shared_id=shared.id,
+        )  # fmt: skip
+        log.info("shared_answer_used", engine=engine.id)
+        return
+
     try:
         answer = _attempts(attempt, sleep)
     except (ProviderError, SpendCapReachedError) as error:
@@ -168,27 +181,50 @@ def _ask(
         return
 
     with connection.transaction():
+        shared_id = cache.store(connection, key, answer) if key is not None else None
+        _save(
+            connection, question, model_id=answer.usage.model_id, searches=answer.usage.searches,
+            citations=answer.citations, shared_id=shared_id, answer=None if shared_id else answer,
+        )  # fmt: skip
+
+
+def _save(
+    connection: Connection,
+    question: Question,
+    *,
+    model_id: str,
+    searches: int,
+    citations: list[Citation],
+    shared_id: UUID | None,
+    answer: Answer | None = None,
+) -> None:
+    """Store an answer: its text here (`answer`), or a pointer to the shared copy (`shared_id`)."""
+    with connection.transaction():
         connection.execute("delete from citations where run_id = %s", (question.run_id,))
         connection.execute(
             """
             update probe_runs set status = 'succeeded', answer_text = %s, raw = %s, model_id = %s,
-              searches = %s, answered_at = now(), error_code = null where id = %s
+              shared_answer_id = %s, searches = %s, answered_at = now(), error_code = null
+            where id = %s
             """,
             (
-                answer.text,
+                answer.text if answer else None,
                 Jsonb(
                     {
                         "names_text": answer.names_text,
                         "response": answer.raw,
                         "search_suggestions": answer.search_suggestions,
                     }
-                ),
-                answer.usage.model_id,
-                answer.usage.searches,
+                )
+                if answer
+                else None,
+                model_id,
+                shared_id,
+                searches,
                 question.run_id,
             ),
         )
-        for position, citation in enumerate(answer.citations, 1):
+        for position, citation in enumerate(citations, 1):
             connection.execute(
                 "insert into citations (brand_id, run_id, position, url, title, domain, is_own) "
                 "values (%s, %s, %s, %s, %s, %s, %s)",

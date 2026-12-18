@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
@@ -90,7 +91,9 @@ def measure(run_id: str) -> None:
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         measure_one(connection, UUID(run_id), engine(row[1]), reader(), guard)
         score_week(connection, *row)
-        snapshot_week(connection, row[0], row[2])
+        # A week is counted once it has ended; the first answer of a new week counts the last.
+        for week in (row[2] - timedelta(weeks=1), row[2]):
+            snapshot_week(connection, row[0], week)
         rerun = plan_rerun(connection, UUID(run_id))
     if rerun is not None:
         measure.delay(str(rerun))

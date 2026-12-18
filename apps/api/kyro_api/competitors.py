@@ -22,7 +22,7 @@ from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
-from kyro_api.text import fold
+from kyro_api.text import fold, position
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["competitors"])
 log = structlog.stdlib.get_logger(__name__)
@@ -80,7 +80,8 @@ class CompetitorList(BaseModel):
 class NewCompetitor(Input):
     name: str = Field(min_length=2, max_length=200)
     url: str = Field(min_length=1, max_length=2048)
-    aliases: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
+    # Three letters at least: a short alias such as "AI" would be found in unrelated answers.
+    aliases: list[Annotated[str, Field(min_length=3, max_length=200)]] = Field(
         default=[], max_length=5
     )
     source: Literal["user", "suggested"] = "user"
@@ -173,6 +174,14 @@ def add_competitor(
         ) from None
     if domain == brand.domain:
         raise problem(400, "own_site", "This is your own website.")
+    own = [fold(name) for name in [brand.name or "", *brand.aliases]]
+    if any(
+        position(name, typed) is not None for name in own for typed in [body.name, *body.aliases]
+    ):
+        # Every answer that names the owner would also count for this competitor (D-054).
+        raise problem(
+            400, "name_overlaps_yours", "This name is part of your own name. Use its full name."
+        )
     rights = limits(connection, user)
     crawl_id = None
     with connection.transaction():
@@ -219,7 +228,7 @@ def _recount(queue: Queue, brand_id: UUID) -> None:
     try:
         queue(jobs.SHARE_OF_VOICE, str(brand_id))
     except jobs.QueueUnavailableError:
-        # The next measured answer of each week counts it, and Refresh counts it now.
+        # Refresh on the Share of Voice section counts it again (FR-3.9).
         log.warning("share_of_voice_not_queued")
 
 

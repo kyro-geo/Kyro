@@ -144,3 +144,19 @@ def test_a_bad_label_stops_the_run(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match=r"parse\.jsonl:1"):
         load(path, ParseLabel)
     assert load(tmp_path / "missing.jsonl", ParseLabel) == []
+
+
+def test_factguard_set_meets_its_targets() -> None:
+    """Evaluation 3 runs in CI: the guard is code, so no paid API is needed (D-060)."""
+    from harness import HERE, factguard_report, load_guard_set, run_guard
+
+    outcomes = run_guard(load_guard_set(HERE / "labels" / "factguard.json"))
+    report = factguard_report(outcomes)
+    assert report.lines[0].startswith("**Targets met.**"), report.lines[0]
+    assert sum(bool(o.case.planted) for o in outcomes) >= 40
+
+
+def test_factguard_report_needs_enough_cases() -> None:
+    from harness import factguard_report
+
+    assert factguard_report([]).lines[0].startswith("**Not run.**")

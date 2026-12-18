@@ -265,7 +265,7 @@ def test_reruns_spot_checks_and_unread_answers(
     first, second = questions(db, brand, 2)
     answer(db, brand, first, "chatgpt", LAST, "Example Dental", own=True)
     answer(db, brand, second, "chatgpt", LAST, "Lahore Tax Advisors", own=False, parsed_at=None,
-           parser_version=None)  # fmt: skip
+           parser_version=None, answered_at=datetime.now(UTC))  # fmt: skip
     assert snapshot_week(db, UUID(brand), LAST) == 0  # An answer not read yet holds the week.
     db.execute(
         "update probe_runs set parsed_at = now(), parser_version = 'v1' where prompt_id = %s",
@@ -361,11 +361,18 @@ def test_a_run_lost_in_an_ended_week_does_not_hold_it_forever(
 ) -> None:
     path, _ = brand_with_rivals(api, db, queue)
     brand = path.rsplit("/", 1)[1]
-    first, second = questions(db, brand, 2)
+    first, second, third = questions(db, brand, 3)
     answer(db, brand, first, "chatgpt", LAST, "Example Dental", own=True)
     lost = answer(db, brand, second, "chatgpt", LAST, "", own=False, status="running")
     assert snapshot_week(db, UUID(brand), LAST) == 0
     db.execute("update probe_runs set queued_at = now() - interval '1 day' where id = %s", (lost,))
+    assert snapshot_week(db, UUID(brand), LAST) > 0
+    # An answer never read is left out too once it is past the limit, never counted as "not named".
+    unread = answer(db, brand, third, "chatgpt", LAST, "No firm", own=False, parsed_at=None,
+                    parser_version=None, answered_at=datetime.now(UTC))  # fmt: skip
+    assert snapshot_week(db, UUID(brand), LAST) == 0
+    db.execute("update probe_runs set answered_at = now() - interval '1 day' where id = %s",
+               (unread,))  # fmt: skip
     assert snapshot_week(db, UUID(brand), LAST) > 0
     n = db.execute(
         "select n from sov_snapshots where brand_id = %s and engine = 'chatgpt' "
@@ -403,6 +410,10 @@ def test_adding_again_with_new_aliases_renames_and_recounts(
     api.post(f"{path}/competitors", json={"name": name, "url": domain, "aliases": ["LTA"]},
              headers=headers)  # fmt: skip
     assert queue.sent == []  # Nothing changed, nothing to count.
+    api.post(f"{path}/competitors", json={"name": name, "url": domain}, headers=headers)
+    assert queue.sent == []  # Aliases left out are kept.
+    kept = db.execute("select aliases from competitors where domain = %s", (domain,)).fetchall()
+    assert kept == [(["LTA"],)]
 
 
 def test_weeks_counting_an_engine_the_plan_no_longer_has_are_not_shown(

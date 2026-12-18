@@ -193,12 +193,15 @@ def add_competitor(
         renamed = False
         if existing is not None and existing[1] == "active":
             # Adding it again with another name or aliases renames it; counts follow (D-055).
+            # Aliases left out of the request are kept, so a retry or a bare name never wipes them.
             competitor_id = existing[0]
+            aliases = body.aliases if "aliases" in body.model_fields_set else None
             renamed = bool(
                 connection.execute(
-                    "update competitors set name = %s, aliases = %s where id = %s "
-                    "and (name, aliases) is distinct from (%s, %s) returning id",
-                    (body.name, body.aliases, competitor_id, body.name, body.aliases),
+                    "update competitors set name = %s, aliases = coalesce(%s, aliases) "
+                    "where id = %s "
+                    "and (name, aliases) is distinct from (%s, coalesce(%s, aliases)) returning id",
+                    (body.name, aliases, competitor_id, body.name, aliases),
                 ).fetchone()
             )
         else:

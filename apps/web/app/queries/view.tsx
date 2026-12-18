@@ -335,7 +335,7 @@ function Accuracy({ claims }: { claims: AccuracyClaim[] | "error" }) {
                   {c.verdict ? (
                     <span className={VERDICT[c.verdict].tag}>{VERDICT[c.verdict].label}</span>
                   ) : (
-                    <span className="muted">Waiting</span>
+                    <span className="muted">Not checked yet: within the weekly limit</span>
                   )}
                 </div>
                 <div className={styles.cell}>

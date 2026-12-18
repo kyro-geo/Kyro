@@ -10,7 +10,7 @@ from uuid import UUID
 
 import psycopg
 from kyro_api.measure.accuracy import Claim, Claims, Judgment, check
-from kyro_api.measure.openai import Usage
+from kyro_api.measure.openai import ProviderError, Usage
 from kyro_api.measure.spend import Payer
 from seed import create_user, insert
 from test_measure import (  # noqa: F401
@@ -184,3 +184,48 @@ def test_the_owner_reads_the_claims_with_their_evidence(
     committed.execute("update auth.users set confirmed_at = now() where id = %s", (stranger,))
     response = api.get(path, headers={"Authorization": f"Bearer {token(stranger)}"})
     assert response.status_code == 404
+
+
+def test_a_word_or_two_is_not_evidence(committed: Connection, payer: Payer) -> None:
+    """Found by the independent review: "a" is in almost any passage."""
+    site(committed, payer, SITE)
+    run = answered(committed, payer)
+    checker = FakeChecker(
+        [
+            Claim(type="other", claim="Shop is the best.", quote="is"),  # Not a quotation.
+            Claim(type="location", claim="Shop is in Gulberg.", quote="Shop is in Gulberg"),
+        ],
+        [Judgment(verdict="contradicted", passage=1, quote="a")],
+    )
+    check(committed, run, checker, embed, guard(committed))  # type: ignore[arg-type]
+    assert claims(committed) == [("Shop is in Gulberg.", "unverifiable", None, False, "judge-1")]
+
+
+class FailingChecker(FakeChecker):
+    def judge(self, claim: str, passages: Sequence[str]) -> tuple[Judgment, Usage]:
+        raise ProviderError("provider_timeout", retry=True)
+
+
+def test_a_failed_judgment_is_not_counted_and_is_tried_again(
+    committed: Connection, payer: Payer
+) -> None:
+    site(committed, payer, SITE)
+    run = answered(committed, payer)
+    found = [Claim(type="location", claim="Shop is in Gulberg.", quote="Shop is in Gulberg")]
+    assert check(committed, run, FailingChecker(found, []), embed, guard(committed)) == 0  # type: ignore[arg-type]
+    (counted,) = committed.execute(
+        "select count(*) from usage_events where metric = 'accuracy_judgments_per_brand_week' "
+        "and released_at is null"
+    ).fetchone()  # type: ignore[misc]
+    assert counted == 0
+    retry = FakeChecker([], [Judgment(verdict="contradicted", passage=1, quote="is in Model Town")])
+    assert check(committed, run, retry, embed, guard(committed)) == 1  # type: ignore[arg-type]
+    assert claims(committed)[0][1] == "contradicted"
+
+
+def test_re_runs_and_spot_checks_are_not_read_again(committed: Connection, payer: Payer) -> None:
+    run = answered(committed, payer)
+    committed.execute("update probe_runs set run_no = 2 where id = %s", (run,))
+    checker = FakeChecker([Claim(type="hours", claim="x", quote="Shop opens at 9")], [])
+    assert check(committed, run, checker, embed, guard(committed)) == 0  # type: ignore[arg-type]
+    assert claims(committed) == []

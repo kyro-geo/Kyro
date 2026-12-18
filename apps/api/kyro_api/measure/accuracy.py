@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from importlib.resources import files
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4, uuid5
 
 import psycopg
 import structlog
@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from kyro_api.crawler.embed import Embedder
+from kyro_api.db import only_one
 from kyro_api.entitlements import load
 from kyro_api.measure.openai import OpenAI, ProviderError, Usage, highest_cost, output_text
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
@@ -84,9 +85,14 @@ def _data(text: str) -> str:
     return text.replace("<", "\u2039").replace(">", "\u203a")
 
 
+MIN_QUOTE_WORDS = 3
+
+
 def _contains(text: str, quote: str) -> bool:
+    """The quotation stands in the text as whole words, and is long enough to show something: a
+    word such as "a" or "5" is in almost any text (independent review of D-050)."""
     folded = fold(quote)
-    return bool(folded) and folded in fold(text)
+    return len(folded.split()) >= MIN_QUOTE_WORDS and f" {folded} " in f" {fold(text)} "
 
 
 class Checker:
@@ -184,6 +190,21 @@ def check(
     run = _load(connection, run_id)
     if run is None:
         return 0
+    # One worker per answer, so a job delivered twice is not paid for twice.
+    with only_one(connection, uuid5(run_id, "accuracy")) as mine:
+        if not mine:
+            return 0
+        return _check(connection, run, run_id, checker, embed, guard)
+
+
+def _check(
+    connection: Connection,
+    run: _Run,
+    run_id: UUID,
+    checker: Checker,
+    embed: Embedder,
+    guard: SpendGuard,
+) -> int:
     payer = Payer(run.user_id, run.brand_id)
     try:
         if not connection.execute("select from claims where run_id = %s", (run_id,)).fetchone():
@@ -218,10 +239,15 @@ def _judge_all(
     guard: SpendGuard,
     payer: Payer,
 ) -> int:
+    # The brand's claims not judged yet, from this answer or earlier ones that were stopped by the
+    # weekly limit or a provider error.
     pending = connection.execute(
-        "select id, claim_text from claims where run_id = %s and verdict is null "
-        "order by claim_text",
-        (run_id,),
+        """
+        select c.id, c.claim_text from claims c join probe_runs r on r.id = c.run_id
+        where c.brand_id = %s and c.verdict is null and r.week > current_date - 28
+        order by c.run_id = %s desc, c.claim_text
+        """,
+        (run.brand_id, run_id),
     ).fetchall()
     if not pending:
         return 0
@@ -243,9 +269,11 @@ def _judge_all(
             _save(connection, claim_id, "unverifiable", None, None, None)
             judged += 1
             continue
+        # A released allowance needs a new key, so each attempt has its own.
+        key = f"accuracy:{claim_id}:{uuid4()}"
         with connection.transaction():
             try:
-                rights.use(connection, METRIC, key=f"accuracy:{claim_id}", scope=str(run.brand_id))
+                rights.use(connection, METRIC, key=key, scope=str(run.brand_id))
             except HTTPException:  # The allowance is used up for this week.
                 log.info("accuracy_allowance_used", brand_id=str(run.brand_id))
                 return judged
@@ -254,15 +282,23 @@ def _judge_all(
         def ask(claim: str = text, found: list[str] = passages) -> tuple[Judgment, Usage]:
             return checker.judge(claim, found)
 
-        judgment, _ = guard.paid(
-            ask,
-            usage_of=lambda result: result[1],
-            payer=payer,
-            purpose="accuracy_judge",
-            provider=checker.provider,
-            model=checker.model,
-            highest_cost=checker.highest_cost,
-        )
+        try:
+            judgment, _ = guard.paid(
+                ask,
+                usage_of=lambda result: result[1],
+                payer=payer,
+                purpose="accuracy_judge",
+                provider=checker.provider,
+                model=checker.model,
+                highest_cost=checker.highest_cost,
+            )
+        except (ProviderError, SpendCapReachedError):
+            # Not judged, so it does not count; the next check of the brand tries again.
+            connection.execute(
+                "select private.release_allowance(%s, %s, %s)",
+                (run.user_id, METRIC, key),
+            )
+            raise
         verdict, index, quote = decided(judgment, passages)
         passage = evidence[index][0] if index is not None else None
         _save(connection, claim_id, verdict, passage, quote, checker.model)
@@ -294,6 +330,8 @@ def _load(connection: Connection, run_id: UUID) -> _Run | None:
         from probe_runs r join brands b on b.id = r.brand_id join prompts p on p.id = r.prompt_id
         left join shared_answers sa on sa.id = r.shared_answer_id
         where r.id = %s and r.status = 'succeeded' and r.parsed_at is not null
+          -- Weekly first answers only: re-runs and spot-checks repeat a question already read.
+          and r.run_no = 1 and r.spot_check_id is null
           and b.archived_at is null and b.name is not null
           and exists (select from mentions m where m.run_id = r.id and m.is_own)
         """,

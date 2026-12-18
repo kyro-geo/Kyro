@@ -17,12 +17,12 @@ from kyro_api.crawler.readiness import Report as Readiness
 Connection = psycopg.Connection[Any]
 
 _PAGE: LiteralString = """
-insert into pages (brand_id, last_crawl_id, url, title, description, language, text, footer,
-                   headings, jsonld, questions, depth, content_hash, published_at, modified_at,
-                   changed_at)
-values (%(brand_id)s, %(crawl_id)s, %(url)s, %(title)s, %(description)s, %(language)s, %(text)s,
-        %(footer)s, %(headings)s, %(jsonld)s, %(questions)s, %(depth)s, %(content_hash)s,
-        %(published)s, %(modified)s, now())
+insert into pages (brand_id, competitor_id, last_crawl_id, url, title, description, language,
+                   text, footer, headings, jsonld, questions, depth, content_hash, published_at,
+                   modified_at, changed_at)
+values (%(brand_id)s, %(competitor_id)s, %(crawl_id)s, %(url)s, %(title)s, %(description)s,
+        %(language)s, %(text)s, %(footer)s, %(headings)s, %(jsonld)s, %(questions)s, %(depth)s,
+        %(content_hash)s, %(published)s, %(modified)s, now())
 on conflict (brand_id, competitor_id, url) do update set
   last_crawl_id = excluded.last_crawl_id, title = excluded.title,
   description = excluded.description, language = excluded.language, text = excluded.text,
@@ -37,9 +37,15 @@ returning id
 
 
 def save_crawl(
-    connection: Connection, brand_id: UUID, crawl_id: UUID, report: Report, embed: Embedder
+    connection: Connection,
+    brand_id: UUID,
+    crawl_id: UUID,
+    report: Report,
+    embed: Embedder,
+    competitor_id: UUID | None = None,
 ) -> None:
-    """Store the report in one transaction. Doing it twice gives the same rows."""
+    """Store the report in one transaction. Doing it twice gives the same rows. A competitor's
+    pages are kept apart from the brand's by `competitor_id` (FR-3.1)."""
     known = _known_vectors(connection, brand_id)
     missing = {
         passage.content_hash: passage
@@ -52,11 +58,11 @@ def save_crawl(
 
     with connection.transaction():
         for page in report.pages:
-            _save_page(connection, brand_id, crawl_id, page, known)
+            _save_page(connection, brand_id, crawl_id, page, known, competitor_id)
         connection.execute(
-            "update pages set gone_at = now() where brand_id = %s and competitor_id is null "
-            "and gone_at is null and url = any(%s)",
-            (brand_id, report.gone),
+            "update pages set gone_at = now() where brand_id = %s "
+            "and competitor_id is not distinct from %s and gone_at is null and url = any(%s)",
+            (brand_id, competitor_id, report.gone),
         )
         connection.execute(
             """
@@ -97,12 +103,14 @@ def _save_page(
     crawl_id: UUID,
     page: CrawledPage,
     vectors: dict[str, str],
+    competitor_id: UUID | None = None,
 ) -> None:
     content = page.content
     row = connection.execute(
         _PAGE,
         {
             "brand_id": brand_id,
+            "competitor_id": competitor_id,
             "crawl_id": crawl_id,
             "url": content.url,
             "title": content.title,

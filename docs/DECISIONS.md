@@ -742,3 +742,29 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None per call. A few seconds of worker time per brand a day.
 - **SRS replacement text:** see SC-31 in `SRS_CHANGES.md`.
 - **Reversible:** Yes (the lists, windows and scopes are configuration; the tables can be extended)
+
+## D-053: Phase 5 starts before the exit checks of Phases 1, 3 and 4 pass
+
+- **Affects:** CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+- **Problem and evidence:** On 18 December 2026 the exit checks of Phase 1 (`OPENAI_API_KEY` and three agreed sites), Phase 3 (four engine keys and labelled data) and Phase 4 (a Google OAuth client and a test property, Q-015) are still open. Phase 5 reads only answers that are already stored, so it can be built and tested on recorded answers.
+- **Options:** A: wait for the keys, labels, sites and Google client. B: start Phase 5 and keep the three exit checks open, as D-032, D-040 and D-051 did.
+- **Decision:** B, decided by the team on 18 December 2026. `v0.1.0`, `v0.3.0` and `v0.4.0` stay untagged until their checks pass. Phase 5's own exit check ("the FT-102 fixture passes, and every value traces to stored answers") runs on recorded answers, so `v0.5.0` can be tagged when it passes, with the note that no real engine has answered yet.
+- **Customer effect:** None yet.
+- **Cost effect:** None. Competitors are measured from the brand's own answers (BR-6).
+- **SRS replacement text:** None.
+- **Reversible:** Yes
+
+## D-054: How competitors are tracked, suggested and found in answers
+
+- **Affects:** FR-3.1, FR-3.2, BR-4, BR-6, BR-29, Algorithm 16, FT-58, BR-T04, API-13
+- **Problem and evidence:** FR-3.1 asks for chips, suggestions from AI answers and a counter, but does not say how a suggestion becomes a competitor with a site, how a directory is told apart from a brand, or when an answer "names" a competitor. The parser (Phase 1) stores the businesses an answer names, but it is a model's list: the owner's own mention is decided by the text, not the model (Algorithm 1).
+- **Options:** for naming, A: the parser's list of businesses, B: the same rule as the owner's own mention, a whole-word match of the competitor's name, aliases or domain in the answer's text. For directories, A: a classifier, B: a list in configuration.
+- **Decision:**
+  - **Naming:** B. An answer names a competitor when its name, an alias or its domain stands in the answer as whole words (`kyro_api.text`), the rule used for the owner's own name. It needs no model, so a competitor added today is found in every stored answer, and its history starts at once.
+  - **Suggestions:** the names the parser found in the first weekly answers of the last 8 weeks, from non-branded questions, counted by answer. The owner's own names, tracked competitors, rejected names and a configured list of directories, maps, marketplaces, social and media sites are left out (they belong in Off-Site, FR-7.1). Up to 10 are shown, most-named first.
+  - **Adding:** the owner gives a name and the website. Accepting a suggestion fills the name; the website is typed, because answers often name a business without its site. The plan's limit (`competitors_per_brand`, BR-6) is checked on the server under the account lock; Free gets 402 with Starter. The same address twice returns the competitor that is there. Removing stops tracking and keeps the history; adding the same address again continues it. Customers' own database rights can only rename a competitor; adding, removing and the limit go through the API.
+  - **Crawl:** adding a competitor reads its site once, with the plan's page cap, robots.txt under Kyro's user agent and the network guard (BR-4). Its pages are stored apart from the brand's (`pages.competitor_id`) and change neither the brand's profile nor its readiness. A competitor crawl does not use the owner's website scans. Weekly re-reading of sites (BR-9) is still a backlog item for the brand and the competitors.
+- **Customer effect:** Chips show only businesses that answers named or that the owner typed; directories never appear as competitors.
+- **Cost effect:** None for measuring. A competitor crawl costs worker time and its embeddings, the same as a website scan.
+- **SRS replacement text:** None. FR-3.1 is followed; the naming rule is design detail.
+- **Reversible:** Yes (the directory list and the window are configuration)

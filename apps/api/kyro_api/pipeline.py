@@ -37,18 +37,24 @@ def crawl(
             """
             update crawls c set status = 'running', started_at = now() from brands b
             where c.id = %s and b.id = c.brand_id and c.status in ('queued', 'running')
-            returning c.brand_id, b.domain, c.page_limit
+            returning c.brand_id, c.competitor_id,
+              coalesce((select k.domain from competitors k
+                        where k.brand_id = c.brand_id and k.id = c.competitor_id), b.domain),
+              c.page_limit
             """,
             (crawl_id,),
         ).fetchone()
         if row is None:
             return
-        brand_id, domain, page_limit = row
+        brand_id, competitor_id, domain, page_limit = row
         try:
+            # A competitor's site is read with the same rules as the brand's: robots.txt under
+            # Kyro's own user agent and the network guard (BR-4).
             report = read(domain, page_limit)
             if report.pages:
-                save_crawl(connection, brand_id, crawl_id, report, embed())
-                _fill_profile(connection, brand_id, report, domain)
+                save_crawl(connection, brand_id, crawl_id, report, embed(), competitor_id)
+                if competitor_id is None:
+                    _fill_profile(connection, brand_id, report, domain)
         except Exception:
             # The customer sees that it stopped and can start again.
             _finish(connection, crawl_id, "failed", "internal_error")
@@ -58,7 +64,8 @@ def crawl(
             return
         partial = report.stopped_early or not report.robots_reachable
         _finish(connection, crawl_id, "partial" if partial else "succeeded", None)
-    readiness(connection, brand_id, embed)
+    if competitor_id is None:
+        readiness(connection, brand_id, embed)
 
 
 def _finish(connection: Connection, crawl_id: UUID, status: str, error: str | None) -> None:

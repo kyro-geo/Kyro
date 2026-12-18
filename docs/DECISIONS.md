@@ -822,3 +822,22 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** None until the writing model's key exists (Q-006).
 - **SRS replacement text:** None.
 - **Reversible:** Yes
+
+## D-058: How Improve Pages diagnoses pages and ranks its tasks
+
+- **Affects:** FR-4.1, FR-4.10, Algorithms 8, 9 and 12, BR-32, BR-34, BR-35, BR-43, FT-25, FT-26, FT-61, FT-82, UT-18
+- **Problem and evidence:** Algorithm 9 ranks tasks by "readiness deficit × relevance to prompts where the brand is absent", but leaves open what absent means, how a page's deficit is counted, what "covers" a question, and what happens to a fix once it is live. Algorithm 8 compares each question with each passage, which needs the embedding model, and that model takes about 610 MB (K-09): it cannot be loaded by the API.
+- **Options:** A: compute everything on each request. B: a worker job after every crawl and every new week of answers, which stores the best passage for each question; the API reads it. C: let a model read the pages and pick tasks.
+- **Decision:** B, with these rules, all in `kyro_api.improve.diagnose`:
+  - **Findings:** nine checks with the tiers of BR-43. Tier 1 (eligibility): HTTP error, needs JavaScript, noindex or robots block (blocking), under 300 words, invalid JSON-LD. Tier 2: a price, duration, year or count with its unit; a published or updated date. Tier 3: a lead of 8 to 80 words under the first heading. Tier 4: a list of vague phrases. The checks read stored pages, so Diagnostics is computed on each request and costs nothing.
+  - **Lost question:** an active question whose latest succeeded answer on every engine left the brand out (spot-checks excluded). Before the first measurement there are none, so only technical fixes appear.
+  - **Covers:** the brand's best passage has cosine similarity of at least 0.45 with the question, the limit readiness uses for "the same question" (W-05). Below it, the question goes to Blog Writer.
+  - **Tasks:** one technical task per page and failing tier-1 check (blocking ones High, the others Medium); one content task per page that best covers one or more lost questions (structural when the page lacks an answer-first lead or questions and answers, otherwise a rewrite); one Blog Writer task per uncovered lost question. "Why this task" names each lost question, how many answers were read and the tracked competitors named instead.
+  - **Priority:** content tasks score deficit × the sum of their questions' similarities, where the deficit adds 0.40, 0.35 and 0.25 for an open tier 2, 3 or 4 (at least 0.1). The top third is High, the next third Medium, the rest Low. A contradicted claim is always High (Algorithm 12). Search Console impressions and keyword positions are not used yet: keywords come in Phase 12, and impressions per page will be added when a real property has been compared (Q-015).
+  - **Live fixes:** a technical task whose check passes on the next crawl of the same page is set Done by the system, with the reason in its event (BR-34: detected live). Content tasks are never closed this way; Verified is set only by Results (Phase 7).
+  - **Routing (Algorithm 12):** `POST /api/brands/{id}/improve/route` takes a lost question, a contradicted claim, a failed Website Scan check or a Fix first task, creates or reuses the task, moves it to In progress and returns where the web app goes next.
+  - The 0.45, the tier weights and the tertiles are guesses to calibrate on labelled pages (CLAUDE.md 3.5).
+- **Customer effect:** Diagnostics and the fix list are free on every plan, including Free (view only). Every task explains itself with real answers; no task shows a projected gain.
+- **Cost effect:** none. No external call; the embedding model already runs in the worker.
+- **SRS replacement text:** SC-34.
+- **Reversible:** yes (`COVERS`, `TIER_WEIGHT`, `HIGH_SHARE`, `MEDIUM_SHARE`, `VAGUE` in `kyro_api.improve.diagnose`).

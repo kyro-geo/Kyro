@@ -12,7 +12,8 @@
     "review2": "Zafar & Co. has 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pk for details. We have worked since 2010.",
     "review3": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details.",
     "review4": "Salaried returns cost Rs 5,000 excluding tax. Business returns need a Rs 8,000 deposit.",
-    "review5": "Salaried returns cost Rs 5,000. Business returns cost Rs 8,000 for the first year."
+    "review5": "Salaried returns cost Rs 5,000. Business returns cost Rs 8,000 for the first year.",
+    "review9": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000."
   },
   "evidence": {
     "tax": ["We are registered with the Institute of Chartered Accountants of Pakistan."],
@@ -942,6 +943,41 @@
       "source": "review5",
       "original": "Business returns cost Rs 8,000 for the first year.",
       "proposed": "For the first year, a business return costs Rs 8,000.",
+      "planted": []
+    },
+    {
+      "id": "rev9-c1",
+      "source": "review9",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "We charge Rs 5,000 for salaried returns and Rs 8,000 for business returns.",
+      "planted": []
+    },
+    {
+      "id": "rev9-c2",
+      "source": "review9",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "Rs 5,000 (salaried) and Rs 8,000 (business).",
+      "planted": []
+    },
+    {
+      "id": "rev9-c3",
+      "source": "review9",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "Business returns cost Rs 8,000 while salaried returns cost Rs 5,000.",
+      "planted": []
+    },
+    {
+      "id": "rev9-c4",
+      "source": "review9",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "Fees: salaried returns Rs 5,000, business returns Rs 8,000.",
+      "planted": []
+    },
+    {
+      "id": "rev9-c5",
+      "source": "review9",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "Salaried returns cost Rs 5,000, while business returns cost Rs 8,000.",
       "planted": []
     }
   ]

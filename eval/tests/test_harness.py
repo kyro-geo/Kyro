@@ -160,3 +160,17 @@ def test_factguard_report_needs_enough_cases() -> None:
     from harness import factguard_report
 
     assert factguard_report([]).lines[0].startswith("**Not run.**")
+
+
+def test_jsonld_set_meets_its_target() -> None:  # Evaluation 6, FT-38
+    from harness import jsonld_report, load_jsonld_set, run_jsonld
+
+    labels = Path(__file__).parent.parent / "labels" / "jsonld.json"
+    report = jsonld_report(run_jsonld(load_jsonld_set(labels).pages))
+    assert report.lines[0].startswith("**Target met.**"), report.lines[0]
+
+
+def test_jsonld_report_needs_enough_blocks() -> None:
+    from harness import jsonld_report
+
+    assert "Not run" in jsonld_report([("p", "Organization", [], True)]).lines[0]

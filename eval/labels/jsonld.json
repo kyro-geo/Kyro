@@ -1,0 +1,111 @@
+{
+  "about": "Evaluation 6: JSON-LD validity. Made-up business pages (not real customers) in English, Urdu and Roman Urdu, with missing names, titles and dates and hostile values. Every type is built for every page and checked against the schema.org types.",
+  "pages": [
+    {
+      "id": "tax",
+      "brand_name": "Zafar & Co. Accountants",
+      "domain": "zafarco.pk",
+      "city": "Lahore",
+      "country": "PK",
+      "url": "https://zafarco.pk/tax-returns",
+      "title": "Income tax returns in Lahore",
+      "text": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Call 0300 1234567 or email info@zafarco.pk.",
+      "published": "2026-02-10",
+      "faqs": [
+        [
+          "How much is a salaried return?",
+          "A salaried return costs Rs 5,000."
+        ],
+        [
+          "How fast is filing?",
+          "We file within 3 days."
+        ]
+      ]
+    },
+    {
+      "id": "clinic",
+      "brand_name": "Shifa Family Clinic",
+      "domain": "shifaclinic.pk",
+      "city": "Karachi",
+      "country": "PK",
+      "url": "https://shifaclinic.pk/",
+      "title": "Family doctor in Karachi",
+      "text": "Consultation fee is Rs 2,500. Open Monday to Saturday. Phone 021 34567890.",
+      "faqs": [
+        [
+          "Do you see children?",
+          "Yes, our doctors see children and adults."
+        ]
+      ]
+    },
+    {
+      "id": "school",
+      "brand_name": "Bright Future School",
+      "domain": "brightfuture.edu.pk",
+      "city": "Islamabad",
+      "country": "PK",
+      "url": "https://brightfuture.edu.pk/admissions",
+      "title": "Admissions 2026",
+      "text": "Admissions are open for grades 1 to 10. Monthly fee from Rs 12,000.",
+      "published": "2026-01-05"
+    },
+    {
+      "id": "agency",
+      "brand_name": null,
+      "domain": "pixelworks.agency",
+      "city": null,
+      "country": null,
+      "url": "https://pixelworks.agency/services",
+      "title": null,
+      "text": "We design websites for small businesses."
+    },
+    {
+      "id": "shop",
+      "brand_name": "Hamza Electronics",
+      "domain": "hamzaelectronics.pk",
+      "city": "Lahore",
+      "country": "PK",
+      "url": "https://hamzaelectronics.pk/solar-inverter",
+      "title": "5kW solar inverter",
+      "text": "Price $650. Free delivery across Pakistan on orders above Rs 50,000.",
+      "faqs": [
+        [
+          "Is there a warranty?",
+          "Every inverter has a 2 year warranty."
+        ]
+      ]
+    },
+    {
+      "id": "urdu",
+      "brand_name": "نور ٹیلرز",
+      "domain": "noortailors.pk",
+      "city": "Multan",
+      "country": "PK",
+      "url": "https://noortailors.pk/",
+      "title": "نور ٹیلرز ملتان",
+      "text": "سلائی کی قیمت Rs 1,500 ہے۔",
+      "faqs": [
+        [
+          "Kitne din lagte hain?",
+          "Silai 5 din mein tayyar hoti hai."
+        ]
+      ]
+    },
+    {
+      "id": "hostile",
+      "brand_name": "</script><script>alert(1)</script>",
+      "domain": "evil.example",
+      "city": "Lahore\"}",
+      "country": "PK",
+      "url": "https://evil.example/a",
+      "title": "\" onload=\"x",
+      "text": "Price Rs 100. Email a@evil.example.",
+      "faqs": [
+        [
+          "<b>Q</b>?",
+          "</script> 99% of people agree."
+        ]
+      ]
+    }
+  ]
+}

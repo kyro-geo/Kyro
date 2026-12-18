@@ -80,3 +80,7 @@ Tests were renumbered, and these requirement blocks still name the old numbers.
 | FR-10.1 | FT-47, FT-76, FT-106 | FT-48, FT-76, FT-106 |
 | FR-10.6 | FT-48, FT-110 | FT-49, FT-110 |
 | FR-10.7 | UT-03, FT-111 | UT-08, FT-111, BR-T05 |
+
+## SC-37 (D-063): FR-4.5 JSON-LD from stored data
+
+Replace FR-4.5's requirement with: "The system shall generate ready-to-paste JSON-LD for FAQPage, Organization, Article and Product from typed templates filled from stored data; FAQ text is written by the owner or the writing model and checked by the fact guard. A missing value is a marked placeholder and the block is labelled incomplete."

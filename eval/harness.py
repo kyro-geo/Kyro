@@ -363,6 +363,80 @@ def load_guard_set(path: Path) -> GuardSet:
     return GuardSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
+# Evaluation 6: JSON-LD validity ------------------------------------------------------------
+
+JSONLD_TARGET = 1.0  # Every generated block passes the schema.org type check (SRS 3537).
+
+
+class JsonLdPage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    brand_name: str | None
+    domain: str
+    city: str | None = None
+    country: str | None = None
+    url: str
+    title: str | None
+    text: str
+    published: str | None = None  # ISO date.
+    evidence: list[str] = []
+    faqs: list[tuple[str, str]] = []
+
+
+class JsonLdSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    about: str
+    pages: list[JsonLdPage]
+
+
+def run_jsonld(pages: Sequence[JsonLdPage]) -> list[tuple[str, str, list[str], bool]]:
+    """Every type for every page: (page, type, problems, complete)."""
+    from datetime import date, datetime, time
+
+    from kyro_api.improve.jsonld import TYPES, Brand, Faq, Page, build
+
+    out = []
+    for page in pages:
+        published = (
+            datetime.combine(date.fromisoformat(page.published), time()) if page.published else None
+        )
+        for kind in TYPES:
+            built = build(
+                kind,
+                brand=Brand(page.brand_name, page.domain, page.city, page.country),
+                page=Page(page.url, page.title, page.text, published, None),
+                sources=[page.text, *page.evidence],
+                faqs=[Faq(q, a) for q, a in page.faqs],
+            )
+            out.append((page.id, kind, built.checked.problems, built.complete))
+    return out
+
+
+def jsonld_report(results: list[tuple[str, str, list[str], bool]]) -> Report:
+    title = "Evaluation 6: JSON-LD validity"
+    if len(results) < 20:
+        return not_run(title, "20 generated blocks", len(results))
+    valid = [r for r in results if not r[2]]
+    rate = len(valid) / len(results)
+    complete = sum(1 for r in results if r[3])
+    met = rate >= JSONLD_TARGET
+    lines = [
+        f"**{'Target met' if met else 'Target missed'}.** {len(valid)} of {len(results)} "
+        f"generated blocks pass the schema.org type check ({rate:.3f}; target "
+        f"{JSONLD_TARGET:.3f}). {complete} are complete; the rest carry marked placeholders "
+        "for facts Kyro does not have.",
+        "",
+        "| Page | Type | Problems |",
+        "|---|---|---|",
+    ]
+    lines += [f"| {r[0]} | {r[1]} | {'; '.join(r[2])} |" for r in results if r[2]]
+    return Report(title, lines)
+
+
+def load_jsonld_set(path: Path) -> JsonLdSet:
+    return JsonLdSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
 EVALUATIONS: dict[str, Callable[[], Report]] = {
     "parse": lambda: parse_report(
         load(HERE / "labels" / "parse.jsonl", ParseLabel),
@@ -371,6 +445,9 @@ EVALUATIONS: dict[str, Callable[[], Report]] = {
     "accuracy": lambda: accuracy_report(
         load(HERE / "labels" / "accuracy.jsonl", ClaimLabel),
         load(HERE / "predictions" / "accuracy.jsonl", ClaimPrediction),
+    ),
+    "jsonld": lambda: jsonld_report(
+        run_jsonld(load_jsonld_set(HERE / "labels" / "jsonld.json").pages)
     ),
     "factguard": lambda: factguard_report(
         run_guard(load_guard_set(HERE / "labels" / "factguard.json"))

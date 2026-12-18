@@ -65,7 +65,9 @@
 
 .phoneNav {
   display: none;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-width: 0;
 }
 
 .phoneNav a[aria-current] {

@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-4"
+GUARD_VERSION = "2026-12-5"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -132,31 +132,49 @@ _RATE = re.compile(
     r"|\s*p\.\s?a\.?(?!\w)",
     re.IGNORECASE,
 )
-_FRAME_WORD = {
-    **dict.fromkeys(("month", "monthly", "mahana", "mahina", "mahine", "mahinay", "pm", "mo",
-                     "mth"), "month"),
-    **dict.fromkeys(("year", "yearly", "annual", "annually", "annum", "salana", "pa", "yr"),
-                    "year"),
-    **dict.fromkeys(("quarter", "quarterly"), "quarter"),
-    **dict.fromkeys(("week", "weekly", "hafta", "haftay", "hafte", "wk", "fortnight",
-                     "fortnightly"), "week"),
-    **dict.fromkeys(("day", "daily", "din", "roz", "rozana", "night", "nightly"), "day"),
-    **dict.fromkeys(("hour", "hourly", "ghanta", "ghante", "hr", "minute"), "hour"),
-    **dict.fromkeys(("from", "start", "starting", "begin", "beginning", "onward", "upward",
-                     "minimum", "min", "least", "low", "lowest", "shuru", "above", "over",
-                     "more"), "min"),
-    **dict.fromkeys(("upto", "maximum", "max", "under", "below", "less", "within", "most",
-                     "highest", "tak"), "max"),
-    **dict.fromkeys(("excluding", "exclusive", "excl", "extra", "plus", "additional",
-                     "separately"), "excl"),
-    **dict.fromkeys(("including", "inclusive", "incl", "included"), "incl"),
-    **dict.fromkeys(("about", "around", "approximately", "roughly", "nearly", "almost",
-                     "approx", "estimated"), "about"),
-    **dict.fromkeys(("discount", "discounted", "off", "sale", "offer", "deposit", "advance",
-                     "installment", "instalment", "kist"), "deal"),
+# Frame words: what a price is for, how often and from what. Only words right beside a price
+# count, so "Same-day returns for Rs 5,000" or "Rs 5,000 this year" carry no frame.
+_PERIOD = {
+    **dict.fromkeys(("month", "mahina", "mahine", "mahinay", "mo", "mth"), "month"),
+    **dict.fromkeys(("year", "annum", "saal", "yr"), "year"),
+    **dict.fromkeys(("quarter",), "quarter"),
+    **dict.fromkeys(("week", "hafta", "haftay", "hafte", "wk", "fortnight"), "week"),
+    **dict.fromkeys(("day", "din", "night"), "day"),
+    **dict.fromkeys(("hour", "ghanta", "ghante", "hr", "minute"), "hour"),
 }  # fmt: skip
-# "per return", "har mahine", "each visit": what the price counts.
-_PER = re.compile(r"\b(?:per|every|each|har)\s+([^\W\d_]+)", re.IGNORECASE)
+_PERIODIC = {
+    **dict.fromkeys(("monthly", "mahana", "pm"), "month"),
+    **dict.fromkeys(("yearly", "annual", "annually", "salana", "pa"), "year"),
+    "quarterly": "quarter", "weekly": "week", "fortnightly": "week", "daily": "day",
+    "rozana": "day", "nightly": "day", "hourly": "hour",
+}  # fmt: skip
+_TAX = r"(?:tax|taxes|gst|vat|sales tax|all taxes)"
+# Read on the folded words of a price's clause: `before` ends at the price, `after` starts at it.
+_BEFORE_FRAME = [
+    (re.compile(r"\b(?:from|starting(?: at| from)?|starts? (?:at|from)|begins?(?: at)?|"
+                r"beginning at|as low as|as little as|minimum(?: of)?|min|at least)(?: a| an)?$"),
+     "min"),
+    (re.compile(r"\b(?:up to|upto|maximum(?: of)?|max|under|below|at most|less than|no more than)"
+                r"(?: a| an)?$"), "max"),
+    (re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost|estimated)$"),
+     "about"),
+    (re.compile(r"\b(?:deposit|advance|down payment|installment|instalment|kist|discount"
+                r"|discounted|sale|offer price)(?: of)?$"), "deal"),
+]  # fmt: skip
+_AFTER_FRAME = [
+    (re.compile(r"^(?:onwards|upwards|and up|and above|or more|plus|se shuru|minimum|min)\b"),
+     "min"),
+    (re.compile(r"^(?:or less|max|maximum|tak)\b"), "max"),
+    (re.compile(r"^(?:\w+ )?(?:deposit|advance|down payment|installment|instalment|kist|off"
+                r"|discount)\b|^after (?:a |the )?discount\b"), "deal"),
+    (re.compile(rf"^(?:\w+ )?(?:excluding|exclusive of|excl|plus|\+|extra|not including) {_TAX}\b"
+                rf"|^{_TAX} extra\b|^\+ ?{_TAX}\b"), "excl"),
+    (re.compile(rf"^(?:\w+ )?(?:including|inclusive of|incl) {_TAX}\b|^all inclusive\b"),
+     "incl"),
+]  # fmt: skip
+# "per return", "each visit", "per calendar month": what a price counts, right after it.
+_AFTER_PER = re.compile(r"^(?:\w+ ){0,2}?(per|each|every|har|a|an)(?: calendar)? (\w+)")
+_SLASH_PERIOD = re.compile(r"^\s*/\s*([^\W\d_]+)")
 _RATE_WORD = {"annum": "year", "mo": "month", "mth": "month", "yr": "year", "wk": "week",
               "hr": "hour", "hourly": "hour", "daily": "day", "nightly": "night",
               "weekly": "week", "monthly": "month", "yearly": "year",
@@ -257,7 +275,8 @@ _STARTERS = {
     "whether", "which", "while", "who", "why", "will", "with", "within", "without", "would",
     "write", "yes", "yet", "you", "your", "aap", "agar", "bas", "hamara", "hamare", "hamari",
     "hum", "kaise", "kitna", "kya", "mazeed", "rabta", "sirf", "woh", "yeh",
-    "based", "reach", "filing", "typically", "roughly", "nearly", "corporate", "personal",
+    "based", "starting", "reach",
+    "filing", "typically", "roughly", "nearly", "corporate", "personal",
     "business", "businesses", "small", "large", "almost", "approximately",
     "generally", "normally", "simply", "quick", "quickly", "affordable", "trusted", "experienced",
     "professional", "qualified", "certified", "registered", "licensed", "friendly", "reliable",
@@ -488,7 +507,7 @@ def claims(text: str) -> list[Claim]:
         if kind == "currency":
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
-            frame = _frame(_clause_end(before) + " , " + _clause_start(rest))
+            frame = _frame(_clause_end(before), _clause_start(rest))
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
@@ -502,7 +521,7 @@ def claims(text: str) -> list[Claim]:
 
 # Where a clause ends: a semicolon, a colon, a comma or a joining word.
 _CLAUSE = re.compile(r"[;:,]|\b(?:and|but|or|while|whereas|so|which|that|aur|lekin)\b", re.I)
-FRAME_WORDS = 6  # Words of a price's clause read on each side of it.
+FRAME_WORDS = 4  # Words of a price's clause read on each side of it.
 
 
 def _clause_end(before: str) -> str:
@@ -516,18 +535,48 @@ def _clause_start(after: str) -> str:
     """The start of the clause after a price, past the punctuation right after it: "billed
     monthly" in ", billed monthly, and filed in 3 days"."""
     after = after.lstrip(" ,-\u2013\u2014(")
+    if after.startswith("/"):
+        return after.split()[0] if after.split() else after
     cut = _CLAUSE.search(after)
     return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
 
 
 @lru_cache(maxsize=4096)
-def _frame(clause: str) -> frozenset[str]:
-    folded = fold(clause.replace("p.m.", " pm ").replace("p.a.", " pa "))
-    out = {_FRAME_WORD[w] for w in folded.split() if w in _FRAME_WORD}
-    out |= {_FRAME_WORD[_singular(w)] for w in folded.split() if _singular(w) in _FRAME_WORD}
-    for match in _PER.finditer(folded):
-        word = _singular(match.group(1))
-        out.add(_FRAME_WORD.get(word) or f"per:{word}")
+def _frame(before: str, after: str) -> frozenset[str]:
+    """Frame tokens of a price from the words right before and right after it."""
+    out: set[str] = set()
+    slash = _SLASH_PERIOD.match(after)
+    if slash:
+        word = _singular(fold(slash.group(1)))
+        out.add(_PERIOD.get(word) or {"annum": "year"}.get(word, f"per:{word}"))
+    head = fold(before.replace("p.m.", " pm ").replace("p.a.", " pa "))
+    tail = fold(after.replace("p.m.", " pm ").replace("p.a.", " pa "))
+    for pattern, token in _BEFORE_FRAME:
+        if pattern.search(head):
+            out.add(token)
+    for pattern, token in _AFTER_FRAME:
+        if pattern.search(tail):
+            out.add(token)
+    # A period word as a rate: "monthly Rs 5,000", "har mahine Rs 5,000", "Rs 5,000 monthly",
+    # "Rs 5,000, billed monthly", "Rs 5,000 per month".
+    last = head.split()[-3:]
+    for i, word in enumerate(last):
+        if word in _PERIODIC:
+            out.add(_PERIODIC[word])
+        elif (
+            _singular(word) in _PERIOD and i and last[i - 1] in ("per", "every", "each", "har", "a")
+        ):
+            out.add(_PERIOD[_singular(word)])
+    for word in tail.split()[:3]:
+        if word in _PERIODIC:
+            out.add(_PERIODIC[word])
+    per = _AFTER_PER.match(tail)
+    if per:
+        word = _singular(per.group(2))
+        if word in _PERIOD:
+            out.add(_PERIOD[word])
+        elif per.group(1) not in ("a", "an"):  # "for a salaried return" counts nothing.
+            out.add(f"per:{word}")
     return frozenset(out)
 
 
@@ -619,9 +668,20 @@ def _supported(claim: Claim, index: _Index) -> bool:
     )
 
 
+def _same_price_frame(claim: Claim, other: Claim) -> bool:
+    """Equal frames, where "per return" counts as kept when "return" leads either price ("A
+    return costs Rs 5,000" restates "Rs 5,000 per return")."""
+    leads = claim.lead | other.lead
+
+    def kept(frame: frozenset[str]) -> frozenset[str]:
+        return frozenset(t for t in frame if not (t.startswith("per:") and t[4:] in leads))
+
+    return kept(claim.frame) == kept(other.frame)
+
+
 def _price_placed(claim: Claim, other: Claim) -> bool:
     """`claim` restates the price `other` with the same service and frame."""
-    if not claim.frame <= other.frame:
+    if not _same_price_frame(claim, other):
         return False
     return not other.distinct or bool(claim.lead & other.distinct)
 
@@ -649,7 +709,10 @@ def entities(text: str, *, strict: bool = True) -> list[str]:
         before = text[: match.start()].rstrip()
         first, _, rest = name.partition(" ")
         starts = not before or before[-1] in _SENTENCE_START
-        if starts and (fold(first) in _STARTERS | _STOP or not (strict or first.isupper())):
+        hyphened = "-" in first and first.split("-", 1)[1][:1].islower()  # "Low-cost", "Same-day"
+        if starts and (
+            fold(first) in _STARTERS | _STOP or hyphened or not (strict or first.isupper())
+        ):
             name = rest.strip(" '-&")
         if name and [w for w in fold(name).split() if w not in _COMMON]:
             out.append(name)
@@ -869,12 +932,12 @@ def _key_points(
         same = [
             o
             for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
-            if (_same_claim(claim, o) or _same_value(claim, o)) and o.frame <= claim.frame
+            if (_same_claim(claim, o) or _same_value(claim, o)) and _same_price_frame(claim, o)
         ]
         grown = [
             o
             for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
-            if _same_frame(claim, o) and not o.frame <= claim.frame
+            if _same_frame(claim, o) and not _same_price_frame(claim, o)
         ]
         placed = [o for o in same if not siblings or not distinct or o.lead & distinct]
         if placed:

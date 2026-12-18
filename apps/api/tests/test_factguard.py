@@ -461,7 +461,7 @@ FRAMES = [
     "Rs 5,000 per quarter", "Rs 5,000 quarterly", "Rs 5,000 per calendar month",
     "Rs 5,000, billed monthly", "Rs 5,000, paid every month", "Rs 5,000 (monthly)",
     "Rs 5,000 p.m.", "a monthly Rs 5,000", "carry a monthly fee of Rs 5,000",
-    "Rs 5,000 per person", "Rs 5,000 per return", "begin at Rs 5,000", "a minimum Rs 5,000",
+    "Rs 5,000 per person", "Rs 5,000 per visit", "begin at Rs 5,000", "a minimum Rs 5,000",
     "Rs 5,000 excluding tax", "Rs 5,000 mahana", "har mahine Rs 5,000", "Rs 5,000 se shuru",
 ]  # fmt: skip
 
@@ -536,9 +536,49 @@ def test_file_names_and_missing_spaces_are_not_links() -> None:  # R3-5
 
 
 @pytest.mark.parametrize(
-    "hostile", ["\u201ea" * 25_000, "\u2018a" * 25_000, '"a' * 25_000, "Rs 5,000 per month, " * 2500]
+    "hostile",
+    ["\u201ea" * 25_000, "\u2018a" * 25_000, '"a' * 25_000, "Rs 5,000 per month, " * 2500],
 )
 def test_unclosed_marks_and_many_prices_are_checked_quickly(hostile: str) -> None:  # R3-7
     started = time.monotonic()
     validate(Edit(hostile, hostile), [Source(hostile)])
     assert time.monotonic() - started < 5
+
+
+# Fourth review (D-060): frames are read only beside a price, and must be equal. ----------------
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        "Salaried returns cost Rs 5,000 excluding tax.",
+        "Salaried returns cost Rs 5,000 per visit.",
+        "Salaried returns need a Rs 5,000 deposit.",
+        "Salaried returns cost Rs 5,000 after a discount.",
+    ],
+)
+def test_dropping_a_price_qualifier_is_caught(original: str) -> None:  # R4-1
+    plain = "Salaried returns cost Rs 5,000."
+    assert validate(Edit(original, plain), [Source(original)]).verdict == "rejected"
+    assert validate(Edit("", plain), [Source(original)]).verdict == "placeholder"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "We offer salaried returns for Rs 5,000.",
+        "Each salaried return costs Rs 5,000.",
+        "Get your salaried return filed from home for Rs 5,000.",
+        "Low-cost salaried returns for Rs 5,000.",
+        "Same-day salaried returns for Rs 5,000.",
+        "Rs 5,000 covers most salaried returns.",
+        "Salaried returns cost Rs 5,000 \u2014 more affordable than you think.",
+        "Salaried returns cost Rs 5,000 including everything.",
+        "Starting your salaried return costs Rs 5,000.",
+        "Salaried returns cost Rs 5,000 this year.",
+        "A salaried return costs Rs 5,000.",
+        "Salaried returns cost Rs 5,000 per return.",
+    ],
+)
+def test_ordinary_price_rewordings_are_accepted(proposed: str) -> None:  # R4-2
+    assert third("Salaried returns cost Rs 5,000.", proposed) == "accepted"

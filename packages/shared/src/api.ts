@@ -512,6 +512,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/google/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Summary */
+        get: operations["getGoogleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/me": {
         parameters: {
             query?: never;
@@ -1113,6 +1130,15 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Country */
+        Country: {
+            /** Code */
+            code: string;
+            /** Clicks */
+            clicks: number;
+            /** Impressions */
+            impressions: number;
+        };
         /** CrawlStatus */
         CrawlStatus: {
             /**
@@ -1180,6 +1206,16 @@ export interface components {
             charged: number;
             /** Left */
             left: number;
+        };
+        /** Day */
+        Day: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
         };
         /** Disconnected */
         Disconnected: {
@@ -1267,6 +1303,33 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** Ga4Summary */
+        Ga4Summary: {
+            /** Property Name */
+            property_name: string | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Sessions */
+            sessions: number;
+            /** Ai Sessions */
+            ai_sessions: number;
+            /** Daily Sessions */
+            daily_sessions: components["schemas"]["Day"][];
+            /** Daily Ai Sessions */
+            daily_ai_sessions: components["schemas"]["Day"][];
+            /** Channels */
+            channels: components["schemas"]["Named"][];
+            /** Ai Sources */
+            ai_sources: components["schemas"]["Named"][];
+        };
         /**
          * GoogleChoices
          * @description Null for a product the customer did not give access to.
@@ -1325,6 +1388,11 @@ export interface components {
             /** Connections */
             connections: components["schemas"]["GoogleConnection"][];
         };
+        /** GoogleSummary */
+        GoogleSummary: {
+            ga4: components["schemas"]["Ga4Summary"] | null;
+            gsc: components["schemas"]["GscSummary"] | null;
+        };
         /** Granted */
         Granted: {
             /**
@@ -1339,6 +1407,31 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** GscSummary */
+        GscSummary: {
+            /** Property Name */
+            property_name: string | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Clicks */
+            clicks: number;
+            /** Impressions */
+            impressions: number;
+            /** Daily Clicks */
+            daily_clicks: components["schemas"]["Day"][];
+            /** Daily Impressions */
+            daily_impressions: components["schemas"]["Day"][];
+            /** Countries */
+            countries: components["schemas"]["Country"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1359,6 +1452,13 @@ export interface components {
             used: number;
             /** Limit */
             limit: number | null;
+        };
+        /** Named */
+        Named: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
         };
         /** NewBrand */
         NewBrand: {
@@ -3728,6 +3828,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getGoogleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

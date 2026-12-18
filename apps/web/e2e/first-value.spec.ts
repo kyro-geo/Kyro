@@ -105,6 +105,8 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText("ChatGPT named you in 3 of 9 answers.")).toBeVisible();
     await expect(view.getByText("95% band 6–41")).toBeVisible();
     await expect(view.getByText("1 of 10 questions has no result")).toBeVisible();
+    // Google data starts on Starter: Free sees the lock, not a number (FR-10.17, FT-73).
+    await expect(view.getByRole("region", { name: "Your Google data, locked" })).toBeVisible();
     await view.getByText("What are the best dentists in Lahore?").click();
     await noSidewaysScroll(view);
     await view.screenshot({
@@ -140,6 +142,37 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
       await view.reload();
       await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
     }
+    await context.close();
+  }
+
+  // The same account on Starter, with imported Google data (FR-8.1, FT-73).
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "google.sql")) },
+  );
+  for (const { name, colorScheme, width } of [
+    { name: "light", colorScheme: "light", width: 1280 },
+    { name: "dark", colorScheme: "dark", width: 1280 },
+    { name: "phone", colorScheme: "light", width: 360 },
+  ] as const) {
+    const context = await browser.newContext({
+      storageState: state,
+      colorScheme,
+      viewport: { width, height: 800 },
+    });
+    const view = await context.newPage();
+    await view.goto("/dashboard");
+    const ai = view.getByRole("region", { name: "AI visits" });
+    await expect(ai.getByText("10", { exact: true })).toBeVisible();
+    await expect(ai.getByText(/Your accounts/)).toBeVisible();
+    await expect(view.getByText(/AI visits are undercounted/)).toBeVisible();
+    await expect(view.getByRole("img", { name: /AI traffic over time/ })).toBeVisible();
+    await expect(view.getByRole("cell", { name: "Pakistan" })).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`google-${name}.png`), fullPage: true });
     await context.close();
   }
 

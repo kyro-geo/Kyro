@@ -16,13 +16,25 @@ type Props = {
   engine?: Engine | null;
   /** Whether the plan asks every week; null when the plan could not be read. */
   weekly?: boolean | null;
+  /** The Google cards (FR-8.1: at the top) and graphs (below the measurements). */
+  googleCards?: ReactNode;
+  googleDetails?: ReactNode;
 };
 
 type Engine = { name: string; provider: string };
 const ANY_ENGINE: Engine = { name: "the AI engine", provider: "the engine’s maker" };
 
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
-export function DashboardView({ brand, score, results, readiness, engine, weekly }: Props) {
+export function DashboardView({
+  brand,
+  score,
+  results,
+  readiness,
+  engine,
+  weekly,
+  googleCards,
+  googleDetails,
+}: Props) {
   const { name, provider } = engine ?? ANY_ENGINE;
   const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
   return (
@@ -40,6 +52,7 @@ export function DashboardView({ brand, score, results, readiness, engine, weekly
         The answers come from {provider}’s official API with web search on. The {name} app can
         answer differently, and each answer can change from day to day.
       </p>
+      {googleCards}
       <div className={styles.columns}>
         <ScoreCard brand={brand} score={score} name={name} />
         <ReadinessCard brand={brand} readiness={readiness} />
@@ -48,6 +61,7 @@ export function DashboardView({ brand, score, results, readiness, engine, weekly
         <NamedInstead results={results} name={name} />
         <FixFirst readiness={readiness} />
       </div>
+      {googleDetails}
       <Questions results={results} name={name} />
     </>
   );

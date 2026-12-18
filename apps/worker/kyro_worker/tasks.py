@@ -27,6 +27,7 @@ from kyro_api.measure.schedule import plan_due, plan_rerun
 from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.settings import get_settings
+from kyro_api.topic_gaps import count_gaps
 
 from kyro_worker.app import app
 
@@ -71,6 +72,21 @@ def ping() -> str | None:
 def crawl(crawl_id: str) -> None:
     with database() as connection:
         pipeline.crawl(connection, UUID(crawl_id), local_embedder)
+        row = connection.execute(
+            "select brand_id from crawls where id = %s and status in ('succeeded', 'partial') "
+            "and exists (select from competitors where brand_id = crawls.brand_id)",
+            (crawl_id,),
+        ).fetchone()
+        if row is not None:
+            # New pages of the brand or a competitor change the topic gaps (FR-3.3).
+            count_gaps(connection, row[0])
+
+
+@app.task(name=jobs.TOPIC_GAPS, time_limit=300)  # type: ignore[untyped-decorator]
+def topic_gaps(brand_id: str) -> int:
+    """Counts the topic gaps again from the stored pages, after a refresh or a removal."""
+    with database() as connection:
+        return count_gaps(connection, UUID(brand_id))
 
 
 @app.task(name=jobs.READINESS, time_limit=300)  # type: ignore[untyped-decorator]

@@ -789,3 +789,25 @@ Reversible: yes. The router can be removed; roles are rows.
 - **SRS replacement text:** see SC-32 in `SRS_CHANGES.md`.
 - **Independent review:** the first round found two blocking problems, both fixed with tests: "all engines" mixed weeks with different engines (an outage read as a fall), and a week in progress was stored with only the questions asked so far. Its non-blocking points were fixed (current share of the latest week only, "data as of" from answers, Where they win reads the row's engines, half-up rounding, short or overlapping names, renames) or added to the backlog. The Measured Score (`scores`) has the same in-progress pattern: backlog. The second round found one blocking problem: an engine failing on most (not all) of a week's questions still moved "all engines". Fixed with the balanced panel and a test; its other points (lost runs, weeks never counted, renames, downgrades) were fixed too, and the overlap check when the owner later renames is in the backlog. The third round found no blocking problem; from its notes, an answer still unread past the stale limit is now left out like a lost run, and a repeated add keeps aliases it does not send. The rest (one clock for the stale check, a narrower catch-up query, the recount window matching the shown window, a "based on n of m questions" label) is in the backlog.
 - **Reversible:** Yes (`SOV_VERSION` in `kyro_api/measure/sov.py`)
+
+## D-056: How topic gaps are found, routed and refreshed
+Affects: FR-3.3, FR-3.8, FR-3.9, BR-34, BR-44, FT-14, FT-35, FT-60, FT-80, FT-81
+Problem and evidence: FR-3.3 asks for KMeans over page embeddings but leaves the number of topics, the page vector, the meaning of "absent" and the topic name open. A fixed k (the common square-root rule) merged distinct topics on the test sets, and a topic named by a model would add cost and a claim nobody can check.
+Options:
+- A: KMeans with k from a rule of thumb, with topics named by an LLM.
+- B: Spherical KMeans with k chosen by silhouette, and the topic named after the competitor page nearest the cluster centre.
+- C: An LLM reads both sites and lists the missing topics.
+Decision: B.
+- **Page vector:** the mean of the page's stored passage embeddings (the multilingual model, so Urdu pages work).
+- **Clustering:** competitor and own pages are clustered together, with spherical KMeans in numpy (k-means++ seeded at 0, so the same pages give the same topics). k runs from 2 to 12 and the best cosine silhouette wins.
+- **Gap:** a cluster with competitor pages and none of the brand's pages.
+- **Coverage:** "partial" when the brand's nearest page has cosine similarity of at least 0.6 to the cluster centre, otherwise "none". The 0.6 is a guess, kept in configuration and to be calibrated on labelled pages (Section 3.5).
+- **Topic name:** the title of the competitor page nearest the centre. It is a real page that the customer can open, not generated text.
+- **Too few pages:** below 6 competitor pages or 0 own pages, the section says so and lists nothing (the FR-3.3 empty state).
+- **When it is counted:** after every successful crawl of a brand with competitors, when a competitor is removed, and on Refresh. Each count replaces the brand's rows.
+- **Routing (FR-3.8):** Optimize creates or reuses one task per topic (`dedupe_key` "topic:" plus the folded topic) in Blog Writer, In progress, with the competitor pages as "Why this task". It returns the pre-filled Blog Writer address. Statuses live in `tasks`, so they outlive a recount and are shared with every module (BR-34). A customer can set Open, In progress or Done; only a later measurement sets Verified.
+- **Refresh (FR-3.9, BR-44):** two a day per section, counted through the entitlement service. Competitors reads the sites again. Share of Voice and Topic gaps count the stored data again. A refresh that starts nothing (a queue failure, or every site already being read) is not counted.
+Customer effect: Topic gaps lists real competitor pages that the brand has no page for, each with a ready Blog Writer task. Nothing in it is generated.
+Cost effect: none. No external call; numpy runs on stored embeddings.
+SRS replacement text: see SC-33.
+Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITOR_PAGES`, the k range).

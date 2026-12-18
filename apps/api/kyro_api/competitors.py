@@ -254,6 +254,7 @@ def remove_competitor(
     brand: OwnBrand,
     user: CurrentUser,
     connection: Database,
+    queue: Queue,
     competitor_id: Annotated[UUID, Path()],
 ) -> None:
     """Stops tracking. Its Share of Voice history is kept and continues if it is added again."""
@@ -265,6 +266,11 @@ def remove_competitor(
         ).fetchone()
     if row is None:
         raise problem(404, "competitor_not_found", "We can't find this competitor.")
+    try:
+        # Its pages no longer count in the topic gaps.
+        queue(jobs.TOPIC_GAPS, str(brand.id))
+    except jobs.QueueUnavailableError:
+        log.warning("topic_gaps_not_queued")
 
 
 @router.post(

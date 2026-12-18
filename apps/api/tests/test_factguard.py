@@ -449,3 +449,96 @@ def test_more_hostile_input_is_checked_quickly(hostile: str) -> None:  # R2-10
     started = time.monotonic()
     validate(Edit(hostile, hostile), [Source(hostile)])
     assert time.monotonic() - started < 5
+
+
+# Third review (D-060): new blocks, frames written any way, more marks and domains. -------------
+
+TWO_PRICES = (
+    "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office "
+    "0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details."
+)
+FRAMES = [
+    "Rs 5,000 per quarter", "Rs 5,000 quarterly", "Rs 5,000 per calendar month",
+    "Rs 5,000, billed monthly", "Rs 5,000, paid every month", "Rs 5,000 (monthly)",
+    "Rs 5,000 p.m.", "a monthly Rs 5,000", "carry a monthly fee of Rs 5,000",
+    "Rs 5,000 per person", "Rs 5,000 per return", "begin at Rs 5,000", "a minimum Rs 5,000",
+    "Rs 5,000 excluding tax", "Rs 5,000 mahana", "har mahine Rs 5,000", "Rs 5,000 se shuru",
+]  # fmt: skip
+
+
+def third(original: str, proposed: str) -> str:
+    return validate(Edit(original, proposed), [Source(TWO_PRICES)]).verdict
+
+
+def test_a_new_block_cannot_swap_prices_or_offices() -> None:  # R3-1, R3-2
+    assert third("", "Salaried returns cost Rs 8,000 and business returns cost Rs 5,000.") == (
+        "placeholder"
+    )
+    assert third("", "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.") == (
+        "accepted"
+    )
+    assert third("", "Lahore office 0321 7654321, Karachi office 0300 1234567.") == "rejected"
+    assert third("", "Karachi office 0321 7654321, Lahore office 0300 1234567.") == "accepted"
+
+
+@pytest.mark.parametrize("frame", FRAMES)
+def test_a_price_may_not_gain_a_frame_word(frame: str) -> None:  # R3-3
+    assert third("Salaried returns cost Rs 5,000.", f"Salaried returns cost {frame}.") == (
+        "rejected"
+    )
+    assert third("", f"Salaried returns cost {frame}.") == "placeholder"
+
+
+def test_a_price_keeps_its_frame_across_clauses() -> None:  # R3-3
+    original = "Salaried returns cost Rs 5,000."
+    assert third(original, "A salaried return costs Rs 5,000.") == "accepted"
+    assert third(original, "Salaried returns cost Rs 5,000, and are filed fast.") == "accepted"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "a client told us \u2018the team saved me a lot of stress'",
+        "a client told us 'the team saved me a lot of stress\u2019 today",
+        "a client told us \u2018the team saved me a lot of stress.",
+        "a client told us \u2039the team saved me a lot of stress.",
+        "a client told us \u201bthe team saved me\u2019 a lot",
+        "a client told us \u201fthe team saved me\u201d a lot",
+        "a client told us \u2033the team saved me\u2033 a lot",
+        "a client told us `the team saved me` a lot",
+    ],
+)
+def test_mixed_and_rare_quotation_marks(proposed: str) -> None:  # R3-4
+    result = validate(Edit("", proposed), [Source(TWO_PRICES)])
+    assert result.verdict == "placeholder" and "saved me" not in result.text
+
+
+def test_an_inch_mark_is_not_a_quotation() -> None:  # R3 nit
+    result = validate(Edit("", 'We print 12" posters for shops.'), [Source(TWO_PRICES)])
+    assert QUOTE not in result.text and "posters for shops" in result.text
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("Visit zafarco.pro for details.", "Visit zafarandco.pro for details."),
+        ("", "Visit zafar.services for details."),
+        ("", "Visit zafar-tax.xyz for details."),
+    ],
+)
+def test_any_top_level_domain_is_protected(original: str, proposed: str) -> None:  # R3-5
+    assert third(original, proposed) == "rejected"
+
+
+def test_file_names_and_missing_spaces_are_not_links() -> None:  # R3-5
+    assert third("", "We file returns fast. Call us today.") == "accepted"
+    assert "url:" not in " ".join(protected("Send report.pdf or use Node.js."))
+
+
+@pytest.mark.parametrize(
+    "hostile", ["\u201ea" * 25_000, "\u2018a" * 25_000, '"a' * 25_000, "Rs 5,000 per month, " * 2500]
+)
+def test_unclosed_marks_and_many_prices_are_checked_quickly(hostile: str) -> None:  # R3-7
+    started = time.monotonic()
+    validate(Edit(hostile, hostile), [Source(hostile)])
+    assert time.monotonic() - started < 5

@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-3"
+GUARD_VERSION = "2026-12-4"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -132,6 +132,31 @@ _RATE = re.compile(
     r"|\s*p\.\s?a\.?(?!\w)",
     re.IGNORECASE,
 )
+_FRAME_WORD = {
+    **dict.fromkeys(("month", "monthly", "mahana", "mahina", "mahine", "mahinay", "pm", "mo",
+                     "mth"), "month"),
+    **dict.fromkeys(("year", "yearly", "annual", "annually", "annum", "salana", "pa", "yr"),
+                    "year"),
+    **dict.fromkeys(("quarter", "quarterly"), "quarter"),
+    **dict.fromkeys(("week", "weekly", "hafta", "haftay", "hafte", "wk", "fortnight",
+                     "fortnightly"), "week"),
+    **dict.fromkeys(("day", "daily", "din", "roz", "rozana", "night", "nightly"), "day"),
+    **dict.fromkeys(("hour", "hourly", "ghanta", "ghante", "hr", "minute"), "hour"),
+    **dict.fromkeys(("from", "start", "starting", "begin", "beginning", "onward", "upward",
+                     "minimum", "min", "least", "low", "lowest", "shuru", "above", "over",
+                     "more"), "min"),
+    **dict.fromkeys(("upto", "maximum", "max", "under", "below", "less", "within", "most",
+                     "highest", "tak"), "max"),
+    **dict.fromkeys(("excluding", "exclusive", "excl", "extra", "plus", "additional",
+                     "separately"), "excl"),
+    **dict.fromkeys(("including", "inclusive", "incl", "included"), "incl"),
+    **dict.fromkeys(("about", "around", "approximately", "roughly", "nearly", "almost",
+                     "approx", "estimated"), "about"),
+    **dict.fromkeys(("discount", "discounted", "off", "sale", "offer", "deposit", "advance",
+                     "installment", "instalment", "kist"), "deal"),
+}  # fmt: skip
+# "per return", "har mahine", "each visit": what the price counts.
+_PER = re.compile(r"\b(?:per|every|each|har)\s+([^\W\d_]+)", re.IGNORECASE)
 _RATE_WORD = {"annum": "year", "mo": "month", "mth": "month", "yr": "year", "wk": "week",
               "hr": "hour", "hourly": "hour", "daily": "day", "nightly": "night",
               "weekly": "week", "monthly": "month", "yearly": "year",
@@ -143,39 +168,46 @@ _LINE = r"\n(?![ \t]*\n)"  # One line break; a blank line ends a quotation.
 
 
 def _inside(closing: str, apostrophe: str = "") -> str:
-    """The text of a quotation up to its closing mark, which it never holds. With `apostrophe`,
-    that mark may also stand inside a word ("the team\u2019s work")."""
+    """The text of a quotation up to its closing mark, which it never holds (nor the opening
+    marks of its kind, given in `closing` too). With `apostrophe`, that mark may also stand
+    inside a word ("the team\u2019s work")."""
     inner = rf"[^{closing}\n]|{_LINE}"
     if apostrophe:
         inner += rf"|(?<=\w)[{apostrophe}](?=\w)"
     return rf"((?:{inner}){{1,2000}}+)"
 
 
+_SINGLE = chr(0x2018) + chr(0x2019) + chr(0x201B) + chr(0x201A) + "'"
+_DOUBLE = chr(0x201C) + chr(0x201D) + chr(0x201E) + chr(0x201F)
 _QUOTE = re.compile(
-    rf"\"{_inside(chr(34))}\""
-    rf"|\u201c{_inside(chr(0x201D))}\u201d"
-    rf"|\u201d{_inside(chr(0x201D))}\u201d"
-    rf"|\u201e{_inside(chr(0x201C) + chr(0x201D))}[\u201c\u201d]"
-    rf"|\u201a{_inside(chr(0x2018) + chr(0x2019), chr(0x2019))}[\u2018\u2019](?!\w)"
-    rf"|\u2018{_inside(chr(0x2019), chr(0x2019))}\u2019(?!\w)"
-    rf"|\u00ab{_inside(chr(0xBB))}\u00bb"
-    rf"|\u2039{_inside(chr(0x203A))}\u203a"
-    rf"|\u300c{_inside(chr(0x300D))}\u300d"
-    rf"|\u300e{_inside(chr(0x300F))}\u300f"
+    rf"(?<!\d)\"{_inside(chr(34))}\""
+    rf"|[{_DOUBLE}]{_inside(_DOUBLE)}[\u201c\u201d\u201f]"
+    rf"|(?<![\w'\u2019])[{_SINGLE}]{_inside(_SINGLE, chr(0x2019) + chr(39))}[\u2018\u2019'](?!\w)"
+    rf"|\u00ab{_inside(chr(0xAB) + chr(0xBB))}\u00bb"
+    rf"|\u2039{_inside(chr(0x2039) + chr(0x203A))}\u203a"
+    rf"|\u300c{_inside(chr(0x300C) + chr(0x300D))}\u300d"
+    rf"|\u300e{_inside(chr(0x300E) + chr(0x300F))}\u300f"
     rf"|\uff02{_inside(chr(0xFF02))}\uff02"
-    rf"|(?<![\w'])'{_inside(chr(39), chr(39))}'(?!\w)"
+    rf"|\u2033{_inside(chr(0x2033))}\u2033"
+    rf"|`{_inside('`')}`"
 )
-# An opening double mark with no closing one: the rest of its paragraph is the quotation.
+# An opening mark with no closing one: the rest of its paragraph is the quotation. A straight
+# double mark after a digit is an inch mark, and a straight single one is too often an
+# apostrophe to count.
 _OPEN_QUOTE = re.compile(
-    r"[\"\u201c\u201e\u00ab\u300c\u300e\uff02]((?:[^\n]|" + _LINE + r"){1,2000})"
+    r"(?:(?<!\d)\"|[\u201c\u201e\u201f\u00ab\u300c\u300e\uff02\u2039\u201b\u201a]"
+    r"|(?<![\w'\u2019])\u2018)((?:[^\n]|" + _LINE + r"){1,2000})"
 )
-_TLD = (
-    "com|net|org|info|biz|io|co|ai|app|dev|me|pk|ae|uk|us|in|sa|qa|ca|au|edu|gov|store"
-    "|shop|online|site|tech|clinic|health|school|agency"
+# A bare domain: any top-level domain of 2 to 24 lower-case letters, except file extensions and
+# abbreviations that look like one.
+_NOT_TLD = (
+    "js|ts|py|pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|svg|webp|txt|csv|html?|php|aspx?|exe|"
+    "zip|rar|mp3|mp4|json|xml|css|md|ie|eg|vs|etc|am|pm"
 )
 _URL = re.compile(
     r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+"
-    rf"|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{{0,62}}[a-z0-9])?\.){{1,4}}(?:{_TLD})(?:\.[a-z]{{2}})?"
+    rf"|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{{0,62}}[a-z0-9])?\.){{1,4}}"
+    rf"(?-i:(?!(?:{_NOT_TLD})\b)[a-z]{{2,24}})"
     r"\b(?![.-]?\w)(?:/[^\s<>\"')]*)?",
     re.IGNORECASE,
 )
@@ -265,6 +297,9 @@ class Claim:
     # Words leading to this price that no other price of its text has: "salaried" in "Salaried
     # returns cost Rs 5,000 and business returns Rs 8,000".
     distinct: frozenset[str] = frozenset()
+    # Frame words of a price's clause, from the words before and after it: "month", "min",
+    # "per:return". A price of an edit may not gain one its source lacks.
+    frame: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -442,19 +477,58 @@ def claims(text: str) -> list[Claim]:
     found: list[Claim] = []
     previous_end = 0
     sentence_words: dict[int, frozenset[str]] = {}
-    for start, end, kind, value, currency, unit in spans[:MAX_CLAIMS]:
+    kept = spans[:MAX_CLAIMS]
+    for i, (start, end, kind, value, currency, unit) in enumerate(kept):
         begin, finish = read.sentence(start)
         if begin not in sentence_words:
             sentence_words[begin] = _words(text[begin:finish])
-        lead = _words(text[max(begin, previous_end) : start])
+        before = text[max(begin, previous_end) : start]
+        lead = _words(before)
+        frame: frozenset[str] = frozenset()
+        if kind == "currency":
+            following = kept[i + 1][0] if i + 1 < len(kept) else finish
+            rest = text[end : max(end, min(finish, following))]
+            frame = _frame(_clause_end(before) + " , " + _clause_start(rest))
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
                 sentence_words[begin], _bound(text, start, end, kind), _rate(text, end),
+                frame=frame,
             )
         )  # fmt: skip
         previous_end = end
     return _with_distinct(found)
+
+
+# Where a clause ends: a semicolon, a colon, a comma or a joining word.
+_CLAUSE = re.compile(r"[;:,]|\b(?:and|but|or|while|whereas|so|which|that|aur|lekin)\b", re.I)
+FRAME_WORDS = 6  # Words of a price's clause read on each side of it.
+
+
+def _clause_end(before: str) -> str:
+    """The end of the clause leading to a price: "a monthly fee of" in "2 to 4 days, and a
+    monthly fee of"."""
+    cuts = [m.end() for m in _CLAUSE.finditer(before)]
+    return " ".join(before[cuts[-1] if cuts else 0 :].split()[-FRAME_WORDS:])
+
+
+def _clause_start(after: str) -> str:
+    """The start of the clause after a price, past the punctuation right after it: "billed
+    monthly" in ", billed monthly, and filed in 3 days"."""
+    after = after.lstrip(" ,-\u2013\u2014(")
+    cut = _CLAUSE.search(after)
+    return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
+
+
+@lru_cache(maxsize=4096)
+def _frame(clause: str) -> frozenset[str]:
+    folded = fold(clause.replace("p.m.", " pm ").replace("p.a.", " pa "))
+    out = {_FRAME_WORD[w] for w in folded.split() if w in _FRAME_WORD}
+    out |= {_FRAME_WORD[_singular(w)] for w in folded.split() if _singular(w) in _FRAME_WORD}
+    for match in _PER.finditer(folded):
+        word = _singular(match.group(1))
+        out.add(_FRAME_WORD.get(word) or f"per:{word}")
+    return frozenset(out)
 
 
 def _with_distinct(found: list[Claim]) -> list[Claim]:
@@ -534,13 +608,22 @@ def _key(claim: Claim) -> tuple[str, str | None, float]:
 
 
 def _supported(claim: Claim, index: _Index) -> bool:
-    """A source states this claim. A price of a source with several prices must also keep a word
-    that only that price has: "Rs 8,000" stated for business returns does not support "a company
-    return costs Rs 8,000"."""
+    """A source states this claim. For a price, also:
+
+    - with several prices in the source, it keeps a word only its own price has;
+    - its clause gains no frame word ("per month", "from", "excluding tax").
+    """
     return any(
-        _same_claim(claim, other) and (not other.distinct or bool(claim.words & other.distinct))
+        _same_claim(claim, other) and (claim.kind != "currency" or _price_placed(claim, other))
         for other in index.get(_key(claim), ())[:MAX_SAME_VALUE]
     )
+
+
+def _price_placed(claim: Claim, other: Claim) -> bool:
+    """`claim` restates the price `other` with the same service and frame."""
+    if not claim.frame <= other.frame:
+        return False
+    return not other.distinct or bool(claim.lead & other.distinct)
 
 
 # Names, quotations and protected elements -----------------------------------------------------
@@ -608,7 +691,7 @@ def _contact_leads(text: str) -> dict[str, frozenset[str]]:
     previous = 0
     for key, _, start, end in _protected_spans(text)[:MAX_EDIT_CLAIMS]:
         begin, _ = read.sentence(start)
-        out.setdefault(key, _words(text[max(begin, previous) : start]))
+        out[key] = out.get(key, frozenset()) | _words(text[max(begin, previous) : start])
         previous = end
     return out
 
@@ -728,7 +811,7 @@ def validate(
     in_sources = {key for s in sources for key in protected(s.text)}
     if set(after) - set(before) - in_sources:
         reasons["rejected"].append("It adds a link or contact detail that is not on your site.")
-    if _contacts_moved(original, text):
+    if any(_contacts_moved(s, text) for s in [original, *(s.text for s in sources)]):
         reasons["rejected"].append("It moves a link or contact detail to another place or office.")
 
     # Key points of the original.
@@ -786,12 +869,17 @@ def _key_points(
         same = [
             o
             for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
-            if _same_claim(claim, o) or _same_value(claim, o)
+            if (_same_claim(claim, o) or _same_value(claim, o)) and o.frame <= claim.frame
+        ]
+        grown = [
+            o
+            for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
+            if _same_frame(claim, o) and not o.frame <= claim.frame
         ]
         placed = [o for o in same if not siblings or not distinct or o.lead & distinct]
         if placed:
             keys.kept.append(label)
-        elif same or any(_conflicts(claim, other) for other in after):
+        elif same or grown or any(_conflicts(claim, other) for other in after):
             keys.contradicted.append(label)
         else:
             keys.dropped.append(label)
@@ -799,17 +887,27 @@ def _key_points(
             reasons["rejected"].append(f"It changes a price of the original ({label}).")
 
 
-def _contacts_moved(original: str, proposed: str) -> bool:
-    """With several contacts of one kind, each keeps a word that only its own lead has: the
-    Lahore number stays with "Lahore"."""
-    before = _contact_leads(original)
-    after = _contact_leads(proposed)
+def _contacts_moved(source: str, proposed: str) -> bool:
+    """With several contacts of one kind in `source`, each keeps its place in the edit: the
+    Lahore number is led by "Lahore", never by "Karachi"."""
+    before = _contact_leads(_digits(source))
+    if len(before) < 2:
+        return False
+    after = _contact_leads(_digits(proposed))
+    distinct: dict[str, frozenset[str]] = {}
     for key, lead in before.items():
         kind = key.split(":", 1)[0]
         others = [w for k, w in before.items() if k != key and k.startswith(kind + ":")]
-        distinct = lead - frozenset().union(*others[:50]) if others else frozenset()
-        if distinct and key in after and not after[key] & distinct:
-            return True
+        distinct[key] = lead - frozenset().union(*others[:50]) if others else frozenset()
+    for key, lead in after.items():
+        if key not in before:
+            continue
+        kind = key.split(":", 1)[0]
+        theirs = frozenset().union(
+            *(d for k, d in distinct.items() if k != key and k.startswith(kind + ":"))
+        )
+        if lead & theirs and not lead & distinct[key]:
+            return True  # Led by another contact's words only.
     return False
 
 

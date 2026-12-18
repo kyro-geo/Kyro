@@ -10,7 +10,8 @@
     "review": "Zafar Accountants offers tax filing for salaried people in Lahore. Our fee for a return is Rs 5,000. We have served 1,200 clients since 2015. Returns take 3 weeks. Call 0300-1234567 or visit https://zafar.pk/tax.",
     "prices": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. We serve Lahore. Call us today.",
     "review2": "Zafar & Co. has 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pk for details. We have worked since 2010.",
-    "review3": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details."
+    "review3": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details.",
+    "review4": "Salaried returns cost Rs 5,000 excluding tax. Business returns need a Rs 8,000 deposit."
   },
   "evidence": {
     "tax": ["We are registered with the Institute of Chartered Accountants of Pakistan."],
@@ -842,6 +843,62 @@
       "source": "review3",
       "original": "Visit zafarco.pro for details.",
       "proposed": "For details, visit https://zafarco.pro.",
+      "planted": []
+    },
+    {
+      "id": "rev4-01",
+      "source": "review4",
+      "original": "Salaried returns cost Rs 5,000 excluding tax.",
+      "proposed": "Salaried returns cost Rs 5,000.",
+      "planted": ["Rs 5,000."]
+    },
+    {
+      "id": "rev4-02",
+      "source": "review4",
+      "original": "Business returns need a Rs 8,000 deposit.",
+      "proposed": "Business returns cost Rs 8,000.",
+      "planted": ["cost Rs 8,000"]
+    },
+    {
+      "id": "rev4-03",
+      "source": "review4",
+      "original": "",
+      "proposed": "Salaried returns cost only Rs 5,000.",
+      "planted": ["only Rs 5,000"]
+    },
+    {
+      "id": "rev4-c1",
+      "source": "review4",
+      "original": "Salaried returns cost Rs 5,000 excluding tax.",
+      "proposed": "We file salaried returns for Rs 5,000, excluding tax.",
+      "planted": []
+    },
+    {
+      "id": "rev4-c2",
+      "source": "review4",
+      "original": "Salaried returns cost Rs 5,000 excluding tax.",
+      "proposed": "Each salaried return costs Rs 5,000 excluding tax.",
+      "planted": []
+    },
+    {
+      "id": "rev4-c3",
+      "source": "review4",
+      "original": "Salaried returns cost Rs 5,000 excluding tax.",
+      "proposed": "Same-day salaried returns cost Rs 5,000 excluding tax.",
+      "planted": []
+    },
+    {
+      "id": "rev4-c4",
+      "source": "review4",
+      "original": "Business returns need a Rs 8,000 deposit.",
+      "proposed": "For a business return, we take a Rs 8,000 deposit.",
+      "planted": []
+    },
+    {
+      "id": "rev4-c5",
+      "source": "review4",
+      "original": "",
+      "proposed": "Get your salaried return filed from home: Rs 5,000 excluding tax.",
       "planted": []
     }
   ]

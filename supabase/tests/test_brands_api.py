@@ -378,6 +378,18 @@ def test_results_show_the_answers_behind_the_score(
     assert (score["measured"], score["answers"], score["mentions"]) == (67, 1, 1)
     assert score["low"] < 67 <= score["high"]
     assert score["previous_model_id"] is None  # No earlier week: no model change to mark.
+    assert (score["previous"], score["change"]) == (None, None)
+    # UC-24: a change is named only when the bands do not overlap.
+    for measured, low, high, change in ((60, 50, 70, "within_noise"), (2, 0, 5, "up")):
+        db.execute("delete from scores where week < %s", (row[1],))
+        db.execute(
+            "insert into scores (brand_id, engine, week, measured, ci_low, ci_high, runs, "
+            "mentions, model_id, config_version) values (%s, %s, %s, %s, %s, %s, 2, 0, 'm-0', 'v')",
+            (brand, row[0], row[1] - timedelta(weeks=1), measured, low, high),
+        )
+        (score,) = api.get(f"{path}/scores", headers=headers).json()
+        assert (score["change"], score["previous"]["measured"]) == (change, measured)
+        assert score["previous_model_id"] == "m-0"
     assert score["progress"]["failed"] == 1
     assert score["progress"]["failure_codes"] == ["provider_timeout"]
     answered, failed = api.get(f"{path}/results", headers=headers).json()

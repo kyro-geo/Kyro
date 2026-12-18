@@ -19,6 +19,8 @@ const score = (changes: Partial<EngineScore>, progress = {}): EngineScore => ({
   mentions: 0,
   model_id: null,
   previous_model_id: null,
+  previous: null,
+  change: null,
   computed_at: null,
   progress: { ...waiting, failure_codes: [], ...progress },
   ...changes,
@@ -91,6 +93,24 @@ describe("dashboard", () => {
       <DashboardView brand={brand} score={null} results={[]} readiness={null} weekly={false} />,
     );
     expect(screen.getByText(/Free plan: your questions are asked once/)).toBeDefined();
+  });
+
+  it("names a change only beyond noise, and a model change", () => {
+    const base = { measured: 40, low: 30, high: 52, answers: 10, model_id: "m-2" };
+    const previous = { week: "2026-12-07", measured: 10, low: 3, high: 25 };
+    const { rerender } = show(score({ ...base, previous, change: "up", previous_model_id: "m-1" }));
+    expect(screen.getByText(/Up beyond noise since the week of 7 Dec 2026/)).toBeDefined();
+    expect(screen.getByText(/model changed from m-1 to m-2/)).toBeDefined();
+    rerender(
+      <DashboardView
+        brand={brand}
+        score={score({ ...base, previous, change: "within_noise", previous_model_id: "m-2" })}
+        results={[]}
+        readiness={null}
+      />,
+    );
+    expect(screen.getByText(/Within noise: the bands overlap/)).toBeDefined();
+    expect(screen.queryByText(/model changed/)).toBeNull();
   });
 
   it("says which part could not be loaded", () => {

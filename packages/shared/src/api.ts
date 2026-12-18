@@ -1009,6 +1009,9 @@ export interface components {
             model_id: string | null;
             /** Previous Model Id */
             previous_model_id: string | null;
+            previous: components["schemas"]["PreviousScore"] | null;
+            /** Change */
+            change: ("up" | "down" | "within_noise") | null;
             /** Computed At */
             computed_at: string | null;
             progress: components["schemas"]["Progress"];
@@ -1130,6 +1133,20 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PreviousScore */
+        PreviousScore: {
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Measured */
+            measured: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** Price */
         Price: {

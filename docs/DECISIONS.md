@@ -645,3 +645,17 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** Fewer paid Claude probes once the flag is on. The hit rate is measured against the 20% assumption.
 - **SRS replacement text:** none (D-008's SC-05 covers the key).
 - **Reversible:** Yes (`shared_cache` feature flag)
+
+## D-047: Score changes are labelled on the dashboard now; the alert email waits for the email service
+
+- **Affects:** UC-24, FR-2.11, BR-10, BR-23, Algorithm 2
+- **Problem and evidence:** UC-24 sends an email through Resend when a weekly score's band no longer overlaps the previous week's. The email service (Resend, the sending domain, unsubscribe and bounce handling) is Phase 9 work. The sending domain also needs the team (Section 3.4).
+- **Options:** A: wait for both parts. B: label the change on the dashboard now (UC-24 step 4 and its alternative flow), and send the email when the email service exists. C: write `email_log` rows that nothing sends.
+- **Decision:** B.
+  - `GET /scores` returns the engine's previous scored week (`previous`) and `change`: "up" or "down" only when the bands do not overlap, otherwise "within_noise"; null without two scored weeks.
+  - The score card says so in plain words, with the previous value and band. It names a model change, which can move a score by itself.
+  - The email is added with the weekly email in Phase 9, from the same `change` value, so the two cannot disagree. C was rejected, because a queued email that is never sent would look like a sent one.
+- **Customer effect:** The customer sees whether a change is real or noise. No email yet.
+- **Cost effect:** None.
+- **SRS replacement text:** none.
+- **Reversible:** Yes

@@ -293,11 +293,17 @@ def choose_property(
     responses=responses(401, 403, 404),
 )
 def disconnect(
-    brand: OwnBrand,
+    user: CurrentUser,
     connection: Database,
     google: GoogleServices,
+    brand_id: Annotated[UUID, Path()],
     delete_data: Annotated[bool, Query()] = False,
 ) -> Disconnected:
-    """Allowed on every plan, so a customer who moved to Free can still take Kyro's access away."""
-    revoked = store.forget(connection, google, brand.id, delete_data=delete_data)
+    """Allowed on every plan and for archived brands, so a customer who moved to a smaller plan
+    can still take Kyro's access away."""
+    with user_transaction(connection, user):
+        own = connection.execute("select 1 from brands where id = %s", (brand_id,)).fetchone()
+    if own is None:
+        raise problem(404, "brand_not_found", "We can't find this brand.")
+    revoked = store.forget(connection, google, brand_id, delete_data=delete_data)
     return Disconnected(revoked_at_google=revoked)

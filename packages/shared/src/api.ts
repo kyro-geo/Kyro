@@ -435,7 +435,8 @@ export interface paths {
         post?: never;
         /**
          * Disconnect
-         * @description Allowed on every plan, so a customer who moved to Free can still take Kyro's access away.
+         * @description Allowed on every plan and for archived brands, so a customer who moved to a smaller plan
+         *     can still take Kyro's access away.
          */
         delete: operations["disconnectGoogle"];
         options?: never;

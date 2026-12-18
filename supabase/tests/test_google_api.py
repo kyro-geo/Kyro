@@ -320,3 +320,48 @@ def test_another_accounts_brand_is_not_found(
         assert code(response) == (404, "brand_not_found")
     put = api.put(f"{path}/google/gsc", json={"property": "x"}, headers=stranger)
     assert code(put) == (404, "brand_not_found")
+
+
+def test_an_archived_brand_can_still_be_disconnected(
+    api: TestClient, db: Connection, google: FakeGoogle
+) -> None:
+    headers = starter(db)
+    path = connected(api, db, headers)
+    brand = path.rsplit("/", 1)[1]
+    db.execute("update brands set status = 'archived', archived_at = now() where id = %s", (brand,))
+    assert api.delete(f"{path}/google", headers=headers).json() == {"revoked_at_google": True}
+    assert db.execute(
+        "select count(*) from google_tokens where brand_id = %s", (brand,)
+    ).fetchone() == (0,)
+
+
+def test_disconnect_cancels_open_google_windows(
+    api: TestClient, db: Connection, google: FakeGoogle
+) -> None:
+    headers = starter(db)
+    path = connected(api, db, headers)
+    state = consent(api, path, headers)
+    api.delete(f"{path}/google", headers=headers)
+    response = api.post("/api/google/callback", json={"state": state, "code": "c"}, headers=headers)
+    assert code(response) == (400, "google_state_invalid")
+    assert api.get(f"{path}/google", headers=headers).json()["connections"] == []
+
+
+def test_another_google_account_chooses_again_and_drops_the_old_data(
+    api: TestClient, db: Connection, google: FakeGoogle
+) -> None:
+    headers = starter(db)
+    path = connected(api, db, headers)
+    brand = path.rsplit("/", 1)[1]
+    api.put(f"{path}/google/gsc", json={"property": "sc-domain:shop.example.com"}, headers=headers)
+    insert(db, "gsc_daily", brand_id=brand, date=date(2026, 12, 1), clicks=4, impressions=50)
+    google.email = "someone-else@example.test"
+    api.post("/api/google/callback", json={"state": consent(api, path, headers), "code": "c"},
+             headers=headers)  # fmt: skip
+    status = {
+        c["provider"]: c for c in api.get(f"{path}/google", headers=headers).json()["connections"]
+    }
+    assert (status["gsc"]["status"], status["gsc"]["property"]) == ("choose_property", None)
+    assert db.execute(
+        "select count(*) from gsc_daily where brand_id = %s", (brand,)
+    ).fetchone() == (0,)

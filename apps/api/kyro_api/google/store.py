@@ -78,6 +78,16 @@ def save_grant(connection: Connection, google: Google, brand_id: UUID, grant: Gr
             "delete from google_connections where brand_id = %s and not provider = any(%s)",
             (brand_id, products),
         )
+        # Another Google account may not reach the chosen property: choose again, and never mix
+        # the two accounts' data.
+        switched = connection.execute(
+            "update google_connections set property = null, property_name = null, "
+            "imported_through = null, status = 'choose_property' where brand_id = %s "
+            "and google_email is distinct from %s returning provider",
+            (brand_id, grant.email),
+        ).fetchall()
+        for (product,) in switched:
+            clear_product(connection, brand_id, product)
         for product in products:
             connection.execute(
                 "insert into google_connections (brand_id, provider, google_email) "
@@ -141,6 +151,8 @@ def forget(
             "delete from google_tokens where brand_id = %s returning key_id, ciphertext",
             (brand_id,),
         ).fetchone()
+        # A Google window opened before disconnecting must not connect the brand again.
+        connection.execute("delete from oauth_states where brand_id = %s", (brand_id,))
         emails = connection.execute(
             "delete from google_connections where brand_id = %s returning google_email",
             (brand_id,),
@@ -155,6 +167,8 @@ def forget(
                         (brand_id,),
                     )
     email = next((found for (found,) in emails if found), None)
+    if row is not None and email is None:
+        log.warning("google_not_revoked_no_email", brand_id=str(brand_id))
     if row is None or google is None or email is None:
         return False
     shared = connection.execute(

@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
@@ -24,6 +25,7 @@ from kyro_api.errors import problem, responses
 from kyro_api.text import fold
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["competitors"])
+log = structlog.stdlib.get_logger(__name__)
 
 METRIC = "competitors_per_brand"
 SUGGESTION_WEEKS = 8  # Suggestions come from the answers of the last 8 weeks.
@@ -208,7 +210,17 @@ def add_competitor(
             ).fetchone()
     if crawl_id is not None:
         _send_crawl(connection, queue, crawl_id)
+        _recount(queue, brand.id)
     return _one(connection, user, brand.id, competitor_id)
+
+
+def _recount(queue: Queue, brand_id: UUID) -> None:
+    """Share of Voice counts the competitor in the stored answers of recent weeks (D-055)."""
+    try:
+        queue(jobs.SHARE_OF_VOICE, str(brand_id))
+    except jobs.QueueUnavailableError:
+        # The next measured answer of each week counts it, and Refresh counts it now.
+        log.warning("share_of_voice_not_queued")
 
 
 def _send_crawl(connection: Database, queue: Queue, crawl_id: UUID) -> None:

@@ -186,7 +186,10 @@ def test_one_snapshot_a_week(connection: Connection, account: Account) -> None:
     insert(connection, "scores", **score)
     with pytest.raises(errors.UniqueViolation), connection.transaction():
         insert(connection, "scores", **score)
-    share = {"brand_id": account.brand_id, "week": WEEK, "k": 1, "n": 2}
+    share = {
+        "brand_id": account.brand_id, "week": WEEK, "k": 1, "n": 2, "questions": 2,
+        "config_version": "1",
+    }  # fmt: skip
     insert(connection, "sov_snapshots", **share)
     with pytest.raises(errors.UniqueViolation), connection.transaction():
         insert(connection, "sov_snapshots", **share)

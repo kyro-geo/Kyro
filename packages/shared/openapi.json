@@ -2276,6 +2276,205 @@
         }
       }
     },
+    "/api/brands/{brand_id}/sov": {
+      "get": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Get Share Of Voice",
+        "operationId": "getShareOfVoice",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "default": "all",
+              "title": "Engine"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOfVoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/where-they-win": {
+      "get": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Get Where They Win",
+        "description": "FT-59: only questions whose answer named a tracked competitor and not the owner, in the\nlatest week that Share of Voice counted for this engine, so both read the same answers.",
+        "operationId": "getWhereTheyWin",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "default": "all",
+              "title": "Engine"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhereTheyWin"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/google": {
       "get": {
         "tags": [
@@ -4745,36 +4944,6 @@
         ],
         "title": "Brand"
       },
-      "Business": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "is_own": {
-            "type": "boolean",
-            "title": "Is Own"
-          },
-          "rank": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rank"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "is_own",
-          "rank"
-        ],
-        "title": "Business"
-      },
       "CallbackBody": {
         "properties": {
           "state": {
@@ -5935,6 +6104,35 @@
         ],
         "title": "Health"
       },
+      "Marker": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "changed_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Changed On"
+          },
+          "from_model": {
+            "type": "string",
+            "title": "From Model"
+          },
+          "to_model": {
+            "type": "string",
+            "title": "To Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "changed_on",
+          "from_model",
+          "to_model"
+        ],
+        "title": "Marker"
+      },
       "Meter": {
         "properties": {
           "used": {
@@ -6146,6 +6344,45 @@
           "name"
         ],
         "title": "PlanRef"
+      },
+      "Point": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "k": {
+            "type": "integer",
+            "title": "K"
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "k",
+          "n",
+          "share",
+          "low",
+          "high"
+        ],
+        "title": "Point"
       },
       "PreviousScore": {
         "properties": {
@@ -6730,7 +6967,7 @@
           },
           "businesses": {
             "items": {
-              "$ref": "#/components/schemas/Business"
+              "$ref": "#/components/schemas/kyro_api__results__Business"
             },
             "type": "array",
             "title": "Businesses"
@@ -6800,6 +7037,81 @@
           "ended"
         ],
         "title": "SessionsEnded"
+      },
+      "ShareOfVoice": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "weeks": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "businesses": {
+            "items": {
+              "$ref": "#/components/schemas/kyro_api__share_of_voice__Business"
+            },
+            "type": "array",
+            "title": "Businesses"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/kyro_api__share_of_voice__Business"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leader_within_noise": {
+            "type": "boolean",
+            "title": "Leader Within Noise"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/Marker"
+            },
+            "type": "array",
+            "title": "Markers"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "engines",
+          "weeks",
+          "businesses",
+          "leader",
+          "leader_within_noise",
+          "markers",
+          "data_as_of"
+        ],
+        "title": "ShareOfVoice"
       },
       "SiteReadiness": {
         "properties": {
@@ -7226,6 +7538,208 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WhereTheyWin": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "wins": {
+            "items": {
+              "$ref": "#/components/schemas/Win"
+            },
+            "type": "array",
+            "title": "Wins"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "week",
+          "wins"
+        ],
+        "title": "WhereTheyWin"
+      },
+      "Win": {
+        "properties": {
+          "prompt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prompt Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "competitors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Competitors"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_id",
+          "question",
+          "competitors",
+          "engines"
+        ],
+        "title": "Win"
+      },
+      "kyro_api__results__Business": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_own": {
+            "type": "boolean",
+            "title": "Is Own"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "is_own",
+          "rank"
+        ],
+        "title": "Business"
+      },
+      "kyro_api__share_of_voice__Business": {
+        "properties": {
+          "competitor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Competitor Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_own": {
+            "type": "boolean",
+            "title": "Is Own"
+          },
+          "series": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Point"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Points"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down",
+                  "within_noise"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "rank_within_noise": {
+            "type": "boolean",
+            "title": "Rank Within Noise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competitor_id",
+          "name",
+          "is_own",
+          "series",
+          "current",
+          "change_points",
+          "change",
+          "rank",
+          "rank_within_noise"
+        ],
+        "title": "Business"
       }
     },
     "securitySchemes": {

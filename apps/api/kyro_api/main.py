@@ -12,6 +12,7 @@ from kyro_api import (
     health,
     profile,
     results,
+    share_of_voice,
     spot_checks,
 )
 from kyro_api.google import routes as google
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     app.include_router(results.router)
     app.include_router(spot_checks.router)
     app.include_router(competitors.router)
+    app.include_router(share_of_voice.router)
     app.include_router(google.router)
     app.include_router(google_summary.router)
     app.include_router(admin.router)

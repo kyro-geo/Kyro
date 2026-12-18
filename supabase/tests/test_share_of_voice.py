@@ -1,0 +1,249 @@
+"""Share of Voice from stored answers to the screen's numbers (FR-3.2, API-51, FT-102, FT-59,
+D-055). Answers are made up; every number in the response must trace back to them."""
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+import jwt
+import psycopg
+from conftest import Jobs
+from fastapi.testclient import TestClient
+from kyro_api.measure.sov import snapshot_week
+from seed import insert
+from test_brands_api import code, login, prepare
+from test_spot_checks import on_starter
+
+Connection = psycopg.Connection[Any]
+N = 50
+TODAY = datetime.now(UTC).date()
+MONDAY = TODAY - timedelta(days=TODAY.weekday())
+WEEKS = [MONDAY - timedelta(weeks=7 - i) for i in range(8)]
+# FR-3.2's fixture, in answers of 50 a week.
+YOU = [8, 9, 8, 10, 10, 11, 11, 12]
+RIVALS = {
+    ("Lahore Tax Advisors", "lta.example"): [15, 14, 15, 14, 14, 14, 14, 14],
+    ("Al-Rehman Financial", "alrehman.example"): [10, 10, 9, 10, 9, 10, 9, 9],
+    ("Tariq & Associates", "tariq.example"): [6, 5, 6, 5, 6, 5, 5, 5],
+}
+
+
+def brand_with_rivals(api: TestClient, db: Connection, queue: Jobs) -> tuple[str, dict[str, str]]:
+    headers = login(db)
+    on_starter(db, headers)
+    user = jwt.decode(headers["Authorization"].split()[1], options={"verify_signature": False})
+    db.execute("update subscriptions set plan_id = 'pro' where user_id = %s", (user["sub"],))
+    path = prepare(api, headers)
+    for name, domain in RIVALS:
+        added = api.post(f"{path}/competitors", json={"name": name, "url": domain}, headers=headers)
+        assert added.status_code == 201, added.text
+    return path, headers
+
+
+def questions(db: Connection, brand: str, count: int, *, branded: bool = False) -> list[UUID]:
+    return [
+        insert(
+            db, "prompts", brand_id=brand, text=f"q{i} {branded}",
+            normalized_text=f"q{i} {branded}", is_branded=branded, source="user",
+            status="active", activated_at="2026-11-01",
+        )
+        for i in range(count)
+    ]  # fmt: skip
+
+
+def answer(
+    db: Connection,
+    brand: str,
+    prompt: UUID,
+    engine: str,
+    week: date,
+    text: str,
+    own: bool,
+    **more: Any,
+) -> UUID:
+    db.execute("update engines set enabled = true where id = %s", (engine,))
+    values = {
+        "status": "succeeded", "model_id": f"{engine}-model", "answer_text": text,
+        "raw": psycopg.types.json.Jsonb({"names_text": text}), "answered_at": "2026-12-01",
+        "parsed_at": "2026-12-01", "parser_version": "v1",
+    } | more  # fmt: skip
+    if values["status"] != "succeeded":
+        values = {"status": values["status"]}
+    run = insert(
+        db, "probe_runs", brand_id=brand, prompt_id=prompt, engine=engine, week=week, **values
+    )
+    if own:
+        insert(db, "mentions", brand_id=brand, run_id=run, name="Example Dental", is_own=True,
+               rank=1, sentiment="neutral")  # fmt: skip
+    return run
+
+
+def fixture_weeks(db: Connection, brand: str, engine: str = "chatgpt") -> list[UUID]:
+    prompts = questions(db, brand, N)
+    for w, week in enumerate(WEEKS):
+        for i, prompt in enumerate(prompts):
+            named = [name for (name, _), ks in RIVALS.items() if i < ks[w]]
+            own = i >= N - YOU[w]  # The owner is named in other answers than the rivals.
+            text = " and ".join(named + (["Example Dental"] if own else [])) or "No firm"
+            answer(db, brand, prompt, engine, week, text, own)
+        assert snapshot_week(db, UUID(brand), week) > 0
+    return prompts
+
+
+def test_the_srs_fixture_end_to_end(api: TestClient, db: Connection, queue: Jobs) -> None:
+    """FT-102: share, change, rank, leader, brackets and table match the stored answers."""
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    fixture_weeks(db, brand)
+    sov = api.get(f"{path}/sov", headers=headers).json()
+    assert sov["weeks"] == [week.isoformat() for week in WEEKS]
+    you = next(b for b in sov["businesses"] if b["is_own"])
+    assert (you["current"]["share"], you["change_points"], you["change"]) == (
+        0.24,
+        8,
+        "within_noise",
+    )
+    assert (you["rank"], len(sov["businesses"]), you["rank_within_noise"]) == (2, 4, True)
+    assert (sov["leader"]["name"], sov["leader"]["current"]["share"]) == (
+        "Lahore Tax Advisors",
+        0.28,
+    )
+    assert sov["leader_within_noise"] is True
+    assert [p["k"] for p in you["series"]] == YOU
+    assert {p["n"] for p in you["series"]} == {N}
+    assert round(you["current"]["low"], 3) == 0.143 and round(you["current"]["high"], 3) == 0.374
+    assert sov["data_as_of"] is not None
+    # The same answers, all engines together: only ChatGPT answered, so the numbers are the same.
+    assert sov["engine"] == "all" and sov["engines"] == [
+        "all",
+        "chatgpt",
+        "gemini",
+        "perplexity",
+        "claude",
+    ]
+    chatgpt = api.get(f"{path}/sov?engine=chatgpt", headers=headers).json()
+    assert [b["current"] for b in chatgpt["businesses"]] == [
+        b["current"] for b in sov["businesses"]
+    ]
+    gemini = api.get(f"{path}/sov?engine=gemini", headers=headers).json()
+    assert (gemini["weeks"], gemini["leader"]) == ([], None)
+
+
+def test_engines_and_plans(api: TestClient, db: Connection, queue: Jobs) -> None:
+    headers = login(db)
+    path = prepare(api, headers)
+    assert code(api.get(f"{path}/sov", headers=headers)) == (402, "plan_required")
+    assert code(api.get(f"{path}/where-they-win", headers=headers)) == (402, "plan_required")
+    on_starter(db, headers)
+    sov = api.get(f"{path}/sov", headers=headers).json()
+    assert sov["engines"] == ["all", "chatgpt", "gemini", "perplexity"]
+    assert (sov["weeks"], sov["businesses"][0]["current"], sov["data_as_of"]) == ([], None, None)
+    claude = api.get(f"{path}/sov?engine=claude", headers=headers)
+    assert (
+        code(claude) == (402, "plan_required") and claude.json()["detail"]["required_plan"] == "pro"
+    )
+    assert code(api.get(f"{path}/sov?engine=bing", headers=headers)) == (404, "engine_not_found")
+
+
+def test_a_week_is_counted_only_when_every_answer_is_in(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, _ = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    first, second = questions(db, brand, 2)
+    branded = questions(db, brand, 1, branded=True)[0]
+    answer(db, brand, first, "chatgpt", MONDAY, "Lahore Tax Advisors", own=False)
+    answer(db, brand, branded, "chatgpt", MONDAY, "Example Dental", own=True)
+    waiting = answer(db, brand, second, "gemini", MONDAY, "", own=False, status="queued")
+    snapshot_week(db, UUID(brand), MONDAY)
+    stored = db.execute(
+        "select engine, competitor_id is null, k, n, questions from sov_snapshots "
+        "where brand_id = %s order by engine nulls first, 2 desc, k",
+        (brand,),
+    ).fetchall()
+    # ChatGPT is finished, Gemini waits, so nothing is stored for Gemini or all engines. The
+    # branded question is left out (D-009).
+    assert {row[0] for row in stored} == {"chatgpt"}
+    assert ("chatgpt", True, 0, 1, 1) in stored and ("chatgpt", False, 1, 1, 1) in stored
+    db.execute(
+        "update probe_runs set status = 'failed', error_code = 'x' where id = %s", (waiting,)
+    )
+    snapshot_week(db, UUID(brand), MONDAY)
+    engines = {
+        row[0]
+        for row in db.execute("select engine from sov_snapshots where brand_id = %s", (brand,))
+    }
+    # A failed answer is left out, not counted as "not named"; Gemini had nothing else.
+    assert engines == {"chatgpt", None}
+
+
+def test_where_they_win_lists_only_lost_questions(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    """FT-59: only questions where a competitor appears and the brand does not."""
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    lost, shared, nobody = questions(db, brand, 3)
+    answer(
+        db, brand, lost, "chatgpt", MONDAY, "Ask Lahore Tax Advisors or tariq.example", own=False
+    )
+    answer(db, brand, shared, "chatgpt", MONDAY, "Lahore Tax Advisors and Example Dental", own=True)
+    answer(db, brand, nobody, "chatgpt", MONDAY, "Some other firm", own=False)
+    snapshot_week(db, UUID(brand), MONDAY)
+    wins = api.get(f"{path}/where-they-win", headers=headers).json()
+    assert wins["week"] == MONDAY.isoformat()
+    assert [(w["prompt_id"], w["competitors"], w["engines"]) for w in wins["wins"]] == [
+        (str(lost), ["Lahore Tax Advisors", "Tariq & Associates"], ["chatgpt"])
+    ]
+
+
+def test_a_new_competitor_is_counted_in_past_answers(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    prompt = questions(db, brand, 1)[0]
+    answer(db, brand, prompt, "chatgpt", WEEKS[0], "Smile Clinic", own=False)
+    answer(db, brand, prompt, "chatgpt", MONDAY, "Smile Clinic", own=False)
+    for week in (WEEKS[0], MONDAY):
+        snapshot_week(db, UUID(brand), week)
+    removed = api.get(f"{path}/competitors", headers=headers).json()["competitors"][0]["id"]
+    assert api.delete(f"{path}/competitors/{removed}", headers=headers).status_code == 204
+    queue.sent.clear()
+    api.post(
+        f"{path}/competitors",
+        json={"name": "Smile Clinic", "url": "smile.example"},
+        headers=headers,
+    )
+    assert ("kyro.share_of_voice", brand) in queue.sent
+    for week in (WEEKS[0], MONDAY):  # What the job does.
+        snapshot_week(db, UUID(brand), week)
+    sov = api.get(f"{path}/sov", headers=headers).json()
+    smile = next(b for b in sov["businesses"] if b["name"] == "Smile Clinic")
+    assert [p and p["k"] for p in smile["series"]] == [1, 1]
+    # A removed competitor is not shown, though its rows (ChatGPT and all engines, two weeks)
+    # are kept for when it comes back.
+    assert removed not in {b["competitor_id"] for b in sov["businesses"]}
+    assert db.execute(
+        "select count(*) from sov_snapshots where competitor_id = %s", (removed,)
+    ).fetchone() == (4,)
+
+
+def test_model_changes_are_marked(api: TestClient, db: Connection, queue: Jobs) -> None:
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    prompt = questions(db, brand, 1)[0]
+    for week in (WEEKS[0], MONDAY):
+        answer(db, brand, prompt, "gemini", week, "Example Dental", own=True)
+        snapshot_week(db, UUID(brand), week)
+    model = f"gemini-test-{uuid4()}"
+    insert(
+        db, "model_markers", engine="gemini", changed_on=WEEKS[3], from_model="a", to_model=model
+    )
+    try:
+        sov = api.get(f"{path}/sov?engine=gemini", headers=headers).json()
+        assert [(m["engine"], m["to_model"]) for m in sov["markers"]] == [("gemini", model)]
+        chatgpt = api.get(f"{path}/sov?engine=chatgpt", headers=headers).json()
+        assert model not in {m["to_model"] for m in chatgpt["markers"]}
+    finally:
+        db.execute("delete from model_markers where to_model = %s", (model,))

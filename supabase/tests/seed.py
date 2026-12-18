@@ -243,6 +243,8 @@ def seed_measurement(
         week=week,
         k=1,
         n=1,
+        questions=1,
+        config_version="seed",
     )
 
 

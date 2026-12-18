@@ -768,3 +768,22 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None for measuring. A competitor crawl costs worker time and its embeddings, the same as a website scan.
 - **SRS replacement text:** None. FR-3.1 is followed; the naming rule is design detail.
 - **Reversible:** Yes (the directory list and the window are configuration)
+
+## D-055: How Share of Voice is counted, banded and compared
+
+- **Affects:** FR-3.2, BR-36, Algorithm 16, D-009, D-044, FT-59, FT-102, API-51, data design (`sov_snapshots`)
+- **Problem and evidence:** Algorithm 16 counts k answers of n, with a Wilson band, for one engine or "all plan engines". It does not say which answers count, how the "all engines" band treats one question asked on several engines, when a week is complete, or how rank and leader are labelled when bands overlap. The FR-3.2 fixture (You 16% to 24%, Lahore Tax Advisors 28%, N = 50) shows "▲ 8 pts", but 8 of 50 and 12 of 50 have overlapping Wilson bands (8.3% to 28.5% and 14.3% to 37.4%), so Algorithm 16 step 5 does not allow calling the change.
+- **Options:** for the band of all engines, A: Wilson on all n answers, B: Wilson with n counted as distinct questions, as the Measured Score does (D-044). For a change inside the bands, A: show it as a rise, B: show the points with "within noise".
+- **Decision:**
+  - **Answers counted:** the first scheduled weekly answer of each non-branded question (run 1, not spot-checks, not re-runs), as for the Measured Score (D-044). A failed answer is left out, never counted as "not named". A week of an engine is stored only when none of its answers is waiting and all are read; "all engines" is stored only when every engine of that week has finished.
+  - **Who is named:** the owner by its mention row (the same as the score); a competitor by its name, aliases or domain in the answer's text (D-054). So a competitor added today has its history from stored answers at once, and removing it keeps its rows.
+  - **Band:** B. k / n with Wilson's 95% band, n counted as distinct questions (`sov_snapshots.questions`). On one engine this is the plain Wilson band of k of n.
+  - **Change, rank and leader:** the change is the latest minus the earliest of the last 8 weekly snapshots, in whole points, labelled "up" or "down" only when the two bands do not overlap, else "within noise". Rank and leader are shown with "within noise" when the band overlaps a neighbour's. With fewer than two snapshots there is no change ("Trend appears after the second weekly snapshot").
+  - **Engine filter:** "All" and the plan's engines; Claude on Starter is a lock (402 with Pro). Model changes inside the window are listed for the chart (BR-23).
+  - **Where they win:** the questions of the latest stored week whose answer named a tracked competitor and not the owner, with the engines that show it (FT-59).
+  - **When it is counted:** after every measured answer for its week (it stores only finished weeks), and again for the last 8 weeks when a competitor is added.
+- **Customer effect:** The fixture reads "24%, +8 pts, within noise; #2 of 4, within noise; leader Lahore Tax Advisors 28%". The owner never sees a rise or a rank that the data cannot support.
+- **Cost effect:** None. No external call.
+- **SRS replacement text:** see SC-32 in `SRS_CHANGES.md`.
+- **Independent review:** see the pull request.
+- **Reversible:** Yes (`SOV_VERSION` in `kyro_api/measure/sov.py`)

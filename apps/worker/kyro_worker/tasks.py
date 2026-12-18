@@ -23,6 +23,7 @@ from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
 from kyro_api.measure.run import score_week
 from kyro_api.measure.schedule import plan_due, plan_rerun
+from kyro_api.measure.sov import recent_weeks, snapshot_week
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.settings import get_settings
 
@@ -89,10 +90,22 @@ def measure(run_id: str) -> None:
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         measure_one(connection, UUID(run_id), engine(row[1]), reader(), guard)
         score_week(connection, *row)
+        snapshot_week(connection, row[0], row[2])
         rerun = plan_rerun(connection, UUID(run_id))
     if rerun is not None:
         measure.delay(str(rerun))
     check_accuracy.delay(run_id)
+
+
+@app.task(name=jobs.SHARE_OF_VOICE, time_limit=300)  # type: ignore[untyped-decorator]
+def share_of_voice(brand_id: str) -> int:
+    """Counts the recent weeks again after the tracked competitors change (FR-3.2, D-055). A
+    competitor's history comes from the stored answers, so it starts at once."""
+    with database() as connection:
+        brand = UUID(brand_id)
+        return sum(
+            snapshot_week(connection, brand, week) for week in recent_weeks(connection, brand)
+        )
 
 
 @app.task(name=jobs.CHECK_ACCURACY, time_limit=600)  # type: ignore[untyped-decorator]

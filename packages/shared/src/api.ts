@@ -291,7 +291,9 @@ export interface paths {
         put?: never;
         /**
          * Start Measurement
-         * @description Asks every question once (Free: "probed once"). Again only asks the ones that failed.
+         * @description The first measurement: every question on every usable engine of the plan. Pressed again,
+         *     Free asks only what failed in its one measurement; a weekly plan asks this week's runs that
+         *     are missing or failed, never a second run of one already answered (FR-2.8, D-045).
          */
         post: operations["startMeasurement"];
         delete?: never;

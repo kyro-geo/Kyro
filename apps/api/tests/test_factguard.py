@@ -246,7 +246,7 @@ def test_swapped_prices_are_rejected() -> None:  # B3
     )
     assert swapped.verdict == "rejected"
     reworded = validate(
-        Edit(original, "For salaried people a return costs Rs 5,000; a business pays Rs 8,000."),
+        Edit(original, "For salaried returns it costs Rs 5,000; business returns cost Rs 8,000."),
         [Source(original)],
     )
     assert reworded.verdict == "accepted", reworded.reasons
@@ -568,20 +568,56 @@ def test_dropping_a_price_qualifier_is_caught(original: str) -> None:  # R4-1
     [
         "We offer salaried returns for Rs 5,000.",
         "Each salaried return costs Rs 5,000.",
-        "Get your salaried return filed from home for Rs 5,000.",
-        "Low-cost salaried returns for Rs 5,000.",
-        "Same-day salaried returns for Rs 5,000.",
         "Rs 5,000 covers most salaried returns.",
-        "Salaried returns cost Rs 5,000 \u2014 more affordable than you think.",
-        "Salaried returns cost Rs 5,000 including everything.",
-        "Starting your salaried return costs Rs 5,000.",
-        "Salaried returns cost Rs 5,000 this year.",
         "A salaried return costs Rs 5,000.",
         "Salaried returns cost Rs 5,000 per return.",
     ],
 )
 def test_ordinary_price_rewordings_are_accepted(proposed: str) -> None:  # R4-2
     assert third("Salaried returns cost Rs 5,000.", proposed) == "accepted"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Get your salaried return filed from home for Rs 5,000.",
+        "Low-cost salaried returns for Rs 5,000.",
+        "Same-day salaried returns for Rs 5,000.",
+        "Salaried returns cost Rs 5,000 \u2014 more affordable than you think.",
+        "Salaried returns cost Rs 5,000 including everything.",
+        "Starting your salaried return costs Rs 5,000.",
+        "Salaried returns cost Rs 5,000 this year.",
+    ],
+)
+def test_new_words_beside_a_price_ask_the_owner(proposed: str) -> None:  # R6 (D-060)
+    """Guard 2026-12-7: words beside a price that its source sentence lacks are for the owner to
+    confirm ("same-day" and "this year" can be new facts); such an edit is never rejected."""
+    assert third("Salaried returns cost Rs 5,000.", proposed) == "flagged"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000 this month.",
+        "Salaried returns cost Rs 5,000 in March.",
+        "Salaried returns cost Rs 5,000 while stocks last.",
+        "Salaried returns cost Rs 5,000 as long as you book online.",
+        "Salaried returns cost Rs 5,000 subject to documents.",
+        "For new clients, salaried returns cost Rs 5,000.",
+        "This month, salaried returns cost Rs 5,000.",
+        "Until June, salaried returns cost Rs 5,000.",
+        "New clients pay Rs 5,000 for salaried returns.",
+        "Salaried returns cost Rs 5,000 to start.",
+        "Salaried returns cost Rs 5,000 in installments.",
+        "Salaried returns cost Rs 5,000, payable in advance.",
+        "Salaried returns cost Rs 5,000 net.",
+        "Salaried returns cost Rs 5,000 flat.",
+        "Salaried returns are now Rs 5,000.",
+        "Salaried returns cost Rs 5,000 for businesses.",
+    ],
+)
+def test_a_condition_beside_a_price_is_never_accepted(proposed: str) -> None:  # R6-1 to R6-3
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
 
 
 # Fifth review (D-060): short qualifiers right beside a price. ---------------------------------

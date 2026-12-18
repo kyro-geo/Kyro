@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-6"
+GUARD_VERSION = "2026-12-7"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -171,7 +171,7 @@ _AFTER_FRAME = [
     (re.compile(r"^(?:or less|max|maximum|tak|se kam)\b"), "max"),
     (re.compile(r"^(?:se zyada|se ziada|ya zyada|ya ziada|or above)\b"), "min"),
     (re.compile(r"^(?:\w+ )?(?:starting|base|minimum|opening|entry) (?:price|fee|rate)\b"
-                r"|^starting\b"), "min"),
+                r"|^starting\b|^to (?:start|begin)(?: with)?\b"), "min"),
     (re.compile(r"^(?:approx|approximately|roughly|or so|estimated)\b"), "about"),
     (re.compile(r"^excl\b"), "excl"),
     (re.compile(r"^(?:\w+ )?(?:non )?(?:refundable|cashback)\b"), "deal"),
@@ -333,8 +333,9 @@ class Claim:
     # Frame words of a price's clause, from the words before and after it: "month", "min",
     # "per:return". A price of an edit may not gain one its source lacks.
     frame: frozenset[str] = frozenset()
-    # Words of a condition right after a price ("for the first month", "if you book online").
-    condition: frozenset[str] = frozenset()
+    # Content words within a few words of a price, in its sentence: "new", "client", "march" in
+    # "For new clients, returns cost Rs 5,000 in March".
+    window: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -520,18 +521,18 @@ def claims(text: str) -> list[Claim]:
         before = text[max(begin, previous_end) : start]
         lead = _words(before)
         frame: frozenset[str] = frozenset()
-        condition: frozenset[str] = frozenset()
+        window: frozenset[str] = frozenset()
         if kind == "currency":
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
             frame = _frame(_clause_end(before), _clause_start(rest))
-            condition = _condition(_clause_start(rest))
+            window = _window(text[begin:start], rest)
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
                 sentence_words[begin], _bound(text, start, end, kind), _rate(text, end),
                 frame=frame,
-                condition=condition,
+                window=window,
             )
         )  # fmt: skip
         previous_end = end
@@ -560,14 +561,34 @@ def _clause_start(after: str) -> str:
     return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
 
 
-_CONDITION = re.compile(
-    r"^(?:for|if|when|only|until|till|valid|on|with|after|before|provided|unless|agar|jab)\b", re.I
+WINDOW_WORDS = 5  # Words read on each side of a price for the window check.
+# A window stops at these, but not at a comma: "For new clients, returns cost Rs 5,000".
+_WINDOW_STOP = re.compile(
+    r"[;:\"\u201c\u201d\u2018\u2019\u00ab\u00bb()\[\]]|\b(?:and|but|or|aur|lekin|whereas)\b",
+    re.IGNORECASE,
 )
 
 
-def _condition(after: str) -> frozenset[str]:
-    """Content words of a condition right after a price; empty when none follows."""
-    return _words(after) if _CONDITION.match(after.strip()) else frozenset()
+def _window(before: str, after: str) -> frozenset[str]:
+    """Content words of a price's clause, up to WINDOW_WORDS on each side, links and contacts
+    left out."""
+    cuts = [m.end() for m in _WINDOW_STOP.finditer(before)]
+    before = before[cuts[-1] if cuts else 0 :]
+    cut = _WINDOW_STOP.search(after)
+    after = after[: cut.start() if cut else len(after)]
+    near = " ".join([*before.split()[-WINDOW_WORDS:], "|", *after.split()[:WINDOW_WORDS]])
+    near = _URL.sub(" ", _EMAIL.sub(" ", near) if "@" in near else near)
+    return _words(near)
+
+
+# Words a reworded price sentence may always use: they say it is a price, not what it is for.
+_PRICE_TALK = frozenset({
+    "cost", "price", "priced", "pricing", "fee", "charge", "charged", "pay", "paid", "offer",
+    "offered", "get", "getting", "file", "filed", "filing", "service", "package", "only", "just",
+    "your", "you", "our", "we", "per", "each", "every", "rupee", "pkr", "kharcha", "qeemat",
+    "fees", "hai", "hain", "amount", "total", "rate", "rates", "come", "comes", "cover", "covers",
+    "take", "takes", "need", "needs", "require", "requires", "ask", "asks", "costs",
+})  # fmt: skip
 
 
 @lru_cache(maxsize=4096)
@@ -697,6 +718,21 @@ def _supported(claim: Claim, index: _Index) -> bool:
         _same_claim(claim, other) and (claim.kind != "currency" or _price_placed(claim, other))
         for other in index.get(_key(claim), ())[:MAX_SAME_VALUE]
     )
+
+
+def _window_changed(
+    stated: list[Claim], source_claims: _Index, before: list[Claim], edited: str
+) -> bool:
+    edit_words = _words(edited)
+    for claim in stated:
+        if claim.kind != "currency":
+            continue
+        matches = [
+            o for o in source_claims.get(_key(claim), ())[:MAX_SAME_VALUE] if _same_frame(claim, o)
+        ]
+        if matches and all(claim.window - o.words - _PRICE_TALK for o in matches):
+            return True
+    return any(c.kind == "currency" and c.window - edit_words - _PRICE_TALK for c in before)
 
 
 def _same_price_frame(claim: Claim, other: Claim) -> bool:
@@ -922,17 +958,13 @@ def validate(
             f"It contradicts a key point: {', '.join(keys.contradicted[:3])}."
         )
 
-    # A condition beside a price: its words must come from a source, and the original's must stay.
-    source_words = frozenset().union(*(_words(t) for t in source_texts))
-    edit_words = _words(text)
-    added = [c for c in stated if c.kind == "currency" and c.condition - source_words]
-    dropped = [
-        c for c in claims(original)[:MAX_EDIT_CLAIMS]
-        if c.kind == "currency" and c.condition - edit_words
-    ]  # fmt: skip
-    if added or dropped:
+    # Words beside a price: each must come from the sentence of the source price it restates, and
+    # the original's must stay in the edit. No word list: "this month", "for new clients",
+    # "payable in advance" and "while stocks last" all count.
+    kept = [c for c in stated if c not in unsupported]
+    if _window_changed(kept, source_claims, claims(original)[:MAX_EDIT_CLAIMS], text):
         reasons["flagged"].append(
-            "It changes a condition beside a price: check who and when the price is for."
+            "It changes the words beside a price: check what, who and when the price is for."
         )
 
     # Meaning, negation and length.

@@ -243,6 +243,17 @@ def seed_measurement(
     )
     insert(
         connection,
+        "prompt_coverage",
+        brand_id=brand,
+        prompt_id=prompt,
+        passage_id=passage,
+        similarity=0.5,
+        lost=True,
+    )
+    insert(connection, "diagnosis_runs", brand_id=brand, lost_prompts=1, tasks=0,
+           config_version="seed")  # fmt: skip
+    insert(
+        connection,
         "scores",
         brand_id=brand,
         engine="chatgpt",

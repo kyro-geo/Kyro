@@ -14,6 +14,7 @@ from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
 from kyro_api.google.store import Google
+from kyro_api.improve.store import diagnose_brand, measured_since_diagnosis
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure import registry
 from kyro_api.measure.accuracy import Checker
@@ -80,6 +81,31 @@ def crawl(crawl_id: str) -> None:
         if row is not None:
             # New pages of the brand or a competitor change the topic gaps (FR-3.3).
             count_gaps(connection, row[0])
+        own = connection.execute(
+            "select brand_id from crawls where id = %s and competitor_id is null "
+            "and status in ('succeeded', 'partial')",
+            (crawl_id,),
+        ).fetchone()
+    if own is not None:
+        # New pages: diagnose them again and update the tasks (FR-4.10, FR-4.13).
+        diagnose.delay(str(own[0]))
+
+
+@app.task(name=jobs.DIAGNOSE, time_limit=300)  # type: ignore[untyped-decorator]
+def diagnose(brand_id: str) -> int:
+    """Stages 1 to 4 of Improve Pages on stored pages and answers. No paid call (BR-32)."""
+    with database() as connection:
+        return diagnose_brand(connection, UUID(brand_id), local_embedder)
+
+
+@app.task(name=jobs.DIAGNOSE_MEASURED, time_limit=120)  # type: ignore[untyped-decorator]
+def diagnose_measured() -> int:
+    """Brands with new answers since their last diagnosis: lost questions may have changed."""
+    with database() as connection:
+        brands = measured_since_diagnosis(connection)
+    for brand in brands:
+        diagnose.delay(str(brand))
+    return len(brands)
 
 
 @app.task(name=jobs.TOPIC_GAPS, time_limit=300)  # type: ignore[untyped-decorator]

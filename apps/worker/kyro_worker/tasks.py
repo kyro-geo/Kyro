@@ -17,6 +17,7 @@ from kyro_api.measure.openai import OpenAI
 from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
 from kyro_api.measure.run import score_week
+from kyro_api.measure.schedule import plan_due, plan_rerun
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.settings import get_settings
 
@@ -76,6 +77,22 @@ def measure(run_id: str) -> None:
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         measure_one(connection, UUID(run_id), engine(row[1]), reader(), guard)
         score_week(connection, *row)
+        rerun = plan_rerun(connection, UUID(run_id))
+    if rerun is not None:
+        measure.delay(str(rerun))
+
+
+@app.task(name=jobs.PLAN_MEASUREMENTS, time_limit=600)  # type: ignore[untyped-decorator]
+def plan_measurements() -> int:
+    """The weekly questions that are due today in each user's time zone (FR-2.8). Safe to run
+    often: a question is sent once per engine and week."""
+    with database() as connection:
+        runs = plan_due(connection, get_settings())
+    for run in runs:
+        measure.delay(str(run))
+    if runs:
+        log.info("measurements_planned", count=len(runs))
+    return len(runs)
 
 
 @app.task(name=jobs.RELEASE_CREDITS, time_limit=120)  # type: ignore[untyped-decorator]

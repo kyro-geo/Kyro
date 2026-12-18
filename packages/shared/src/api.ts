@@ -291,7 +291,9 @@ export interface paths {
         put?: never;
         /**
          * Start Measurement
-         * @description Asks every question once (Free: "probed once"). Again only asks the ones that failed.
+         * @description The first measurement: every question on every usable engine of the plan. Pressed again,
+         *     Free asks only what failed in its one measurement; a weekly plan asks this week's runs that
+         *     are missing or failed, never a second run of one already answered (FR-2.8, D-045).
          */
         post: operations["startMeasurement"];
         delete?: never;
@@ -309,7 +311,8 @@ export interface paths {
         };
         /**
          * Get Scores
-         * @description API-6, for the latest week. Empty when nothing was asked yet.
+         * @description API-6: per engine, its latest week. Only the weekly first runs count here; a re-run is
+         *     shown with the answers but never moves the score (D-044). Empty when nothing was asked.
          */
         get: operations["getScores"];
         put?: never;
@@ -329,7 +332,8 @@ export interface paths {
         };
         /**
          * Get Results
-         * @description API-7, for the latest week: each question with its answer, businesses and sources.
+         * @description API-7: per engine, its latest week. Each question with its answers, businesses and
+         *     sources; a re-run follows its weekly run.
          */
         get: operations["getResults"];
         put?: never;
@@ -1269,6 +1273,8 @@ export interface components {
             is_branded: boolean;
             /** Engine */
             engine: string;
+            /** Run No */
+            run_no: number;
             /**
              * Status
              * @enum {string}

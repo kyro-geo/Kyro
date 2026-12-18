@@ -104,6 +104,7 @@ def settings() -> Settings:
         supabase_url=AUTH_URL,
         supabase_jwt_secret=SecretStr(SECRET),
         openai_api_key=SecretStr("not-a-real-key"),
+        gemini_api_key=SecretStr("not-a-real-key"),
     )
 
 

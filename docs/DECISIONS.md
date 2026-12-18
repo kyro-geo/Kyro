@@ -602,3 +602,26 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None. Re-runs cost the same; they now serve stability and history, not the score.
 - **SRS replacement text:** SC-29.
 - **Reversible:** Yes (`SCORE_VERSION`, `STATS_VERSION` and the constants in `kyro_api/measure/stats.py`)
+
+## D-045: The weekly schedule catches up missed days, and the first measurement uses every engine of the plan
+
+- **Affects:** FR-2.6, FR-2.8, FR-10.1, Algorithm 4, BR-10
+- **Problem and evidence:** Algorithm 4 asks each question on its own weekday. Asked only on that exact day, a question added after its day, or a day when the worker or queue was down, would skip a whole week with no result. The engines a brand can use also depend on three things: the plan, the engine's terms (`engines.enabled`), and whether this installation has the provider's key.
+- **Options:** A: ask only on the exact weekday. B: ask every question that is due, meaning its weekday is today or already passed this week in the user's time zone, at an hourly planning pass. C: ask the whole week's questions on one day.
+- **Decision:** B.
+  - An hourly beat job (`kyro.plan_measurements`) inserts run 1 of this week for each due question on each usable engine. "Usable" means in the plan, enabled, and with a key. A unique key per question, engine, week and run makes every pass safe to repeat.
+  - Only plans with `weekly_probing` are planned weekly. Free is measured once (FR-10.1).
+  - Paused and removed questions are not asked.
+  - A failed weekly run is not asked again by the planner. The adapter already retries three times, and the failure stays visible with "Ask again".
+  - A run of this week still queued 20 minutes after it was sent is sent again at the next pass, so a send lost while the queue was down is not lost for the week.
+  - One brand's planning error is logged and does not stop the other brands.
+  - After a weekly run is read, `plan_rerun` adds run 2 when the re-run rule says so (D-044). Conditions: a plan with weekly probing; an active brand and question; an engine still in the plan; and only in the current week, so a late retry of an old run adds nothing. The rule reads only the question's earlier first runs: the last 8 weeks.
+  - The first measurement (`POST /measure`) asks every question on every usable engine of the plan at once, then the schedule takes over. Pressed again on a weekly plan, it works on the current week only, so it never adds runs to an old week.
+  - All due questions of a time zone go out in the same hourly pass. Provider rate limits and the circuit breaker are watched in the first weekly cycles.
+- **Independent review:** two blocking problems were found and fixed: a lost send was never sent again, and the "Free plan" note was shown on every plan. Six smaller points were fixed or recorded above.
+  - `GET /scores` and `GET /results` return each engine's latest week. Results include re-runs with their run number.
+  - The dashboard shows one engine, the first of the plan's engines that has a score, and names it from the data. Its note says whether the plan asks weekly or once. The engine filter belongs to AI Queries.
+- **Customer effect:** No week is skipped because of a late question or a short outage. Free accounts are measured on Gemini, their plan's engine, instead of ChatGPT.
+- **Cost effect:** None beyond the cost model: one run per question, engine and week, plus re-runs.
+- **SRS replacement text:** none; Algorithm 4 is kept, with "or the first planning pass after it" added in SC-30.
+- **Reversible:** Yes (the beat entry in `kyro_worker/app.py`; `_due` in `kyro_api/measure/schedule.py`)

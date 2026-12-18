@@ -260,8 +260,14 @@ const PRODUCTS = [
     id: "gsc",
     name: "Google Search Console",
     about: "Clicks, impressions and keyword positions. Read-only.",
+    connect: "Connect Search Console",
   },
-  { id: "ga4", name: "Google Analytics 4", about: "AI visits, channels and countries. Read-only." },
+  {
+    id: "ga4",
+    name: "Google Analytics 4",
+    about: "AI visits, channels and countries. Read-only.",
+    connect: "Connect Analytics",
+  },
 ] as const;
 
 async function ConnectionsTab({
@@ -290,9 +296,7 @@ async function ConnectionsTab({
         {google &&
           PRODUCTS.map((product) => (
             <Line key={product.id} title={product.name} detail={product.about}>
-              <LockedButton lock={google}>
-                Connect {product.name.replace("Google ", "")}
-              </LockedButton>
+              <LockedButton lock={google}>{product.connect}</LockedButton>
             </Line>
           ))}
         {!google &&

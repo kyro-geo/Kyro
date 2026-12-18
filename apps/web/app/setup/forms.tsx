@@ -147,7 +147,7 @@ export function QuestionsForm({ brand, list }: { brand: string; list: QuestionLi
       action={saveQuestions}
       brand={brand}
       back="/setup"
-      next={list.can_measure ? "Ask ChatGPT" : "Save and continue"}
+      next={list.can_measure ? "Start measuring" : "Save and continue"}
     >
       <ol className={styles.questions}>
         {rows.map(({ key, text }, index) => (

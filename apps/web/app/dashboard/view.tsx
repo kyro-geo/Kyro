@@ -12,34 +12,43 @@ type Props = {
   score: EngineScore | null | "error";
   results: Result[] | "error";
   readiness: SiteReadiness | "checking" | "error" | null;
+  /** The engine shown: the one the score and answers come from. Null before any question. */
+  engine?: Engine | null;
+  /** Whether the plan asks every week; null when the plan could not be read. */
+  weekly?: boolean | null;
 };
 
+type Engine = { name: string; provider: string };
+const ANY_ENGINE: Engine = { name: "the AI engine", provider: "the engine’s maker" };
+
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
-export function DashboardView({ brand, score, results, readiness }: Props) {
+export function DashboardView({ brand, score, results, readiness, engine, weekly }: Props) {
+  const { name, provider } = engine ?? ANY_ENGINE;
   const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
   return (
     <>
       <div>
         <h1>Dashboard</h1>
         <p className="muted">
-          How often ChatGPT names you, and how ready your website is
+          How often {name} names you, and how ready your website is
           {asOf && ` · data as of ${dateTime(asOf)}`}
         </p>
       </div>
       <p className={`note info ${styles.flat}`}>
-        Free plan: your questions are asked once. The answers come from OpenAI’s official API with
-        web search on. The ChatGPT app can answer differently, and each answer can change from day
-        to day.
+        {weekly === true && "Each question is asked once a week on every engine of your plan. "}
+        {weekly === false && "Free plan: your questions are asked once. "}
+        The answers come from {provider}’s official API with web search on. The {name} app can
+        answer differently, and each answer can change from day to day.
       </p>
       <div className={styles.columns}>
-        <ScoreCard brand={brand} score={score} />
+        <ScoreCard brand={brand} score={score} name={name} />
         <ReadinessCard brand={brand} readiness={readiness} />
       </div>
       <div className={styles.columns}>
-        <NamedInstead results={results} />
+        <NamedInstead results={results} name={name} />
         <FixFirst readiness={readiness} />
       </div>
-      <Questions results={results} />
+      <Questions results={results} name={name} />
     </>
   );
 }
@@ -52,11 +61,11 @@ function Failed({ what }: { what: string }) {
   );
 }
 
-function ScoreCard({ brand, score }: { brand: Brand; score: Props["score"] }) {
+function ScoreCard({ brand, score, name }: { brand: Brand; score: Props["score"]; name: string }) {
   return (
     <section className="card" aria-labelledby="score">
-      <h2 id="score">Measured Score on ChatGPT</h2>
-      <ScoreBody brand={brand} score={score} />
+      <h2 id="score">Measured Score on {name}</h2>
+      <ScoreBody brand={brand} score={score} name={name} />
       <hr />
       <p className="muted">
         <strong>Combined Visibility Index: not measured yet.</strong> It also needs your Google
@@ -66,7 +75,7 @@ function ScoreCard({ brand, score }: { brand: Brand; score: Props["score"] }) {
   );
 }
 
-function ScoreBody({ brand, score }: { brand: Brand; score: Props["score"] }) {
+function ScoreBody({ brand, score, name }: { brand: Brand; score: Props["score"]; name: string }) {
   if (score === "error") return <Failed what="your score" />;
   if (!score)
     return (
@@ -86,7 +95,7 @@ function ScoreBody({ brand, score }: { brand: Brand; score: Props["score"] }) {
       <div role="status">
         <Ring value={null} />
         <p>
-          Asking ChatGPT: {done} of {progress.questions} questions finished.
+          Asking {name}: {done} of {progress.questions} questions finished.
         </p>
         <Bar share={done / progress.questions} />
         <p className="muted">This page updates by itself. You can close it and come back.</p>
@@ -100,7 +109,7 @@ function ScoreBody({ brand, score }: { brand: Brand; score: Props["score"] }) {
       {measured != null && low != null && high != null ? (
         <>
           <p className={styles.center}>
-            ChatGPT named you in{" "}
+            {name} named you in{" "}
             <strong>
               {mentions} of {answers}
             </strong>{" "}
@@ -272,7 +281,7 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
 const round = (points: number) => Math.round(points * 10) / 10;
 
 /** Who appears in the answers, the customer included, counted once for each answer. */
-function NamedInstead({ results }: { results: Props["results"] }) {
+function NamedInstead({ results, name }: { results: Props["results"]; name: string }) {
   let body: ReactNode;
   const read = results === "error" ? [] : results.filter((result) => result.read);
   if (results === "error") body = <Failed what="the businesses" />;
@@ -302,7 +311,7 @@ function NamedInstead({ results }: { results: Props["results"] }) {
           ))}
         </ul>
         <p className="muted">
-          Number of answers that name each business. Source: ChatGPT’s answers below.
+          Number of answers that name each business. Source: {name}’s answers below.
         </p>
       </>
     ) : (
@@ -311,7 +320,7 @@ function NamedInstead({ results }: { results: Props["results"] }) {
   }
   return (
     <section className="card" aria-labelledby="named">
-      <h2 id="named">Who ChatGPT names</h2>
+      <h2 id="named">Who {name} names</h2>
       {body}
     </section>
   );
@@ -352,7 +361,7 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
   );
 }
 
-function Questions({ results }: { results: Props["results"] }) {
+function Questions({ results, name }: { results: Props["results"]; name: string }) {
   return (
     <section className="card" aria-labelledby="questions">
       <h2 id="questions">Questions and answers</h2>
@@ -363,8 +372,8 @@ function Questions({ results }: { results: Props["results"] }) {
       ) : (
         <ul className={styles.questions}>
           {results.map((result) => (
-            <li key={result.question}>
-              <QuestionRow result={result} />
+            <li key={`${result.question}-${result.engine}-${result.run_no}`}>
+              <QuestionRow result={result} name={name} />
             </li>
           ))}
         </ul>
@@ -373,7 +382,7 @@ function Questions({ results }: { results: Props["results"] }) {
   );
 }
 
-function QuestionRow({ result }: { result: Result }) {
+function QuestionRow({ result, name }: { result: Result; name: string }) {
   return (
     <details>
       <summary>
@@ -385,7 +394,7 @@ function QuestionRow({ result }: { result: Result }) {
       {result.answer ? (
         <>
           <p className="muted">
-            ChatGPT’s answer{result.answered_at && `, ${dateTime(result.answered_at)}`}, written by
+            {name}’s answer{result.answered_at && `, ${dateTime(result.answered_at)}`}, written by
             AI
           </p>
           {/* Plain text: nothing in an answer is drawn as HTML or run. */}
@@ -406,7 +415,7 @@ function QuestionRow({ result }: { result: Result }) {
               ))}
             </ol>
           ) : (
-            <p className="muted">ChatGPT gave no sources for this answer.</p>
+            <p className="muted">{name} gave no sources for this answer.</p>
           )}
         </>
       ) : (

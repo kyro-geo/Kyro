@@ -369,9 +369,10 @@ def test_results_show_the_answers_behind_the_score(
         db, "citations", brand_id=brand, run_id=runs[0], position=1, url="https://list.example/",
         domain="list.example", is_own=False,
     )  # fmt: skip
-    week = db.execute("select week from probe_runs where id = %s", (runs[0],)).fetchone()
-    assert week is not None
-    score_week(db, brand, "chatgpt", week[0])
+    row = db.execute("select engine, week from probe_runs where id = %s", (runs[0],)).fetchone()
+    assert row is not None
+    assert row[0] == "gemini"  # Free measures on Gemini only (FR-10.1).
+    score_week(db, brand, *row)
 
     (score,) = api.get(f"{path}/scores", headers=headers).json()
     assert (score["measured"], score["answers"], score["mentions"]) == (67, 1, 1)

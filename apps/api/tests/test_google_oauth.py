@@ -79,7 +79,6 @@ def test_the_consent_url_asks_only_for_read_only_scopes() -> None:
         "scope": f"openid email {GA4_SCOPE} {GSC_SCOPE}",
         "access_type": "offline",
         "prompt": "consent",
-        "include_granted_scopes": "true",
         "state": "the-state",
     }
     assert all("readonly" in s for s in query["scope"].split() if s.startswith("https://"))

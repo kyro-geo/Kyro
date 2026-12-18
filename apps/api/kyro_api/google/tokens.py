@@ -42,7 +42,7 @@ class TokenBox:
             if not separator or not key_id or len(key_id) > 50 or key_id in self._keys:
                 raise TokenKeyError(f"GOOGLE_TOKEN_KEYS entry {number + 1} needs a unique id:key")
             try:
-                raw = base64.urlsafe_b64decode(encoded.encode())
+                raw = base64.b64decode(encoded.encode(), altchars=b"-_", validate=True)
             except (binascii.Error, ValueError):
                 raw = b""
             if len(raw) != KEY_BYTES:

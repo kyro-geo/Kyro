@@ -304,3 +304,33 @@ def test_final_text_may_have_lines_but_no_unfilled_placeholder(
     assert accept(good["id"], "Line one.\x00").status_code == 422
     done = accept(good["id"], "A tax return costs from Rs 5,000.\nFiled within 3 days.")
     assert done.status_code == 200 and "\n" in done.json()["final_text"]
+
+
+def test_one_generation_in_flight_per_task(api: TestClient, db: Connection) -> None:
+    path, headers, brand, task = setup(api, db)
+    user = user_of(db, brand)
+    first = generate(api, path, task, headers).json()["id"]
+    before = left(db, user)
+    busy = generate(api, path, task, headers, key="key-0004")
+    assert busy.status_code == 409 and busy.json()["detail"]["code"] == "generation_in_progress"
+    assert left(db, user) == before  # Nothing held for the refused request.
+    work(db, first, writer([DROPS_PRICE]))
+    for i in range(2):
+        job = generate(api, path, task, headers, key=f"key-200{i}").json()["id"]
+        work(db, job, writer([DROPS_PRICE]))
+    assert generate(api, path, task, headers, key="key-2009").status_code == 429
+    # The same request again still gets its own job after the cap.
+    assert generate(api, path, task, headers).json()["id"] == first
+
+
+def test_an_edited_marker_still_blocks_an_accept(api: TestClient, db: Connection) -> None:
+    path, headers, _, task = setup(api, db)
+    job = generate(api, path, task, headers).json()["id"]
+    work(db, job, writer([INVENTED]))
+    (edit,) = api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
+    answer = api.post(
+        f"{path}/edits/{edit['id']}/decision",
+        json={"decision": "accepted", "final_text": "About ADD VERIFIED STAT] of clients\r\nok"},
+        headers=headers,
+    )
+    assert answer.json()["detail"]["code"] == "evidence_needed"

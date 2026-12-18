@@ -12,3 +12,7 @@ alter table public.edits
   -- The order the writer proposed them in, within one job.
   add column position smallint not null default 0 check (position >= 0);
 
+-- One generation in flight per task: parallel requests cannot buy many model calls at once.
+create unique index opt_jobs_one_in_flight on public.opt_jobs (task_id)
+  where status in ('queued', 'running');
+

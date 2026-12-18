@@ -53,7 +53,10 @@ Decision = Literal["accepted", "rejected"]
 # each costs a model call and charges nothing (D-062).
 MAX_REJECTED_ATTEMPTS = 3
 # A placeholder, also when the user edited part of it: "[add verified stat", "[ ADD VERIFIED".
-_PLACEHOLDER = re.compile(r"\[\s*add\s+verified\b", re.IGNORECASE)
+_PLACEHOLDER = re.compile(r"\badd\s+verified\s+(?:stat|quote)\b", re.IGNORECASE)
+# Failures that paid for a model call and charged nothing.
+_PAID_FAILURES = ("all_edits_rejected", "rewrite_invalid", "rewrite_cut_short",
+                  "rewrite_incomplete", "rewrite_refused")  # fmt: skip
 
 
 def _key(task_id: UUID, request_key: str) -> str:
@@ -74,10 +77,17 @@ def start(
     module, kind, page_id = task
     if module != "improve_pages" or kind not in REWRITABLE or page_id is None:
         raise problem(409, "not_rewritable", "This task is not fixed by rewriting a passage.")
+    retried = connection.execute(
+        "select j.id from opt_jobs j join credit_reservations r on r.id = j.reservation_id "
+        "where j.brand_id = %s and j.task_id = %s and r.idempotency_key = %s",
+        (brand_id, task_id, _key(task_id, key)),
+    ).fetchone()
+    if retried:  # The same request again: its job, whatever has happened since.
+        return UUID(str(retried[0]))
     rejected = connection.execute(
-        "select count(*) from opt_jobs where task_id = %s and error_code = 'all_edits_rejected' "
+        "select count(*) from opt_jobs where task_id = %s and error_code = any(%s) "
         "and finished_at > now() - interval '1 day'",
-        (task_id,),
+        (task_id, list(_PAID_FAILURES)),
     ).fetchone()
     if rejected and rejected[0] >= MAX_REJECTED_ATTEMPTS:
         raise problem(
@@ -85,14 +95,25 @@ def start(
             "Kyro could not write a safe edit for this passage today. Add facts to your evidence "
             "list, or try again tomorrow.",
         )  # fmt: skip
+    busy = connection.execute(
+        "select 1 from opt_jobs where task_id = %s and status in ('queued', 'running')", (task_id,)
+    ).fetchone()
+    if busy:
+        raise problem(409, "generation_in_progress", "Kyro is already rewriting this passage.")
     reservation = credits.reserve(
         connection, rights, brand_id=brand_id, action=ACTION, quantity=1, key=_key(task_id, key)
     )
-    row = connection.execute(
-        "insert into opt_jobs (brand_id, task_id, page_id, type, reservation_id) "
-        "values (%s, %s, %s, %s, %s) on conflict (reservation_id) do nothing returning id",
-        (brand_id, task_id, page_id, ACTION, reservation.id),
-    ).fetchone()
+    try:
+        row = connection.execute(
+            "insert into opt_jobs (brand_id, task_id, page_id, type, reservation_id) "
+            "values (%s, %s, %s, %s, %s) on conflict (reservation_id) do nothing returning id",
+            (brand_id, task_id, page_id, ACTION, reservation.id),
+        ).fetchone()
+    except psycopg.errors.UniqueViolation:  # Another request started one a moment ago.
+        _release_if_held(connection, reservation.id, "generation_in_progress")
+        raise problem(
+            409, "generation_in_progress", "Kyro is already rewriting this passage."
+        ) from None
     if row is None:
         row = connection.execute(
             "select id from opt_jobs where reservation_id = %s and brand_id = %s and task_id = %s",
@@ -103,7 +124,7 @@ def start(
     return UUID(str(row[0]))
 
 
-def not_queued(connection: Connection, job_id: UUID, reason: str = "queue_unavailable") -> None:
+def not_queued(connection: Connection, job_id: UUID, reason: str = "queue_unavailable") -> bool:
     """Nothing was written (the queue was down, or the writer has no key), so nothing is held
     or charged. A job a worker already started is left to it."""
     found = connection.execute(
@@ -113,6 +134,7 @@ def not_queued(connection: Connection, job_id: UUID, reason: str = "queue_unavai
     ).fetchone()
     if found and found[0]:
         _release_if_held(connection, found[0], reason)
+    return found is not None
 
 
 def fail_abandoned(connection: Connection) -> int:
@@ -395,6 +417,8 @@ class DecisionRequest(Input):
     def storable(cls, value: Any) -> Any:
         """Replaces `Input.storable`: an edited passage may hold line breaks, never other
         control characters."""
+        if isinstance(value, str):
+            value = value.replace("\r\n", "\n")
         if isinstance(value, str) and not value.replace("\n", "").replace("\t", "").isprintable():
             raise ValueError("Use plain text.")
         return value
@@ -436,8 +460,9 @@ def generate_edits(
         try:
             queue(jobs.GENERATE, str(job_id))
         except jobs.QueueUnavailableError:
-            not_queued(connection, job_id)
-            raise problem(503, "queue_unavailable", "Try again in a minute.") from None
+            if not_queued(connection, job_id):
+                raise problem(503, "queue_unavailable", "Try again in a minute.") from None
+            # A worker started it meanwhile: the job is real, so return it.
     return _job(connection, brand.id, job_id)
 
 

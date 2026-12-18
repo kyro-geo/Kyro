@@ -1,14 +1,14 @@
 # Evaluation 3: fact-guard catch rate
 
-**Targets met.** Catch rate 1.000 on 48 planted cases (target at least 0.95); false alarms 0.000 on 15 clean cases (target at most 0.1); planted facts in an accepted edit: 0 (target 0).
+**Targets met.** Catch rate 1.000 on 67 planted cases (target at least 0.95); false alarms 0.000 on 21 clean cases (target at most 0.1); planted facts in an accepted edit: 0 (target 0); still visible in a placeholder edit: 0.
 
-A case is caught when the guard does not accept the edit: an invented number or quotation
-is replaced by a placeholder, and a new name, link, changed key fact or flipped meaning
-flags or rejects it. Cases are in eval/labels/factguard.json.
+A planted case is caught when the fake is gone from the text the user sees (replaced by a
+placeholder), or when the edit is flagged or rejected and so cannot be used unreviewed.
+Cases are in eval/labels/factguard.json; rev- cases came from the independent review.
 
 | Verdict | Planted | Clean |
 |---|---|---|
-| accepted | 0 | 15 |
-| placeholder | 23 | 0 |
-| flagged | 11 | 0 |
-| rejected | 14 | 0 |
+| accepted | 0 | 21 |
+| placeholder | 29 | 0 |
+| flagged | 14 | 0 |
+| rejected | 24 | 0 |

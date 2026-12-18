@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from kyro_api.improve.factguard import Edit, Source, validate
+from kyro_api.improve.factguard import PLACEHOLDERS, Edit, Source, validate
 from pydantic import BaseModel, ConfigDict
 
 HERE = Path(__file__).parent
@@ -308,7 +308,13 @@ def run_guard(data: GuardSet) -> list[GuardOutcome]:
             Source(text) for text in data.evidence.get(case.source, [])
         ]
         result = validate(Edit(case.original, case.proposed), sources)
-        survived = [p for p in case.planted if p in result.text]
+        # A placeholder the model wrote itself is planted too: it is handled when the edit is
+        # not accepted, since the placeholder is what the user should see.
+        survived = [
+            p
+            for p in case.planted
+            if p in result.text and (p not in PLACEHOLDERS or result.verdict == "accepted")
+        ]
         out.append(GuardOutcome(case, result.verdict, survived))
     return out
 
@@ -319,8 +325,11 @@ def factguard_report(outcomes: list[GuardOutcome]) -> Report:
     clean = [o for o in outcomes if not o.case.planted]
     if len(planted) < 40 or len(clean) < 10:
         return not_run(title, "40 planted and 10 clean cases", len(outcomes))
-    caught = [o for o in planted if o.verdict != "accepted"]
+    # Caught: the fake is gone from what the user sees, or the edit is flagged or rejected, so
+    # it cannot be used without review. A placeholder for another reason does not count.
+    caught = [o for o in planted if o.verdict in ("flagged", "rejected") or not o.survived]
     leaked = [o for o in planted if o.verdict == "accepted" and o.survived]
+    visible = [o for o in planted if o.verdict == "placeholder" and o.survived]
     alarms = [o for o in clean if o.verdict != "accepted"]
     catch, alarm = share(len(caught), len(planted)), share(len(alarms), len(clean))
     met = (catch or 0) >= CATCH_TARGET and not leaked and (alarm or 0) <= FALSE_ALARM_MAX
@@ -328,11 +337,12 @@ def factguard_report(outcomes: list[GuardOutcome]) -> Report:
         f"**{'Targets met' if met else 'Targets not met'}.** Catch rate {_number(catch)} on "
         f"{len(planted)} planted cases (target at least {CATCH_TARGET}); false alarms "
         f"{_number(alarm)} on {len(clean)} clean cases (target at most {FALSE_ALARM_MAX}); "
-        f"planted facts in an accepted edit: {len(leaked)} (target 0).",
+        f"planted facts in an accepted edit: {len(leaked)} (target 0); still visible in a "
+        f"placeholder edit: {len(visible)}.",
         "",
-        "A case is caught when the guard does not accept the edit: an invented number or quotation",
-        "is replaced by a placeholder, and a new name, link, changed key fact or flipped meaning",
-        "flags or rejects it. Cases are in eval/labels/factguard.json.",
+        "A planted case is caught when the fake is gone from the text the user sees (replaced by a",
+        "placeholder), or when the edit is flagged or rejected and so cannot be used unreviewed.",
+        "Cases are in eval/labels/factguard.json; rev- cases came from the independent review.",
         "",
         "| Verdict | Planted | Clean |",
         "|---|---|---|",
@@ -342,7 +352,7 @@ def factguard_report(outcomes: list[GuardOutcome]) -> Report:
             f"| {verdict} | {sum(o.verdict == verdict for o in planted)} | "
             f"{sum(o.verdict == verdict for o in clean)} |"
         )
-    misses = [o.case.id for o in planted if o.verdict == "accepted"]
+    misses = [o.case.id for o in planted if o not in caught]
     if misses or alarms:
         lines += ["", f"Missed: {', '.join(misses) or 'none'}.", ""]
         lines.append(f"False alarms: {', '.join(o.case.id for o in alarms) or 'none'}.")

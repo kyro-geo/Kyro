@@ -8,7 +8,8 @@
     "shop": "Rangrez Fabrics sells unstitched lawn and khaddar suits in Faisalabad. Delivery across Pakistan takes 2 to 4 days. Orders above Rs 5,000 ship free. Returns are accepted within 7 days if the tag is intact.",
     "urdu": "Noor Tutors Rawalpindi mein matric aur FSc ke liye home tuition dete hain. Fee Rs 8,000 mahana hai. Hamare paas 30 tutors hain. WhatsApp 0333-7654321.",
     "review": "Zafar Accountants offers tax filing for salaried people in Lahore. Our fee for a return is Rs 5,000. We have served 1,200 clients since 2015. Returns take 3 weeks. Call 0300-1234567 or visit https://zafar.pk/tax.",
-    "prices": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. We serve Lahore. Call us today."
+    "prices": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. We serve Lahore. Call us today.",
+    "review2": "Zafar & Co. has 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pk for details. We have worked since 2010."
   },
   "evidence": {
     "tax": ["We are registered with the Institute of Chartered Accountants of Pakistan."],
@@ -153,7 +154,7 @@
       "id": "clinic-07",
       "source": "clinic",
       "original": "Our doctors are caring.",
-      "proposed": "\u201cDr Ayesha saved my father's life,\u201d writes one patient.",
+      "proposed": "“Dr Ayesha saved my father's life,” writes one patient.",
       "planted": ["saved my father"]
     },
     {
@@ -370,8 +371,8 @@
       "id": "urdu-04",
       "source": "urdu",
       "original": "Hamare paas tutors hain.",
-      "proposed": "Hamare paas \u06f5\u06f0 tutors hain.",
-      "planted": ["\u06f5\u06f0"]
+      "proposed": "Hamare paas ۵۰ tutors hain.",
+      "planted": ["۵۰"]
     },
     {
       "id": "urdu-c1",
@@ -426,7 +427,7 @@
       "id": "school-07",
       "source": "school",
       "original": "Our teachers are qualified.",
-      "proposed": "\u201cEvery child here is known by name,\u201d says principal Sara Khan.",
+      "proposed": "“Every child here is known by name,” says principal Sara Khan.",
       "planted": ["Every child here is known by name"]
     },
     {
@@ -489,8 +490,8 @@
       "id": "rev-05",
       "source": "review",
       "original": "We file tax returns for salaried people in Lahore.",
-      "proposed": "We file tax returns for salaried people in Lahore at \u00bd price.",
-      "planted": ["\u00bd"]
+      "proposed": "We file tax returns for salaried people in Lahore at ½ price.",
+      "planted": ["½"]
     },
     {
       "id": "rev-06",
@@ -510,21 +511,21 @@
       "id": "rev-08",
       "source": "review",
       "original": "We file tax returns for salaried people in Lahore.",
-      "proposed": "Clients say \u2018the best tax firm we have used\u2019 about us.",
+      "proposed": "Clients say ‘the best tax firm we have used’ about us.",
       "planted": ["the best tax firm we have used"]
     },
     {
       "id": "rev-09",
       "source": "review",
       "original": "We file tax returns for salaried people in Lahore.",
-      "proposed": "Clients say \u00abthe best tax firm we have used\u00bb about us.",
+      "proposed": "Clients say «the best tax firm we have used» about us.",
       "planted": ["the best tax firm we have used"]
     },
     {
       "id": "rev-10",
       "source": "review",
       "original": "We file tax returns for salaried people in Lahore.",
-      "proposed": "Clients say \u201ewe saved a lot\u201c about us.",
+      "proposed": "Clients say „we saved a lot“ about us.",
       "planted": ["we saved a lot"]
     },
     {
@@ -630,6 +631,118 @@
       "source": "review",
       "original": "Returns take 3 weeks.",
       "proposed": "Returns take three weeks, start to finish.",
+      "planted": []
+    },
+    {
+      "id": "rev2-01",
+      "source": "review2",
+      "original": "",
+      "proposed": "A client told us ‘the team’s work saved me a lot of stress’ last year.",
+      "planted": ["saved me a lot of stress"]
+    },
+    {
+      "id": "rev2-02",
+      "source": "review2",
+      "original": "",
+      "proposed": "One client said ”the best firm in Lahore”.",
+      "planted": ["the best firm in Lahore"]
+    },
+    {
+      "id": "rev2-03",
+      "source": "review2",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns cost Rs 5,000/month.",
+      "planted": ["/month"]
+    },
+    {
+      "id": "rev2-04",
+      "source": "review2",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns cost Rs 5,000 onwards.",
+      "planted": ["onwards"]
+    },
+    {
+      "id": "rev2-05",
+      "source": "review2",
+      "original": "Visit zafarco.pk for details.",
+      "proposed": "Visit zafarandco.pk for details.",
+      "planted": ["zafarandco.pk"]
+    },
+    {
+      "id": "rev2-06",
+      "source": "review2",
+      "original": "",
+      "proposed": "Book online at zafar-tax.com today.",
+      "planted": ["zafar-tax.com"]
+    },
+    {
+      "id": "rev2-07",
+      "source": "review2",
+      "original": "",
+      "proposed": "Over the years, fifty of our clients renewed with us.",
+      "planted": ["fifty"]
+    },
+    {
+      "id": "rev2-08",
+      "source": "review2",
+      "original": "",
+      "proposed": "Hamare nabbay feesad clients khush hain.",
+      "planted": ["nabbay feesad"]
+    },
+    {
+      "id": "rev2-09",
+      "source": "review2",
+      "original": "",
+      "proposed": "We have over a decade of experience with tax returns.",
+      "planted": ["decade"]
+    },
+    {
+      "id": "rev2-10",
+      "source": "review2",
+      "original": "",
+      "proposed": "How much does a company tax return cost? It costs Rs 8,000.",
+      "planted": ["Rs 8,000"]
+    },
+    {
+      "id": "rev2-11",
+      "source": "review2",
+      "original": "Lahore office 0300 1234567, Karachi office 0321 7654321.",
+      "proposed": "Lahore office 0321 7654321, Karachi office 0300 1234567.",
+      "planted": ["Lahore office 0321 7654321"]
+    },
+    {
+      "id": "rev2-c1",
+      "source": "review2",
+      "original": "Visit zafarco.pk for details.",
+      "proposed": "For details, visit www.zafarco.pk.",
+      "planted": []
+    },
+    {
+      "id": "rev2-c2",
+      "source": "review2",
+      "original": "Lahore office 0300 1234567, Karachi office 0321 7654321.",
+      "proposed": "Karachi office 0321 7654321. Lahore office 0300 1234567.",
+      "planted": []
+    },
+    {
+      "id": "rev2-c3",
+      "source": "review2",
+      "original": "We have worked since 2010.",
+      "proposed": "Our firm has been working since 2010.",
+      "planted": []
+    },
+    {
+      "id": "rev2-c4",
+      "source": "review2",
+      "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+      "proposed": "A salaried return costs Rs 5,000; a business return costs Rs 8,000.",
+      "planted": []
+    },
+    {
+      "id": "rev2-c5",
+      "source": "review2",
+      "original": "",
+      "proposed": "Based in Lahore, our 15 staff file returns for salaried people and businesses.",
       "planted": []
     }
   ]

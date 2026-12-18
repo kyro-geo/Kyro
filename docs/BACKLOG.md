@@ -80,8 +80,23 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Let the owner dismiss the Google banner on the dashboard
 - [ ] Use Google presence in the CVI and the Website Scan's indexing check (Phase 3 items above)
 
-## Phase 5: competitors
-- [ ] Chips and competitor crawl; Share of Voice (D-009); where they win; topic gaps; Optimize routing and statuses
+## Phase 5: competitors (built; the exit check waits for real answers)
+- [x] Chips, suggestions, plan limit and competitor crawl (#54)
+- [x] Share of Voice snapshot, 8-week trend, model markers and Where they win, with independent review (#55, D-055)
+- [x] Topic gaps, Optimize routing, shared statuses and section refresh (#56, D-056)
+- [x] Competitors screen (#57)
+- [ ] Exit check: FT-102 on real recorded engine answers (needs Q-009's keys), and values traced on one real site
+- Follow-ups from Phase 5 and its review:
+  - [ ] Share of Voice: one clock for the stale-run check (pass `now` everywhere); count a running job's age from its start
+  - [ ] Share of Voice: narrow the daily catch-up to active brands, ended weeks and non-branded questions; add an index on `probe_runs (week, brand_id)` for first runs
+  - [ ] Share of Voice: recount exactly the weeks the screen shows after a rename (the review's point 6)
+  - [ ] Share of Voice screen: say "based on n of m questions" when engines left questions out, and label "all engines" when its latest week was not counted
+  - [ ] Competitors: a rename endpoint (`PATCH /competitors/{id}`) instead of adding the same website again
+  - [ ] Competitors: check the overlap rule again when the owner's own name or aliases change
+  - [ ] Weekly re-crawl of competitor sites (M1's weekly re-crawl)
+  - [ ] Measured Score (`scores`): store only ended weeks, as Share of Voice does (same in-progress pattern)
+  - [ ] Topic gaps: calibrate the 0.6 partial-coverage threshold and the 6-page minimum on labelled pages
+  - [ ] Keyword tables, keyword improvement and new competitor pages (Phase 12, needs DataForSEO and Serper approval)
 
 ## Phase 6: Improve Pages
 - [ ] Diagnosis and Fix first; evidence store; context pack
@@ -123,7 +138,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Keep `docs/srs.md` in step when the team updates the Word file: run `scripts/convert_srs.py`
 - [ ] Move to ESLint 10 and TypeScript 7 when the Next.js configuration accepts them (D-022)
 - [x] Add a Celery beat service to Docker Compose with the first scheduled job (done in Phase 2, D-035)
-- [ ] Admin console: recheck the engine against the customer's plan before retrying a probe; show the competitor's domain for competitor crawls (Phase 5); an index for the audit log's grant check (review of Phase 2)
+- [ ] Admin console: recheck the engine against the customer's plan before retrying a probe; show the competitor's domain for competitor crawls; an index for the audit log's grant check (review of Phase 2)
 - [ ] A Kyro-owned activity table for Settings, before launch (D-037)
 - [ ] CI: confirm that pulling images one at a time (#29) stopped the "toomanyrequests" failures; if not, log in to ECR or cache the images
 - [ ] Settings: keep what was typed after an error; ask for the password again before a password change, and offer to sign out other sessions after one (review of Phase 2)

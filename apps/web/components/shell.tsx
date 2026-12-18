@@ -7,7 +7,9 @@ import { place } from "@/lib/words";
 import styles from "./shell.module.css";
 import { ThemeButton } from "./theme-button";
 
-const LATER = [
+/** The order of the prototype. A name without a screen below is shown as coming soon. */
+const NAV = [
+  "Dashboard",
   "Website Scan",
   "AI Queries",
   "Competitors",
@@ -16,10 +18,12 @@ const LATER = [
   "Blog Writer",
   "Page Builder",
   "Off-Site",
+  "Settings",
 ];
 
 const SCREENS = [
   { id: "dashboard", name: "Dashboard", href: "/dashboard" },
+  { id: "queries", name: "AI Queries", href: "/queries" },
   { id: "settings", name: "Settings", href: "/settings" },
 ] as const;
 
@@ -57,13 +61,16 @@ export async function Shell({
           <span aria-hidden="true">K</span> Kyro
         </p>
         <nav aria-label="Main">
-          {links()[0]}
-          {LATER.map((name) => (
-            <span key={name}>
-              {name} <small>Coming soon</small>
-            </span>
-          ))}
-          {links()[1]}
+          {NAV.map((name) => {
+            const link = links().find((a) => SCREENS.find((x) => x.name === name)?.id === a.key);
+            return (
+              link ?? (
+                <span key={name}>
+                  {name} <small>Coming soon</small>
+                </span>
+              )
+            );
+          })}
         </nav>
       </aside>
       <div className={styles.body}>

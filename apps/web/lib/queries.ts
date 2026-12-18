@@ -59,9 +59,11 @@ export function rows(results: Result[], questions: Question[], engine: string | 
       const mentioned = read.length ? namedBy > 0 : null;
       const names = new Map<string, Instead>();
       for (const r of read) {
-        for (const b of r.businesses) if (!b.is_own) names.set(b.name, { name: b.name, kind: "brand" });
+        for (const b of r.businesses)
+          if (!b.is_own) names.set(b.name, { name: b.name, kind: "brand" });
         for (const s of r.sources)
-          if (!s.is_own && !names.has(s.domain)) names.set(s.domain, { name: s.domain, kind: "source" });
+          if (!s.is_own && !names.has(s.domain))
+            names.set(s.domain, { name: s.domain, kind: "source" });
       }
       const instead = [...names.values()]
         .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "brand" ? -1 : 1))
@@ -81,7 +83,11 @@ export function rows(results: Result[], questions: Question[], engine: string | 
         impact:
           mentioned === null
             ? null
-            : impact(mentioned, answers[0]?.funnel_stage ?? null, instead.some((i) => i.kind === "brand")),
+            : impact(
+                mentioned,
+                answers[0]?.funnel_stage ?? null,
+                instead.some((i) => i.kind === "brand"),
+              ),
         answers,
       };
     });

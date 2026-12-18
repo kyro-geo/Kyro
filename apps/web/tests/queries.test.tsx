@@ -1,0 +1,114 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { QueriesView } from "@/app/queries/view";
+import type { Brand, Question, Result } from "@/lib/api";
+import { impact, rows, summary, wilson } from "@/lib/queries";
+
+vi.mock("@/app/queries/actions", () => ({ pinQuestion: vi.fn(), spotCheck: vi.fn() }));
+afterEach(cleanup);
+
+const brand = { id: "b", name: "Example Dental", domain: "a.example", crawl: null } as Brand;
+const question = (id: string, pinned = false): Question => ({
+  id,
+  text: `Question ${id}?`,
+  status: "active",
+  is_branded: false,
+  pinned,
+});
+const answer = (prompt: string, engine: string, mentioned: boolean | null, run_no = 1): Result => ({
+  prompt_id: prompt,
+  question: `Question ${prompt}?`,
+  funnel_stage: "decision",
+  is_branded: false,
+  engine,
+  run_no,
+  status: mentioned === null ? "queued" : "succeeded",
+  read: mentioned !== null,
+  error_code: null,
+  answer: mentioned === null ? null : "An answer.",
+  answered_at: null,
+  model_id: "m-1",
+  mentioned,
+  rank: mentioned ? 1 : null,
+  sentiment: null,
+  businesses: mentioned === false ? [{ name: "Rival Dental", is_own: false, rank: 1 }] : [],
+  sources: [],
+});
+
+describe("AI Queries numbers", () => {
+  it("matches the server's Wilson band", () => {
+    // 3 of 10: 10.8%–60.3%, as stats.wilson gives.
+    const [low, high] = wilson(3, 10);
+    expect(low).toBeCloseTo(10.78, 1);
+    expect(high).toBeCloseTo(60.32, 1);
+    expect(wilson(0, 0)).toEqual([0, 100]);
+  });
+
+  it("counts a question once, named on any engine, and never a re-run", () => {
+    const results = [
+      answer("a", "chatgpt", true),
+      answer("a", "gemini", false),
+      answer("b", "chatgpt", false),
+      answer("b", "chatgpt", true, 2), // A re-run that named the brand: shown, not counted.
+      answer("c", "chatgpt", null),
+    ];
+    const table = rows(results, [question("a"), question("b"), question("c")], null);
+    expect(table.map((r) => r.mentioned)).toEqual([true, false, null]);
+    expect(table[1]?.rerun).toBe(true);
+    expect(table[1]?.instead).toEqual([{ name: "Rival Dental", kind: "brand" }]);
+    expect(summary(table)).toMatchObject({ k: 1, n: 2 });
+    // The engine filter: on Gemini only, question a was not named.
+    expect(rows(results, [question("a")], "gemini")[0]?.mentioned).toBe(false);
+  });
+
+  it("orders by a stated rule of thumb", () => {
+    expect(impact(true, "decision", false)).toBe("High");
+    expect(impact(false, "awareness", true)).toBe("Medium");
+    expect(impact(false, "decision", true)).toBe("High");
+    expect(impact(false, "decision", false)).toBe("Low");
+  });
+});
+
+describe("AI Queries screen", () => {
+  const base = {
+    brand,
+    questions: { questions: [question("a", true)], limit: 15, can_measure: true },
+    checks: [],
+    engines: ["chatgpt"],
+    engine: null,
+    left: 4,
+    idempotencyKey: "k-123456789",
+  };
+
+  it("says when nothing is measured yet", () => {
+    render(<QueriesView {...base} results={[]} lock={null} />);
+    expect(screen.getByText("Not measured yet")).toBeDefined();
+  });
+
+  it("shows the rate, the band and the spot-check left", () => {
+    render(<QueriesView {...base} results={[answer("a", "chatgpt", true)]} lock={null} />);
+    expect(screen.getByText(/Named in 100% of the questions asked/)).toBeDefined();
+    expect(screen.getByText(/95% band 21–100%/)).toBeDefined();
+    expect(screen.getByRole("button", { name: /Spot-check pinned \(4 left\)/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Unpin: Question a\?/ })).toBeDefined();
+  });
+
+  it("locks pins and spot-checks on Free", () => {
+    render(
+      <QueriesView
+        {...base}
+        results={[answer("a", "chatgpt", false)]}
+        lock={{ id: "starter", name: "Starter" }}
+      />,
+    );
+    expect(screen.getByText(/one-time snapshot/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Pin/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Needs Starter/ })).toBeDefined();
+  });
+
+  it("shows a load error, not an empty list", () => {
+    render(<QueriesView {...base} results="error" lock={null} />);
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be loaded/);
+  });
+});

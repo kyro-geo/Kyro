@@ -6210,7 +6210,7 @@
             "items": {
               "type": "string",
               "maxLength": 200,
-              "minLength": 2
+              "minLength": 3
             },
             "type": "array",
             "maxItems": 5,
@@ -7059,6 +7059,21 @@
             "type": "array",
             "title": "Weeks"
           },
+          "counted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Counted"
+          },
+          "earlier_left_out": {
+            "type": "boolean",
+            "title": "Earlier Left Out"
+          },
+          "questions_left_out": {
+            "type": "integer",
+            "title": "Questions Left Out"
+          },
           "businesses": {
             "items": {
               "$ref": "#/components/schemas/kyro_api__share_of_voice__Business"
@@ -7105,6 +7120,9 @@
           "engine",
           "engines",
           "weeks",
+          "counted",
+          "earlier_left_out",
+          "questions_left_out",
           "businesses",
           "leader",
           "leader_within_noise",

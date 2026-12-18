@@ -54,7 +54,14 @@ class Marker(BaseModel):
 class ShareOfVoice(BaseModel):
     engine: str  # "all" or an engine of the plan.
     engines: list[str]  # What the engine filter offers on this plan.
-    weeks: list[date]  # The last weekly snapshots, oldest first; at most 8.
+    weeks: list[date]  # The last weekly snapshots, oldest first; at most 8, all of `counted`.
+    counted: list[str]  # The engines whose answers every week of the window counts.
+    # Older snapshots exist but counted other engines (an engine down, a plan change): they are
+    # left out rather than compared (D-055).
+    earlier_left_out: bool
+    # Questions the latest week of "all engines" leaves out, because an engine did not answer
+    # them; 0 for one engine (D-055).
+    questions_left_out: int
     businesses: list[Business]  # Sorted by current share, highest first.
     leader: Business | None
     leader_within_noise: bool  # The leader's band overlaps the next business's band.
@@ -71,7 +78,7 @@ class Win(BaseModel):
 
 class WhereTheyWin(BaseModel):
     engine: str
-    week: date | None  # The latest finished week of the chosen engine.
+    week: date | None  # The latest week that Share of Voice counted for the chosen engine.
     wins: list[Win]
 
 
@@ -100,32 +107,47 @@ def get_share_of_voice(
 ) -> ShareOfVoice:
     offered, chosen = _engines(connection, user, engine)
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        # The owner's rows decide the window: the latest weeks that counted the same engines.
+        own = cursor.execute(
+            "select week, engines, left_out from sov_snapshots where brand_id = %s "
+            "and engine is not distinct from %s and competitor_id is null order by week desc",
+            (brand.id, chosen),
+        ).fetchall()
+        weeks: list[date] = []
+        left_out = False
+        # Weeks that counted an engine this plan does not show (Claude after a downgrade) are not
+        # shown either.
+        while own and not set(own[0]["engines"]) <= set(offered):
+            own.pop(0)
+            left_out = True
+        for row in own[:WEEKS]:
+            if row["engines"] != own[0]["engines"]:
+                left_out = True
+                break
+            weeks.insert(0, row["week"])
         rows = cursor.execute(
             """
-            select s.competitor_id, s.week, s.k, s.n, s.questions, s.computed_at
+            select s.competitor_id, s.week, s.k, s.n, s.questions, s.answered_through
             from sov_snapshots s
             where s.brand_id = %(brand)s and s.engine is not distinct from %(engine)s
-              and s.week in (select distinct week from sov_snapshots
-                             where brand_id = %(brand)s and engine is not distinct from %(engine)s
-                               and competitor_id is null
-                             order by week desc limit %(weeks)s)
+              and s.week = any(%(weeks)s) and s.engines = %(engines)s
               and (s.competitor_id is null or s.competitor_id in (
                    select id from competitors where brand_id = %(brand)s and status = 'active'))
             """,
-            {"brand": brand.id, "engine": chosen, "weeks": WEEKS},
-        ).fetchall()
+            {"brand": brand.id, "engine": chosen, "weeks": weeks,
+             "engines": own[0]["engines"] if own else []},
+        ).fetchall()  # fmt: skip
         tracked = cursor.execute(
             "select id, coalesce(name, domain) as name from competitors "
             "where brand_id = %s and status = 'active' order by created_at, id",
             (brand.id,),
         ).fetchall()
-        weeks = sorted({row["week"] for row in rows})
         markers = (
             cursor.execute(
                 "select engine, changed_on, from_model, to_model from model_markers "
                 "where engine = any(%s) and changed_on between %s and %s "
                 "order by changed_on, engine",
-                ([chosen] if chosen else offered[1:], weeks[0], weeks[-1] + timedelta(days=6)),
+                (own[0]["engines"] if own else [], weeks[0], weeks[-1] + timedelta(days=6)),
             ).fetchall()
             if weeks
             else []
@@ -137,7 +159,9 @@ def get_share_of_voice(
     keys: list[tuple[UUID | None, str]] = [(None, brand.name or brand.domain)]
     keys += [(row["id"], row["name"]) for row in tracked]
     trends = {key: trend([found.get((key, week)) for week in weeks]) for key, _ in keys}
-    current = {key: t.current for key, t in trends.items() if t.current is not None}
+    # Only the latest week is "now": a business without a row for it has no current share.
+    latest = {key: found.get((key, weeks[-1])) for key, _ in keys} if weeks else {}
+    current = {key: share for key, share in latest.items() if share is not None}
     places = standings(current)
     businesses = [
         Business(
@@ -145,9 +169,9 @@ def get_share_of_voice(
             name=name,
             is_own=key is None,
             series=[_point(week, found.get((key, week))) for week in weeks],
-            current=_point(weeks[-1], trends[key].current) if weeks else None,
-            change_points=trends[key].change_points,
-            change=trends[key].change,
+            current=_point(weeks[-1], current.get(key)) if weeks else None,
+            change_points=trends[key].change_points if key in current else None,
+            change=trends[key].change if key in current else None,
             rank=places[key].rank if key in places else None,
             rank_within_noise=places[key].within_noise if key in places else False,
         )
@@ -159,11 +183,14 @@ def get_share_of_voice(
         engine=engine,
         engines=offered,
         weeks=weeks,
+        counted=own[0]["engines"] if own else [],
+        earlier_left_out=left_out,
+        questions_left_out=own[0]["left_out"] if own else 0,
         businesses=businesses,
         leader=leader,
         leader_within_noise=bool(leader and leader.rank_within_noise),
         markers=[Marker.model_validate(row) for row in markers],
-        data_as_of=max((row["computed_at"] for row in rows), default=None),
+        data_as_of=max((row["answered_through"] for row in rows), default=None),
     )
 
 
@@ -186,14 +213,14 @@ def get_where_they_win(
     """FT-59: only questions whose answer named a tracked competitor and not the owner, in the
     latest week that Share of Voice counted for this engine, so both read the same answers."""
     offered, chosen = _engines(connection, user, engine)
-    engines = [chosen] if chosen else offered[1:]
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         latest = cursor.execute(
-            "select max(week) as week from sov_snapshots where brand_id = %s "
-            "and engine is not distinct from %s and competitor_id is null",
-            (brand.id, chosen),
+            "select week, engines from sov_snapshots where brand_id = %s "
+            "and engine is not distinct from %s and competitor_id is null "
+            "and engines <@ %s order by week desc limit 1",
+            (brand.id, chosen, offered),
         ).fetchone()
-        week = latest["week"] if latest else None
+        week, engines = (latest["week"], latest["engines"]) if latest else (None, [])
         tracked = cursor.execute(
             "select coalesce(name, domain) as label, name, aliases, domain from competitors "
             "where brand_id = %s and status = 'active' order by created_at, id",

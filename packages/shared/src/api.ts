@@ -1922,6 +1922,12 @@ export interface components {
             engines: string[];
             /** Weeks */
             weeks: string[];
+            /** Counted */
+            counted: string[];
+            /** Earlier Left Out */
+            earlier_left_out: boolean;
+            /** Questions Left Out */
+            questions_left_out: number;
             /** Businesses */
             businesses: components["schemas"]["kyro_api__share_of_voice__Business"][];
             leader: components["schemas"]["kyro_api__share_of_voice__Business"] | null;

@@ -229,3 +229,32 @@ def test_re_runs_and_spot_checks_are_not_read_again(committed: Connection, payer
     checker = FakeChecker([Claim(type="hours", claim="x", quote="Shop opens at 9")], [])
     assert check(committed, run, checker, embed, guard(committed)) == 0  # type: ignore[arg-type]
     assert claims(committed) == []
+
+
+def test_two_answers_of_one_brand_are_checked_one_after_the_other(
+    committed: Connection, payer: Payer, database_url: str
+) -> None:
+    """Found by the independent review: the claims waiting are the brand's, so two checks at once
+    would judge, and pay for, the same claim twice."""
+    import threading
+    from uuid import uuid5
+
+    site(committed, payer, SITE)
+    run = answered(committed, payer)
+    key = str(uuid5(payer.brand_id, "accuracy"))
+    with psycopg.connect(database_url, autocommit=True) as other:
+        other.execute("select pg_advisory_lock(hashtextextended(%s, 0))", (key,))
+        checker = FakeChecker(
+            [Claim(type="location", claim="Shop is in Gulberg.", quote="Shop is in Gulberg")],
+            [Judgment(verdict="contradicted", passage=1, quote="is in Model Town")],
+        )
+        with psycopg.connect(database_url, autocommit=True) as mine:
+            worker = threading.Thread(target=check, args=(mine, run, checker, embed, guard(mine)))
+            worker.start()
+            worker.join(0.5)
+            assert worker.is_alive()  # Waits for the other check of the brand.
+            assert claims(committed) == []
+            other.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
+            worker.join(10)
+    assert claims(committed)[0][1] == "contradicted"
+    assert len(checker.judged) == 1

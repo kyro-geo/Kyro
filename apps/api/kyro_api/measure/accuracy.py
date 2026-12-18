@@ -21,7 +21,6 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from kyro_api.crawler.embed import Embedder
-from kyro_api.db import only_one
 from kyro_api.entitlements import load
 from kyro_api.measure.openai import OpenAI, ProviderError, Usage, highest_cost, output_text
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
@@ -190,11 +189,15 @@ def check(
     run = _load(connection, run_id)
     if run is None:
         return 0
-    # One worker per answer, so a job delivered twice is not paid for twice.
-    with only_one(connection, uuid5(run_id, "accuracy")) as mine:
-        if not mine:
-            return 0
+    # One worker per brand at a time: the claims waiting are the brand's, so two answers checked
+    # together would pay twice for the same claim (independent review of D-050). It waits rather
+    # than skips, so the second answer's claims are still read.
+    key = (str(uuid5(run.brand_id, "accuracy")),)
+    connection.execute("select pg_advisory_lock(hashtextextended(%s, 0))", key)
+    try:
         return _check(connection, run, run_id, checker, embed, guard)
+    finally:
+        connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
 
 
 def _check(
@@ -292,7 +295,7 @@ def _judge_all(
                 model=checker.model,
                 highest_cost=checker.highest_cost,
             )
-        except (ProviderError, SpendCapReachedError):
+        except BaseException:
             # Not judged, so it does not count; the next check of the brand tries again.
             connection.execute(
                 "select private.release_allowance(%s, %s, %s)",

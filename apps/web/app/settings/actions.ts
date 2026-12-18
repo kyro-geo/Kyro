@@ -78,3 +78,40 @@ export async function endOtherSessions(): Promise<void> {
     reply.ok ? "/settings?tab=security&notice=ended" : "/settings?tab=security&notice=failed",
   );
 }
+
+// Google connections (UC-30, FR-10.17, D-052). Each action names the brand; the API checks that it
+// is the customer's own and that the plan allows it.
+const CONNECTIONS = "/settings?tab=connections";
+const brandPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, "brand"))}/google`;
+
+export async function startGoogle(form: FormData): Promise<void> {
+  const reply = await api<{ url: string }>("POST", `${brandPath(form)}/connect`);
+  if (reply.ok && reply.data.url.startsWith("https://accounts.google.com/"))
+    redirect(reply.data.url);
+  const notice = !reply.ok && reply.status === 429 ? "google-busy" : "google-failed";
+  redirect(`${CONNECTIONS}&notice=${notice}`);
+}
+
+export async function chooseGoogle(form: FormData): Promise<void> {
+  const product = text(form, "product") === "ga4" ? "ga4" : "gsc";
+  const reply = await api("PUT", `${brandPath(form)}/${product}`, {
+    property: text(form, "property"),
+  });
+  revalidatePath("/settings");
+  redirect(`${CONNECTIONS}&notice=${reply.ok ? "google-chosen" : "google-failed"}`);
+}
+
+export async function disconnectGoogle(form: FormData): Promise<void> {
+  const remove = form.get("delete_data") === "on";
+  const reply = await api<{ revoked_at_google: boolean }>(
+    "DELETE",
+    `${brandPath(form)}?delete_data=${remove}`,
+  );
+  revalidatePath("/settings");
+  const notice = !reply.ok
+    ? "google-failed"
+    : reply.data.revoked_at_google
+      ? "google-disconnected"
+      : "google-disconnected-here";
+  redirect(`${CONNECTIONS}&notice=${notice}`);
+}

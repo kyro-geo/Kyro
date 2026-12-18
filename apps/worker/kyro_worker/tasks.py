@@ -24,7 +24,7 @@ from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
 from kyro_api.measure.run import score_week
 from kyro_api.measure.schedule import plan_due, plan_rerun
-from kyro_api.measure.sov import recent_weeks, snapshot_week
+from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.settings import get_settings
 
@@ -108,6 +108,15 @@ def share_of_voice(brand_id: str) -> int:
         brand = UUID(brand_id)
         return sum(
             snapshot_week(connection, brand, week) for week in recent_weeks(connection, brand)
+        )
+
+
+@app.task(name=jobs.CATCH_UP_SHARE_OF_VOICE, time_limit=600)  # type: ignore[untyped-decorator]
+def catch_up_share_of_voice() -> int:
+    """Counts ended weeks that no later answer counted. Safe to run often."""
+    with database() as connection:
+        return sum(
+            snapshot_week(connection, brand, week) for brand, week in unsnapshotted(connection)
         )
 
 

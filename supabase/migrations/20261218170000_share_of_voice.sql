@@ -3,12 +3,15 @@
 --   several engines does not narrow the band (D-044);
 -- - engines: the engines whose answers the row counts, so weeks with different engines are never
 --   compared (an engine down, or a plan change);
+-- - left_out: questions the "all engines" row leaves out because an engine did not answer them,
+--   so the pooled share always compares the same engines on the same questions;
 -- - answered_through: the last answer counted, shown as "data as of";
 -- - config_version and computed_at: with which rules and when the row was counted.
 
 alter table public.sov_snapshots
   add column questions integer,
   add column engines text[],
+  add column left_out integer not null default 0 check (left_out >= 0),
   add column answered_through timestamptz,
   add column config_version text,
   add column computed_at timestamptz not null default now();

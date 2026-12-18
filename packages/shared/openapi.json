@@ -7070,6 +7070,10 @@
             "type": "boolean",
             "title": "Earlier Left Out"
           },
+          "questions_left_out": {
+            "type": "integer",
+            "title": "Questions Left Out"
+          },
           "businesses": {
             "items": {
               "$ref": "#/components/schemas/kyro_api__share_of_voice__Business"
@@ -7118,6 +7122,7 @@
           "weeks",
           "counted",
           "earlier_left_out",
+          "questions_left_out",
           "businesses",
           "leader",
           "leader_within_noise",

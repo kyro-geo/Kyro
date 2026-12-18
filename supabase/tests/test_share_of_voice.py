@@ -9,7 +9,7 @@ import jwt
 import psycopg
 from conftest import Jobs
 from fastapi.testclient import TestClient
-from kyro_api.measure.sov import recent_weeks, snapshot_week
+from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from seed import insert
 from test_brands_api import code, login, prepare
 from test_spot_checks import on_starter
@@ -307,7 +307,7 @@ def test_engines_pool_by_question_and_a_changed_engine_set_is_not_compared(
     # Two answers of one question count as one question in the band.
     assert [(n, q, e) for _, n, q, e in stored] == [(8, 4, ["chatgpt", "gemini"])] * 2
     sov = api.get(f"{path}/sov", headers=headers).json()
-    # The outage week has no "all engines" row: the window ends before it, with no false drop.
+    # The outage week has no "all engines" row: the window skips it, with no false drop.
     assert sov["weeks"] == [w.isoformat() for w in WEEKS[-3:-1]]
     you = next(b for b in sov["businesses"] if b["is_own"])
     assert (you["current"]["share"], you["change"]) == (0.5, "within_noise")
@@ -331,3 +331,92 @@ def test_a_name_inside_the_owners_name_is_refused(
     response = api.post(f"{path}/competitors", json={"name": "Dental", "url": "dental.example"},
                         headers=headers)  # fmt: skip
     assert code(response) == (400, "name_overlaps_yours")
+
+
+def test_an_engine_down_for_most_of_a_week_does_not_move_all_engines(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    """Review round 2: Gemini always names the owner and ChatGPT never does. In the last week
+    Gemini fails on 3 of 4 questions; pooling what is left would read as a fall."""
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    prompts = questions(db, brand, 4)
+    for week in WEEKS[-2:]:
+        for i, prompt in enumerate(prompts):
+            answer(db, brand, prompt, "chatgpt", week, "No firm", own=False)
+            if week == LAST and i > 0:
+                answer(db, brand, prompt, "gemini", week, "", own=False, status="failed")
+            else:
+                answer(db, brand, prompt, "gemini", week, "Example Dental", own=True)
+        snapshot_week(db, UUID(brand), week)
+    sov = api.get(f"{path}/sov", headers=headers).json()
+    you = next(b for b in sov["businesses"] if b["is_own"])
+    # Only the question both engines answered counts in the last week: still half.
+    assert you["current"]["share"] == 0.5 and (you["current"]["k"], you["current"]["n"]) == (1, 2)
+    assert you["change"] == "within_noise" and sov["questions_left_out"] == 3
+
+
+def test_a_run_lost_in_an_ended_week_does_not_hold_it_forever(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, _ = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    first, second = questions(db, brand, 2)
+    answer(db, brand, first, "chatgpt", LAST, "Example Dental", own=True)
+    lost = answer(db, brand, second, "chatgpt", LAST, "", own=False, status="running")
+    assert snapshot_week(db, UUID(brand), LAST) == 0
+    db.execute("update probe_runs set queued_at = now() - interval '1 day' where id = %s", (lost,))
+    assert snapshot_week(db, UUID(brand), LAST) > 0
+    n = db.execute(
+        "select n from sov_snapshots where brand_id = %s and engine = 'chatgpt' "
+        "and competitor_id is null",
+        (brand,),
+    ).fetchone()
+    assert n == (1,)
+
+
+def test_the_daily_catch_up_counts_a_week_nothing_else_counted(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, _ = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    prompt = questions(db, brand, 1)[0]
+    answer(db, brand, prompt, "chatgpt", LAST, "Lahore Tax Advisors", own=False)
+    assert (UUID(brand), LAST) in unsnapshotted(db)
+    for found, week in unsnapshotted(db):
+        snapshot_week(db, found, week)
+    assert (UUID(brand), LAST) not in unsnapshotted(db)
+
+
+def test_adding_again_with_new_aliases_renames_and_recounts(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, headers = brand_with_rivals(api, db, queue)
+    name, domain = next(iter(RIVALS))
+    queue.sent.clear()
+    again = api.post(f"{path}/competitors", json={"name": name, "url": domain, "aliases": ["LTA"]},
+                     headers=headers)  # fmt: skip
+    assert again.status_code == 201, again.text
+    assert again.json()["aliases"] == ["LTA"]
+    assert [job for job, _ in queue.sent] == ["kyro.share_of_voice"]
+    queue.sent.clear()
+    api.post(f"{path}/competitors", json={"name": name, "url": domain, "aliases": ["LTA"]},
+             headers=headers)  # fmt: skip
+    assert queue.sent == []  # Nothing changed, nothing to count.
+
+
+def test_weeks_counting_an_engine_the_plan_no_longer_has_are_not_shown(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, headers = brand_with_rivals(api, db, queue)
+    brand = path.rsplit("/", 1)[1]
+    prompt = questions(db, brand, 1)[0]
+    for engine in ("chatgpt", "claude"):
+        answer(db, brand, prompt, engine, LAST, "Lahore Tax Advisors", own=False)
+    snapshot_week(db, UUID(brand), LAST)
+    user = jwt.decode(headers["Authorization"].split()[1], options={"verify_signature": False})
+    db.execute("update subscriptions set plan_id = 'starter' where user_id = %s", (user["sub"],))
+    sov = api.get(f"{path}/sov", headers=headers).json()
+    assert sov["weeks"] == [] and sov["earlier_left_out"] is True
+    wins = api.get(f"{path}/where-they-win", headers=headers).json()
+    assert wins["wins"] == []

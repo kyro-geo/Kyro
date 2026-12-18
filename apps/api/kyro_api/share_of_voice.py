@@ -59,6 +59,9 @@ class ShareOfVoice(BaseModel):
     # Older snapshots exist but counted other engines (an engine down, a plan change): they are
     # left out rather than compared (D-055).
     earlier_left_out: bool
+    # Questions the latest week of "all engines" leaves out, because an engine did not answer
+    # them; 0 for one engine (D-055).
+    questions_left_out: int
     businesses: list[Business]  # Sorted by current share, highest first.
     leader: Business | None
     leader_within_noise: bool  # The leader's band overlaps the next business's band.
@@ -106,12 +109,17 @@ def get_share_of_voice(
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         # The owner's rows decide the window: the latest weeks that counted the same engines.
         own = cursor.execute(
-            "select week, engines from sov_snapshots where brand_id = %s "
+            "select week, engines, left_out from sov_snapshots where brand_id = %s "
             "and engine is not distinct from %s and competitor_id is null order by week desc",
             (brand.id, chosen),
         ).fetchall()
         weeks: list[date] = []
         left_out = False
+        # Weeks that counted an engine this plan does not show (Claude after a downgrade) are not
+        # shown either.
+        while own and not set(own[0]["engines"]) <= set(offered):
+            own.pop(0)
+            left_out = True
         for row in own[:WEEKS]:
             if row["engines"] != own[0]["engines"]:
                 left_out = True
@@ -177,6 +185,7 @@ def get_share_of_voice(
         weeks=weeks,
         counted=own[0]["engines"] if own else [],
         earlier_left_out=left_out,
+        questions_left_out=own[0]["left_out"] if own else 0,
         businesses=businesses,
         leader=leader,
         leader_within_noise=bool(leader and leader.rank_within_noise),
@@ -203,13 +212,13 @@ def get_where_they_win(
 ) -> WhereTheyWin:
     """FT-59: only questions whose answer named a tracked competitor and not the owner, in the
     latest week that Share of Voice counted for this engine, so both read the same answers."""
-    _, chosen = _engines(connection, user, engine)
+    offered, chosen = _engines(connection, user, engine)
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         latest = cursor.execute(
             "select week, engines from sov_snapshots where brand_id = %s "
             "and engine is not distinct from %s and competitor_id is null "
-            "order by week desc limit 1",
-            (brand.id, chosen),
+            "and engines <@ %s order by week desc limit 1",
+            (brand.id, chosen, offered),
         ).fetchone()
         week, engines = (latest["week"], latest["engines"]) if latest else (None, [])
         tracked = cursor.execute(

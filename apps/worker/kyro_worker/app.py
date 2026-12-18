@@ -7,6 +7,7 @@ from typing import Any
 
 from celery import Celery, signals
 from kyro_api.jobs import (
+    CATCH_UP_SHARE_OF_VOICE,
     CORRELATION_HEADER,
     PLAN_GOOGLE_IMPORTS,
     PLAN_MEASUREMENTS,
@@ -51,6 +52,8 @@ app.conf.update(
         "plan-measurements": {"task": PLAN_MEASUREMENTS, "schedule": 3600.0},
         # Each connection is imported once a day; hourly so a failure is retried within the hour.
         "plan-google-imports": {"task": PLAN_GOOGLE_IMPORTS, "schedule": 3600.0},
+        # Weeks that ended without a later answer to count them (D-055).
+        "catch-up-share-of-voice": {"task": CATCH_UP_SHARE_OF_VOICE, "schedule": 3600.0},
     },
 )
 

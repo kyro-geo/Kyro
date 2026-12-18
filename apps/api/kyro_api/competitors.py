@@ -190,8 +190,17 @@ def add_competitor(
             "select id, status from competitors where brand_id = %s and domain = %s",
             (brand.id, domain),
         ).fetchone()
+        renamed = False
         if existing is not None and existing[1] == "active":
+            # Adding it again with another name or aliases renames it; counts follow (D-055).
             competitor_id = existing[0]
+            renamed = bool(
+                connection.execute(
+                    "update competitors set name = %s, aliases = %s where id = %s "
+                    "and (name, aliases) is distinct from (%s, %s) returning id",
+                    (body.name, body.aliases, competitor_id, body.name, body.aliases),
+                ).fetchone()
+            )
         else:
             (used,) = connection.execute(  # type: ignore[misc]
                 "select count(*) from competitors where brand_id = %s and status = 'active'",
@@ -219,6 +228,7 @@ def add_competitor(
             ).fetchone()
     if crawl_id is not None:
         _send_crawl(connection, queue, crawl_id)
+    if crawl_id is not None or renamed:
         _recount(queue, brand.id)
     return _one(connection, user, brand.id, competitor_id)
 

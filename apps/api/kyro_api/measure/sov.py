@@ -10,7 +10,7 @@ overlap (BR-36, Algorithm 16 step 5); otherwise it is "within noise".
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from math import floor
 from typing import Any, Literal
 from uuid import UUID
@@ -18,7 +18,7 @@ from uuid import UUID
 import psycopg
 from psycopg.rows import dict_row
 
-from kyro_api.measure.run import current_week
+from kyro_api.measure.run import STALE, current_week
 from kyro_api.measure.score import wilson
 from kyro_api.measure.stats import Band, overlaps
 from kyro_api.text import fold, position
@@ -130,6 +130,7 @@ def standings(current: Mapping[Any, Share]) -> dict[Any, Standing]:
 
 _ANSWERS = """
 select r.prompt_id, r.engine, r.status, r.parsed_at is not null as parsed, r.answered_at,
+  coalesce(r.queued_at, r.created_at) < now() - %s::interval as lost,
   exists (select from mentions m where m.run_id = r.id and m.is_own) as names_own,
   coalesce(r.raw ->> 'names_text', s.raw ->> 'names_text', r.answer_text, s.answer_text) as text
 from probe_runs r join prompts p on p.id = r.prompt_id
@@ -149,15 +150,18 @@ def snapshot_week(
     Only a week that has ended in the user's time zone is stored: questions are asked on their own
     weekday (Algorithm 4), so a week in progress holds only some of them. A week with an answer
     still waiting or not read yet is not stored either. Failed answers are left out, as in the
-    score. "All engines" is stored only when every engine asked that week has answers, and the
-    row names its engines, so a week where an engine was down is never compared with one where it
-    was not (D-055)."""
+    score; so is a run that stayed waiting past the stale limit, which nothing will finish once the
+    week is over.
+
+    "All engines" counts only the questions that every engine of the week answered (a balanced
+    panel), and the row names its engines and how many questions it left out. So an engine that
+    failed for some questions, or the whole week, never moves the pooled share (D-055)."""
     if week >= current_week(connection, brand_id, now):
         return 0
     with connection.transaction():
         connection.execute("select from brands where id = %s for no key update", (brand_id,))
         with connection.cursor(row_factory=dict_row) as cursor:
-            rows = cursor.execute(_ANSWERS, (brand_id, week)).fetchall()
+            rows = cursor.execute(_ANSWERS, (STALE, brand_id, week)).fetchall()
             competitors = {
                 row["id"]: [row["name"] or "", *row["aliases"], row["domain"]]
                 for row in cursor.execute(
@@ -178,8 +182,20 @@ def snapshot_week(
         groups: dict[str | None, list[dict[str, Any]]] = {
             engine: found for engine, found in answered.items() if found
         }
+        left_out = {engine: 0 for engine in groups}
         if groups and len(groups) == len(by_engine):
-            groups[ALL] = [row for found in groups.values() for row in found]
+            asked = {row["prompt_id"] for found in by_engine.values() for row in found}
+            complete = set.intersection(
+                *({row["prompt_id"] for row in found} for found in groups.values())
+            )
+            if complete:
+                groups[ALL] = [
+                    row
+                    for found in groups.values()
+                    for row in found
+                    if row["prompt_id"] in complete
+                ]
+                left_out[ALL] = len(asked - complete)
         written = 0
         for engine, found in groups.items():
             answers = [
@@ -192,25 +208,25 @@ def snapshot_week(
                 connection.execute(
                     """
                     insert into sov_snapshots (brand_id, competitor_id, engine, week, k, n,
-                                               questions, engines, answered_through,
+                                               questions, engines, left_out, answered_through,
                                                config_version)
-                    values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     on conflict (brand_id, competitor_id, engine, week) do update
                       set k = excluded.k, n = excluded.n, questions = excluded.questions,
-                        engines = excluded.engines, answered_through = excluded.answered_through,
+                        engines = excluded.engines, left_out = excluded.left_out,
+                        answered_through = excluded.answered_through,
                         config_version = excluded.config_version, computed_at = now()
                     """,
                     (brand_id, competitor, engine, week, share.k, share.n, share.questions,
-                     engines, as_of, SOV_VERSION),
+                     engines, left_out[engine], as_of, SOV_VERSION),
                 )  # fmt: skip
                 written += 1
         return written
 
 
 def _finished(rows: Sequence[Mapping[str, Any]]) -> bool:
-    return not any(row["status"] in ("queued", "running") for row in rows) and all(
-        row["parsed"] for row in rows if row["status"] == "succeeded"
-    )
+    waiting = [row for row in rows if row["status"] in ("queued", "running") and not row["lost"]]
+    return not waiting and all(row["parsed"] for row in rows if row["status"] == "succeeded")
 
 
 def recent_weeks(connection: Connection, brand_id: UUID, now: datetime | None = None) -> list[date]:
@@ -223,3 +239,20 @@ def recent_weeks(connection: Connection, brand_id: UUID, now: datetime | None = 
         (brand_id, this_week, WEEKS),
     ).fetchall()
     return [week for (week,) in rows]
+
+
+def unsnapshotted(connection: Connection, now: datetime | None = None) -> list[tuple[UUID, date]]:
+    """Ended weeks of the last four with first answers but no Share of Voice yet: a brand whose
+    measuring stopped (a plan change, a cap, an outage) gets no answer in the new week to count
+    the last one. The daily catch-up counts them."""
+    rows = connection.execute(
+        """
+        select distinct r.brand_id, r.week from probe_runs r
+        where r.run_no = 1 and r.spot_check_id is null and r.status = 'succeeded'
+          and r.week >= (%s::timestamptz)::date - 35
+          and not exists (select from sov_snapshots s where s.brand_id = r.brand_id
+                          and s.week = r.week and s.competitor_id is null)
+        """,
+        (now or datetime.now(UTC),),
+    ).fetchall()
+    return [(brand, week) for brand, week in rows]

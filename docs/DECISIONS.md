@@ -841,3 +841,18 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** none. No external call; the embedding model already runs in the worker.
 - **SRS replacement text:** SC-34.
 - **Reversible:** yes (`COVERS`, `TIER_WEIGHT`, `HIGH_SHARE`, `MEDIUM_SHARE`, `VAGUE` in `kyro_api.improve.diagnose`).
+
+## D-059: What the evidence store holds and what a context pack may contain
+
+- **Affects:** FR-4.11, FR-4.12, BR-25, SEC-9, API-26, FT-27, FT-29, FT-83
+- **Problem and evidence:** FR-4.12 lists facts from crawled pages, from the owner and from external sources, and says a deleted fact never appears again. A crawl that reads the same page next week would add the deleted fact back. The Phase 0c policy let customers add only owner facts, so external facts with their address could not be saved.
+- **Options:** A: store every passage as evidence. B: store checkable sentences (a price, a duration, a year or a count with its unit, 4 to 40 words), at most 8 per page and 300 per brand, once per brand by their folded text, deleted or not.
+- **Decision:** B.
+  - Crawled facts are read after every crawl of the brand. A fact no longer on any page is set aside (`gone_at`) and comes back if found again. A fact the owner deleted keeps its row, so no crawl brings it back.
+  - The owner may add facts and external facts; an external fact must have an `http` or `https` address, checked by the API and by the database. An edit deletes the old fact and adds the new one in one step. Free sees the list; adding, editing and deleting start on Starter with the fixes.
+  - The context pack holds: up to 5 questions (the task's first, then lost questions that this page answers best), the keyword when there is one (Phase 12), the target passage and up to 30 passages around it (12,000 characters), up to 3 competitor passages at least 0.45 similar to a question, the tracked competitors named instead, and up to 60 live facts (this page's first). Each is a delimited block with `<` and `>` replaced, so crawled text cannot close a block or pose as an instruction.
+  - The fact guard also accepts what the page being rewritten says (FR-4.8), so pages need not be copied whole into the store.
+- **Customer effect:** a short, readable evidence list with the page each fact comes from.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-35.
+- **Reversible:** yes (`FACTS_PER_PAGE`, `MAX_CRAWLED_FACTS`, `FACT_WORDS` in `kyro_api.improve.evidence`; limits in `kyro_api.improve.pack`).

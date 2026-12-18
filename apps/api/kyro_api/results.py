@@ -225,3 +225,40 @@ def get_readiness(brand: OwnBrand, user: CurrentUser, connection: Database) -> S
     if row is None:
         raise problem(404, "not_ready", "The readiness check has not finished yet.")
     return SiteReadiness.model_validate(row)
+
+
+class AccuracyClaim(BaseModel):
+    """FR-2.13: a fact an answer states about the business, judged against its own site. The
+    verdict is automated (BR-26) and null until judged; the quotation is from the named page."""
+
+    id: UUID
+    claim: str
+    type: str
+    verdict: Literal["supported", "contradicted", "unverifiable"] | None
+    evidence_quote: str | None
+    evidence_url: str | None
+    question: str
+    engine: str
+    answered_at: datetime | None
+
+
+@router.get("/claims", operation_id="getClaims", responses=responses(401, 403, 404))
+def get_claims(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[AccuracyClaim]:
+    """Accuracy Check: claims from the answers of the last four weeks, contradicted first."""
+    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute(
+            """
+            select c.id, c.claim_text as claim, c.type, c.verdict, c.evidence_quote,
+              pg.url as evidence_url, p.text as question, r.engine, r.answered_at
+            from claims c join probe_runs r on r.id = c.run_id
+            join prompts p on p.id = r.prompt_id
+            left join passages s on s.id = c.evidence_passage_id
+            left join pages pg on pg.id = s.page_id
+            where c.brand_id = %s and r.week > current_date - 28
+            order by case c.verdict when 'contradicted' then 0 when 'unverifiable' then 1
+                       when 'supported' then 2 else 3 end, r.answered_at desc, c.claim_text
+            limit 100
+            """,
+            (brand.id,),
+        ).fetchall()
+    return [AccuracyClaim.model_validate(row) for row in rows]

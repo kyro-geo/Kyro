@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { LockedButton } from "@/components/locks";
-import type { Brand, QuestionList, Result, SpotCheck } from "@/lib/api";
+import type { AccuracyClaim, Brand, QuestionList, Result, SpotCheck } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 import { type Row, rows, summary } from "@/lib/queries";
 import { dateTime } from "@/lib/words";
@@ -24,6 +24,7 @@ type Props = {
   results: Result[] | "error";
   questions: QuestionList | "error";
   checks: SpotCheck[] | "error";
+  claims: AccuracyClaim[] | "error";
   engines: string[];
   engine: string | null;
   lock: Lock | null;
@@ -75,6 +76,7 @@ export function QueriesView(props: Props) {
         <Table {...props} results={results} questions={questions} />
       )}
       <SpotChecks checks={props.checks} engine={engine} />
+      <Accuracy claims={props.claims} />
     </main>
   );
 }
@@ -279,6 +281,87 @@ function SpotChecks({ checks, engine }: { checks: SpotCheck[] | "error"; engine:
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+const VERDICT = {
+  contradicted: { label: "Contradicted", tag: "tag error" },
+  unverifiable: { label: "Unverifiable", tag: "tag warning" },
+  supported: { label: "Supported", tag: "tag success" },
+} as const;
+
+/** FR-2.13: what the answers state about the business, judged against its own pages. */
+function Accuracy({ claims }: { claims: AccuracyClaim[] | "error" }) {
+  return (
+    <section className="card" aria-labelledby="accuracy">
+      <h2 id="accuracy">Accuracy Check</h2>
+      <p className="muted">
+        Facts the answers state about you (price, services, place, hours, contact), checked against
+        the pages Kyro read on your site. Automated judgments, limited per plan.
+      </p>
+      <p className="note info">
+        Checker quality: not measured yet. How often a &quot;Contradicted&quot; is right appears
+        here once the labelled test set has been scored.
+      </p>
+      {claims === "error" ? (
+        <p className="note error" role="alert">
+          The claims could not be loaded.
+        </p>
+      ) : claims.length === 0 ? (
+        <p className="muted">
+          No claims yet. They are read from answers that name you, after each answer comes in.
+        </p>
+      ) : (
+        <>
+          <p className="row">
+            {(["contradicted", "unverifiable", "supported"] as const).map((v) => (
+              <span key={v} className={VERDICT[v].tag}>
+                {claims.filter((c) => c.verdict === v).length} {VERDICT[v].label.toLowerCase()}
+              </span>
+            ))}
+            <span className="muted">{claims.filter((c) => c.verdict === null).length} waiting</span>
+          </p>
+          <ul className={styles.list}>
+            {claims.map((c) => (
+              <li key={c.id} className={styles.item}>
+                <div className={styles.main}>
+                  <strong>{c.claim}</strong>
+                  <p className="muted">
+                    {c.question} · {name(c.engine)}
+                  </p>
+                </div>
+                <div className={styles.cell}>
+                  {c.verdict ? (
+                    <span className={VERDICT[c.verdict].tag}>{VERDICT[c.verdict].label}</span>
+                  ) : (
+                    <span className="muted">Waiting</span>
+                  )}
+                </div>
+                <div className={styles.cell}>
+                  {c.evidence_quote ? (
+                    <span className="muted">
+                      &ldquo;{c.evidence_quote}&rdquo;
+                      {c.evidence_url && (
+                        <>
+                          {" "}
+                          <a href={c.evidence_url} target="_blank" rel="noopener noreferrer">
+                            {new URL(c.evidence_url).pathname}
+                          </a>
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    c.verdict === "unverifiable" && (
+                      <span className="muted">Your pages do not say.</span>
+                    )
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

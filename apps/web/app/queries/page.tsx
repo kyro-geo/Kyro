@@ -5,6 +5,7 @@ import { Refresh } from "@/components/refresh";
 import { Shell } from "@/components/shell";
 import {
   type AccountRights,
+  type AccuracyClaim,
   api,
   type Brand,
   type Catalog,
@@ -29,13 +30,14 @@ export default async function QueriesPage({
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="queries">{null}</Shell>;
   const path = `/brands/${brand.id}`;
-  const [results, questions, checks, rights, catalog, usage] = await Promise.all([
+  const [results, questions, checks, rights, catalog, usage, claims] = await Promise.all([
     api<Result[]>("GET", `${path}/results`),
     api<QuestionList>("GET", `${path}/prompts`),
     api<SpotCheck[]>("GET", `${path}/spot-checks`),
     api<AccountRights>("GET", "/account/entitlements"),
     api<Catalog>("GET", "/plans"),
     api<Usage>("GET", "/account/usage"),
+    api<AccuracyClaim[]>("GET", `${path}/claims`),
   ]);
   const engines = rights.ok ? rights.data.engines : [];
   const { engine } = await searchParams;
@@ -59,6 +61,7 @@ export default async function QueriesPage({
         results={results.ok ? results.data : "error"}
         questions={questions.ok ? questions.data : "error"}
         checks={checks.ok ? checks.data : "error"}
+        claims={claims.ok ? claims.data : "error"}
         engines={engines.filter((e) => !results.ok || results.data.some((r) => r.engine === e))}
         engine={engine && engines.includes(engine) ? engine : null}
         lock={lock}

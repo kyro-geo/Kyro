@@ -364,6 +364,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Claims
+         * @description Accuracy Check: claims from the answers of the last four weeks, contradicted first.
+         */
+        get: operations["getClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/prompts/{prompt_id}/pin": {
         parameters: {
             query?: never;
@@ -773,6 +793,34 @@ export interface components {
             connected_at: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /**
+         * AccuracyClaim
+         * @description FR-2.13: a fact an answer states about the business, judged against its own site. The
+         *     verdict is automated (BR-26) and null until judged; the quotation is from the named page.
+         */
+        AccuracyClaim: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Claim */
+            claim: string;
+            /** Type */
+            type: string;
+            /** Verdict */
+            verdict: ("supported" | "contradicted" | "unverifiable") | null;
+            /** Evidence Quote */
+            evidence_quote: string | null;
+            /** Evidence Url */
+            evidence_url: string | null;
+            /** Question */
+            question: string;
+            /** Engine */
+            engine: string;
+            /** Answered At */
+            answered_at: string | null;
         };
         /** Activity */
         Activity: {
@@ -2677,6 +2725,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteReadiness"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getClaims: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccuracyClaim"][];
                 };
             };
             /** @description Unauthorized */

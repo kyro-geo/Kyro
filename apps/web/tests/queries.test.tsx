@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { QueriesView } from "@/app/queries/view";
@@ -81,6 +81,7 @@ describe("AI Queries screen", () => {
     brand,
     questions: { questions: [question("a", true)], limit: 15, can_measure: true },
     checks: [],
+    claims: [],
     engines: ["chatgpt"],
     engine: null,
     left: 4,
@@ -116,5 +117,36 @@ describe("AI Queries screen", () => {
   it("shows a load error, not an empty list", () => {
     render(<QueriesView {...base} results="error" lock={null} />);
     expect(screen.getByRole("alert").textContent).toMatch(/could not be loaded/);
+  });
+
+  it("shows claims with their evidence, contradicted first, and the checker's quality", () => {
+    const claim = (
+      id: string,
+      verdict: "contradicted" | "supported" | null,
+      quote: string | null,
+    ) => ({
+      id,
+      claim: `Claim ${id}.`,
+      type: "location",
+      verdict,
+      evidence_quote: quote,
+      evidence_url: quote ? "https://a.example/contact" : null,
+      question: "Question a?",
+      engine: "chatgpt",
+      answered_at: null,
+    });
+    render(
+      <QueriesView
+        {...base}
+        results={[answer("a", "chatgpt", true)]}
+        claims={[claim("x", "contradicted", "Our office is in Gulberg."), claim("y", null, null)]}
+        lock={null}
+      />,
+    );
+    const card = screen.getByRole("region", { name: "Accuracy Check" });
+    expect(within(card).getByText("1 contradicted")).toBeDefined();
+    expect(within(card).getByText("1 waiting")).toBeDefined();
+    expect(within(card).getByRole("link", { name: "/contact" })).toBeDefined();
+    expect(within(card).getByText(/Checker quality: not measured yet/)).toBeDefined();
   });
 });

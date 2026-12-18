@@ -20,6 +20,7 @@ export type Profile = Schemas["Profile"];
 export type QuestionList = Schemas["QuestionList"];
 export type Result = Schemas["Result"];
 export type SpotCheck = Schemas["SpotCheck"];
+export type AccuracyClaim = Schemas["AccuracyClaim"];
 export type Usage = Schemas["Usage"];
 export type Question = Schemas["Question"];
 export type SiteReadiness = Schemas["SiteReadiness"];

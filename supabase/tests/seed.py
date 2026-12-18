@@ -81,6 +81,7 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
     seed_money(connection, user_id, brand)
     seed_measurement(connection, label, brand, competitor, passage)
     seed_content(connection, brand, page, passage)
+    seed_google(connection, label, brand)
     ticket = insert(connection, "support_tickets", user_id=user_id, brand_id=brand, question="How?")
     insert(
         connection,
@@ -308,3 +309,65 @@ def seed_content(
     )
     insert(connection, "drafts", brand_id=brand, task_id=task, kind="listing", body="A small shop.")
     insert(connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own")
+
+
+def seed_google(connection: psycopg.Connection[Any], label: str, brand: UUID) -> None:
+    day = datetime.now(UTC).date() - timedelta(days=3)
+    insert(
+        connection,
+        "google_connections",
+        brand_id=brand,
+        provider="gsc",
+        google_email=f"{label}@example.test",
+        property="sc-domain:shop.example",
+        status="active",
+    )
+    insert(connection, "gsc_daily", brand_id=brand, date=day, clicks=3, impressions=40)
+    insert(
+        connection,
+        "gsc_countries",
+        brand_id=brand,
+        date=day,
+        country="PAK",
+        clicks=3,
+        impressions=40,
+    )
+    insert(
+        connection,
+        "gsc_metrics",
+        brand_id=brand,
+        date=day,
+        page="https://shop.example/",
+        query=f"query of account {label}",
+        clicks=3,
+        impressions=40,
+    )
+    insert(connection, "ga4_daily", brand_id=brand, date=day, sessions=12)
+    insert(
+        connection,
+        "ga4_metrics",
+        brand_id=brand,
+        date=day,
+        channel="AI Assistant",
+        source="chatgpt.com",
+        country="PK",
+        sessions=2,
+        ai_referral=True,
+    )
+    insert(
+        connection,
+        "google_tokens",
+        brand_id=brand,
+        ciphertext=bytes(40),
+        key_id="test",
+        scopes=["https://www.googleapis.com/auth/webmasters.readonly"],
+    )
+    insert(
+        connection,
+        "oauth_states",
+        state_hash=bytes(31) + label.encode()[:1],
+        user_id=connection.execute("select user_id from brands where id = %s", (brand,)).fetchone()[
+            0
+        ],  # type: ignore[index]
+        brand_id=brand,
+    )

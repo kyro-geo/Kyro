@@ -71,6 +71,16 @@ Perplexity's API terms (updated 23 January 2026) let the customer own the output
 - **Default:** Perplexity is built and used, and its answers are not shared between customers (`may_cache` false).
 - **Needed by:** the first paying customer.
 
+### Q-015: A Google OAuth client and a test property for Phase 4
+Phase 4's exit check compares Kyro's Google cards with Google's own screens on a test property. Please supply, by name only:
+1. In a Google Cloud project of the team, enable the **Google Analytics Data API**, the **Google Analytics Admin API** and the **Google Search Console API**.
+2. Create an OAuth client of type "Web application" with the redirect URI `<WEB_URL>/settings/google/callback` (locally `http://localhost:3000/settings/google/callback`). Store it as `GOOGLE_DATA_CLIENT_ID` and `GOOGLE_DATA_CLIENT_SECRET`. It may be the same client as Google sign-in (Q-006) if that redirect URI is added.
+3. Generate the token key with `uv run python scripts/new_token_key.py` and store the printed value as `GOOGLE_TOKEN_KEYS`. Never paste it in chat.
+4. A Google account with read access to one GA4 property and one Search Console site that have real traffic (the team's own site is enough), added as a test user on the OAuth consent screen.
+
+While the app is in "Testing" status, Google ends its refresh tokens after 7 days, so customers would see "Reconnect" every week. Before the first paying customer the consent screen must pass Google's verification for these scopes (Q-006, Phase 4 row), which needs the live privacy policy and domain.
+- **Default:** everything is built and tested on recorded Google replies; the Connect button stays hidden until the three variables exist.
+
 ## Needed before launch
 
 ### Q-004: Which legal entity will take payments?

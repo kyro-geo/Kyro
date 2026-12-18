@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 12 | 0 | 108 |
+| Functional | 120 | 15 | 0 | 105 |
 | Business rules | 12 | 5 | 0 | 7 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 3 | 0 | 17 |
@@ -120,7 +120,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-70 | Quality checks | 13 | Not written |  |
 | FT-71 | Listing workspace | 11 | Not written |  |
 | FT-72 | Subreddits cited | 11 | Not written |  |
-| FT-73 | Dashboard with and without Google | 4 | Not written |  |
+| FT-73 | Dashboard with and without Google | 4 | Passing | On recorded data: `supabase/tests/test_google_summary.py` (API, 402 on Free, no numbers without data), `apps/web/e2e/first-value.spec.ts` (Free lock, then cards and graphs on `e2e/google.sql`, light, dark, 360 px). Real property: IT-10 |
 | FT-74 | Before/after report | 7 | Not written |  |
 | FT-75 | Assistant | 9 | Not written |  |
 | FT-76 | Google and GitHub sign-in | 2 | Written, not run | Needs the OAuth apps (Q-006). Checked locally with a dummy GitHub app: only switched-on buttons show, the redirect carries a PKCE challenge, state and scope `user:email`, and a cancelled or failed return lands on a clear notice. The browser test checks that no button shows while sign-in is off. Linking by verified email is GoTrue behaviour (D-036), not yet seen with a real provider |
@@ -140,7 +140,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-90 | Weekly changes | 11 | Not written |  |
 | FT-91 | Results verdict | 7 | Not written | "Helped" holds only when this is the single change under test (W-01) |
 | FT-92 | Results too early | 7 | Not written |  |
-| FT-93 | Google connection | 4 | Not written |  |
+| FT-93 | Google connection | 4 | Passing | On recorded replies: `supabase/tests/test_google_api.py` (consent, choose, revoke shows Reconnect, history kept, disconnect), `supabase/tests/test_google_import.py`, `apps/api/tests/test_google_oauth.py`. The Measure tab part waits for Phase 6 |
 | FT-94 | Outcome check | 14 | Not written |  |
 | FT-95 | Account | 8 | Not written |  |
 | FT-96 | Billing | 8 | Not written |  |
@@ -164,7 +164,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
 | FT-115 | Trial | 8 | Not written |  |
 | FT-116 | Top-ups | 8 | Not written |  |
-| FT-117 | Connections | 4 | Not written |  |
+| FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
 | FT-118 | Notifications | 8 | Not written |  |
 | FT-119 | Security | 8 | Not written |  |
 | FT-120 | Retention | 8 | Not written |  |
@@ -199,7 +199,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | IT-07 | Upgrade plan | 8 | Not written |  |
 | IT-08 | Weekly email and alert | 9 | Not written |  |
 | IT-09 | Diagnose, route, pack, generate, validate, export, and measure on a fixture site | 6 | Not written |  |
-| IT-10 | Google connection end to end | 4 | Not written | Named by FR-8.9 but missing from the SRS test tables |
+| IT-10 | Google connection end to end | 4 | Not written | Named by FR-8.9 but missing from the SRS test tables. The Phase 4 exit check; waits for the Google client and test property (Q-015) |
 
 ## Non-functional tests
 

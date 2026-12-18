@@ -892,3 +892,19 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** about $0.03 to $0.05 per rewrite (about 3,000 to 15,000 input and 1,000 to 3,000 output tokens), against 2 credits (about $0.10 of price). Highest possible cost, reserved by the spend guard before each call: $0.12. To be replaced by measured `llm_calls` figures.
 - **SRS replacement text:** none; Algorithm 6 as changed by SC-36 applies.
 - **Reversible:** yes (`WRITER_MODEL`; the prompt version; `MAX_EDITS`, `MAX_OUTPUT_TOKENS` in `kyro_api.improve.writer`).
+
+## D-062: How a paid rewrite reserves, charges, releases and refunds
+
+- **Affects:** FR-4.2, FR-4.8, FR-10.7, BR-12, BR-25, BR-46, API-10, FT-28, FT-30, FT-31
+- **Problem and evidence:** API-10 answers 202 with a job, so the writing happens in the worker, while the credits must be held before any model call (stage 6) and charged only when something usable is delivered. `credits.run_metered` (D-026) does reserve, generate, then save and charge in one transaction, but it was written for one process. A request can be retried, a worker can die, the queue can be down, and the plan can change between the request and the job. BR-12 also refunds a generation whose every edit the user rejects.
+- **Options:** A: reserve and generate in the request, holding it open for up to a minute. B: reserve in the request with the client's idempotency key, record the job against the reservation (one job per reservation), and let the worker call `run_metered` with the same key, which returns the same reservation.
+- **Decision:** B.
+  - `POST /api/brands/{brand}/opt-tasks/{task}/generate` with an `idempotency_key`: only tasks of kind rewrite, structural or claim (409 otherwise; technical fixes are free and content gaps go to the Blog Writer). 402 without `improve_fixes` or credits; 503 when no writing key is configured, before anything is reserved. The same key returns the same job; a key used for another task is refused. If the queue is down, the job fails and the credits are released at once.
+  - The worker charges one section (2 credits) when at least one edit is not rejected by the fact guard. When the guard rejects every edit, the edits are still saved and shown with their reasons, and the credits are released ("all_edits_rejected"). A refusal, a cut-off or malformed reply, the spend cap, a missing page or a plan change also release them; the model call's cost is logged either way.
+  - A dead worker's hold runs out and the existing release job frees the credits; the same job now marks such jobs failed ("abandoned"). A second run of a settled job changes nothing.
+  - The user decides each edit once: a rejected verdict can never be accepted (also a database check), a flagged edit needs `confirm`, and an edit with a placeholder can be accepted only once the user replaced every placeholder with their own text. When every edit the guard let through has been rejected by the user, the charge is refunded (BR-12), once.
+  - Each edit stores the guard's reason and key points, the guard version, its order, and the SHA-256 of the passage it was written from, for the stale-edit check.
+- **Customer effect:** a rewrite costs 2 credits only when it gives something usable; rejecting everything gives the credits back.
+- **Cost effect:** none beyond D-061; failed calls are logged and capped by the spend guard.
+- **SRS replacement text:** none; FR-10.7 and BR-12 as written.
+- **Reversible:** yes (`REWRITABLE` and `ACTION` in `kyro_api.improve.generation`).

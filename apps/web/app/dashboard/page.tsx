@@ -67,6 +67,11 @@ export default async function DashboardPage() {
     !readiness.ok &&
     readiness.status === 404 &&
     (brand.crawl?.status === "succeeded" || brand.crawl?.status === "partial");
+  const googleProps = {
+    status: google.ok ? google.data : ("error" as const),
+    summary: summary.ok ? summary.data : googleLock ? null : ("error" as const),
+    lock: googleLock,
+  };
   return (
     <Shell brand={brand} current="dashboard">
       {(measuring || checking) && <Refresh seconds={5} />}
@@ -89,11 +94,8 @@ export default async function DashboardPage() {
                 ? "checking"
                 : null
         }
-      />
-      <GoogleSection
-        status={google.ok ? google.data : "error"}
-        summary={summary.ok ? summary.data : googleLock ? null : "error"}
-        lock={googleLock}
+        googleCards={<GoogleSection part="cards" {...googleProps} />}
+        googleDetails={<GoogleSection part="details" {...googleProps} />}
       />
     </Shell>
   );

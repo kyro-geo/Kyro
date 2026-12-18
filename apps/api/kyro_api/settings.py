@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     google_data_client_secret: SecretStr = SecretStr("")
     # "id:key,id:key" from scripts/new_token_key.py; the first encrypts. Never in the database.
     google_token_keys: SecretStr = SecretStr("")
+    # The first import reads this many days; later ones re-read the last few, which Google revises.
+    google_backfill_days: int = Field(default=90, ge=1, le=480)
+    google_reread_days: int = Field(default=5, ge=1, le=30)
+    google_most_rows: int = Field(default=100_000, ge=1_000)
+    # GA4 sessions from these sources count as AI visits, besides GA4's "AI Assistant" channel.
+    ai_referrer_domains: tuple[str, ...] = (
+        "chatgpt.com", "chat.openai.com", "openai.com", "perplexity.ai", "gemini.google.com",
+        "bard.google.com", "claude.ai", "copilot.microsoft.com", "deepseek.com", "grok.com",
+        "x.ai", "meta.ai", "you.com", "phind.com", "poe.com", "mistral.ai",
+    )  # fmt: skip
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

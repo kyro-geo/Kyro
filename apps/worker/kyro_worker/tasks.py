@@ -10,6 +10,9 @@ import psycopg
 import structlog
 from kyro_api import credits, jobs, pipeline
 from kyro_api.crawler.embed import local_embedder
+from kyro_api.google import store as google_store
+from kyro_api.google.importer import due_brands, import_brand
+from kyro_api.google.store import Google
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure import registry
 from kyro_api.measure.accuracy import Checker
@@ -133,3 +136,32 @@ def settle_abandoned() -> int:
     """Ends paid calls left "running" by a worker that died, keeping their highest cost (D-035)."""
     with database() as connection:
         return settle_abandoned_calls(connection)
+
+
+@lru_cache
+def google() -> Google | None:
+    return google_store.google_for(get_settings())
+
+
+@app.task(name=jobs.IMPORT_GOOGLE, time_limit=900)  # type: ignore[untyped-decorator]
+def import_google(brand_id: str) -> int:
+    """FR-8.9: the brand's GA4 and Search Console data up to yesterday. Idempotent (D-052)."""
+    found = google()
+    if found is None:
+        return 0
+    with database() as connection:
+        return import_brand(connection, found, UUID(brand_id), get_settings())
+
+
+@app.task(name=jobs.PLAN_GOOGLE_IMPORTS, time_limit=120)  # type: ignore[untyped-decorator]
+def plan_google_imports() -> int:
+    """Once a day per connection, and once an hour at most after a failure (D-052)."""
+    if google() is None:
+        return 0
+    with database() as connection:
+        brands = due_brands(connection)
+    for brand_id in brands:
+        import_google.delay(str(brand_id))
+    if brands:
+        log.info("google_imports_planned", count=len(brands))
+    return len(brands)

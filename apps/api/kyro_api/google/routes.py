@@ -17,8 +17,9 @@ from fastapi import APIRouter, Depends, Path, Query
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
+from kyro_api import jobs
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import OwnBrand, limits
+from kyro_api.brands import OwnBrand, Queue, limits
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.google import store
@@ -256,6 +257,7 @@ def choose_property(
     user: CurrentUser,
     connection: Database,
     google: GoogleServices,
+    queue: Queue,
     product: Annotated[Product, Path()],
 ) -> GoogleConnection:
     limits(connection, user).require(FEATURE)
@@ -284,6 +286,10 @@ def choose_property(
             "else imported_through end where brand_id = %s and provider = %s",
             (chosen.id, chosen.name, changed, brand.id, product),
         )
+    try:
+        queue(jobs.IMPORT_GOOGLE, str(brand.id))
+    except jobs.QueueUnavailableError:
+        pass  # The hourly planner imports it instead.
     return next(c for c in _connections(connection, user, brand.id) if c.provider == product)
 
 

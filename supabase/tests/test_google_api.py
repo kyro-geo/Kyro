@@ -5,75 +5,17 @@ from datetime import date
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import httpx2
-import jwt
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from kyro_api.google.data import GoogleData
-from kyro_api.google.oauth import GA4_SCOPE, GSC_SCOPE, GoogleOAuth
+from google_fake import REFRESH, FakeGoogle
+from kyro_api.google.oauth import GSC_SCOPE
 from kyro_api.google.routes import get_google
-from kyro_api.google.store import Google
-from kyro_api.google.tokens import TokenBox, new_key
 from seed import insert
 from test_brands_api import code, create, login
 from test_spot_checks import on_starter
 
 Connection = psycopg.Connection[Any]
-CLIENT = "client-1.apps.googleusercontent.com"
-REFRESH = "1//refresh-made-up"
-ACCESS = "ya29.access-made-up"
-
-
-class FakeGoogle:
-    """Google's token, Admin and Search Console endpoints, as documented."""
-
-    def __init__(self) -> None:
-        self.scopes = f"openid {GA4_SCOPE} {GSC_SCOPE}"
-        self.email = "owner@example.test"
-        self.revoked = False
-        self.calls: list[str] = []
-        transport = httpx2.MockTransport(self.handle)
-        self.google = Google(
-            GoogleOAuth(
-                CLIENT, "secret", "http://web/settings/google/callback", transport=transport
-            ),
-            TokenBox(f"k1:{new_key()}"),
-            GoogleData(transport=transport),
-        )
-
-    def handle(self, request: httpx2.Request) -> httpx2.Response:
-        url = str(request.url)
-        self.calls.append(url.split("?")[0])
-        if url.endswith("/revoke"):
-            return httpx2.Response(200)
-        if url.endswith("/token"):
-            if self.revoked:
-                return httpx2.Response(400, json={"error": "invalid_grant"})
-            claims = {"iss": "https://accounts.google.com", "aud": CLIENT,
-                      "email": self.email, "email_verified": True}  # fmt: skip
-            return httpx2.Response(
-                200,
-                json={
-                    "access_token": ACCESS,
-                    "refresh_token": REFRESH,
-                    "expires_in": 3599,
-                    "scope": self.scopes,
-                    "id_token": jwt.encode(claims, "k" * 32, algorithm="HS256"),
-                },
-            )
-        assert request.headers["authorization"] == f"Bearer {ACCESS}"
-        if "accountSummaries" in url:
-            return httpx2.Response(200, json={"accountSummaries": [{
-                "account": "accounts/1", "displayName": "Example Dental",
-                "propertySummaries": [{"property": "properties/111", "displayName": "Website"}],
-            }]})  # fmt: skip
-        if url.endswith("/webmasters/v3/sites"):
-            return httpx2.Response(200, json={"siteEntry": [
-                {"siteUrl": "sc-domain:shop.example.com", "permissionLevel": "siteOwner"},
-                {"siteUrl": "https://other.example/", "permissionLevel": "siteUnverifiedUser"},
-            ]})  # fmt: skip
-        return httpx2.Response(404)
 
 
 @pytest.fixture

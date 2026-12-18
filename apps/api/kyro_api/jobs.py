@@ -18,6 +18,8 @@ CHECK_ACCURACY = "kyro.check_accuracy"
 PLAN_MEASUREMENTS = "kyro.plan_measurements"
 RELEASE_CREDITS = "kyro.release_expired_credits"
 SETTLE_CALLS = "kyro.settle_abandoned_calls"
+IMPORT_GOOGLE = "kyro.import_google"
+PLAN_GOOGLE_IMPORTS = "kyro.plan_google_imports"
 
 
 class QueueUnavailableError(Exception):

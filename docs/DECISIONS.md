@@ -856,3 +856,21 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** none.
 - **SRS replacement text:** SC-35.
 - **Reversible:** yes (`FACTS_PER_PAGE`, `MAX_CRAWLED_FACTS`, `FACT_WORDS` in `kyro_api.improve.evidence`; limits in `kyro_api.improve.pack`).
+
+## D-060: How the fact guard decides, and how its catch rate is measured
+
+- **Affects:** FR-4.2, FR-4.8, BR-25, NFR-20, Algorithm 6, UT-09, UT-13 to UT-17, BR-T09, NF-18, FT-62, evaluation 3
+- **Problem and evidence:** Algorithm 6 says "normalize(x) is found in normalize(V)". A value-only match lets an invented claim pass whenever the same number appears anywhere ("1,200 clients" on the page supports "1,200 companies a month"). It also marks an edit with a placeholder as "flagged", while the Phase 0c `edits` table (D-014) keeps "placeholder" apart, so the user can add evidence instead of reviewing a doubtful edit. Algorithm 6 rejects an edit outside the length bounds; UT-16 flags it. The first run of evaluation 3 found two false alarms on clean edits: digits of a phone number were read as statistics, and a price restated in other words ("a return costs from Rs 5,000") had only one word in common with the source sentence.
+- **Options:** A: value-only match, as written. B: a model judges each claim against the evidence. C: code decides: a number is supported when a source states the same claim (same kind, value and currency, and the same unit, or else enough shared words around it: one for a price, two otherwise); a model is never asked.
+- **Decision:** C. The guard is pure code in `kyro_api.improve.factguard`, so it is cheap, repeatable and runs in CI.
+  - Sources are the page being rewritten, the brand's live evidence, and the original passage. Brand names are always allowed.
+  - An unsupported number becomes `[ADD VERIFIED STAT]` and a quotation not found word for word becomes `[ADD VERIFIED QUOTE]`: verdict "placeholder".
+  - A name in no source flags the edit. So do a meaning similarity below 0.55 (when an embedder is given), a flipped "not", and an edit longer than twice the original plus 60 words (180 words for a new block). Length flags, as UT-16 says.
+  - Rejected: an empty edit; an evidence reference outside the brand's live evidence (SEC-9); a link, email address or phone number of the original changed or removed; a link or contact added that no source has; a price of the original changed; any key point of the original (its numbers, names and contact details) dropped or contradicted (FR-4.2, FT-62).
+  - The strongest outcome wins: rejected, flagged, placeholder, accepted. An accepted edit never holds a number or quotation that no source supports.
+  - Digits inside a link, an email address or a phone number are not statistics; the whole element is checked instead.
+  - Evaluation 3 is a hand-written set of 63 edits for six invented businesses (English and Roman Urdu, with Urdu digits): 48 with a planted fake (statistic, price, duration, year, quotation, name, link, email, phone, negation) and 15 clean. Targets: at least 95% of planted edits not accepted, none accepted with the fake still in it, at most 10% false alarms on clean edits. It runs in CI as a test.
+- **Customer effect:** edits arrive with a plain reason; invented figures never reach the user as accepted text; placeholders tell the owner exactly which fact to add.
+- **Cost effect:** none; no model call.
+- **SRS replacement text:** SC-36.
+- **Reversible:** yes (`MEANING_MIN`, `LENGTH_FACTOR`, `LENGTH_SLACK`, `ADDITION_MAX_WORDS`, `SHARED_WORDS` in `kyro_api.improve.factguard`). The thresholds are design defaults to calibrate on labelled edits from the pilot.

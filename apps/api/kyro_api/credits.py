@@ -76,6 +76,10 @@ class ReservationSettledError(Exception):
         self.reservation = reservation
 
 
+class NothingDeliveredError(ValueError):
+    """`save` delivered nothing: the credits were released, not charged."""
+
+
 def _autocommit(connection: Connection) -> None:
     # Each step must count for every other request at once, and charge_credits needs READ
     # COMMITTED (private.lock_account).
@@ -282,7 +286,9 @@ def run_metered[T](
             with connection.transaction():
                 delivered = save(connection, result)
                 if delivered == 0:
-                    raise ValueError("nothing was delivered; release instead of charging")
+                    raise NothingDeliveredError(
+                        "nothing was delivered; release instead of charging"
+                    )
                 charged = charge(connection, reservation.id, delivered)
         except psycopg.errors.ObjectNotInPrerequisiteState:
             # The hold ran out and the job released it: nothing is kept and nothing is charged.

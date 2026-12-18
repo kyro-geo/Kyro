@@ -25,6 +25,7 @@ CATCH_UP_SHARE_OF_VOICE = "kyro.catch_up_share_of_voice"
 TOPIC_GAPS = "kyro.topic_gaps"
 DIAGNOSE = "kyro.diagnose"
 DIAGNOSE_MEASURED = "kyro.diagnose_measured"
+GENERATE = "kyro.generate_edits"
 
 
 class QueueUnavailableError(Exception):

@@ -524,7 +524,7 @@ Conflicts between the SRS, the prototype and the brief. The resolution column is
 | K-06 | Stripe live mode needs a company outside Pakistan | High, high for revenue | Test mode for the demo; Q-004 |
 | K-07 | Google's app verification for Analytics and Search Console scopes can take weeks | Medium, medium | Start it before Phase 4; test users meanwhile |
 | K-08 | Sites block the crawler or need JavaScript | High, medium | Description form, clear messages, corpus tests |
-| K-09 | A server with 4 GB of memory may not hold browsers and the embedding model together | Medium, medium | Measure in Phase 1 before buying |
+| K-09 | A server with 4 GB of memory may not hold browsers and the embedding model together | Medium, medium | Measure in Phase 1 before buying. 18 Dec 2026: the embedding model takes about 610 MB in a worker process (peak 620 MB). The browser is not measured yet |
 | K-10 | The public repository exposes personal details, costs and margins | Accepted by the team | D-002 |
 | K-11 | Recorded answers and saved customer sites in a public repository may breach terms, copyright or privacy | High if done, high | Synthetic fixtures in the repository; real recordings kept private (D-020) |
 | K-12 | Crawled text or answers carry instructions aimed at Kyro's models | Medium, high | Delimited data blocks, schema-checked output, injection tests |

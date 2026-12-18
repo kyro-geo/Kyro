@@ -48,15 +48,22 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 
 ## Phase 3: measurement core
 - [x] Settle Q-003: keep Gemini, terms risk accepted (D-039)
-- [ ] Re-read Google's current Gemini terms, then one adapter per pull request with a contract test
-- [ ] Scheduler, re-run rule, shared cache
-- [ ] CVI, rolling score, model markers; compare Wilson with a cluster bootstrap (W-02)
-- [ ] Full setup flow with Back
-- [ ] AI Queries, spot-checks, Accuracy Check, Website Scan, score alerts
-- [ ] Evaluations 1, 2, 7 and 8
+- [x] Re-read Google's current Gemini terms, then one adapter per pull request with a contract test (#33 Gemini, #34 Perplexity, #36 Claude; D-041 to D-043)
+- [x] Scheduler, re-run rule, shared cache (#37 D-045; #39 D-046, cache off by flag)
+- [x] CVI, rolling score, model markers; compare Wilson with a cluster bootstrap (W-02) (#35 D-044; #39 model marker; #40 within-noise label)
+- [x] Full setup flow with Back (Phase 1, covered by the browser test)
+- [x] AI Queries, spot-checks, Accuracy Check, Website Scan, score-change labels (#41 to #44, D-047 to D-050)
+- [x] Evaluations 1, 2, 7 and 8: harness and labelling format (#38). The runs stay open: they need keys and labels
+- [ ] Run evaluations 1, 2, 7 and 8 and record cost per probe (Phase 3 exit check; needs the four API keys and labelled answers)
 - [ ] Enrol the pilot sites (Q-009)
+- [ ] Show the rolling score and the CVI on the dashboard (computed and tested in `measure/stats.py`, not shown yet; CVI needs Google presence from Phase 4)
+- [ ] Score-change alert email (UC-24), with the weekly email in Phase 9 (D-047)
+- [ ] Website Scan checks not run yet: XML sitemap, HTTPS, canonical tags; Google indexing with Phase 4 (D-049)
+- [ ] Accuracy Check: store the answer's quotation for each claim; owner-provided facts; the dashboard line; a separate worker queue for checks; negative tests for gone and competitor passages (D-050 review)
+- [ ] AI Queries: "Test new query", and routing a lost question to Improve Pages or Blog Writer (Phase 6, 10)
+- [ ] Turn on the shared cache after the first weekly cycle and compare the hit rate with the 20% assumption (D-046); Q-014 for Perplexity
 
-- [ ] Crawl pages that need JavaScript with a browser, behind a proxy that uses the network guard (D-029). Measure its memory first (K-09)
+- [ ] Crawl pages that need JavaScript with a browser, behind a proxy that uses the network guard (D-029). K-09 measured in part on 18 Dec 2026: the embedding model alone takes about 610 MB in the worker. Playwright and Chromium are not installed, so the browser's memory is not measured yet. Measure it before building
 
 ## Phase 4: Google data
 - [ ] OAuth, daily import, cards and graphs, Connections, Reconnect state

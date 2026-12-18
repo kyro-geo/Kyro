@@ -4,13 +4,21 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 3 (measurement core) cannot start yet.** It needs one thing first:
+**Phase 3 (measurement core) is built and merged (#32 to #44), but its exit check is open.** Do not tag `v0.3.0`, and do not start Phase 4 until the team decides, as it did for Phase 3 (D-040). The Phase 1 exit check is also still open: `v0.1.0` is not tagged.
 
-1. **Phase 1's exit check**, still open. On 3 real sites, a user must see true mentions and sources within 10 minutes. Phase 2 started before it on the team's decision of 17 December 2026 (D-032). `v0.1.0` is not tagged.
+The exact next task: **run the Phase 3 exit check.** It needs:
 
-Q-003 is answered: the team keeps Gemini as specified and accepts the terms risk (D-039). Phase 3 re-reads Google's current terms before writing the Gemini adapter.
+1. The four API keys, from accounts with a monthly limit: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY` and `ANTHROPIC_API_KEY`. Put them in `.env` on the development computer and, for the nightly live smoke test, in GitHub Actions secrets under the same names. Never paste them in chat.
+2. Labelled data, following `eval/labels/README.md`: 100 answers for evaluation 1, 50 claims with two labellers for evaluation 2, and 30 questions compared by hand with the consumer apps for evaluation 8.
+3. Then:
+   - run the Phase 1 exit check below on 3 real sites;
+   - run one week of measurement and `make eval` (evaluations 1, 2, 7 and 8);
+   - record the cost per probe from `llm_calls`;
+   - fill in `docs/EVALUATION.md`.
 
-When it passes, start Phase 3 in a new session from this file. Its first open item in `BACKLOG.md` is "Re-read Google's current Gemini terms, then one adapter per pull request with a contract test".
+   The exit check passes when parser and accuracy meet their targets, repeatability is measured and the cost per probe is recorded.
+
+Open questions for the team: Q-014 (whether Perplexity answers may be shared across customers), Q-009 (pilot sites), and the older Q-001, Q-002 and Q-012.
 
 ### The Phase 1 exit check
 
@@ -47,8 +55,8 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 
 | Module | Status | First phase | Complete in |
 |---|---|---|---|
-| M1 Web Crawler | demo-ready: up to 10 pages, without a browser for JavaScript pages | 1 | 3 |
-| M2 Query Simulator (measurement) | built for ChatGPT, never run with a real key | 1 | 3 |
+| M1 Web Crawler | demo-ready: up to the plan's page cap, without a browser for JavaScript pages (K-09 open) | 1 | 3 |
+| M2 Query Simulator (measurement) | demo-ready on recorded answers: four engine adapters, weekly schedule with re-runs, shared cache (off), AI Queries, spot-checks, Accuracy Check, Website Scan. Never run with a real key | 1 | 3 |
 | M3 Competitor Intelligence | not started | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | not started | 6 | 7 |
 | M5 Blog Writer | not started | 10 | 10 |
@@ -68,9 +76,54 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 0c Schema and Row Level Security | done on 17 December 2026, except the hosted project (Q-006) |
 | 1 Thin slice | built on 17 December 2026; exit check open (key and sites missing) |
 | 2 Foundations | done on 17 December 2026, `v0.2.0`; Phase 1's exit check is still open (D-032) |
-| 3 to 14 | not started |
+| 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
+| 4 to 14 | not started |
 
 ## Session log
+
+### Phase 3, 18 December 2026
+
+Started before Phase 1's exit check passed, on the team's decision (D-040). Both exit checks are still open.
+
+- **What works for a real user, on a local computer, on recorded answers (no key exists):**
+  - **Engine adapters**, each with a contract test on recorded replies and a nightly live smoke test that stays off until its key exists:
+    - ChatGPT (Phase 1);
+    - Gemini `gemini-3.5-flash-lite` with Search grounding (#33, D-041);
+    - Perplexity `perplexity/sonar` on the Agent API (#34, D-042);
+    - Claude `claude-haiku-5-5` with web search (#36, D-043).
+  - **Measuring:** only the plan's engines that are switched on and have a key. An hourly planner sends each question once a week, on its day in the user's time zone, catches up, and re-sends lost sends. A question is asked again when its answer flips or its rate is 20% to 80% (#37, D-045).
+  - **The weekly score** counts only each question's first run, with a Wilson band over distinct questions. Re-runs are shown, never scored. The cluster bootstrap comparison is in `eval/w02_bands.py` (#35, D-044).
+  - **Shared answer cache:** behind the `shared_cache` flag, off. It is used only for engines whose terms allow it (Claude), never for questions with the brand's name or for spot-checks. It is keyed on the run's own week (#39, D-046).
+  - **The dashboard** labels each weekly change "Up/Down beyond noise" or "Within noise", and names a model change (#39, #40, D-047).
+  - **AI Queries:**
+    - each question with Named or Not named, on how many engines;
+    - who appeared instead, Impact, re-run marker, and the stored answers with sources;
+    - an engine filter that updates the rate and its band;
+    - pins and spot-checks, counted once a month against the plan; the Free lock (#41, #42, D-048);
+    - the Accuracy Check card (#44).
+  - **Accuracy Check:** claims are read from answers that name the business. Each is judged against the three nearest passages of its own pages, and a verdict needs a quotation of at least 3 words found in that passage. Judgments are limited per brand and week, and every call is logged with its cost (#44, D-050).
+  - **Website Scan:** eligibility before content. Checks not run yet are named "Not checked yet" (#43, D-049).
+  - **Evaluation harness** for evaluations 1, 2, 7 and 8, with the labelling format. Its reports say "Not run" (#38).
+- **Real runs:** none against an engine, because no key exists. The screens were checked in a real browser by the CI browser test, in light, dark and 360 px with no sideways scroll, on made-up results (`apps/web/e2e/results.sql`). Screenshots are in each run's `screenshots` artifact.
+- **Tests:** 313 unit and API tests, 446 database tests, 35 web tests and the browser tests. All pass in CI on `main` after #44. `TEST_STATUS.md`: 12 unit, 12 functional and 5 business-rule rows now pass.
+- **Independent reviews** (subagents that did not write the code):
+  - **#35 statistics:** one blocking problem (re-runs biased the score), fixed. Second review: none.
+  - **#37 scheduler:** two blocking problems (lost sends never retried; a false "Free plan" note), fixed.
+  - **#39 cache:** two blocking problems, fixed. The cache keyed on the clock's week, and a run far from today lost its paid answer.
+  - **#41 spot-checks:** none blocking. Lost spot-check sends and reused keys were fixed.
+  - **#44 Accuracy Check:**
+    - first review: one blocking problem (a one-word quotation passed as evidence), fixed;
+    - second review: one blocking problem introduced by the fix (two answers of a brand could pay for the same claim), fixed;
+    - third review: none.
+- **Provider terms** (re-read before each adapter):
+  - **OpenAI:** Q-012 still open. Not shared: `may_cache` false.
+  - **Google Gemini:** the current terms are no stricter than D-011; the team accepted the risk (D-039). Not shared.
+  - **Perplexity:** not shared until Q-014 is answered.
+  - **Anthropic:** the Commercial Terms allow answers to be shared across customers, so `may_cache` is true.
+- **Decisions:** D-040 to D-050.
+- **Measured costs:** none yet; `llm_calls` holds only test rows. Memory (K-09): the embedding model takes about 610 MB in a worker.
+- **CI:** the registry rate limit (#29) recurred once, on #32, and passed on a re-run. A weekday test that depended on random IDs was made deterministic (#39).
+- **Known gaps:** see the open Phase 3 items in `BACKLOG.md`: the rolling score and CVI on screen, the alert email, the missing Website Scan checks, the Accuracy Check follow-ups, and JavaScript crawling.
 
 ### Phase 2, 17 December 2026
 

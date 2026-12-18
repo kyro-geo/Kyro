@@ -8,9 +8,9 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
-| Unit | 19 | 10 | 0 | 9 |
-| Functional | 120 | 6 | 0 | 114 |
-| Business rules | 12 | 4 | 0 | 8 |
+| Unit | 19 | 12 | 0 | 7 |
+| Functional | 120 | 12 | 0 | 108 |
+| Business rules | 12 | 5 | 0 | 7 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 3 | 0 | 17 |
 
@@ -29,8 +29,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | UT-03 | Prominence value | 1 | Passing | `apps/api/tests/test_score.py` |
 | UT-04 | Sentiment mapping | 1 | Passing | `apps/api/tests/test_score.py` |
 | UT-05 | Measured Score bounds | 1 | Passing | `apps/api/tests/test_score.py` |
-| UT-06 | CVI formula | 3 | Not written |  |
-| UT-07 | Probe day scheduling | 3 | Not written |  |
+| UT-06 | CVI formula | 3 | Passing | `apps/api/tests/test_stats.py` (CVI tests) |
+| UT-07 | Probe day scheduling | 3 | Passing | `supabase/tests/test_schedule.py` |
 | UT-08 | Credit reservation limit | 2 | Passing | `supabase/tests/test_ledger.py` |
 | UT-09 | Fact guard | 6 | Not written |  |
 | UT-10 | URL validation | 1 | Passing | `apps/api/tests/test_network.py` |
@@ -53,14 +53,14 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-03 | Prompt generation | 3 | Not written |  |
 | FT-04 | Edit prompt panel | 3 | Not written |  |
 | FT-05 | Probe three engines | 3 | Not written |  |
-| FT-06 | Shared cache | 3 | Not written |  |
+| FT-06 | Shared cache | 3 | Passing | `supabase/tests/test_measure.py` (cache tests; feature off by flag, D-046) |
 | FT-07 | Measured Score per engine | 1 | Not written |  |
 | FT-08 | CVI and estimate label | 3 | Not written |  |
 | FT-09 | Readiness rubric | 1 | Passing | `apps/api/tests/test_readiness.py` and the dashboard in `apps/web/tests` |
 | FT-10 | Google presence | 3 | Not written |  |
-| FT-11 | Rolling score and band | 3 | Not written |  |
-| FT-12 | Alert only beyond band | 3 | Not written |  |
-| FT-13 | Accuracy Check | 3 | Not written |  |
+| FT-11 | Rolling score and band | 3 | Passing | `apps/api/tests/test_stats.py` (rolling); not shown on screen yet |
+| FT-12 | Alert only beyond band | 3 | Passing | Dashboard label: `supabase/tests/test_brands_api.py`, `apps/web/tests/dashboard.test.tsx`; the email waits for Phase 9 (D-047) |
+| FT-13 | Accuracy Check | 3 | Passing | With a fake model: `supabase/tests/test_accuracy.py`, `apps/web/tests/queries.test.tsx`. Not run with a real model (no key) |
 | FT-14 | Competitor analysis | 5 | Not written |  |
 | FT-15 | Citation gaps | 5 | Not written |  |
 | FT-16 | Sitemap diff alert | 12 | Not written |  |
@@ -148,7 +148,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-98 | Theme toggle | 1 | Not written |  |
 | FT-99 | AI Queries per plan | 3 | Not written |  |
 | FT-100 | Question pool | 3 | Not written | Agency part completes in Phase 12 |
-| FT-101 | Setup Back | 3 | Not written |  |
+| FT-101 | Setup Back | 3 | Passing | `apps/web/e2e/first-value.spec.ts` |
 | FT-102 | Share of Voice trend | 5 | Not written | The 8-point change must carry the "within noise" label (D-009) |
 | FT-103 | Page Builder credits | 13 | Not written |  |
 | FT-104 | Draft caps | 11 | Not written |  |
@@ -159,7 +159,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-109 | Payment webhooks | 8 | Not written |  |
 | FT-110 | Plan changes | 8 | Not written | Agency part completes in Phase 12 |
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
-| FT-112 | Spot-checks | 3 | Not written |  |
+| FT-112 | Spot-checks | 3 | Passing | `supabase/tests/test_spot_checks.py`, `apps/web/tests/queries.test.tsx` |
 | FT-113 | Brands | 12 | Not written |  |
 | FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
 | FT-115 | Trial | 8 | Not written |  |
@@ -180,7 +180,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | BR-T05 | Concurrent retries of one reservation | 2 | Passing | `supabase/tests/test_ledger.py` |
 | BR-T06 | User A requests user B brand | 1 | Passing | `supabase/tests/test_brands_api.py` and NF-08 |
 | BR-T07 | Brand never mentioned | 1 | Passing | `apps/api/tests/test_score.py` |
-| BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Not written |  |
+| BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Passing | `apps/api/tests/test_stats.py` (re-run rule) |
 | BR-T09 | Generated number or new entity absent from the evidence store, protected element changed | 6 | Not written |  |
 | BR-T10 | Dashboard and methodology page | 9 | Not written | Documentation page replaces the methodology page |
 | BR-T11 | Diagnosis and routing run, then a generation task where every edit is rejected | 6 | Not written |  |

@@ -553,6 +553,7 @@ version = "0.0.0"
 source = { editable = "apps/api" }
 dependencies = [
     { name = "celery", extra = ["redis"] },
+    { name = "cryptography" },
     { name = "dnspython" },
     { name = "fastapi" },
     { name = "fastembed" },
@@ -573,6 +574,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "celery", extras = ["redis"], specifier = ">=5.7,<5.8" },
+    { name = "cryptography", specifier = ">=51.0.1,<52" },
     { name = "dnspython", specifier = ">=2.8,<3" },
     { name = "fastapi", specifier = ">=0.168,<0.169" },
     { name = "fastembed", specifier = ">=0.10,<0.11" },

@@ -5,6 +5,7 @@ description = "Kyro HTTP API and the services it shares with the worker"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "celery[redis]>=5.7,<5.8",
+    "cryptography>=51.0.1,<52",
     "dnspython>=2.8,<3",
     "fastapi>=0.168,<0.169",
     "fastembed>=0.10,<0.11",

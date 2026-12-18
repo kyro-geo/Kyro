@@ -62,7 +62,7 @@ def writer(body: dict[str, Any]) -> tuple[Writer, list[httpx2.Request]]:
 
 EDIT = {
     "original": "Our fees are fair.",
-    "proposed": "A tax return costs from Rs 5,000, filed within 3 days.",
+    "proposed": "A return costs from Rs 5,000, filed within 3 days.",
     "evidence": [],
     "why": "Answers the price question first.",
 }

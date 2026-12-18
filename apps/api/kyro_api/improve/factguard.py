@@ -29,14 +29,14 @@ import bisect
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Literal
 from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-2"
+GUARD_VERSION = "2026-12-10"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -46,12 +46,12 @@ LENGTH_FACTOR, LENGTH_SLACK = 2.0, 60  # An edit may be twice as long, plus 60 w
 ADDITION_MAX_WORDS = 180  # A new block (summary, FAQ answer) with no original.
 # Words around a number that a source must share when units cannot be compared. A price already
 # names its currency, so one shared word is enough there.
-SHARED_WORDS = {"currency": 1, "percent": 2, "year": 2, "count": 2}
+SHARED_WORDS = {"currency": 1, "percent": 2, "year": 1, "count": 2}
 MAX_SENTENCES = 300  # Per text, for the negation check, which compares every pair.
 # Bounds that keep hostile text cheap to check. Past them nothing more counts as support, so the
 # guard only gets stricter: an edit with more numbers than any real passage is rejected.
 MAX_CLAIMS = 1_000  # Read per source text.
-MAX_EDIT_CLAIMS = 200
+MAX_EDIT_CLAIMS = 200  # Numbers, and separately quotations, in one edit.
 MAX_SAME_VALUE = 50  # Source claims of one value compared with each claim of the edit.
 
 Verdict = Literal["accepted", "placeholder", "flagged", "rejected"]
@@ -69,31 +69,35 @@ _UNITS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six"
           "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
           "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
           "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "dozen": 12, "das": 10,
-          "bees": 20, "pachas": 50}  # fmt: skip
+          "bees": 20, "pachas": 50, "paanch": 5, "panch": 5, "chhe": 6, "saat": 7, "aath": 8,
+          "gyarah": 11, "barah": 12, "pandrah": 15, "pachees": 25, "tees": 30, "chalees": 40,
+          "sattar": 70, "assi": 80, "nabbay": 90, "nabbe": 90}  # fmt: skip
 _MULTIPLIERS = {"hundred": 100, "sau": 100, "thousand": 1e3, "hazar": 1e3, "hazaar": 1e3,
                 "lakh": 1e5, "lakhs": 1e5, "crore": 1e7, "crores": 1e7, "million": 1e6,
                 "billion": 1e9}  # fmt: skip
 _WORD = "|".join(sorted(_UNITS, key=len, reverse=True))
 _MULTIPLIER = "|".join(sorted(_MULTIPLIERS, key=len, reverse=True))
-_WORD_NUMBER = (
-    rf"\b(?:{_WORD})(?:[\s-]+(?:{_WORD}|{_MULTIPLIER}))*\b|\b(?:{_MULTIPLIER})\b(?!\s+of\b)"
-)
+_WORD_NUMBER = rf"\b(?:{_WORD})(?:[\s-]+(?:{_WORD}|{_MULTIPLIER}))*\b|\b(?:{_MULTIPLIER})\b"
 _FRACTION = "[\u00bc-\u00be\u2150-\u215e]"
 _NUMBER = re.compile(
     r"(?P<cur>(?:\b(?:rs\.?|pkr|usd|gbp|eur|aed)|[$\u00a3\u20ac])\s?)?"
     r"(?P<num>\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:/\d+)?"
     rf"|{_FRACTION}|{_WORD_NUMBER})"
-    r"(?P<pct>\s?(?:%|\bper\s?cent\b|\bpercent\b))?"
+    r"(?P<pct>\s?(?:%|\bper\s?cent\b|\bpercent\b|\bfee?sad\b|\bfisad\b))?"
     r"(?P<scale>\s?(?:k|thousand|lakhs?|lac|million|m|crores?|billion|bn)\b)?"
     r"(?P<after>\s?(?:rupees|pkr)\b)?",
     re.IGNORECASE,
 )
 # "Thousands of clients", "millions in refunds": a quantity claim without a figure.
 _VAGUE = re.compile(
-    r"\b(?P<word>hundreds|thousands|millions|billions|lakhs|crores|dozens)\b", re.IGNORECASE
+    r"\b(?P<word>hundreds|thousands|millions|billions|lakhs|crores|dozens|decades?|fortnights?"
+    r"|twice|couple(?=\s+of\b)|half(?=\s+(?:of|an?)\b))\b",
+    re.IGNORECASE,
 )
 _VAGUE_VALUE = {"hundreds": 100, "thousands": 1e3, "millions": 1e6, "billions": 1e9,
-                "lakhs": 1e5, "crores": 1e7, "dozens": 12}  # fmt: skip
+                "lakhs": 1e5, "crores": 1e7, "dozens": 12, "decade": 10, "decades": 10,
+                "fortnight": 14, "fortnights": 14, "twice": 2, "couple": 2,
+                "half": 0.5}  # fmt: skip
 _TIME = {"second", "minute", "hour", "day", "week", "month", "year", "season", "semester",
          "term", "night", "time"}  # fmt: skip
 _MORE = re.compile(
@@ -104,37 +108,146 @@ _LESS = re.compile(
     r"(?:fewer than|less than|under|below|up to|upto|at most|maximum of|max\.?|within)\s*$",
     re.IGNORECASE,
 )
+# A price that is the lowest of a range: "from Rs 5,000", "Rs 5,000 onwards".
+_FROM = re.compile(
+    r"(?:from|starting|start(?:s|ing)? (?:at|from)|beginning at|as low as|as little as)\s*$", re.I
+)
 _ABOUT = re.compile(r"(?:about|around|nearly|almost|approximately|roughly|some)\s*$", re.I)
 # After the number, and after its unit: "50+", "3 weeks or more".
 _MORE_AFTER = re.compile(
-    r"(?:\+|[\s-]*(?:[^\W\d_]+\s+)?(?:or more|or longer|and up|and above|plus)\b)", re.I
+    r"(?:\+|[\s-]*(?:[^\W\d_]+\s+)?(?:or more|or longer|and up|and above|plus|onwards|upwards)"
+    r"\b)",
+    re.I,
 )
 _LESS_AFTER = re.compile(r"[\s-]*(?:[^\W\d_]+\s+)?(?:or less|or fewer|or under)\b", re.I)
 _RATE = re.compile(
-    r"[\s-]*(?:[^\W\d_]+[\s-]+){0,2}?(?:per|every|each|a|an)\s+("
+    r"[\s-]*(?:[^\W\d_]+[\s-]+){0,2}?(?:per|every|each|a|an)\s+(?P<time>"
     + "|".join(sorted(_TIME))
-    + r")s?\b",
+    + r"|annum)s?\b"
+    # Directly after the number or its unit: "Rs 5,000/month", "Rs 5,000 monthly", "p.a.".
+    r"|(?:[\s-]*[^\W\d_]+)?\s*/\s*(?P<short>"
+    + "|".join(sorted(_TIME))
+    + r"|mo|mth|yr|wk|hr|annum)s?\b"
+    r"|(?:[\s-]*[^\W\d_]+)?[\s-]+(?P<adverb>hourly|daily|nightly|weekly|monthly|yearly|annually)\b"
+    r"|\s*p\.\s?a\.?(?!\w)",
     re.IGNORECASE,
 )
+# Frame words: what a price is for, how often and from what. Only words right beside a price
+# count, so "Same-day returns for Rs 5,000" or "Rs 5,000 this year" carry no frame.
+_PERIOD = {
+    **dict.fromkeys(("month", "mahina", "mahine", "mahinay", "mo", "mth"), "month"),
+    **dict.fromkeys(("year", "annum", "saal", "yr"), "year"),
+    **dict.fromkeys(("quarter",), "quarter"),
+    **dict.fromkeys(("week", "hafta", "haftay", "hafte", "wk", "fortnight"), "week"),
+    **dict.fromkeys(("day", "din", "night"), "day"),
+    **dict.fromkeys(("hour", "ghanta", "ghante", "hr", "minute"), "hour"),
+}  # fmt: skip
+_PERIODIC = {
+    **dict.fromkeys(("monthly", "mahana", "pm"), "month"),
+    **dict.fromkeys(("yearly", "annual", "annually", "salana", "pa"), "year"),
+    "quarterly": "quarter", "weekly": "week", "fortnightly": "week", "daily": "day",
+    "rozana": "day", "nightly": "day", "hourly": "hour",
+}  # fmt: skip
+_TAX = r"(?:tax|taxes|gst|vat|sales tax|all taxes)"
+# Read on the folded words of a price's clause: `before` ends at the price, `after` starts at it.
+_BEFORE_FRAME = [
+    (re.compile(r"\b(?:from|starting(?: at| from)?|starts? (?:at|from)|begins?(?: at)?|"
+                r"beginning at|as low as|as little as|minimum(?: of)?|min|at least)(?: a| an)?$"),
+     "min"),
+    (re.compile(r"\b(?:up to|upto|maximum(?: of)?|max|under|below|at most|less than|no more than)"
+                r"(?: a| an)?$"), "max"),
+    (re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost|estimated)$"),
+     "about"),
+    (re.compile(r"\b(?:kam az kam|kam se kam|at minimum)$"), "min"),
+    (re.compile(r"\b(?:an? )?(?:extra|additional|further)$"), "excl"),
+    (re.compile(r"\b(?:save|saves|saving|savings of|off|cashback of|cashback|refund of)$"),
+     "deal"),
+    (re.compile(r"\b(?:deposit|advance|down payment|installment|instalment|kist|discount"
+                r"|discounted|sale|offer price)(?: of)?$"), "deal"),
+]  # fmt: skip
+_AFTER_FRAME = [
+    (re.compile(r"^(?:onwards|upwards|and up|and above|or more|plus|se shuru|minimum|min)\b"),
+     "min"),
+    (re.compile(r"^(?:or less|max|maximum|tak|se kam)\b"), "max"),
+    (re.compile(r"^(?:se zyada|se ziada|ya zyada|ya ziada|or above)\b"), "min"),
+    (re.compile(r"^(?:\w+ )?(?:starting|base|minimum|opening|entry) (?:price|fee|rate)\b"
+                r"|^starting\b|^to (?:start|begin)(?: with)?\b"), "min"),
+    (re.compile(r"^(?:approx|approximately|roughly|or so|estimated)\b"), "about"),
+    (re.compile(r"^excl\b"), "excl"),
+    (re.compile(r"^(?:\w+ )?(?:non )?(?:refundable|cashback)\b"), "deal"),
+    (re.compile(r"^(?:\w+ ){0,3}?(?:first|1st|opening|intro|introductory|trial|launch)\b"),
+     "intro"),
+    (re.compile(r"^(?:\w+ ){0,3}?new (?:client|customer|patient|student|member|user)s?\b"),
+     "new"),
+    (re.compile(r"^(?:\w+ )?(?:deposit|advance|down payment|installment|instalment|kist|off"
+                r"|discount)\b|^after (?:a |the )?discount\b"), "deal"),
+    (re.compile(rf"^(?:\w+ )?(?:excluding|exclusive of|excl|plus|\+|extra|not including) {_TAX}\b"
+                rf"|^{_TAX} extra\b|^\+ ?{_TAX}\b"), "excl"),
+    (re.compile(rf"^(?:\w+ )?(?:including|inclusive of|incl) {_TAX}\b|^all inclusive\b"),
+     "incl"),
+]  # fmt: skip
+# "per return", "each visit", "per calendar month": what a price counts, right after it.
+_AFTER_PER = re.compile(r"^(?:\w+ ){0,2}?(per|each|every|har|a|an)(?: calendar)? (\w+)")
+_SLASH_PERIOD = re.compile(r"^\s*/\s*([^\W\d_]+)")
+_RATE_WORD = {"annum": "year", "mo": "month", "mth": "month", "yr": "year", "wk": "week",
+              "hr": "hour", "hourly": "hour", "daily": "day", "nightly": "night",
+              "weekly": "week", "monthly": "month", "yearly": "year",
+              "annually": "year"}  # fmt: skip
 
 # Quotation marks, each with its closing mark. A straight single quote counts only when it is
 # not an apostrophe inside a word.
+_LINE = r"\n(?![ \t]*\n)"  # One line break; a blank line ends a quotation.
+
+
+def _inside(closing: str, apostrophe: str = "") -> str:
+    """The text of a quotation up to its closing mark, which it never holds (nor the opening
+    marks of its kind, given in `closing` too). With `apostrophe`, that mark may also stand
+    inside a word ("the team\u2019s work")."""
+    inner = rf"[^{closing}\n]|{_LINE}"
+    if apostrophe:
+        inner += rf"|(?<=\w)[{apostrophe}](?=\w)"
+    return rf"((?:{inner}){{1,2000}}+)"
+
+
+_SINGLE = chr(0x2018) + chr(0x2019) + chr(0x201B) + chr(0x201A) + "'"
+_DOUBLE = chr(0x201C) + chr(0x201D) + chr(0x201E) + chr(0x201F)
 _QUOTE = re.compile(
-    r"\"([^\"\n]{1,2000})\""
-    r"|\u201c([^\u201d\n]{1,2000})\u201d"
-    r"|\u201e([^\u201c\u201d\n]{1,2000})[\u201c\u201d]"
-    r"|\u2018([^\u2019\n]{1,2000})\u2019(?!\w)"
-    r"|\u00ab([^\u00bb\n]{1,2000})\u00bb"
-    r"|\u2039([^\u203a\n]{1,2000})\u203a"
-    r"|\u300c([^\u300d\n]{1,2000})\u300d"
-    r"|(?<![\w'])'([^'\n]{1,2000})'(?![\w'])"
+    rf"(?<!\d)\"{_inside(chr(34))}\""
+    rf"|[{_DOUBLE}]{_inside(_DOUBLE)}[\u201c\u201d\u201f]"
+    rf"|(?<![\w'\u2019])[{_SINGLE}]{_inside(_SINGLE, chr(0x2019) + chr(39))}[\u2018\u2019'](?!\w)"
+    rf"|\u00ab{_inside(chr(0xAB) + chr(0xBB))}\u00bb"
+    rf"|\u2039{_inside(chr(0x2039) + chr(0x203A))}\u203a"
+    rf"|\u300c{_inside(chr(0x300C) + chr(0x300D))}\u300d"
+    rf"|\u300e{_inside(chr(0x300E) + chr(0x300F))}\u300f"
+    rf"|\uff02{_inside(chr(0xFF02))}\uff02"
+    rf"|\u2033{_inside(chr(0x2033))}\u2033"
+    rf"|`{_inside('`')}`"
 )
-_URL = re.compile(r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+", re.IGNORECASE)
+# An opening mark with no closing one: the rest of its paragraph is the quotation. A straight
+# double mark after a digit is an inch mark, and a straight single one is too often an
+# apostrophe to count.
+_OPEN_QUOTE = re.compile(
+    r"(?:(?<!\d)\"|[\u201c\u201e\u201f\u00ab\u300c\u300e\uff02\u2039\u201b\u201a]"
+    r"|(?<![\w'\u2019])\u2018)((?:[^\n]|" + _LINE + r"){1,2000})"
+)
+# A bare domain: any top-level domain of 2 to 24 lower-case letters, except file extensions and
+# abbreviations that look like one.
+_NOT_TLD = (
+    "js|ts|py|pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|svg|webp|txt|csv|html?|php|aspx?|exe|"
+    "zip|rar|mp3|mp4|json|xml|css|md|ie|eg|vs|etc|am|pm"
+)
+_URL = re.compile(
+    r"\bhttps?://[^\s<>\"')]+|\bwww\.[^\s<>\"')]+"
+    rf"|(?<![@\w.-])(?:[a-z0-9](?:[a-z0-9-]{{0,62}}[a-z0-9])?\.){{1,4}}"
+    rf"(?-i:(?!(?:{_NOT_TLD})\b)[a-z]{{2,24}})"
+    r"\b(?![.-]?\w)(?:/[^\s<>\"')]*)?",
+    re.IGNORECASE,
+)
 _EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}\b")
 _PHONE = re.compile(r"(?<![\w])(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?){2,4}\d{3,4}(?![\w])")
 _NAME_WORD = r"(?:[A-Z][a-z'-]*[a-z](?:[A-Z][a-z]+)*|[A-Z]{2,}s?|[a-z][A-Z][A-Za-z]+)"
 _ENTITY = re.compile(rf"\b{_NAME_WORD}(?:[ \t]+(?:&[ \t]+)?{_NAME_WORD})*")
-_SENTENCE_END = re.compile(r"(?<=[.!?:\u06d4\u061f])\s+|\n+")
+_SENTENCE_END = re.compile(r"(?<=[.!?\u06d4\u061f])\s+|\n+")
 _SENTENCE_START = ".!?:\n\u06d4\u061f\"\u201c\u201e\u2018'\u00ab([]"
 _NEGATION = {"not", "no", "never", "without", "cannot", "dont", "doesnt", "isnt", "arent",
              "wont", "nahi", "nahin", "na"}  # fmt: skip
@@ -176,6 +289,20 @@ _STARTERS = {
     "whether", "which", "while", "who", "why", "will", "with", "within", "without", "would",
     "write", "yes", "yet", "you", "your", "aap", "agar", "bas", "hamara", "hamare", "hamari",
     "hum", "kaise", "kitna", "kya", "mazeed", "rabta", "sirf", "woh", "yeh",
+    "based", "starting", "reach",
+    "filing", "typically", "roughly", "nearly", "corporate", "personal",
+    "business", "businesses", "small", "large", "almost", "approximately",
+    "generally", "normally", "simply", "quick", "quickly", "affordable", "trusted", "experienced",
+    "professional", "qualified", "certified", "registered", "licensed", "friendly", "reliable",
+    "expert", "experts", "whatever", "whenever", "wherever", "instead", "besides", "beyond",
+    "meanwhile", "otherwise", "therefore", "thus", "hence", "yearly", "weekly",
+    "online", "offline", "walk", "drop", "share", "speak", "talk", "discuss", "submit", "fill",
+    "sign", "register", "schedule", "arrange", "review", "prepare", "file", "filed", "tax",
+    "taxes", "income", "salaried", "service", "services", "price", "pricing", "cost", "costs",
+    "fee", "monthly", "patients", "students", "parents", "clients", "customers",
+    "families", "companies", "teams", "staff", "doctors", "teachers", "classes", "lessons",
+    "appointments", "consultations", "reports", "documents", "records", "questions", "answers",
+    "needs", "looking", "unsure", "worried", "struggling", "tired",
 }  # fmt: skip
 
 
@@ -200,6 +327,15 @@ class Claim:
     words: frozenset[str] = frozenset()  # Words of the sentence.
     bound: str | None = None  # "more", "less" or "about".
     rate: str | None = None  # "month" in "Rs 5,000 per month": a time word only.
+    # Words leading to this price that no other price of its text has: "salaried" in "Salaried
+    # returns cost Rs 5,000 and business returns Rs 8,000".
+    distinct: frozenset[str] = frozenset()
+    # Frame words of a price's clause, from the words before and after it: "month", "min",
+    # "per:return". A price of an edit may not gain one its source lacks.
+    frame: frozenset[str] = frozenset()
+    # Content words within a few words of a price, in its sentence: "new", "client", "march" in
+    # "For new clients, returns cost Rs 5,000 in March".
+    window: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -285,10 +421,12 @@ class _Text:
         return begin, end
 
 
-def _bound(text: str, start: int, end: int) -> str | None:
+def _bound(text: str, start: int, end: int, kind: str) -> str | None:
     before = text[max(0, start - 24) : start]
     after = text[end : end + 40]
     if _MORE.search(before) or _MORE_AFTER.match(after):
+        return "more"
+    if kind == "currency" and _FROM.search(before):
         return "more"
     if _LESS.search(before) or _LESS_AFTER.match(after):
         return "less"
@@ -301,7 +439,27 @@ def _rate(text: str, end: int) -> str | None:
     match = _RATE.match(text[end : end + 60])
     if not match:
         return None
-    return _singular(fold(match.group(1)))
+    word = fold(match.group("time") or match.group("short") or match.group("adverb") or "annum")
+    word = _singular(word)
+    return _RATE_WORD.get(word, word)
+
+
+class _Spans:
+    """Sorted, merged spans, to ask in log time whether a position falls inside one."""
+
+    def __init__(self, spans: Iterable[tuple[int, int]]) -> None:
+        merged: list[list[int]] = []
+        for start, end in sorted(spans):
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        self.starts = [start for start, _ in merged]
+        self.ends = [end for _, end in merged]
+
+    def __contains__(self, position: int) -> bool:
+        index = bisect.bisect_right(self.starts, position) - 1
+        return index >= 0 and position < self.ends[index]
 
 
 def claims(text: str) -> list[Claim]:
@@ -309,13 +467,10 @@ def claims(text: str) -> list[Claim]:
     not: those are protected elements, checked whole."""
     text = _digits(text)
     read = _Text(text)
-    skip = [m.span() for m in _URL.finditer(text)]
-    if "@" in text:
-        skip += [m.span() for m in _EMAIL.finditer(text)]
-    skip += [m.span() for m in _PHONE.finditer(text) if _is_phone(m.group(0))]
+    skip = _Spans((start, end) for _, _, start, end in _protected_spans(text))
     spans: list[tuple[int, int, Kind, float, str | None, str | None]] = []
     for match in _NUMBER.finditer(text):
-        if any(start <= match.start() < end for start, end in skip):
+        if match.start() in skip:
             continue
         raw = match.group("num")
         value = _value(raw)
@@ -337,40 +492,201 @@ def claims(text: str) -> list[Claim]:
             kind = "year"
         else:
             kind = "count"
-        if worded and kind == "count":
-            if not unit:
-                continue  # "one of the best" is not a claim; "three weeks" is.
-            if raw.lower() == "one" and unit not in _TIME and not _plural_after(text, match.end()):
-                continue  # "One client told us" uses "one" as an article.
+        if worded and kind == "count" and raw.lower() == "one":
+            if not unit or (unit not in _TIME and not _plural_after(text, match.end())):
+                continue  # "One client told us", "one of the best": "one" as an article.
         spans.append(
             (match.start(), match.end(), kind, value, _CURRENCY.get(currency) if currency else None,
              unit)
         )  # fmt: skip
+    taken = _Spans((s, e) for s, e, *_ in spans)
     for match in _VAGUE.finditer(text):
-        if any(s <= match.start() < e for s, e, *_ in spans) or any(
-            s <= match.start() < e for s, e in skip
-        ):
+        if match.start() in taken or match.start() in skip:
             continue
         word = match.group("word").lower()
+        if len(spans) >= MAX_CLAIMS:
+            break
         after = re.match(r"\s+of\b", text[match.end() :])
         unit = _unit_after(text, match.end() + (after.end() if after else 0))
         spans.append((match.start(), match.end(), "count", _VAGUE_VALUE[word], None, unit))
     spans.sort()
-    found = []
+    found: list[Claim] = []
     previous_end = 0
     sentence_words: dict[int, frozenset[str]] = {}
-    for start, end, kind, value, currency, unit in spans[:MAX_CLAIMS]:
+    kept = spans[:MAX_CLAIMS]
+    for i, (start, end, kind, value, currency, unit) in enumerate(kept):
         begin, finish = read.sentence(start)
         if begin not in sentence_words:
             sentence_words[begin] = _words(text[begin:finish])
-        lead = _words(text[max(begin, previous_end) : start])
+        before = text[max(begin, previous_end) : start]
+        lead = _words(before)
+        frame: frozenset[str] = frozenset()
+        window: frozenset[str] = frozenset()
+        if kind == "currency":
+            following = kept[i + 1][0] if i + 1 < len(kept) else finish
+            rest = text[end : max(end, min(finish, following))]
+            frame = _frame(_clause_end(before), _clause_start(rest))
+            # Text that runs into the next number is that number's clause: mark it with a digit.
+            window = _window(text[begin:start], rest + (" 0" if following < finish else ""))
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
-                sentence_words[begin], _bound(text, start, end), _rate(text, end),
+                sentence_words[begin], _bound(text, start, end, kind), _rate(text, end),
+                frame=frame,
+                window=window,
             )
         )  # fmt: skip
         previous_end = end
+    return _with_distinct(found)
+
+
+# Where a clause ends: a semicolon, a colon, a comma or a joining word.
+_CLAUSE = re.compile(r"[;:,]|\b(?:and|but|or|while|whereas|so|which|that|aur|lekin)\b", re.I)
+FRAME_WORDS = 4  # Words of a price's clause read on each side of it.
+
+
+def _clause_end(before: str) -> str:
+    """The end of the clause leading to a price: "a monthly fee of" in "2 to 4 days, and a
+    monthly fee of"."""
+    cuts = [m.end() for m in _CLAUSE.finditer(before)]
+    return " ".join(before[cuts[-1] if cuts else 0 :].split()[-FRAME_WORDS:])
+
+
+def _clause_start(after: str) -> str:
+    """The start of the clause after a price, past the punctuation right after it: "billed
+    monthly" in ", billed monthly, and filed in 3 days"."""
+    after = after.lstrip(" ,-\u2013\u2014(")
+    if after.startswith("/"):
+        return after.split()[0] if after.split() else after
+    cut = _CLAUSE.search(after)
+    return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
+
+
+WINDOW_WORDS = 5  # Words read on each side of a price for the window check.
+WINDOW_CHARS = 300  # Text read on each side before clauses are cut, so long inputs stay fast.
+# Only quote marks end a window: a bracket, colon or "and" clause beside a price is part of it.
+_WINDOW_STOP = re.compile(r"[\"\u201c\u201d\u00ab\u00bb]")
+_OFFER_TALK = re.compile(
+    r"\b(?:offer|price|deal|discount|rate|fee|only|until|till|ends?|ending|valid|expires?|new|"
+    r"first|limited|this|that|these|those|until|before|after|from|book|booking|subject|if|when|"
+    r"tak|sirf|sale|pay|paid|payment|charge|charged|charges|cost|costs|extra|tax|gst|more|less|"
+    r"cheaper|rise|rises|increase|increases|double|doubles|upfront|advance|refund|refundable|"
+    r"cover|covers|include|includes|included|late|alag|zyada|kam|stock|stocks|last|lasts|same|"
+    r"too|also|likewise|as do|as does|as well)\b",
+    re.IGNORECASE,
+)
+_CLAUSE_LINK = re.compile(
+    r";|:(?!//)|,? \b(?:and|but|or|aur|lekin|whereas|while)\b|,", re.IGNORECASE
+)
+
+
+_NUMBER_TOKEN = re.compile(r"\S*\d\S*")
+
+
+def _has_digit(text: str) -> bool:
+    """A clause with a fact of its own: a number, a link or an email address."""
+    return any(ch.isdigit() for ch in text) or "@" in text or bool(_URL.search(text))
+
+
+def _window(before: str, after: str) -> frozenset[str]:
+    """Content words of a price's clause, up to WINDOW_WORDS on each side, links and contacts
+    left out."""
+    cuts = [m.end() for m in _WINDOW_STOP.finditer(before)]
+    before = before[cuts[-1] if cuts else 0 :]
+    cut = _WINDOW_STOP.search(after)
+    after = after[: cut.start() if cut else len(after)]
+    before = " ".join(before[-WINDOW_CHARS:].split()[1:] if len(before) > WINDOW_CHARS
+                      else before.split())  # fmt: skip
+    after = after[:WINDOW_CHARS]
+    # A clause that states a number of its own belongs to that number, not to this price.
+    before_parts = _CLAUSE_LINK.split(before)
+    kept = [before_parts.pop()]
+    while before_parts and not _has_digit(before_parts[-1]):
+        kept.insert(0, before_parts.pop())
+    after_parts = _CLAUSE_LINK.split(after)
+    links = [m.group(0) for m in _CLAUSE_LINK.finditer(after)]
+    taken = [after_parts.pop(0)]
+    while after_parts and not _has_digit(after_parts[0]):
+        # An "and" clause after a price joins it only when it speaks of the price or a limit:
+        # "and the offer ends in June" does, "and we file it fast" does not.
+        if links.pop(0).strip() not in (";", ":") and not _OFFER_TALK.search(after_parts[0]):
+            break
+        taken.append(after_parts.pop(0))
+    before, after = " ".join(kept), " ".join(taken)
+    # Never past another number: its words are its own.
+    before, after = _NUMBER_TOKEN.split(before)[-1], _NUMBER_TOKEN.split(after)[0]
+    before = _URL.sub(" ", _EMAIL.sub(" ", before) if "@" in before else before)
+    after = _URL.sub(" ", _EMAIL.sub(" ", after) if "@" in after else after)
+    near = " ".join([*before.split()[-WINDOW_WORDS:], "|", *after.split()[:WINDOW_WORDS]])
+    return _words(near)
+
+
+# Words a reworded price sentence may always use: they say it is a price, not what it is for.
+_PRICE_TALK = frozenset({
+    "cost", "price", "priced", "pricing", "fee", "charge", "charged", "pay", "paid", "offer",
+    "offered", "get", "getting", "file", "filed", "filing", "service", "package", "only", "just",
+    "your", "you", "our", "we", "per", "each", "every", "rupee", "pkr", "kharcha", "qeemat",
+    "fees", "hai", "hain", "amount", "total", "rate", "rates", "come", "comes", "cover", "covers",
+    "take", "takes", "need", "needs", "people", "person", "everyone", "anyone", "require",
+    "requires", "ask", "asks", "costs",
+})  # fmt: skip
+
+
+@lru_cache(maxsize=4096)
+def _frame(before: str, after: str) -> frozenset[str]:
+    """Frame tokens of a price from the words right before and right after it."""
+    out: set[str] = set()
+    slash = _SLASH_PERIOD.match(after)
+    if slash:
+        word = _singular(fold(slash.group(1)))
+        out.add(_PERIOD.get(word) or {"annum": "year"}.get(word, f"per:{word}"))
+    if re.match(rf"\s*\+\s*{_TAX}\b", after, re.IGNORECASE):
+        out.add("excl")
+    head = fold(before.replace("p.m.", " pm ").replace("p.a.", " pa "))
+    tail = fold(after.replace("p.m.", " pm ").replace("p.a.", " pa "))
+    for pattern, token in _BEFORE_FRAME:
+        if pattern.search(head):
+            out.add(token)
+    for pattern, token in _AFTER_FRAME:
+        if pattern.search(tail):
+            out.add(token)
+    # A period word as a rate: "monthly Rs 5,000", "har mahine Rs 5,000", "Rs 5,000 monthly",
+    # "Rs 5,000, billed monthly", "Rs 5,000 per month".
+    last = head.split()[-3:]
+    for i, word in enumerate(last):
+        if word in _PERIODIC:
+            out.add(_PERIODIC[word])
+        elif (
+            _singular(word) in _PERIOD and i and last[i - 1] in ("per", "every", "each", "har", "a")
+        ):
+            out.add(_PERIOD[_singular(word)])
+    for word in tail.split()[:3]:
+        if word in _PERIODIC:
+            out.add(_PERIODIC[word])
+    per = _AFTER_PER.match(tail)
+    if per:
+        word = _singular(per.group(2))
+        if word in _PERIOD:
+            out.add(_PERIOD[word])
+        elif per.group(1) not in ("a", "an"):  # "for a salaried return" counts nothing.
+            out.add(f"per:{word}")
+    return frozenset(out)
+
+
+def _with_distinct(found: list[Claim]) -> list[Claim]:
+    """Mark each price with the words that tell it apart from the other prices of its text."""
+    prices: dict[str | None, list[int]] = {}
+    for i, claim in enumerate(found):
+        if claim.kind == "currency":
+            prices.setdefault(claim.currency, []).append(i)
+    for indexes in prices.values():
+        if len(indexes) < 2:
+            continue
+        for i in indexes:
+            others = [found[j].lead for j in indexes if j != i and found[j].value != found[i].value]
+            if others:
+                distinct = found[i].lead - frozenset().union(*others[:50])
+                found[i] = replace(found[i], distinct=distinct)
     return found
 
 
@@ -434,15 +750,83 @@ def _key(claim: Claim) -> tuple[str, str | None, float]:
 
 
 def _supported(claim: Claim, index: _Index) -> bool:
-    return any(_same_claim(claim, other) for other in index.get(_key(claim), ())[:MAX_SAME_VALUE])
+    """A source states this claim. For a price, also:
+
+    - with several prices in the source, it keeps a word only its own price has;
+    - its clause gains no frame word ("per month", "from", "excluding tax").
+    """
+    return any(
+        _same_claim(claim, other) and (claim.kind != "currency" or _price_placed(claim, other))
+        for other in index.get(_key(claim), ())[:MAX_SAME_VALUE]
+    )
+
+
+def _window_changed(
+    stated: list[Claim], source_claims: _Index, before: list[Claim], edited: str
+) -> bool:
+    """Words near a price in the edit that neither the source sentence nor the original has, or
+    words near a price of the original that the edit drops."""
+    edit_words = _words(edited)
+    original_words = frozenset().union(*(c.words for c in before))
+    for claim in stated:
+        if claim.kind != "currency":
+            continue
+        matches = [
+            o for o in source_claims.get(_key(claim), ())[:MAX_SAME_VALUE] if _same_frame(claim, o)
+        ]
+        new = claim.window - original_words - _PRICE_TALK
+        if matches and all(new - o.words for o in matches):
+            return True
+    return any(c.kind == "currency" and c.window - edit_words - _PRICE_TALK for c in before)
+
+
+def _same_price_frame(claim: Claim, other: Claim) -> bool:
+    """Equal frames, where "per return" counts as kept when "return" leads either price ("A
+    return costs Rs 5,000" restates "Rs 5,000 per return")."""
+    leads = claim.lead | other.lead
+
+    def kept(frame: frozenset[str]) -> frozenset[str]:
+        return frozenset(t for t in frame if not (t.startswith("per:") and t[4:] in leads))
+
+    return kept(claim.frame) == kept(other.frame)
+
+
+_NONE: frozenset[str] = frozenset()
+
+
+def _foreign_words(found: list[Claim]) -> dict[tuple[str | None, float], frozenset[str]]:
+    """For each price value, the words a source gives only to prices of another value: on a page
+    with "salaried returns cost Rs 5,000 and business returns cost Rs 8,000", "business" for Rs
+    5,000. A price of an edit near such a word restates another service's price."""
+    prices = [c for c in found if c.kind == "currency" and c.distinct][: MAX_SAME_VALUE * 4]
+    own: dict[tuple[str | None, float], set[str]] = {}
+    for c in prices:
+        own.setdefault((c.currency, c.value), set()).update(c.distinct)
+    return {
+        key: frozenset().union(*(words for other, words in own.items()
+                                 if other[0] == key[0] and other[1] != key[1])) - frozenset(mine)
+        for key, mine in own.items()
+    }  # fmt: skip
+
+
+def _price_placed(claim: Claim, other: Claim) -> bool:
+    """`claim` restates the price `other` with the same service and frame."""
+    if not _same_price_frame(claim, other):
+        return False
+    return not other.distinct or bool((claim.lead | claim.window) & other.distinct)
 
 
 # Names, quotations and protected elements -----------------------------------------------------
 
 
-def _contains(haystack: str, needle: str) -> bool:
+def _padded(text: str) -> str:
+    return f" {fold(text)} "
+
+
+def _contains(padded: Sequence[str], needle: str) -> bool:
+    """`padded` are texts already folded by `_padded`, so a long source is folded once."""
     folded = fold(needle)
-    return bool(folded) and f" {folded} " in f" {fold(haystack)} "
+    return bool(folded) and any(f" {folded} " in text for text in padded)
 
 
 def entities(text: str, *, strict: bool = True) -> list[str]:
@@ -455,7 +839,10 @@ def entities(text: str, *, strict: bool = True) -> list[str]:
         before = text[: match.start()].rstrip()
         first, _, rest = name.partition(" ")
         starts = not before or before[-1] in _SENTENCE_START
-        if starts and (fold(first) in _STARTERS | _STOP or not (strict or first.isupper())):
+        hyphened = "-" in first and first.split("-", 1)[1][:1].islower()  # "Low-cost", "Same-day"
+        if starts and (
+            fold(first) in _STARTERS | _STOP or hyphened or not (strict or first.isupper())
+        ):
             name = rest.strip(" '-&")
         if name and [w for w in fold(name).split() if w not in _COMMON]:
             out.append(name)
@@ -466,18 +853,39 @@ def _is_phone(found: str) -> bool:
     return len(re.sub(r"\D", "", found)) >= 7
 
 
-def protected(text: str) -> dict[str, str]:
-    """Links, email addresses and phone numbers, each by a key that ignores formatting."""
-    out = {}
+def _protected_spans(text: str) -> list[tuple[str, str, int, int]]:
+    """Links, email addresses and phone numbers in order, each with a key that ignores
+    formatting. `text` has ASCII digits."""
+    out = []
     for match in _URL.finditer(text):
         url = match.group(0).rstrip(".,;:!?")
-        out["url:" + url.lower().removeprefix("https://").removeprefix("http://").rstrip("/")] = url
+        key = url.lower().removeprefix("https://").removeprefix("http://").removeprefix("www.")
+        out.append(("url:" + key.rstrip("/"), url, match.start(), match.start() + len(url)))
     if "@" in text:
         for match in _EMAIL.finditer(text):
-            out["email:" + match.group(0).lower()] = match.group(0)
-    for match in _PHONE.finditer(_digits(text)):
+            out.append(("email:" + match.group(0).lower(), match.group(0), *match.span()))
+    for match in _PHONE.finditer(text):
         if _is_phone(match.group(0)):
-            out["phone:" + re.sub(r"\D", "", match.group(0))[-10:]] = match.group(0).strip()
+            key = "phone:" + re.sub(r"\D", "", match.group(0))[-10:]
+            out.append((key, match.group(0).strip(), *match.span()))
+    return sorted(out, key=lambda found: found[2])
+
+
+def protected(text: str) -> dict[str, str]:
+    """Links, email addresses and phone numbers, each by a key that ignores formatting."""
+    return {key: value for key, value, _, _ in _protected_spans(_digits(text))}
+
+
+def _contact_leads(text: str) -> dict[str, frozenset[str]]:
+    """For each protected element, the words leading to it from the previous one or the sentence
+    start: "Lahore office" in "Lahore office 0300 1234567, Karachi office 0321 7654321"."""
+    read = _Text(text)
+    out: dict[str, frozenset[str]] = {}
+    previous = 0
+    for key, _, start, end in _protected_spans(text)[:MAX_EDIT_CLAIMS]:
+        begin, _ = read.sentence(start)
+        out[key] = out.get(key, frozenset()) | _words(text[max(begin, previous) : start])
+        previous = end
     return out
 
 
@@ -497,10 +905,21 @@ def _describe(claim: Claim, text: str) -> str:
 
 
 def _quotations(text: str) -> list[tuple[int, int, str]]:
-    return [
+    """Quotations with their spans, then any opening mark left unclosed with the rest of its
+    paragraph."""
+    found = [
         (m.start(), m.end(), next(g for g in m.groups() if g is not None))
         for m in _QUOTE.finditer(text)
     ]
+    taken = _Spans((start, end) for start, end, _ in found)
+    position = 0
+    while match := _OPEN_QUOTE.search(text, position):
+        if match.start() in taken:
+            position = match.start() + 1
+            continue
+        found.append((match.start(), match.end(), match.group(1)))
+        position = match.end()
+    return sorted(found)
 
 
 # The check ------------------------------------------------------------------------------------
@@ -530,13 +949,17 @@ def validate(
         reasons["placeholder"].append("It leaves a fact for you to add.")
 
     source_texts = [s.text for s in sources] + [edit.original]
+    folded_sources = [_padded(s) for s in source_texts]
 
     # Quotations first: only word for word from a source.
     text = proposed
+    quoted = _quotations(text)
+    if len(quoted) > MAX_EDIT_CLAIMS:
+        return Result("rejected", "", ["It has more quotations than an edit can hold."], keys)
     missing = [
         (start, end)
-        for start, end, inner in _quotations(text)
-        if fold(inner) and not any(_contains(s, inner) for s in source_texts)
+        for start, end, inner in quoted
+        if fold(inner) and not _contains(folded_sources, inner)
     ]
     for start, end in sorted(missing, reverse=True):
         text = text[:start] + QUOTE + text[end:]
@@ -547,12 +970,19 @@ def validate(
         )
 
     # Numbers: keep only claims that a source states; replace the others, last first.
-    source_claims = _index(c for s in source_texts for c in claims(s))
+    source_list = [c for s in source_texts for c in claims(s)]
+    source_claims = _index(source_list)
+    foreign = _foreign_words(source_list)
     shown = text
     stated = claims(text)
     if len(stated) > MAX_EDIT_CLAIMS:
         return Result("rejected", "", ["It has more numbers than an edit can hold."], keys)
-    unsupported = [c for c in stated if not _supported(c, source_claims)]
+    unsupported = [
+        c for c in stated
+        if not _supported(c, source_claims)
+        or (c.kind == "currency"
+            and c.window & foreign.get((c.currency, c.value), _NONE))
+    ]  # fmt: skip
     for claim in sorted(unsupported, key=lambda c: -c.start):
         text = text[: claim.start] + STAT + text[claim.end :]
     if unsupported:
@@ -563,10 +993,8 @@ def validate(
     keys.blocked = len(unsupported) + len(missing)
 
     # Names that nothing supports.
-    known = [*source_texts, *names]
-    new_names = [
-        name for name in dict.fromkeys(entities(text)) if not any(_contains(k, name) for k in known)
-    ]
+    known = [*folded_sources, *(_padded(n) for n in names)]
+    new_names = [name for name in dict.fromkeys(entities(text)) if not _contains(known, name)]
     if new_names:
         reasons["flagged"].append(
             "Names "
@@ -583,11 +1011,14 @@ def validate(
     in_sources = {key for s in sources for key in protected(s.text)}
     if set(after) - set(before) - in_sources:
         reasons["rejected"].append("It adds a link or contact detail that is not on your site.")
+    if any(_contacts_moved(s, text) for s in [original, *(s.text for s in sources)]):
+        reasons["rejected"].append("It moves a link or contact detail to another place or office.")
 
     # Key points of the original.
     _key_points(original, claims(proposed)[:MAX_EDIT_CLAIMS], keys, reasons)
+    edited = [_padded(text)]
     for name in dict.fromkeys(entities(original, strict=False)):
-        (keys.kept if _contains(text, name) else keys.dropped).append(name)
+        (keys.kept if _contains(edited, name) else keys.dropped).append(name)
     for key, value in before.items():
         (keys.kept if key in after else keys.dropped).append(value)
     if keys.dropped:
@@ -595,6 +1026,15 @@ def validate(
     if keys.contradicted:
         reasons["rejected"].append(
             f"It contradicts a key point: {', '.join(keys.contradicted[:3])}."
+        )
+
+    # Words beside a price: each must come from the sentence of the source price it restates, and
+    # the original's must stay in the edit. No word list: "this month", "for new clients",
+    # "payable in advance" and "while stocks last" all count.
+    kept = [c for c in stated if c not in unsupported]
+    if _window_changed(kept, source_claims, claims(original)[:MAX_EDIT_CLAIMS], text):
+        reasons["flagged"].append(
+            "It changes the words beside a price: check what, who and when the price is for."
         )
 
     # Meaning, negation and length.
@@ -638,17 +1078,46 @@ def _key_points(
         same = [
             o
             for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
-            if _same_claim(claim, o) or _same_value(claim, o)
+            if (_same_claim(claim, o) or _same_value(claim, o)) and _same_price_frame(claim, o)
         ]
-        placed = [o for o in same if not siblings or not distinct or o.lead & distinct]
+        grown = [
+            o
+            for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
+            if _same_frame(claim, o) and not _same_price_frame(claim, o)
+        ]
+        placed = [o for o in same if not siblings or not distinct or (o.lead | o.window) & distinct]
         if placed:
             keys.kept.append(label)
-        elif same or any(_conflicts(claim, other) for other in after):
+        elif same or grown or any(_conflicts(claim, other) for other in after):
             keys.contradicted.append(label)
         else:
             keys.dropped.append(label)
         if claim.kind == "currency" and not placed:
             reasons["rejected"].append(f"It changes a price of the original ({label}).")
+
+
+def _contacts_moved(source: str, proposed: str) -> bool:
+    """With several contacts of one kind in `source`, each keeps its place in the edit: the
+    Lahore number is led by "Lahore", never by "Karachi"."""
+    before = _contact_leads(_digits(source))
+    if len(before) < 2:
+        return False
+    after = _contact_leads(_digits(proposed))
+    distinct: dict[str, frozenset[str]] = {}
+    for key, lead in before.items():
+        kind = key.split(":", 1)[0]
+        others = [w for k, w in before.items() if k != key and k.startswith(kind + ":")]
+        distinct[key] = lead - frozenset().union(*others[:50]) if others else frozenset()
+    for key, lead in after.items():
+        if key not in before:
+            continue
+        kind = key.split(":", 1)[0]
+        theirs = frozenset().union(
+            *(d for k, d in distinct.items() if k != key and k.startswith(kind + ":"))
+        )
+        if lead & theirs and not lead & distinct[key]:
+            return True  # Led by another contact's words only.
+    return False
 
 
 def _same_value(claim: Claim, other: Claim) -> bool:

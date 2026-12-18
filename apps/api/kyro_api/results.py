@@ -1,7 +1,7 @@
 """What was measured, with the stored answers behind each number (API-6, API-7, API-8)."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter
 from psycopg.rows import dict_row
@@ -12,6 +12,7 @@ from kyro_api.brands import OwnBrand
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.measure.run import STALE
+from kyro_api.measure.stats import Band, overlaps
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["results"])
 
@@ -24,6 +25,13 @@ class Progress(BaseModel):
     failed: int
     lost: int  # Of those waiting: sent long ago, so they can be asked again.
     failure_codes: list[str]
+
+
+class PreviousScore(BaseModel):
+    week: date
+    measured: float
+    low: float
+    high: float
 
 
 class EngineScore(BaseModel):
@@ -41,6 +49,11 @@ class EngineScore(BaseModel):
     # The model of the engine's previous scored week, when it differs: the week is marked, since
     # a new model can move the score by itself (FR-2.11).
     previous_model_id: str | None
+    # The engine's previous scored week, and how this week compares (UC-24, Algorithm 2): "up" or
+    # "down" only when the two bands do not overlap; otherwise "within_noise". Null when either
+    # week has no score.
+    previous: PreviousScore | None
+    change: Literal["up", "down", "within_noise"] | None
     computed_at: datetime | None
     progress: Progress
 
@@ -110,6 +123,11 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
               (select o.model_id from scores o where o.brand_id = r.brand_id
                  and o.engine = r.engine and o.week < r.week and o.model_id is not null
                order by o.week desc limit 1) as previous_model_id,
+              (select jsonb_build_object('week', o.week, 'measured', o.measured,
+                                         'low', o.ci_low, 'high', o.ci_high)
+               from scores o where o.brand_id = r.brand_id and o.engine = r.engine
+                 and o.week < r.week and o.measured is not null
+               order by o.week desc limit 1) as previous,
               jsonb_build_object(
                 'questions', count(*),
                 'waiting', count(*) filter (where r.status in ('queued', 'running')),
@@ -133,7 +151,18 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
             """,
             {"brand": brand.id, "stale": STALE},
         ).fetchall()
-    return [EngineScore.model_validate(row) for row in rows]
+    return [EngineScore.model_validate(row | {"change": _change(row)}) for row in rows]
+
+
+def _change(row: dict[str, Any]) -> str | None:
+    before, measured = row["previous"], row["measured"]
+    if before is None or measured is None or row["low"] is None or row["high"] is None:
+        return None
+    then = Band(before["measured"], before["low"], before["high"])
+    now = Band(measured, row["low"], row["high"])
+    if overlaps(then, now):
+        return "within_noise"
+    return "up" if now.value > then.value else "down"
 
 
 @router.get("/results", operation_id="getResults", responses=responses(401, 403, 404))

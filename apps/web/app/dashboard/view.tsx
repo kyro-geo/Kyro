@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { AskAgain } from "@/app/setup/ask-again";
 import type { Brand, EngineScore, Result, SiteReadiness } from "@/lib/api";
-import { dateTime, questionError, scanError } from "@/lib/words";
+import { date, dateTime, questionError, scanError } from "@/lib/words";
 
 import styles from "./dashboard.module.css";
 
@@ -118,8 +118,9 @@ function ScoreBody({ brand, score, name }: { brand: Brand; score: Props["score"]
           <p className={`muted ${styles.center}`}>
             95% band {Math.round(low)}–{Math.round(high)}. With {answers}{" "}
             {answers === 1 ? "answer" : "answers"}, the real value can be anywhere in this range.
-            One snapshot shows no trend.
+            {!score.previous && " One snapshot shows no trend."}
           </p>
+          {score.previous && <Change score={score} previous={score.previous} />}
           <details>
             <summary>How this score is made</summary>
             <p className="muted">
@@ -147,6 +148,30 @@ function ScoreBody({ brand, score, name }: { brand: Brand; score: Props["score"]
         </>
       )}
     </>
+  );
+}
+
+/** UC-24: a change is named only when the bands do not overlap (Algorithm 2). */
+function Change({
+  score,
+  previous,
+}: {
+  score: EngineScore;
+  previous: NonNullable<EngineScore["previous"]>;
+}) {
+  const since = `week of ${date(previous.week)}`;
+  const before = `${Math.round(previous.measured)} (band ${Math.round(previous.low)}–${Math.round(previous.high)})`;
+  const model =
+    score.previous_model_id && score.model_id && score.previous_model_id !== score.model_id
+      ? ` The model changed from ${score.previous_model_id} to ${score.model_id}, which can move the score by itself.`
+      : "";
+  return (
+    <p className={`muted ${styles.center}`}>
+      {score.change === "within_noise"
+        ? `Within noise: the bands overlap with the ${since}, ${before}.`
+        : `${score.change === "up" ? "Up" : "Down"} beyond noise since the ${since}, ${before}: the bands do not overlap.`}
+      {model}
+    </p>
   );
 }
 

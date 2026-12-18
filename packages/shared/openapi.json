@@ -3473,6 +3473,32 @@
             ],
             "title": "Previous Model Id"
           },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down",
+                  "within_noise"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
           "computed_at": {
             "anyOf": [
               {
@@ -3501,6 +3527,8 @@
           "mentions",
           "model_id",
           "previous_model_id",
+          "previous",
+          "change",
           "computed_at",
           "progress"
         ],
@@ -3790,6 +3818,35 @@
           "name"
         ],
         "title": "PlanRef"
+      },
+      "PreviousScore": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "measured": {
+            "type": "number",
+            "title": "Measured"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "measured",
+          "low",
+          "high"
+        ],
+        "title": "PreviousScore"
       },
       "Price": {
         "properties": {

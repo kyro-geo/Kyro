@@ -320,3 +320,132 @@ def test_long_hostile_input_is_checked_quickly() -> None:  # S7
     for hostile in ("1-" * 25_000, "a." * 25_000, "Aa.-" * 12_500):
         validate(Edit("", hostile + "@x"), [Source(hostile)])
     assert time.monotonic() - started < 10
+
+
+# Second review (D-060): bypasses found after the first round of fixes. ------------------------
+
+REVIEW_PAGE = (
+    "We have 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business "
+    "returns cost Rs 8,000. Call 0300 1234567 or email info@zafarco.pk. Visit zafarco.pk for "
+    "details. We have worked since 2010. Lahore office 0300 1234567, Karachi office 0321 7654321."
+)
+
+
+def checked(original: str, proposed: str) -> str:
+    return validate(Edit(original, proposed), [Source(REVIEW_PAGE)]).verdict
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "a client told us \u2018the team\u2019s work saved me a lot of stress\u2019 last year.",
+        "a client told us 'the team's work saved me a lot of stress' last year.",
+        "They said \u201dbest firm in town\u201d.",
+        "They said \u201abest firm in town\u2018.",
+        "They said \u300ebest firm in town\u300f.",
+        "They said \uff02best firm in town\uff02.",
+        'They said "best firm\nin town".',
+        'They said "best firm in town.',
+    ],
+)
+def test_more_invented_quotations_are_replaced(proposed: str) -> None:  # R2-1
+    result = validate(Edit("", proposed), [Source(REVIEW_PAGE)])
+    assert result.verdict == "placeholder" and QUOTE in result.text
+    assert "best firm" not in result.text and "saved me" not in result.text
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000/month.",
+        "Salaried returns cost Rs 5,000 monthly.",
+        "Salaried returns cost Rs 5,000/yr.",
+        "Salaried returns cost Rs 5,000 per annum.",
+        "Salaried returns cost from Rs 5,000.",
+        "Salaried returns start at Rs 5,000.",
+        "Salaried returns cost Rs 5,000 onwards.",
+        "Salaried returns cost as low as Rs 5,000.",
+    ],
+)
+def test_a_changed_price_frame_is_rejected(proposed: str) -> None:  # R2-2
+    assert checked("Salaried returns cost Rs 5,000.", proposed) == "rejected"
+    assert checked("", proposed) == "placeholder"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed", "verdict"),
+    [
+        ("Visit zafarco.pk for details.", "Visit zafarandco.pk for details.", "rejected"),
+        ("Visit zafarco.pk for details.", "Visit our website for details.", "rejected"),
+        ("", "Visit zafar-tax.com for details.", "rejected"),
+        ("Visit zafarco.pk for details.", "For details, visit www.zafarco.pk.", "accepted"),
+    ],
+)
+def test_bare_domains_are_protected(original: str, proposed: str, verdict: str) -> None:  # R2-3
+    assert checked(original, proposed) == verdict
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Over the years, fifty of our clients renewed with us.",
+        "Our team has grown to fifty.",
+        "A hundred of our clients renewed.",
+        "Hamare nabbay feesad clients khush hain.",
+        "Hum paanch saal se kaam kar rahe hain.",
+        "We have over a decade of experience.",
+        "We file twice as fast.",
+        "Returns are ready within a fortnight.",
+    ],
+)
+def test_number_words_without_a_unit_are_claims(proposed: str) -> None:  # R2-4, R2-6
+    assert checked("", proposed) == "placeholder"
+
+
+@pytest.mark.parametrize(
+    ("proposed", "verdict"),
+    [
+        ("How much does a company tax return cost? It costs Rs 8,000.", "placeholder"),
+        ("Returns for companies cost Rs 5,000.", "placeholder"),
+        ("Business returns cost Rs 8,000.", "accepted"),
+        ("A salaried return costs Rs 5,000.", "accepted"),
+    ],
+)
+def test_a_price_stays_with_its_service(proposed: str, verdict: str) -> None:  # R2-5
+    assert checked("", proposed) == verdict
+
+
+def test_a_price_list_with_colons() -> None:  # R2-7
+    listed = "Salaried: Rs 5,000. Business: Rs 8,000."
+    assert validate(Edit(listed, listed), [Source(listed)]).verdict == "accepted"
+    swapped = "Salaried: Rs 8,000. Business: Rs 5,000."
+    assert validate(Edit(listed, swapped), [Source(listed)]).verdict == "rejected"
+
+
+def test_contacts_stay_with_their_office() -> None:  # R2-8
+    original = "Lahore office 0300 1234567, Karachi office 0321 7654321."
+    swapped = "Lahore office 0321 7654321, Karachi office 0300 1234567."
+    reordered = "Karachi office 0321 7654321, Lahore office 0300 1234567."
+    assert checked(original, swapped) == "rejected"
+    assert checked(original, reordered) == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("We have worked since 2010.", "Our firm has been working since 2010."),
+        ("", "Based in Lahore, we file returns."),
+        ("", "Typically we file returns quickly."),
+    ],
+)
+def test_ordinary_rewrites_are_accepted(original: str, proposed: str) -> None:  # R2-9
+    assert checked(original, proposed) == "accepted"
+
+
+@pytest.mark.parametrize(
+    "hostile", ["\u2018a\u2019" * 12_000, '"q' * 25_000, "0300 " * 10_000, "'a' " * 12_000]
+)
+def test_more_hostile_input_is_checked_quickly(hostile: str) -> None:  # R2-10
+    started = time.monotonic()
+    validate(Edit(hostile, hostile), [Source(hostile)])
+    assert time.monotonic() - started < 5

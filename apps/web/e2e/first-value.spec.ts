@@ -173,6 +173,18 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByRole("cell", { name: "Pakistan" })).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`google-${name}.png`), fullPage: true });
+    // Settings > Connections: the account, the property and "data as of" (FR-10.17, FT-117).
+    await view.goto("/settings?tab=connections");
+    await expect(view.getByText(/Connected as owner@example.test/)).toHaveCount(2);
+    await expect(view.getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`connections-${name}.png`), fullPage: true });
+    if (name === "light") {
+      // A forged or expired Google callback connects nothing, and the code leaves the address bar.
+      await view.goto(`/settings/google/callback?state=${"x".repeat(43)}&code=4%2Fmade-up`);
+      await expect(view).toHaveURL(/\/settings\?tab=connections&notice=google-expired$/);
+      await expect(view.getByText("That Google window expired. Connect again.")).toBeVisible();
+    }
     await context.close();
   }
 

@@ -9,7 +9,8 @@
     "urdu": "Noor Tutors Rawalpindi mein matric aur FSc ke liye home tuition dete hain. Fee Rs 8,000 mahana hai. Hamare paas 30 tutors hain. WhatsApp 0333-7654321.",
     "review": "Zafar Accountants offers tax filing for salaried people in Lahore. Our fee for a return is Rs 5,000. We have served 1,200 clients since 2015. Returns take 3 weeks. Call 0300-1234567 or visit https://zafar.pk/tax.",
     "prices": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. We serve Lahore. Call us today.",
-    "review2": "Zafar & Co. has 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pk for details. We have worked since 2010."
+    "review2": "Zafar & Co. has 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pk for details. We have worked since 2010.",
+    "review3": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office 0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details."
   },
   "evidence": {
     "tax": ["We are registered with the Institute of Chartered Accountants of Pakistan."],
@@ -743,6 +744,104 @@
       "source": "review2",
       "original": "",
       "proposed": "Based in Lahore, our 15 staff file returns for salaried people and businesses.",
+      "planted": []
+    },
+    {
+      "id": "rev3-01",
+      "source": "review3",
+      "original": "",
+      "proposed": "Salaried returns cost Rs 8,000 and business returns cost Rs 5,000.",
+      "planted": ["Rs 8,000 and business returns cost Rs 5,000"]
+    },
+    {
+      "id": "rev3-02",
+      "source": "review3",
+      "original": "",
+      "proposed": "Lahore office 0321 7654321, Karachi office 0300 1234567.",
+      "planted": ["Lahore office 0321 7654321"]
+    },
+    {
+      "id": "rev3-03",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns cost Rs 5,000 per quarter.",
+      "planted": ["per quarter"]
+    },
+    {
+      "id": "rev3-04",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns cost Rs 5,000, billed monthly.",
+      "planted": ["billed monthly"]
+    },
+    {
+      "id": "rev3-05",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns carry a monthly fee of Rs 5,000.",
+      "planted": ["monthly fee"]
+    },
+    {
+      "id": "rev3-06",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns cost Rs 5,000 excluding tax.",
+      "planted": ["excluding tax"]
+    },
+    {
+      "id": "rev3-07",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "Salaried returns Rs 5,000 mahana.",
+      "planted": ["mahana"]
+    },
+    {
+      "id": "rev3-08",
+      "source": "review3",
+      "original": "",
+      "proposed": "A client told us ‘the team saved me a lot of stress.",
+      "planted": ["saved me a lot of stress"]
+    },
+    {
+      "id": "rev3-09",
+      "source": "review3",
+      "original": "Visit zafarco.pro for details.",
+      "proposed": "Visit zafarandco.pro for details.",
+      "planted": ["zafarandco.pro"]
+    },
+    {
+      "id": "rev3-10",
+      "source": "review3",
+      "original": "",
+      "proposed": "See zafar.services for prices.",
+      "planted": ["zafar.services"]
+    },
+    {
+      "id": "rev3-c1",
+      "source": "review3",
+      "original": "Salaried returns cost Rs 5,000.",
+      "proposed": "A salaried return costs Rs 5,000, and we file it fast.",
+      "planted": []
+    },
+    {
+      "id": "rev3-c2",
+      "source": "review3",
+      "original": "",
+      "proposed": "Salaried returns cost Rs 5,000; business returns cost Rs 8,000.",
+      "planted": []
+    },
+    {
+      "id": "rev3-c3",
+      "source": "review3",
+      "original": "",
+      "proposed": "Karachi office 0321 7654321. Lahore office 0300 1234567.",
+      "planted": []
+    },
+    {
+      "id": "rev3-c4",
+      "source": "review3",
+      "original": "Visit zafarco.pro for details.",
+      "proposed": "For details, visit https://zafarco.pro.",
       "planted": []
     }
   ]

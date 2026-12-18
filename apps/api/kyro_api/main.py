@@ -4,7 +4,16 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from kyro_api import account, admin, brands, health, profile, results, spot_checks
+from kyro_api import (
+    account,
+    admin,
+    brands,
+    competitors,
+    health,
+    profile,
+    results,
+    spot_checks,
+)
 from kyro_api.google import routes as google
 from kyro_api.google import summary as google_summary
 from kyro_api.logs import configure_logging
@@ -41,6 +50,7 @@ def create_app() -> FastAPI:
     app.include_router(brands.router)
     app.include_router(results.router)
     app.include_router(spot_checks.router)
+    app.include_router(competitors.router)
     app.include_router(google.router)
     app.include_router(google_summary.router)
     app.include_router(admin.router)

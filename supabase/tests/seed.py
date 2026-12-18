@@ -40,6 +40,7 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
     user_id = create_user(connection)
     brand = insert(connection, "brands", user_id=user_id, domain="shop.example")
     competitor = insert(connection, "competitors", brand_id=brand, domain="rival.example")
+    insert(connection, "competitor_rejections", brand_id=brand, name_key=f"directory {label}")
     crawl = insert(connection, "crawls", brand_id=brand, trigger="setup", page_limit=10)
     insert(
         connection,

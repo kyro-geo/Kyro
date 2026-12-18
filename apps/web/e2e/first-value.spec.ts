@@ -128,6 +128,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText(/Not checked yet: XML sitemap/)).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`scan-${name}.png`), fullPage: true });
+    // Competitors starts on Starter: Free sees the lock (FR-10.14).
+    await view.goto("/competitors");
+    await expect(view.getByText("Needs Starter")).toBeVisible();
     await view.goto("/dashboard");
     await view.getByText("What are the best dentists in Lahore?").click();
     if (name === "light") {
@@ -152,6 +155,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "google.sql")) },
+  );
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "competitors.sql")) },
   );
   for (const { name, colorScheme, width } of [
     { name: "light", colorScheme: "light", width: 1280 },
@@ -179,6 +189,20 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByRole("button", { name: "Disconnect" })).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`connections-${name}.png`), fullPage: true });
+    // Competitors: Share of Voice and a topic gap from stored rows (FR-3.2, FR-3.3, FT-102).
+    await view.goto("/competitors");
+    await expect(view.getByRole("heading", { name: "Competitors", level: 1 })).toBeVisible();
+    await expect(view.getByText("60%").first()).toBeVisible();
+    await expect(view.getByText(/1 of 2 on Starter/)).toBeVisible();
+    await expect(view.getByLabel(/Smile Studio: 70%, 7 of 10 answers/)).toBeVisible();
+    await expect(
+      view.getByRole("img", { name: /Share of AI answers per brand, weekly/ }),
+    ).toBeVisible();
+    await expect(
+      view.getByRole("button", { name: "Optimize: Teeth Whitening Prices" }),
+    ).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`competitors-${name}.png`), fullPage: true });
     if (name === "light") {
       // A forged or expired Google callback connects nothing, and the code leaves the address bar.
       await view.goto(`/settings/google/callback?state=${"x".repeat(43)}&code=4%2Fmade-up`);

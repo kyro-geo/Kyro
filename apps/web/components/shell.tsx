@@ -25,6 +25,7 @@ const SCREENS = [
   { id: "dashboard", name: "Dashboard", href: "/dashboard" },
   { id: "scan", name: "Website Scan", href: "/scan" },
   { id: "queries", name: "AI Queries", href: "/queries" },
+  { id: "competitors", name: "Competitors", href: "/competitors" },
   { id: "settings", name: "Settings", href: "/settings" },
 ] as const;
 

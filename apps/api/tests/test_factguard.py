@@ -582,3 +582,42 @@ def test_dropping_a_price_qualifier_is_caught(original: str) -> None:  # R4-1
 )
 def test_ordinary_price_rewordings_are_accepted(proposed: str) -> None:  # R4-2
     assert third("Salaried returns cost Rs 5,000.", proposed) == "accepted"
+
+
+# Fifth review (D-060): short qualifiers right beside a price. ---------------------------------
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000 + tax.",
+        "Salaried returns cost Rs 5,000 excl. tax.",
+        "Salaried returns cost an extra Rs 5,000.",
+        "Salaried returns cost an additional Rs 5,000.",
+        "Salaried returns cost Rs 5,000 for the first month.",
+        "Salaried returns cost Rs 5,000 for new clients only.",
+        "Salaried returns cost Rs 5,000 only for new clients.",
+        "Salaried returns cost Rs 5,000 for the first return.",
+        "Salaried returns cost Rs 5,000 starting price.",
+        "Salaried returns cost Rs 5,000 (starting).",
+        "Salaried returns cost Rs 5,000 approx.",
+        "Salaried returns cost Rs 5,000 se zyada.",
+        "Salaried returns cost kam az kam Rs 5,000.",
+    ],
+)
+def test_a_qualifier_beside_a_price_is_never_accepted(proposed: str) -> None:  # R5-1, R5-2, R5-4
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        "Salaried returns cost Rs 5,000 for the first year.",
+        "Salaried returns cost Rs 5,000 for new clients.",
+        "Salaried returns cost Rs 5,000 refundable.",
+        "Clients save Rs 5,000 on salaried returns.",
+    ],
+)
+def test_a_dropped_condition_is_never_accepted(original: str) -> None:  # R5-3
+    verdict = validate(Edit(original, "Salaried returns cost Rs 5,000."), [Source(original)])
+    assert verdict.verdict in ("rejected", "flagged")

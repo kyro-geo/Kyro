@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-5"
+GUARD_VERSION = "2026-12-6"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -158,13 +158,27 @@ _BEFORE_FRAME = [
                 r"(?: a| an)?$"), "max"),
     (re.compile(r"\b(?:about|around|approximately|approx|roughly|nearly|almost|estimated)$"),
      "about"),
+    (re.compile(r"\b(?:kam az kam|kam se kam|at minimum)$"), "min"),
+    (re.compile(r"\b(?:an? )?(?:extra|additional|further)$"), "excl"),
+    (re.compile(r"\b(?:save|saves|saving|savings of|off|cashback of|cashback|refund of)$"),
+     "deal"),
     (re.compile(r"\b(?:deposit|advance|down payment|installment|instalment|kist|discount"
                 r"|discounted|sale|offer price)(?: of)?$"), "deal"),
 ]  # fmt: skip
 _AFTER_FRAME = [
     (re.compile(r"^(?:onwards|upwards|and up|and above|or more|plus|se shuru|minimum|min)\b"),
      "min"),
-    (re.compile(r"^(?:or less|max|maximum|tak)\b"), "max"),
+    (re.compile(r"^(?:or less|max|maximum|tak|se kam)\b"), "max"),
+    (re.compile(r"^(?:se zyada|se ziada|ya zyada|ya ziada|or above)\b"), "min"),
+    (re.compile(r"^(?:\w+ )?(?:starting|base|minimum|opening|entry) (?:price|fee|rate)\b"
+                r"|^starting\b"), "min"),
+    (re.compile(r"^(?:approx|approximately|roughly|or so|estimated)\b"), "about"),
+    (re.compile(r"^excl\b"), "excl"),
+    (re.compile(r"^(?:\w+ )?(?:non )?(?:refundable|cashback)\b"), "deal"),
+    (re.compile(r"^(?:\w+ ){0,3}?(?:first|1st|opening|intro|introductory|trial|launch)\b"),
+     "intro"),
+    (re.compile(r"^(?:\w+ ){0,3}?new (?:client|customer|patient|student|member|user)s?\b"),
+     "new"),
     (re.compile(r"^(?:\w+ )?(?:deposit|advance|down payment|installment|instalment|kist|off"
                 r"|discount)\b|^after (?:a |the )?discount\b"), "deal"),
     (re.compile(rf"^(?:\w+ )?(?:excluding|exclusive of|excl|plus|\+|extra|not including) {_TAX}\b"
@@ -319,6 +333,8 @@ class Claim:
     # Frame words of a price's clause, from the words before and after it: "month", "min",
     # "per:return". A price of an edit may not gain one its source lacks.
     frame: frozenset[str] = frozenset()
+    # Words of a condition right after a price ("for the first month", "if you book online").
+    condition: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -504,15 +520,18 @@ def claims(text: str) -> list[Claim]:
         before = text[max(begin, previous_end) : start]
         lead = _words(before)
         frame: frozenset[str] = frozenset()
+        condition: frozenset[str] = frozenset()
         if kind == "currency":
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
             frame = _frame(_clause_end(before), _clause_start(rest))
+            condition = _condition(_clause_start(rest))
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
                 sentence_words[begin], _bound(text, start, end, kind), _rate(text, end),
                 frame=frame,
+                condition=condition,
             )
         )  # fmt: skip
         previous_end = end
@@ -541,6 +560,16 @@ def _clause_start(after: str) -> str:
     return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
 
 
+_CONDITION = re.compile(
+    r"^(?:for|if|when|only|until|till|valid|on|with|after|before|provided|unless|agar|jab)\b", re.I
+)
+
+
+def _condition(after: str) -> frozenset[str]:
+    """Content words of a condition right after a price; empty when none follows."""
+    return _words(after) if _CONDITION.match(after.strip()) else frozenset()
+
+
 @lru_cache(maxsize=4096)
 def _frame(before: str, after: str) -> frozenset[str]:
     """Frame tokens of a price from the words right before and right after it."""
@@ -549,6 +578,8 @@ def _frame(before: str, after: str) -> frozenset[str]:
     if slash:
         word = _singular(fold(slash.group(1)))
         out.add(_PERIOD.get(word) or {"annum": "year"}.get(word, f"per:{word}"))
+    if re.match(rf"\s*\+\s*{_TAX}\b", after, re.IGNORECASE):
+        out.add("excl")
     head = fold(before.replace("p.m.", " pm ").replace("p.a.", " pa "))
     tail = fold(after.replace("p.m.", " pm ").replace("p.a.", " pa "))
     for pattern, token in _BEFORE_FRAME:
@@ -889,6 +920,19 @@ def validate(
     if keys.contradicted:
         reasons["rejected"].append(
             f"It contradicts a key point: {', '.join(keys.contradicted[:3])}."
+        )
+
+    # A condition beside a price: its words must come from a source, and the original's must stay.
+    source_words = frozenset().union(*(_words(t) for t in source_texts))
+    edit_words = _words(text)
+    added = [c for c in stated if c.kind == "currency" and c.condition - source_words]
+    dropped = [
+        c for c in claims(original)[:MAX_EDIT_CLAIMS]
+        if c.kind == "currency" and c.condition - edit_words
+    ]  # fmt: skip
+    if added or dropped:
+        reasons["flagged"].append(
+            "It changes a condition beside a price: check who and when the price is for."
         )
 
     # Meaning, negation and length.

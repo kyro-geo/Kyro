@@ -200,7 +200,7 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
         <RefreshButton brand={brand.id} section="share_of_voice" idempotencyKey={keys.voice} />
       }
     >
-      <nav className="row" aria-label="Engine">
+      <nav className={`row ${styles.pills}`} aria-label="Engine">
         {sov.engines.map((e) => (
           <a
             key={e}

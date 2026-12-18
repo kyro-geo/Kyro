@@ -155,3 +155,73 @@
     grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 60px;
   }
 }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.columnsChart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+
+.axis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--color-muted);
+  font-size: 9px;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.column {
+  fill: var(--color-button);
+}
+
+.hit:hover + .column,
+.column:hover {
+  fill: var(--color-accent);
+  opacity: 0.8;
+}
+
+.bars {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

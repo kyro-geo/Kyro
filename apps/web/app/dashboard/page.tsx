@@ -7,11 +7,17 @@ import {
   type AccountRights,
   api,
   type Brand,
+  type Catalog,
   type EngineScore,
+  type GoogleStatus,
+  type GoogleSummary,
   type Result,
   type SiteReadiness,
 } from "@/lib/api";
 
+import { lockFor } from "@/lib/locks";
+
+import { GoogleSection } from "./google";
 import { DashboardView } from "./view";
 
 export const metadata: Metadata = { title: "Dashboard · Kyro" };
@@ -31,12 +37,20 @@ export default async function DashboardPage() {
   if (!brand?.name || !brand.category) redirect("/setup");
 
   const path = `/brands/${brand.id}`;
-  const [scores, results, readiness, rights] = await Promise.all([
+  const [scores, results, readiness, rights, catalog, google, summary] = await Promise.all([
     api<EngineScore[]>("GET", `${path}/scores`),
     api<Result[]>("GET", `${path}/results`),
     api<SiteReadiness>("GET", `${path}/readiness`),
     api<AccountRights>("GET", "/account/entitlements"),
+    api<Catalog>("GET", "/plans"),
+    api<GoogleStatus>("GET", `${path}/google`),
+    api<GoogleSummary>("GET", `${path}/google/summary`),
   ]);
+  // The server decides (402); the page mirrors it with the plan that unlocks Google data.
+  const googleLock =
+    !summary.ok && summary.status === 402 && rights.ok && catalog.ok
+      ? lockFor(catalog.data.plans, rights.data.features, "google_data")
+      : null;
   // One engine here, the first of the plan's that has a score; the full list with its engine
   // filter is AI Queries. Re-runs are shown there too: the dashboard shows the scored answers.
   const order = rights.ok ? rights.data.engines : [];
@@ -75,6 +89,11 @@ export default async function DashboardPage() {
                 ? "checking"
                 : null
         }
+      />
+      <GoogleSection
+        status={google.ok ? google.data : "error"}
+        summary={summary.ok ? summary.data : googleLock ? null : "error"}
+        lock={googleLock}
       />
     </Shell>
   );

@@ -2564,6 +2564,94 @@
         }
       }
     },
+    "/api/brands/{brand_id}/google/summary": {
+      "get": {
+        "tags": [
+          "google"
+        ],
+        "summary": "Get Summary",
+        "operationId": "getGoogleSummary",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/me": {
       "get": {
         "tags": [
@@ -4428,6 +4516,29 @@
         ],
         "title": "ConsentUrl"
       },
+      "Country": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "clicks": {
+            "type": "integer",
+            "title": "Clicks"
+          },
+          "impressions": {
+            "type": "integer",
+            "title": "Impressions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "clicks",
+          "impressions"
+        ],
+        "title": "Country"
+      },
       "CrawlStatus": {
         "properties": {
           "status": {
@@ -4613,6 +4724,25 @@
           "left"
         ],
         "title": "CreditUsage"
+      },
+      "Day": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "Day"
       },
       "Disconnected": {
         "properties": {
@@ -4861,6 +4991,80 @@
         ],
         "title": "FlagChange"
       },
+      "Ga4Summary": {
+        "properties": {
+          "property_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "ai_sessions": {
+            "type": "integer",
+            "title": "Ai Sessions"
+          },
+          "daily_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Daily Sessions"
+          },
+          "daily_ai_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Daily Ai Sessions"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "ai_sources": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "type": "array",
+            "title": "Ai Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "property_name",
+          "start",
+          "as_of",
+          "sessions",
+          "ai_sessions",
+          "daily_sessions",
+          "daily_ai_sessions",
+          "channels",
+          "ai_sources"
+        ],
+        "title": "Ga4Summary"
+      },
       "GoogleChoices": {
         "properties": {
           "ga4": {
@@ -5063,6 +5267,36 @@
         ],
         "title": "GoogleStatus"
       },
+      "GoogleSummary": {
+        "properties": {
+          "ga4": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ga4Summary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gsc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GscSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ga4",
+          "gsc"
+        ],
+        "title": "GoogleSummary"
+      },
       "Granted": {
         "properties": {
           "grant_id": {
@@ -5087,6 +5321,72 @@
           "expires_at"
         ],
         "title": "Granted"
+      },
+      "GscSummary": {
+        "properties": {
+          "property_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Name"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "clicks": {
+            "type": "integer",
+            "title": "Clicks"
+          },
+          "impressions": {
+            "type": "integer",
+            "title": "Impressions"
+          },
+          "daily_clicks": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Daily Clicks"
+          },
+          "daily_impressions": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Daily Impressions"
+          },
+          "countries": {
+            "items": {
+              "$ref": "#/components/schemas/Country"
+            },
+            "type": "array",
+            "title": "Countries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "property_name",
+          "start",
+          "as_of",
+          "clicks",
+          "impressions",
+          "daily_clicks",
+          "daily_impressions",
+          "countries"
+        ],
+        "title": "GscSummary"
       },
       "HTTPValidationError": {
         "properties": {
@@ -5139,6 +5439,24 @@
           "limit"
         ],
         "title": "Meter"
+      },
+      "Named": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "Named"
       },
       "NewBrand": {
         "properties": {

@@ -101,6 +101,7 @@ class Question(BaseModel):
     text: str
     status: Literal["suggested", "active", "paused"]
     is_branded: bool
+    pinned: bool  # Pinned questions can be re-run at once with a spot-check (FR-2.12, FR-2.16).
 
 
 class QuestionList(BaseModel):
@@ -402,7 +403,7 @@ def list_prompts(
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         elsewhere = _questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
-            "select id, text, status, is_branded from prompts where brand_id = %s "
+            "select id, text, status, is_branded, pinned from prompts where brand_id = %s "
             "and status <> 'removed' order by created_at, id",
             (brand.id,),
         ).fetchall()
@@ -410,11 +411,11 @@ def list_prompts(
         questions=[Question.model_validate(row) for row in rows],
         # What this brand may use: on Agency, the pool minus the other brands' questions.
         limit=max(0, pool - elsewhere),
-        can_measure=bool(_engines(connection, user, settings)),
+        can_measure=bool(engines_for(connection, user, settings)),
     )
 
 
-def _engines(connection: Connection, user: UUID, settings: Settings) -> list[str]:
+def engines_for(connection: Connection, user: UUID, settings: Settings) -> list[str]:
     """The plan's engines whose terms were read and whose key exists (FR-2.6). The answers are
     read by the parser, so nothing is asked without its key either."""
     if not settings.openai_api_key.get_secret_value():
@@ -464,7 +465,7 @@ def start_measurement(
     """The first measurement: every question on every usable engine of the plan. Pressed again,
     Free asks only what failed in its one measurement; a weekly plan asks this week's runs that
     are missing or failed, never a second run of one already answered (FR-2.8, D-045)."""
-    engines = _engines(connection, user, settings)
+    engines = engines_for(connection, user, settings)
     if not engines:
         raise problem(
             503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."

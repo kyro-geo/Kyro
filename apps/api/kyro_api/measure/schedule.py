@@ -105,10 +105,11 @@ def _plan_brand(
     ).fetchall()
     # Runs of this week still waiting long after they were sent: the send was lost (the queue
     # was down) or never made. Sent again; a run that is answered meanwhile is not asked twice.
+    # Spot-check runs too: one counted against the plan must not stay unasked.
     lost = connection.execute(
         """
         update probe_runs set queued_at = now()
-        where brand_id = %s and week = %s and spot_check_id is null and status = 'queued'
+        where brand_id = %s and week = %s and status = 'queued'
           and queued_at < now() - %s::interval and engine = any(%s)
         returning id
         """,

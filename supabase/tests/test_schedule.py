@@ -212,6 +212,22 @@ def test_a_lost_send_is_sent_again(committed: Connection) -> None:
     assert plan_due(committed, KEYS, SUNDAY) == [lost]
     assert plan_due(committed, KEYS, SUNDAY) == []
 
+    # A spot-check run whose send was lost too: it counted against the plan (review of #41).
+    (week, prompt) = committed.execute(
+        "select week, prompt_id from probe_runs where id = %s", (lost,)
+    ).fetchone()  # type: ignore[misc]
+    (check,) = committed.execute(
+        "insert into spot_checks (brand_id, prompt_ids, engines, idempotency_key) "
+        "values (%s, %s, '{chatgpt}', 'lost-spot-check') returning id",
+        (shop, [prompt]),
+    ).fetchone()  # type: ignore[misc]
+    (spot,) = committed.execute(
+        "insert into probe_runs (brand_id, prompt_id, engine, week, spot_check_id, queued_at) "
+        "values (%s, %s, 'chatgpt', %s, %s, now() - interval '1 hour') returning id",
+        (shop, prompt, week, check),
+    ).fetchone()  # type: ignore[misc]
+    assert plan_due(committed, KEYS, SUNDAY) == [spot]
+
 
 def test_no_rerun_for_an_old_week_a_paused_question_or_a_dropped_engine(
     committed: Connection,

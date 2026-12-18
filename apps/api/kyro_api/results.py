@@ -4,6 +4,7 @@ from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter
+from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
@@ -171,8 +172,23 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
     sources; a re-run follows its weekly run."""
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
-            """
-            select p.text as question, p.is_branded, r.engine, r.run_no, r.status,
+            RESULTS
+            + sql.SQL("""
+            where r.brand_id = %(brand)s and r.spot_check_id is null
+              and r.week = (select max(l.week) from probe_runs l
+                            where l.brand_id = r.brand_id and l.engine = r.engine
+                              and l.spot_check_id is null)
+            order by p.created_at, p.id, r.engine, r.run_no
+            """),
+            {"brand": brand.id},
+        ).fetchall()
+    return [Result.model_validate(row) for row in rows]
+
+
+# Each answer with its question, businesses and sources. Callers add the where and order by.
+RESULTS = sql.SQL("""
+            select r.spot_check_id as spot_check, p.text as question, p.is_branded, r.engine,
+              r.run_no, r.status,
               r.parsed_at is not null as read, r.error_code,
               coalesce(r.answer_text, sa.answer_text) as answer,
               r.answered_at, r.model_id, own.rank, own.sentiment,
@@ -187,15 +203,7 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
             from probe_runs r join prompts p on p.id = r.prompt_id
             left join mentions own on own.run_id = r.id and own.is_own
             left join shared_answers sa on sa.id = r.shared_answer_id
-            where r.brand_id = %(brand)s and r.spot_check_id is null
-              and r.week = (select max(l.week) from probe_runs l
-                            where l.brand_id = r.brand_id and l.engine = r.engine
-                              and l.spot_check_id is null)
-            order by p.created_at, p.id, r.engine, r.run_no
-            """,
-            {"brand": brand.id},
-        ).fetchall()
-    return [Result.model_validate(row) for row in rows]
+""")
 
 
 @router.get("/readiness", operation_id="getSiteReadiness", responses=responses(401, 403, 404))

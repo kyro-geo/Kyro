@@ -246,7 +246,7 @@ def test_swapped_prices_are_rejected() -> None:  # B3
     )
     assert swapped.verdict == "rejected"
     reworded = validate(
-        Edit(original, "For salaried people a return costs Rs 5,000; a business pays Rs 8,000."),
+        Edit(original, "For salaried returns it costs Rs 5,000; business returns cost Rs 8,000."),
         [Source(original)],
     )
     assert reworded.verdict == "accepted", reworded.reasons
@@ -320,3 +320,441 @@ def test_long_hostile_input_is_checked_quickly() -> None:  # S7
     for hostile in ("1-" * 25_000, "a." * 25_000, "Aa.-" * 12_500):
         validate(Edit("", hostile + "@x"), [Source(hostile)])
     assert time.monotonic() - started < 10
+
+
+# Second review (D-060): bypasses found after the first round of fixes. ------------------------
+
+REVIEW_PAGE = (
+    "We have 15 staff and 200 clients in Lahore. Salaried returns cost Rs 5,000 and business "
+    "returns cost Rs 8,000. Call 0300 1234567 or email info@zafarco.pk. Visit zafarco.pk for "
+    "details. We have worked since 2010. Lahore office 0300 1234567, Karachi office 0321 7654321."
+)
+
+
+def checked(original: str, proposed: str) -> str:
+    return validate(Edit(original, proposed), [Source(REVIEW_PAGE)]).verdict
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "a client told us \u2018the team\u2019s work saved me a lot of stress\u2019 last year.",
+        "a client told us 'the team's work saved me a lot of stress' last year.",
+        "They said \u201dbest firm in town\u201d.",
+        "They said \u201abest firm in town\u2018.",
+        "They said \u300ebest firm in town\u300f.",
+        "They said \uff02best firm in town\uff02.",
+        'They said "best firm\nin town".',
+        'They said "best firm in town.',
+    ],
+)
+def test_more_invented_quotations_are_replaced(proposed: str) -> None:  # R2-1
+    result = validate(Edit("", proposed), [Source(REVIEW_PAGE)])
+    assert result.verdict == "placeholder" and QUOTE in result.text
+    assert "best firm" not in result.text and "saved me" not in result.text
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000/month.",
+        "Salaried returns cost Rs 5,000 monthly.",
+        "Salaried returns cost Rs 5,000/yr.",
+        "Salaried returns cost Rs 5,000 per annum.",
+        "Salaried returns cost from Rs 5,000.",
+        "Salaried returns start at Rs 5,000.",
+        "Salaried returns cost Rs 5,000 onwards.",
+        "Salaried returns cost as low as Rs 5,000.",
+    ],
+)
+def test_a_changed_price_frame_is_rejected(proposed: str) -> None:  # R2-2
+    assert checked("Salaried returns cost Rs 5,000.", proposed) == "rejected"
+    assert checked("", proposed) == "placeholder"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed", "verdict"),
+    [
+        ("Visit zafarco.pk for details.", "Visit zafarandco.pk for details.", "rejected"),
+        ("Visit zafarco.pk for details.", "Visit our website for details.", "rejected"),
+        ("", "Visit zafar-tax.com for details.", "rejected"),
+        ("Visit zafarco.pk for details.", "For details, visit www.zafarco.pk.", "accepted"),
+    ],
+)
+def test_bare_domains_are_protected(original: str, proposed: str, verdict: str) -> None:  # R2-3
+    assert checked(original, proposed) == verdict
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Over the years, fifty of our clients renewed with us.",
+        "Our team has grown to fifty.",
+        "A hundred of our clients renewed.",
+        "Hamare nabbay feesad clients khush hain.",
+        "Hum paanch saal se kaam kar rahe hain.",
+        "We have over a decade of experience.",
+        "We file twice as fast.",
+        "Returns are ready within a fortnight.",
+    ],
+)
+def test_number_words_without_a_unit_are_claims(proposed: str) -> None:  # R2-4, R2-6
+    assert checked("", proposed) == "placeholder"
+
+
+@pytest.mark.parametrize(
+    ("proposed", "verdict"),
+    [
+        ("How much does a company tax return cost? It costs Rs 8,000.", "placeholder"),
+        ("Returns for companies cost Rs 5,000.", "placeholder"),
+        ("Business returns cost Rs 8,000.", "accepted"),
+        ("A salaried return costs Rs 5,000.", "accepted"),
+    ],
+)
+def test_a_price_stays_with_its_service(proposed: str, verdict: str) -> None:  # R2-5
+    assert checked("", proposed) == verdict
+
+
+def test_a_price_list_with_colons() -> None:  # R2-7
+    listed = "Salaried: Rs 5,000. Business: Rs 8,000."
+    assert validate(Edit(listed, listed), [Source(listed)]).verdict == "accepted"
+    swapped = "Salaried: Rs 8,000. Business: Rs 5,000."
+    assert validate(Edit(listed, swapped), [Source(listed)]).verdict == "rejected"
+
+
+def test_contacts_stay_with_their_office() -> None:  # R2-8
+    original = "Lahore office 0300 1234567, Karachi office 0321 7654321."
+    swapped = "Lahore office 0321 7654321, Karachi office 0300 1234567."
+    reordered = "Karachi office 0321 7654321, Lahore office 0300 1234567."
+    assert checked(original, swapped) == "rejected"
+    assert checked(original, reordered) == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("We have worked since 2010.", "Our firm has been working since 2010."),
+        ("", "Based in Lahore, we file returns."),
+        ("", "Typically we file returns quickly."),
+    ],
+)
+def test_ordinary_rewrites_are_accepted(original: str, proposed: str) -> None:  # R2-9
+    assert checked(original, proposed) == "accepted"
+
+
+@pytest.mark.parametrize(
+    "hostile", ["\u2018a\u2019" * 12_000, '"q' * 25_000, "0300 " * 10_000, "'a' " * 12_000]
+)
+def test_more_hostile_input_is_checked_quickly(hostile: str) -> None:  # R2-10
+    started = time.monotonic()
+    validate(Edit(hostile, hostile), [Source(hostile)])
+    assert time.monotonic() - started < 5
+
+
+# Third review (D-060): new blocks, frames written any way, more marks and domains. -------------
+
+TWO_PRICES = (
+    "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. Lahore office "
+    "0300 1234567, Karachi office 0321 7654321. Visit zafarco.pro for details."
+)
+FRAMES = [
+    "Rs 5,000 per quarter", "Rs 5,000 quarterly", "Rs 5,000 per calendar month",
+    "Rs 5,000, billed monthly", "Rs 5,000, paid every month", "Rs 5,000 (monthly)",
+    "Rs 5,000 p.m.", "a monthly Rs 5,000", "carry a monthly fee of Rs 5,000",
+    "Rs 5,000 per person", "Rs 5,000 per visit", "begin at Rs 5,000", "a minimum Rs 5,000",
+    "Rs 5,000 excluding tax", "Rs 5,000 mahana", "har mahine Rs 5,000", "Rs 5,000 se shuru",
+]  # fmt: skip
+
+
+def third(original: str, proposed: str) -> str:
+    return validate(Edit(original, proposed), [Source(TWO_PRICES)]).verdict
+
+
+def test_a_new_block_cannot_swap_prices_or_offices() -> None:  # R3-1, R3-2
+    assert third("", "Salaried returns cost Rs 8,000 and business returns cost Rs 5,000.") == (
+        "placeholder"
+    )
+    assert third("", "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.") == (
+        "accepted"
+    )
+    assert third("", "Lahore office 0321 7654321, Karachi office 0300 1234567.") == "rejected"
+    assert third("", "Karachi office 0321 7654321, Lahore office 0300 1234567.") == "accepted"
+
+
+@pytest.mark.parametrize("frame", FRAMES)
+def test_a_price_may_not_gain_a_frame_word(frame: str) -> None:  # R3-3
+    assert third("Salaried returns cost Rs 5,000.", f"Salaried returns cost {frame}.") == (
+        "rejected"
+    )
+    assert third("", f"Salaried returns cost {frame}.") == "placeholder"
+
+
+def test_a_price_keeps_its_frame_across_clauses() -> None:  # R3-3
+    original = "Salaried returns cost Rs 5,000."
+    assert third(original, "A salaried return costs Rs 5,000.") == "accepted"
+    assert third(original, "Salaried returns cost Rs 5,000, and are filed fast.") == "accepted"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "a client told us \u2018the team saved me a lot of stress'",
+        "a client told us 'the team saved me a lot of stress\u2019 today",
+        "a client told us \u2018the team saved me a lot of stress.",
+        "a client told us \u2039the team saved me a lot of stress.",
+        "a client told us \u201bthe team saved me\u2019 a lot",
+        "a client told us \u201fthe team saved me\u201d a lot",
+        "a client told us \u2033the team saved me\u2033 a lot",
+        "a client told us `the team saved me` a lot",
+    ],
+)
+def test_mixed_and_rare_quotation_marks(proposed: str) -> None:  # R3-4
+    result = validate(Edit("", proposed), [Source(TWO_PRICES)])
+    assert result.verdict == "placeholder" and "saved me" not in result.text
+
+
+def test_an_inch_mark_is_not_a_quotation() -> None:  # R3 nit
+    result = validate(Edit("", 'We print 12" posters for shops.'), [Source(TWO_PRICES)])
+    assert QUOTE not in result.text and "posters for shops" in result.text
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("Visit zafarco.pro for details.", "Visit zafarandco.pro for details."),
+        ("", "Visit zafar.services for details."),
+        ("", "Visit zafar-tax.xyz for details."),
+    ],
+)
+def test_any_top_level_domain_is_protected(original: str, proposed: str) -> None:  # R3-5
+    assert third(original, proposed) == "rejected"
+
+
+def test_file_names_and_missing_spaces_are_not_links() -> None:  # R3-5
+    assert third("", "We file returns fast. Call us today.") == "accepted"
+    assert "url:" not in " ".join(protected("Send report.pdf or use Node.js."))
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    ["\u201ea" * 25_000, "\u2018a" * 25_000, '"a' * 25_000, "Rs 5,000 per month, " * 2500],
+)
+def test_unclosed_marks_and_many_prices_are_checked_quickly(hostile: str) -> None:  # R3-7
+    started = time.monotonic()
+    validate(Edit(hostile, hostile), [Source(hostile)])
+    assert time.monotonic() - started < 5
+
+
+# Fourth review (D-060): frames are read only beside a price, and must be equal. ----------------
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        "Salaried returns cost Rs 5,000 excluding tax.",
+        "Salaried returns cost Rs 5,000 per visit.",
+        "Salaried returns need a Rs 5,000 deposit.",
+        "Salaried returns cost Rs 5,000 after a discount.",
+    ],
+)
+def test_dropping_a_price_qualifier_is_caught(original: str) -> None:  # R4-1
+    plain = "Salaried returns cost Rs 5,000."
+    assert validate(Edit(original, plain), [Source(original)]).verdict == "rejected"
+    assert validate(Edit("", plain), [Source(original)]).verdict == "placeholder"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "We offer salaried returns for Rs 5,000.",
+        "Each salaried return costs Rs 5,000.",
+        "Rs 5,000 covers most salaried returns.",
+        "A salaried return costs Rs 5,000.",
+        "Salaried returns cost Rs 5,000 per return.",
+    ],
+)
+def test_ordinary_price_rewordings_are_accepted(proposed: str) -> None:  # R4-2
+    assert third("Salaried returns cost Rs 5,000.", proposed) == "accepted"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Get your salaried return filed from home for Rs 5,000.",
+        "Low-cost salaried returns for Rs 5,000.",
+        "Same-day salaried returns for Rs 5,000.",
+        "Salaried returns cost Rs 5,000 \u2014 more affordable than you think.",
+        "Salaried returns cost Rs 5,000 including everything.",
+        "Starting your salaried return costs Rs 5,000.",
+        "Salaried returns cost Rs 5,000 this year.",
+    ],
+)
+def test_new_words_beside_a_price_ask_the_owner(proposed: str) -> None:  # R6 (D-060)
+    """Guard 2026-12-7: words beside a price that its source sentence lacks are for the owner to
+    confirm ("same-day" and "this year" can be new facts); such an edit is never rejected."""
+    assert third("Salaried returns cost Rs 5,000.", proposed) == "flagged"
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000 this month.",
+        "Salaried returns cost Rs 5,000 in March.",
+        "Salaried returns cost Rs 5,000 while stocks last.",
+        "Salaried returns cost Rs 5,000 as long as you book online.",
+        "Salaried returns cost Rs 5,000 subject to documents.",
+        "For new clients, salaried returns cost Rs 5,000.",
+        "This month, salaried returns cost Rs 5,000.",
+        "Until June, salaried returns cost Rs 5,000.",
+        "New clients pay Rs 5,000 for salaried returns.",
+        "Salaried returns cost Rs 5,000 to start.",
+        "Salaried returns cost Rs 5,000 in installments.",
+        "Salaried returns cost Rs 5,000, payable in advance.",
+        "Salaried returns cost Rs 5,000 net.",
+        "Salaried returns cost Rs 5,000 flat.",
+        "Salaried returns are now Rs 5,000.",
+        "Salaried returns cost Rs 5,000 for businesses.",
+    ],
+)
+def test_a_condition_beside_a_price_is_never_accepted(proposed: str) -> None:  # R6-1 to R6-3
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
+
+
+# Fifth review (D-060): short qualifiers right beside a price. ---------------------------------
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried returns cost Rs 5,000 + tax.",
+        "Salaried returns cost Rs 5,000 excl. tax.",
+        "Salaried returns cost an extra Rs 5,000.",
+        "Salaried returns cost an additional Rs 5,000.",
+        "Salaried returns cost Rs 5,000 for the first month.",
+        "Salaried returns cost Rs 5,000 for new clients only.",
+        "Salaried returns cost Rs 5,000 only for new clients.",
+        "Salaried returns cost Rs 5,000 for the first return.",
+        "Salaried returns cost Rs 5,000 starting price.",
+        "Salaried returns cost Rs 5,000 (starting).",
+        "Salaried returns cost Rs 5,000 approx.",
+        "Salaried returns cost Rs 5,000 se zyada.",
+        "Salaried returns cost kam az kam Rs 5,000.",
+    ],
+)
+def test_a_qualifier_beside_a_price_is_never_accepted(proposed: str) -> None:  # R5-1, R5-2, R5-4
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        "Salaried returns cost Rs 5,000 for the first year.",
+        "Salaried returns cost Rs 5,000 for new clients.",
+        "Salaried returns cost Rs 5,000 refundable.",
+        "Clients save Rs 5,000 on salaried returns.",
+    ],
+)
+def test_a_dropped_condition_is_never_accepted(original: str) -> None:  # R5-3
+    verdict = validate(Edit(original, "Salaried returns cost Rs 5,000."), [Source(original)])
+    assert verdict.verdict in ("rejected", "flagged")
+
+
+# Seventh review (D-060): a bracket, colon or clause attached to a price. ----------------------
+
+ATTACHED = [
+    "Salaried returns cost Rs 5,000 (this month only).",
+    "Salaried returns cost Rs 5,000 (limited offer).",
+    "Salaried returns cost Rs 5,000 [June only].",
+    "Salaried returns cost Rs 5,000; offer ends in June.",
+    "Salaried returns cost Rs 5,000: a limited-time offer.",
+    "Salaried returns cost Rs 5,000 and the offer ends in June.",
+    "Salaried returns cost Rs 5,000 and that price is for new clients.",
+    "Salaried returns cost Rs 5,000 but only until June.",
+    "This month only: salaried returns cost Rs 5,000.",
+    "New clients only: salaried returns cost Rs 5,000.",
+    "Book this week and salaried returns cost Rs 5,000.",
+]
+
+
+@pytest.mark.parametrize("proposed", ATTACHED)
+def test_an_attached_condition_is_never_accepted(proposed: str) -> None:  # R7-1
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
+
+
+@pytest.mark.parametrize("original", ATTACHED[:1] + ATTACHED[5:6] + ATTACHED[8:9] + ATTACHED[3:4])
+def test_an_attached_condition_may_not_be_dropped(original: str) -> None:  # R7-2
+    verdict = validate(Edit(original, "Salaried returns cost Rs 5,000."), [Source(original)])
+    assert verdict.verdict in ("rejected", "flagged")
+
+
+def test_a_clause_with_its_own_fact_is_not_the_price_s() -> None:  # R7 false alarms
+    page = "A consultation costs Rs 2,500. Book online at https://shifa.example/book."
+    edit = "Book a visit at https://shifa.example/book; a consultation costs Rs 2,500."
+    assert validate(Edit("", edit), [Source(page)]).verdict == "accepted"
+
+
+def test_many_prices_joined_by_and_are_checked_quickly() -> None:  # R7 performance
+    text = "Rs 5,000 and " * 3800
+    started = time.perf_counter()
+    validate(Edit(text, "ok"), [Source(text)])
+    assert time.perf_counter() - started < 2
+
+
+# Eighth review (D-060): another service's price, and payment terms after "and". ---------------
+
+
+@pytest.mark.parametrize("original", ["Salaried returns cost Rs 5,000.", ""])
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried and business returns cost Rs 5,000.",
+        "Salaried returns cost Rs 5,000, as do business returns.",
+        "Salaried returns cost Rs 5,000 and business returns cost the same.",
+        "Salaried returns cost Rs 5,000 and business returns cost Rs 5,000.",
+    ],
+)
+def test_a_price_is_not_given_to_another_service(original: str, proposed: str) -> None:  # R8-1
+    assert third(original, proposed) != "accepted"
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        " and tax is charged on top.", " and you pay in advance.", " and it is non-refundable.",
+        " but students pay less.", " but prices rise in July.", ", and late filings cost more.",
+        " and we charge extra for late filings.", " lekin late filing par zyada.",
+        " and it covers one person.", " and include a free consultation.",
+    ],
+)  # fmt: skip
+def test_payment_terms_after_and_are_never_accepted(tail: str) -> None:  # R8-2
+    assert third("Salaried returns cost Rs 5,000.", f"Salaried returns cost Rs 5,000{tail}") != (
+        "accepted"
+    )
+
+
+def test_a_clause_about_the_service_stays_outside_the_price() -> None:  # R8 false alarms
+    assert third("Salaried returns cost Rs 5,000.",
+                 "Salaried returns cost Rs 5,000, and we file it fast.") == "accepted"  # fmt: skip
+
+
+# Ninth review (D-060): correct rewrites of a passage with two prices. -------------------------
+
+BOTH = "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000."
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "We charge Rs 5,000 for salaried returns and Rs 8,000 for business returns.",
+        "Business returns cost Rs 8,000 while salaried returns cost Rs 5,000.",
+        "Fees: salaried returns Rs 5,000, business returns Rs 8,000.",
+        "Salaried returns cost Rs 5,000, while business returns cost Rs 8,000.",
+    ],
+)
+def test_two_prices_reworded_keep_their_services(proposed: str) -> None:  # R9
+    assert validate(Edit(BOTH, proposed), [Source(BOTH)]).verdict == "accepted"
+
+
+def test_two_prices_swapped_with_the_service_after_are_rejected() -> None:  # R9
+    swapped = "We charge Rs 8,000 for salaried returns and Rs 5,000 for business returns."
+    assert validate(Edit(BOTH, swapped), [Source(BOTH)]).verdict == "rejected"

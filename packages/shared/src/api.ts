@@ -855,6 +855,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/pages/{page_id}/jsonld": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Jsonld
+         * @description FR-4.5: one ready-to-paste JSON-LD block for one of the brand's pages, from the profile,
+         *     the stored page and the owner's FAQ pairs. No model is called and no credit is used.
+         */
+        post: operations["buildJsonLd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/evidence": {
         parameters: {
             query?: never;
@@ -1802,6 +1823,13 @@ export interface components {
              */
             at: string;
         };
+        /** FaqIn */
+        FaqIn: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+        };
         /** Flag */
         Flag: {
             /** Key */
@@ -1998,6 +2026,42 @@ export interface components {
             finished_at: string | null;
             /** Edits */
             edits: components["schemas"]["EditOut"][];
+        };
+        /** JsonLdOut */
+        JsonLdOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "Organization" | "FAQPage" | "Article" | "Product";
+            /** Json Ld */
+            json_ld: string;
+            /** Script */
+            script: string;
+            /** Valid */
+            valid: boolean;
+            /** Complete */
+            complete: boolean;
+            /** Missing */
+            missing: string[];
+            /** Problems */
+            problems: string[];
+            /** Notes */
+            notes: string[];
+            /** Credits */
+            credits: number;
+            /** Data As Of */
+            data_as_of: string | null;
+        };
+        /** JsonLdRequest */
+        JsonLdRequest: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "Organization" | "FAQPage" | "Article" | "Product";
+            /** Faqs */
+            faqs?: components["schemas"]["FaqIn"][];
         };
         /** Marker */
         Marker: {
@@ -5829,6 +5893,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
             /** @description Service Unavailable */
             503: {
                 headers: {
@@ -5962,6 +6035,87 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buildJsonLd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JsonLdRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonLdOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

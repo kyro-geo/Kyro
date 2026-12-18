@@ -14,8 +14,10 @@ from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
 from kyro_api.google.store import Google
+from kyro_api.improve import generation
 from kyro_api.improve.evidence import refresh_crawled_facts
 from kyro_api.improve.store import diagnose_brand, measured_since_diagnosis
+from kyro_api.improve.writer import Writer
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure import registry
 from kyro_api.measure.accuracy import Checker
@@ -54,6 +56,13 @@ def reader() -> Reader | None:
     settings = get_settings()
     key = settings.openai_api_key.get_secret_value()
     return Reader(OpenAI(key), settings.parser_model) if key else None
+
+
+@lru_cache
+def writer() -> Writer | None:
+    settings = get_settings()
+    key = settings.anthropic_api_key.get_secret_value()
+    return Writer(key, settings.writer_model) if key else None
 
 
 @lru_cache
@@ -100,6 +109,22 @@ def diagnose(brand_id: str) -> int:
     """Stages 1 to 4 of Improve Pages on stored pages and answers. No paid call (BR-32)."""
     with database() as connection:
         return diagnose_brand(connection, UUID(brand_id), local_embedder)
+
+
+@app.task(name=jobs.GENERATE, time_limit=900)  # type: ignore[untyped-decorator]
+def generate_edits(job_id: str) -> str:
+    """Stages 5 to 8 for one paid rewrite (D-062). Without the key the job fails and its credits
+    are released; the API refuses new rewrites in that case."""
+    found = writer()
+    settings = get_settings()
+    with database() as connection:
+        if found is None:
+            generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            return "failed"
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        return generation.run(
+            connection, UUID(job_id), writer=found, guard=guard, embed=local_embedder
+        )
 
 
 @app.task(name=jobs.DIAGNOSE_MEASURED, time_limit=120)  # type: ignore[untyped-decorator]
@@ -197,6 +222,7 @@ def release_expired_credits() -> int:
     """Frees credits held by generations that never finished (FR-10.7). Safe to run often."""
     with database() as connection:
         released = credits.release_expired(connection)
+        generation.fail_abandoned(connection)
     if released:
         log.warning("credits_released_after_expiry", count=released)
     return released

@@ -674,3 +674,18 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None beyond the plan's cap.
 - **SRS replacement text:** none.
 - **Reversible:** Yes
+
+## D-049: Website Scan shows the checks Kyro runs today, and names the ones it does not run yet
+
+- **Affects:** FR-2.15, FR-1.10, BR-42, BR-43
+- **Problem and evidence:** FR-2.15 lists seven eligibility checks and nine content checks. The readiness rubric (Phase 1) runs crawler access, readable without JavaScript, structured data and llms.txt, plus content, relevance, entity and FAQ checks. It does not run the XML sitemap, HTTPS, canonical tag or Google indexing checks. Indexing needs Search Console, which is Phase 4. "Fix in Improve Pages" needs Improve Pages, which is Phase 6.
+- **Options:** A: wait for every check. B: ship the screen with the stored checks, eligibility first, and name the missing checks as "Not checked yet" so that their absence never reads as a pass. C: show the missing checks with a guessed result.
+- **Decision:** B.
+  - A check reads "Pass" from 80% of its points, "Partly" above 0, and "Needs fixing" at 0. llms.txt reads "Not scored". The 80% is a display threshold, not a measured one, and the points are shown next to each label.
+  - Coverage reads "Pages the crawler could read".
+  - "Scan again" uses the existing daily scan limit.
+  - The missing checks are added to the backlog. "Fix in Improve Pages" comes with Phase 6.
+- **Customer effect:** The owner sees first whether assistants can reach and read the site, and sees what Kyro has not checked.
+- **Cost effect:** None.
+- **SRS replacement text:** none yet. The list in FR-2.15 stays the target.
+- **Reversible:** Yes

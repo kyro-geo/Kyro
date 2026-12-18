@@ -15,4 +15,4 @@ Cases are in eval/labels/factguard.json; rev- cases came from the independent re
 
 Missed: none.
 
-False alarms: rev-c5, rev4-c3, rev5-c2.
+False alarms: rev4-c3, rev4-c5, rev5-c2.

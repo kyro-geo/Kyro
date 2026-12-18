@@ -94,10 +94,14 @@ def start_spot_check(
     with connection.transaction():
         connection.execute("select private.lock_account(%s)", (user,))
         existing = connection.execute(
-            "select id from spot_checks where brand_id = %s and idempotency_key = %s",
+            "select id, prompt_ids from spot_checks where brand_id = %s and idempotency_key = %s",
             (brand.id, body.idempotency_key),
         ).fetchone()
         if existing is not None:
+            if set(existing[1]) != set(wanted):
+                raise problem(
+                    409, "key_reused", "This request was already used for other questions."
+                )
             spot_check_id = existing[0]
         else:
             found = connection.execute(

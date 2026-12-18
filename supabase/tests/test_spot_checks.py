@@ -123,3 +123,20 @@ def test_only_the_owner_can_pin_or_check(api: TestClient, db: Connection, queue:
     assert code(response) == (404, "brand_not_found")
     assert code(spot(api, path, stranger, ids[:1], "stranger-key")) == (404, "brand_not_found")
     assert api.get(f"{path}/spot-checks", headers=stranger).status_code == 404
+
+
+def test_a_key_is_for_one_set_of_questions(api: TestClient, db: Connection, queue: Jobs) -> None:
+    headers = login(db)
+    on_starter(db, headers)
+    path, ids = measured(api, headers, queue)
+    for prompt in ids[:2]:
+        api.put(f"{path}/prompts/{prompt}/pin", json={"pinned": True}, headers=headers)
+    assert spot(api, path, headers, ids[:1], "one-key-here").status_code == 202
+    assert code(spot(api, path, headers, ids[:2], "one-key-here")) == (409, "key_reused")
+    # A paused question cannot be checked.
+    db.execute(
+        "update prompts set status = 'paused', pause_reason = 'plan_limit' where id = %s",
+        (ids[1],),
+    )
+    assert code(spot(api, path, headers, ids[1:2], "paused-key")) == (409, "not_pinned")
+    assert used(db) == 1

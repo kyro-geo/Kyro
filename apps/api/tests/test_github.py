@@ -28,13 +28,20 @@ class FakeGitHub:
         self.calls: list[tuple[str, str, Any]] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        body = json.loads(request.content) if request.content else None
+        form = request.headers.get("content-type", "").startswith("application/x-www")
+        body = json.loads(request.content) if request.content and not form else None
         path = request.url.path
         self.calls.append((request.method, path, body))
-        token = request.headers["authorization"].removeprefix("Bearer ")
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if path.startswith("/app/"):
             claims = jwt.decode(token, KEY.public_key(), algorithms=["RS256"])
             assert claims["iss"] == "123"
+        if path == "/login/oauth/access_token":
+            good = b"code=good" in request.content
+            return httpx2.Response(200, json={"access_token": "ghu_user"} if good else {})
+        if path == "/user/installations":
+            assert token == "ghu_user"  # noqa: S105  (the fake's own token)
+            return httpx2.Response(200, json={"installations": [{"id": 7}]})
         if path == "/app/installations/7":
             return httpx2.Response(200, json={"id": 7, "account": {"login": "zafar"}})
         if path == "/app/installations/7/access_tokens":
@@ -71,7 +78,8 @@ class FakeGitHub:
 
 
 def app(fake: FakeGitHub) -> GitHubApp:
-    return GitHubApp("123", PEM, "kyro-test", transport=httpx2.MockTransport(fake))
+    return GitHubApp("123", PEM, "kyro-test", "Iv1.test", "test-secret",
+                     transport=httpx2.MockTransport(fake))  # fmt: skip
 
 
 EDITS = [("Our fees are fair.", "A return costs Rs 5,000.")]
@@ -149,3 +157,10 @@ def test_the_installation_and_its_repositories() -> None:
     client = app(FakeGitHub())
     assert client.installation(7)["id"] == 7
     assert client.repositories(7) == ["zafar/site"]
+
+
+def test_the_user_code_proves_which_installations_are_theirs() -> None:
+    client = app(FakeGitHub())
+    assert client.user_installations("good") == {7}
+    with pytest.raises(GitHubError):
+        client.user_installations("stolen")

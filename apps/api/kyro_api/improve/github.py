@@ -65,12 +65,16 @@ class GitHubApp:
         app_id: str,
         private_key: str,
         slug: str,
+        client_id: str,
+        client_secret: str,
         *,
         transport: httpx2.BaseTransport | None = None,
     ) -> None:
         self.app_id = app_id
         self._key = private_key
         self.slug = slug
+        self._client_id = client_id
+        self._client_secret = client_secret
         self._http = httpx2.Client(
             base_url=API, timeout=TIMEOUT, transport=transport, trust_env=False,
             headers={"Accept": "application/vnd.github+json",
@@ -117,6 +121,29 @@ class GitHubApp:
             raise GitHubError("github_bad_answer") from None
 
     # The installation --------------------------------------------------------------------------
+
+    def user_installations(self, code: str) -> set[int]:
+        """The installations the signed-in GitHub user can reach, from the one-time code GitHub
+        sends with the installation callback. This proves the installation is theirs: an
+        installation id alone could be anyone's."""
+        try:
+            answer = self._http.post(
+                "https://github.com/login/oauth/access_token",
+                data={"client_id": self._client_id, "client_secret": self._client_secret,
+                      "code": code},
+                headers={"Accept": "application/json"},
+            )  # fmt: skip
+        except httpx2.HTTPError:
+            raise GitHubError("github_unreachable") from None
+        token = self._json(answer).get("access_token")
+        if not isinstance(token, str) or not token:
+            raise GitHubError("github_code_invalid", status=409)
+        found = self._json(self._send("GET", "/user/installations", token,
+                                      params={"per_page": 100}))  # fmt: skip
+        return {
+            i["id"] for i in found.get("installations", [])
+            if isinstance(i, dict) and isinstance(i.get("id"), int)
+        }  # fmt: skip
 
     def installation(self, installation_id: int) -> dict[str, Any]:
         """The installation, checked with the app's own token. Raises when it does not exist."""

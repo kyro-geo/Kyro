@@ -689,3 +689,22 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None.
 - **SRS replacement text:** none yet. The list in FR-2.15 stays the target.
 - **Reversible:** Yes
+
+## D-050: How the Accuracy Check extracts and judges claims
+
+- **Affects:** FR-2.13, BR-25, BR-26, Algorithm 7, CLAUDE.md Section 9 (evaluation 2)
+- **Problem and evidence:** Algorithm 7 leaves open the model, how many claims and passages are used, what happens without evidence, and what counts against the plan. The owner-provided facts in the evidence store are Phase 6 work.
+- **Decision:**
+  - **Model:** the parser's model (`PARSER_MODEL`, OpenAI) runs both steps, with versioned prompts `extract_claims.v1` and `judge_claim.v1`. Answers and passages go in delimited data blocks. Each call is logged in `llm_calls` (purposes `accuracy_extract` and `accuracy_judge`) under the spend caps. A provider error stops the check, and it runs again with the next answer. This can be switched to Claude Haiku in configuration once evaluation 2 compares them.
+  - **Extraction:** only answers that name the business are read, once per answer. At most 5 claims are kept, of type price, service, location, hours, contact or other. A claim whose quotation is not in the answer is dropped.
+  - **Judging:** each claim is compared with the 3 nearest passages of the brand's own current pages (pgvector). A verdict other than "unverifiable" stands only if its quotation is found in the passage it names; otherwise it becomes "unverifiable" (Algorithm 7, step 4). With no passages, a claim is "unverifiable" and no model is asked.
+  - **Limit:** each model judgment counts against `accuracy_judgments_per_brand_week` (Q-005 default: 50 on Free) through the allowance ledger, per brand. Claims past the limit wait for the next week.
+  - **Evidence rule:** a quotation counts only if it has at least 3 words and stands in the text as whole words. A word such as "a" or "5" is in almost any passage.
+  - **Which answers, and retries:** only weekly first answers are read; re-runs and spot-checks repeat a question already read. One worker checks a brand at a time, and a second waits rather than skips. A judgment that fails gives back its allowance, and unjudged claims from the last four weeks are judged at the brand's next check. Claims past the weekly limit read "Not checked yet". The claim's quotation from the answer is checked but not stored; storing it needs a column (backlog).
+  - **Shown on AI Queries:** contradicted first, each with its evidence quotation and page, plus the standing note "Checker quality: not measured yet" until evaluation 2 is scored.
+  - **Later:** owner-provided facts, the High-priority Improve Pages task for a contradicted claim (Phase 6), and the dashboard line "N claims … contradicted".
+- **Customer effect:** The owner sees where an assistant states something their own site contradicts, with the line that shows it.
+- **Cost effect:** At most 1 extraction call per answer that names the brand, and up to 5 judgments within the weekly cap. Measured in `llm_calls` once keys exist.
+- **SRS replacement text:** none (Algorithm 7 is followed).
+- **Independent review:** one blocking problem, fixed with a test: a one-word quotation such as "a" passed as evidence. Its non-blocking points about retries, concurrency and cost are fixed with tests, as described above.
+- **Reversible:** Yes (the model and the limits are configuration)

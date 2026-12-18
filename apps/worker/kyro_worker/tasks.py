@@ -12,6 +12,8 @@ from kyro_api import credits, jobs, pipeline
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure import registry
+from kyro_api.measure.accuracy import Checker
+from kyro_api.measure.accuracy import check as check_claims
 from kyro_api.measure.engines import Engine
 from kyro_api.measure.openai import OpenAI
 from kyro_api.measure.parse import Reader
@@ -44,6 +46,13 @@ def reader() -> Reader | None:
     settings = get_settings()
     key = settings.openai_api_key.get_secret_value()
     return Reader(OpenAI(key), settings.parser_model) if key else None
+
+
+@lru_cache
+def checker() -> Checker | None:
+    settings = get_settings()
+    key = settings.openai_api_key.get_secret_value()
+    return Checker(OpenAI(key), settings.parser_model) if key else None
 
 
 @app.task(name="kyro.ping")  # type: ignore[untyped-decorator]
@@ -80,6 +89,20 @@ def measure(run_id: str) -> None:
         rerun = plan_rerun(connection, UUID(run_id))
     if rerun is not None:
         measure.delay(str(rerun))
+    check_accuracy.delay(run_id)
+
+
+@app.task(name=jobs.CHECK_ACCURACY, time_limit=600)  # type: ignore[untyped-decorator]
+def check_accuracy(run_id: str) -> int:
+    """FR-2.13: the claims of an answer that names the business, judged against its site. Does
+    nothing for other answers, or without the parser's key."""
+    found = checker()
+    if found is None:
+        return 0
+    settings = get_settings()
+    with database() as connection:
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        return check_claims(connection, UUID(run_id), found, local_embedder(), guard)
 
 
 @app.task(name=jobs.PLAN_MEASUREMENTS, time_limit=600)  # type: ignore[untyped-decorator]

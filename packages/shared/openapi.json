@@ -1513,6 +1513,89 @@
         }
       }
     },
+    "/api/brands/{brand_id}/claims": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Get Claims",
+        "description": "Accuracy Check: claims from the answers of the last four weeks, contradicted first.",
+        "operationId": "getClaims",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccuracyClaim"
+                  },
+                  "title": "Response Getclaims"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/prompts/{prompt_id}/pin": {
       "put": {
         "tags": [
@@ -3052,6 +3135,95 @@
           "last_used_at"
         ],
         "title": "AccountSignInMethod"
+      },
+      "AccuracyClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "claim": {
+            "type": "string",
+            "title": "Claim"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "supported",
+                  "contradicted",
+                  "unverifiable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "evidence_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Quote"
+          },
+          "evidence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Url"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "claim",
+          "type",
+          "verdict",
+          "evidence_quote",
+          "evidence_url",
+          "question",
+          "engine",
+          "answered_at"
+        ],
+        "title": "AccuracyClaim",
+        "description": "FR-2.13: a fact an answer states about the business, judged against its own site. The\nverdict is automated (BR-26) and null until judged; the quotation is from the named page."
       },
       "Activity": {
         "properties": {

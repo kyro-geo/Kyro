@@ -11,6 +11,8 @@ type Props = {
   status: GoogleStatus | "error";
   summary: GoogleSummary | "error" | null; // Null when the plan does not include Google data.
   lock: Lock | null;
+  /** FR-8.1 order: the four cards near the top, the graphs and tables further down. */
+  part: "cards" | "details";
 };
 type Day = { date: string; value: number };
 type Named = { name: string; value: number };
@@ -31,7 +33,8 @@ const countryName = (code: string) => {
  * from the owner's own GA4 or Search Console import, tagged "Your accounts" with its period. A
  * product without data shows a connect prompt, never a number (BR-42, FT-73).
  */
-export function GoogleSection({ status, summary, lock }: Props) {
+export function GoogleSection({ status, summary, lock, part }: Props) {
+  if (lock && part === "details") return null;
   if (lock)
     return (
       <LockedCard title="Your Google data" lock={lock}>
@@ -40,7 +43,7 @@ export function GoogleSection({ status, summary, lock }: Props) {
       </LockedCard>
     );
   if (status === "error" || summary === "error" || summary === null)
-    return (
+    return part === "details" ? null : (
       <p className="note error" role="alert">
         Your Google data could not be loaded. Try again in a moment.
       </p>
@@ -61,52 +64,57 @@ export function GoogleSection({ status, summary, lock }: Props) {
   const ga4Missing = missing("ga4", "Connect Analytics");
   const gscMissing = missing("gsc", "Connect Search Console");
   const none = status.connections.length === 0 && !ga4 && !gsc;
+  if (part === "cards")
+    return (
+      <>
+        {none && <Banner available={status.available} />}
+        <Reconnect show={state("ga4") === "reconnect" || state("gsc") === "reconnect"} />
+        <div className={styles.kpis}>
+          <Kpi
+            title="AI visits"
+            source="GA4"
+            value={ga4 && number(ga4.ai_sessions)}
+            detail={
+              ga4 &&
+              (ga4.sessions > 0
+                ? `${((ga4.ai_sessions / ga4.sessions) * 100).toFixed(1)}% of ${number(ga4.sessions)} sessions`
+                : "No sessions in this period")
+            }
+            period={ga4}
+            connect={ga4Missing}
+          />
+          <Kpi
+            title="Google clicks"
+            source="Search Console"
+            value={gsc && number(gsc.clicks)}
+            period={gsc}
+            connect={gscMissing}
+          />
+          <Kpi
+            title="Impressions"
+            source="Search Console"
+            value={gsc && number(gsc.impressions)}
+            period={gsc}
+            connect={gscMissing}
+          />
+          <Kpi
+            title="Total sessions"
+            source="GA4"
+            value={ga4 && number(ga4.sessions)}
+            period={ga4}
+            connect={ga4Missing}
+          />
+        </div>
+        {ga4 && (
+          <p className={`note info ${styles.flat}`}>
+            AI visits are undercounted: many assistants send no referrer, so some of their visitors
+            appear as Direct.
+          </p>
+        )}
+      </>
+    );
   return (
     <>
-      {none && <Banner available={status.available} />}
-      <Reconnect show={state("ga4") === "reconnect" || state("gsc") === "reconnect"} />
-      <div className={styles.kpis}>
-        <Kpi
-          title="AI visits"
-          source="GA4"
-          value={ga4 && number(ga4.ai_sessions)}
-          detail={
-            ga4 &&
-            (ga4.sessions > 0
-              ? `${((ga4.ai_sessions / ga4.sessions) * 100).toFixed(1)}% of ${number(ga4.sessions)} sessions`
-              : "No sessions in this period")
-          }
-          period={ga4}
-          connect={ga4Missing}
-        />
-        <Kpi
-          title="Google clicks"
-          source="Search Console"
-          value={gsc && number(gsc.clicks)}
-          period={gsc}
-          connect={gscMissing}
-        />
-        <Kpi
-          title="Impressions"
-          source="Search Console"
-          value={gsc && number(gsc.impressions)}
-          period={gsc}
-          connect={gscMissing}
-        />
-        <Kpi
-          title="Total sessions"
-          source="GA4"
-          value={ga4 && number(ga4.sessions)}
-          period={ga4}
-          connect={ga4Missing}
-        />
-      </div>
-      {ga4 && (
-        <p className={`note info ${styles.flat}`}>
-          AI visits are undercounted: many assistants send no referrer, so some of their visitors
-          appear as Direct.
-        </p>
-      )}
       <div className={styles.columns}>
         <GraphCard
           id="ai-traffic"
@@ -252,7 +260,7 @@ function GraphCard(props: {
           <Source name={props.caption.includes("GA4") ? "GA4" : "Search Console"} period={period} />
           <details>
             <summary>Show as table</summary>
-            <table>
+            <table className={styles.table}>
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -373,7 +381,7 @@ function Countries({ summary, connect }: { summary: GoogleSummary["gsc"]; connec
           {summary.countries.length === 0 ? (
             <p className="muted">No clicks in this period.</p>
           ) : (
-            <table>
+            <table className={styles.table}>
               <thead>
                 <tr>
                   <th scope="col">Country</th>

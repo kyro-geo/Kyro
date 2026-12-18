@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -437,3 +437,156 @@ def test_google_suggestions_are_kept_with_the_answer(committed: Connection, paye
     run_all(committed, payer, FakeEngine(answer), FakeReader(said()))
     row = committed.execute("select raw ->> 'search_suggestions' from probe_runs").fetchone()
     assert row == ("<div>suggestions</div>",)
+
+
+@pytest.fixture
+def sharing(committed: Connection) -> Iterator[None]:
+    """The shared cache on, for ChatGPT's answers. Put back afterwards: other tests expect off."""
+    committed.execute("update engines set may_cache = true where id = 'chatgpt'")
+    committed.execute("update feature_flags set enabled = true where key = 'shared_cache'")
+    try:
+        yield
+    finally:
+        committed.execute("delete from probe_runs where shared_answer_id is not null")
+        committed.execute("delete from shared_answers")
+        committed.execute("update feature_flags set enabled = false where key = 'shared_cache'")
+        committed.execute("update engines set may_cache = false where id = 'chatgpt'")
+
+
+def other_brand(connection: Connection, city: str = "Lahore") -> Payer:
+    user = create_user(connection)
+    brand = insert(
+        connection, "brands", user_id=user, domain="rival.example", name="Rival", city=city,
+        country="PK",
+    )  # fmt: skip
+    return Payer(user, brand)
+
+
+def test_one_paid_answer_serves_the_same_question(
+    committed: Connection, payer: Payer, sharing: None
+) -> None:
+    questions(committed, payer, 1)
+    first = FakeEngine(reply("Try Shop or Rival.", "rival.example"))
+    run_all(
+        committed, payer, first, FakeReader(said("Shop", "Rival", tone="neutral", quote="Shop"))
+    )
+    rival = other_brand(committed)
+    questions(committed, rival, 1)
+    second = FakeEngine()  # Never asked: it has no answer to give.
+    runs = queue_week(committed, rival.brand_id, "chatgpt", WEEK)
+    measure(
+        committed,
+        runs[0],
+        second,
+        FakeReader(said("Shop", "Rival", tone="neutral", quote="Rival")),
+        guard(committed),
+    )  # type: ignore[arg-type]
+    assert second.asked == []
+    row = committed.execute(
+        "select r.status, r.answer_text, r.model_id, r.shared_answer_id is not null, "
+        "r.parsed_at is not null from probe_runs r where r.id = %s",
+        (runs[0],),
+    ).fetchone()
+    assert row == ("succeeded", None, "m-1", True, True)
+    # Sources are the answer's; "your website" is each brand's own.
+    own = committed.execute(
+        "select r.brand_id = %s, c.is_own from citations c join probe_runs r on r.id = c.run_id "
+        "order by 1",
+        (rival.brand_id,),
+    ).fetchall()
+    assert own == [(False, False), (True, True)]
+    assert committed.execute(
+        "select count(*) from llm_calls where purpose = 'probe'"
+    ).fetchone() == (1,)
+
+
+def test_the_cache_is_not_used_when_it_must_not_be(
+    committed: Connection, payer: Payer, sharing: None
+) -> None:
+    questions(committed, payer, 1)
+    run_all(
+        committed,
+        payer,
+        FakeEngine(reply("Shop.")),
+        FakeReader(said("Shop", tone="neutral", quote="Shop")),
+    )
+    for city, branded in (("Karachi", False), ("Lahore", True)):
+        rival = other_brand(committed, city)
+        questions(committed, rival, 1)
+        committed.execute(
+            "update prompts set is_branded = %s where brand_id = %s", (branded, rival.brand_id)
+        )
+        engine = FakeEngine(reply("Rival."))
+        run_all_for = queue_week(committed, rival.brand_id, "chatgpt", WEEK)
+        measure(
+            committed,
+            run_all_for[0],
+            engine,
+            FakeReader(said("Rival", tone="neutral", quote="Rival")),
+            guard(committed),
+        )  # type: ignore[arg-type]
+        assert len(engine.asked) == 1, (city, branded)  # Another market, or the brand's own name.
+    committed.execute("update feature_flags set enabled = false where key = 'shared_cache'")
+    rival = other_brand(committed)
+    questions(committed, rival, 1)
+    engine = FakeEngine(reply("Rival."))
+    run = queue_week(committed, rival.brand_id, "chatgpt", WEEK)[0]
+    measure(
+        committed,
+        run,
+        engine,
+        FakeReader(said("Rival", tone="neutral", quote="Rival")),
+        guard(committed),
+    )  # type: ignore[arg-type]
+    assert len(engine.asked) == 1  # The flag is off.
+
+
+def test_an_engine_whose_terms_forbid_sharing_is_never_stored(
+    committed: Connection, payer: Payer, sharing: None
+) -> None:
+    committed.execute("update engines set may_cache = false where id = 'chatgpt'")
+    questions(committed, payer, 1)
+    run_all(
+        committed,
+        payer,
+        FakeEngine(reply("Shop.")),
+        FakeReader(said("Shop", tone="neutral", quote="Shop")),
+    )
+    assert committed.execute("select count(*) from shared_answers").fetchone() == (0,)
+
+
+def test_the_cache_follows_the_runs_week_not_the_clock(
+    committed: Connection, payer: Payer, sharing: None
+) -> None:
+    """Found by the independent review: keyed on the clock's week, next week's run took this
+    week's answer, and a run far from today lost its paid answer."""
+    questions(committed, payer, 1)
+    run_all(
+        committed,
+        payer,
+        FakeEngine(reply("Shop.")),
+        FakeReader(said("Shop", tone="neutral", quote="Shop")),
+    )
+    (prompt,) = committed.execute(
+        "select id from prompts where brand_id = %s", (payer.brand_id,)
+    ).fetchone()
+    for week in (WEEK + timedelta(weeks=1), date(2027, 3, 1)):
+        (run,) = committed.execute(
+            "insert into probe_runs (brand_id, prompt_id, engine, week) "
+            "values (%s, %s, 'chatgpt', %s) returning id",
+            (payer.brand_id, prompt, week),
+        ).fetchone()
+        engine = FakeEngine(reply("Shop again."))
+        measure(
+            committed,
+            run,
+            engine,
+            FakeReader(said("Shop", tone="neutral", quote="Shop")),
+            guard(committed),
+        )  # type: ignore[arg-type]
+        assert len(engine.asked) == 1, week  # Another week: asked, not reused.
+        assert committed.execute(
+            "select r.status, s.week from probe_runs r "
+            "join shared_answers s on s.id = r.shared_answer_id where r.id = %s",
+            (run,),
+        ).fetchone() == ("succeeded", week)

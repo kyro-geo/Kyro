@@ -38,6 +38,9 @@ class EngineScore(BaseModel):
     answers: int
     mentions: int
     model_id: str | None
+    # The model of the engine's previous scored week, when it differs: the week is marked, since
+    # a new model can move the score by itself (FR-2.11).
+    previous_model_id: str | None
     computed_at: datetime | None
     progress: Progress
 
@@ -104,6 +107,9 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
               s.ci_low as low, s.ci_high as high, coalesce(s.runs, 0) as answers,
               coalesce(s.mentions, 0) as mentions,
               s.model_id, s.computed_at,
+              (select o.model_id from scores o where o.brand_id = r.brand_id
+                 and o.engine = r.engine and o.week < r.week and o.model_id is not null
+               order by o.week desc limit 1) as previous_model_id,
               jsonb_build_object(
                 'questions', count(*),
                 'waiting', count(*) filter (where r.status in ('queued', 'running')),
@@ -122,7 +128,7 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
               and r.week = (select max(l.week) from probe_runs l
                             where l.brand_id = r.brand_id and l.engine = r.engine
                               and l.spot_check_id is null)
-            group by r.engine, e.name, r.week, s.id
+            group by r.brand_id, r.engine, e.name, r.week, s.id
             order by r.engine
             """,
             {"brand": brand.id, "stale": STALE},
@@ -138,7 +144,8 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
         rows = cursor.execute(
             """
             select p.text as question, p.is_branded, r.engine, r.run_no, r.status,
-              r.parsed_at is not null as read, r.error_code, r.answer_text as answer,
+              r.parsed_at is not null as read, r.error_code,
+              coalesce(r.answer_text, sa.answer_text) as answer,
               r.answered_at, r.model_id, own.rank, own.sentiment,
               case when r.parsed_at is not null then own.id is not null end as mentioned,
               (select coalesce(jsonb_agg(jsonb_build_object(
@@ -150,6 +157,7 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
                from citations c where c.run_id = r.id) as sources
             from probe_runs r join prompts p on p.id = r.prompt_id
             left join mentions own on own.run_id = r.id and own.is_own
+            left join shared_answers sa on sa.id = r.shared_answer_id
             where r.brand_id = %(brand)s and r.spot_check_id is null
               and r.week = (select max(l.week) from probe_runs l
                             where l.brand_id = r.brand_id and l.engine = r.engine

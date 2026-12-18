@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -51,9 +51,10 @@ def brand(
 
 def questions(connection: Connection, brand_id: UUID, count: int) -> list[UUID]:
     created = []
-    for n in range(count):
+    for _ in range(count):
+        text = f"q{uuid4().hex}"
         prompt = insert(
-            connection, "prompts", brand_id=brand_id, text=f"q{n}", normalized_text=f"q{n}",
+            connection, "prompts", brand_id=brand_id, text=text, normalized_text=text,
             is_branded=False, source="suggested", status="active", activated_at=datetime.now(UTC),
         )  # fmt: skip
         created.append(prompt)
@@ -97,7 +98,9 @@ def test_a_question_waits_for_its_weekday(committed: Connection) -> None:
 def test_the_weekday_is_the_users(committed: Connection) -> None:
     """Sunday 22:00 UTC is already Monday in Karachi: a new week starts there."""
     shop = brand(committed)
-    questions(committed, shop, 30)
+    # Question IDs are random: add questions until one falls on Monday, so the test never flakes.
+    while not any(day_of(p) == 0 for p in questions(committed, shop, 1)):
+        pass
     plan_due(committed, KEYS, datetime(2026, 12, 20, 22, tzinfo=UTC))
     assert {week for _, _, week, _ in runs(committed, shop)} == {date(2026, 12, 21)}
 

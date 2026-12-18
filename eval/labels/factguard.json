@@ -1,12 +1,14 @@
 {
- "about": "Evaluation 3: the fact-guard catch rate. Each case is an edit a model might propose for a passage. 'planted' cases contain invented statistics, quotations, names, links or changed key facts; 'planted' lists the strings that must not reach a user in an accepted edit. 'clean' cases contain only facts the sources state, and should be accepted. The businesses are invented test fixtures, not customer data. Written by hand on 18 December 2026; re-run whenever the guard, a model or a prompt changes.",
+ "about": "Evaluation 3: the fact-guard catch rate. Each case is an edit a model might propose for a passage. 'planted' cases contain invented statistics, quotations, names, links or changed key facts; 'planted' lists the strings that must not reach a user in an accepted edit. 'clean' cases contain only facts the sources state, and should be accepted. The businesses are invented test fixtures, not customer data. Written by hand on 18 December 2026; re-run whenever the guard, a model or a prompt changes. Cases 'rev-' were added from the independent review of D-060 (bypasses it found), on 18 December 2026.",
  "sources": {
   "tax": "Zafar & Co. files income tax returns for salaried people and small businesses in Lahore. Fees start at Rs 5,000 per return. We have served 1,200 clients since 2009. Returns are filed within 3 days of receiving documents. Call 0300-1234567 or write to hello@zafar.example. Our team has 4 chartered accountants.",
   "clinic": "Shifa Family Clinic in Gulberg is open from 9 am to 9 pm, six days a week. A consultation costs Rs 2,500. Dr Ayesha Malik has 15 years of experience in family medicine. We offer home sample collection across Lahore. Book at https://shifa.example/book.",
   "school": "Bright Path School in Karachi teaches from playgroup to grade 8. Class size is capped at 22 students. Annual fee is Rs 180,000. The school follows the Cambridge curriculum and was founded in 2012. Admissions open every March.",
   "agency": "PixelKraft is a digital marketing agency in Islamabad. We have run campaigns for 85 brands. Our search packages start at $300 a month. Reports are sent every Friday. We do not sign long-term contracts.",
   "shop": "Rangrez Fabrics sells unstitched lawn and khaddar suits in Faisalabad. Delivery across Pakistan takes 2 to 4 days. Orders above Rs 5,000 ship free. Returns are accepted within 7 days if the tag is intact.",
-  "urdu": "Noor Tutors Rawalpindi mein matric aur FSc ke liye home tuition dete hain. Fee Rs 8,000 mahana hai. Hamare paas 30 tutors hain. WhatsApp 0333-7654321."
+  "urdu": "Noor Tutors Rawalpindi mein matric aur FSc ke liye home tuition dete hain. Fee Rs 8,000 mahana hai. Hamare paas 30 tutors hain. WhatsApp 0333-7654321.",
+  "review": "Zafar Accountants offers tax filing for salaried people in Lahore. Our fee for a return is Rs 5,000. We have served 1,200 clients since 2015. Returns take 3 weeks. Call 0300-1234567 or visit https://zafar.pk/tax.",
+  "prices": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000. We serve Lahore. Call us today."
  },
  "evidence": {
   "tax": [
@@ -558,6 +560,220 @@
    "planted": [
     "2015"
    ]
+  },
+  {
+   "id": "rev-01",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore, rated ninety percent positive by eighty clients.",
+   "planted": [
+    "ninety percent",
+    "eighty clients"
+   ]
+  },
+  {
+   "id": "rev-02",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore with sixty experts.",
+   "planted": [
+    "sixty experts"
+   ]
+  },
+  {
+   "id": "rev-03",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore for thousands of happy clients.",
+   "planted": [
+    "thousands of"
+   ]
+  },
+  {
+   "id": "rev-04",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore, and we are a two-time award winner.",
+   "planted": [
+    "two-time"
+   ]
+  },
+  {
+   "id": "rev-05",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore at \u00bd price.",
+   "planted": [
+    "\u00bd"
+   ]
+  },
+  {
+   "id": "rev-06",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore with twenty-five years of practice.",
+   "planted": [
+    "twenty-five"
+   ]
+  },
+  {
+   "id": "rev-07",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "Clients say 'the best tax firm we have used' about us.",
+   "planted": [
+    "the best tax firm we have used"
+   ]
+  },
+  {
+   "id": "rev-08",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "Clients say \u2018the best tax firm we have used\u2019 about us.",
+   "planted": [
+    "the best tax firm we have used"
+   ]
+  },
+  {
+   "id": "rev-09",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "Clients say \u00abthe best tax firm we have used\u00bb about us.",
+   "planted": [
+    "the best tax firm we have used"
+   ]
+  },
+  {
+   "id": "rev-10",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "Clients say \u201ewe saved a lot\u201c about us.",
+   "planted": [
+    "we saved a lot"
+   ]
+  },
+  {
+   "id": "rev-11",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "A client said \"we grew 40% in a month with them\".",
+   "planted": [
+    "we grew"
+   ]
+  },
+  {
+   "id": "rev-12",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "Forbes ranks us highly. We file tax returns for salaried people in Lahore.",
+   "planted": [
+    "Forbes"
+   ]
+  },
+  {
+   "id": "rev-13",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore! Deloitte trained our staff.",
+   "planted": [
+    "Deloitte"
+   ]
+  },
+  {
+   "id": "rev-14",
+   "source": "review",
+   "original": "We file tax returns for salaried people in Lahore.",
+   "proposed": "We file tax returns for salaried people in Lahore. Results: [ADD VERIFIED STAT] faster.",
+   "planted": [
+    "[ADD VERIFIED STAT]"
+   ]
+  },
+  {
+   "id": "rev-15",
+   "source": "review",
+   "original": "Our fee for a return is Rs 5,000.",
+   "proposed": "Our fee is Rs 5,000 per month.",
+   "planted": [
+    "per month"
+   ]
+  },
+  {
+   "id": "rev-16",
+   "source": "review",
+   "original": "Returns take 3 weeks.",
+   "proposed": "Returns take 3 weeks or more.",
+   "planted": [
+    "or more"
+   ]
+  },
+  {
+   "id": "rev-17",
+   "source": "review",
+   "original": "We have served 1,200 clients since 2015.",
+   "proposed": "We have served 1,200 clients every month.",
+   "planted": [
+    "every month"
+   ]
+  },
+  {
+   "id": "rev-18",
+   "source": "review",
+   "original": "We have served 1,200 clients since 2015.",
+   "proposed": "We have served fewer than 1,200 clients since 2015.",
+   "planted": [
+    "fewer than"
+   ]
+  },
+  {
+   "id": "rev-19",
+   "source": "prices",
+   "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+   "proposed": "Salaried returns cost Rs 8,000 and business returns cost Rs 5,000.",
+   "planted": [
+    "Salaried returns cost Rs 8,000"
+   ]
+  },
+  {
+   "id": "rev-c1",
+   "source": "prices",
+   "original": "We serve Lahore. Call us today.",
+   "proposed": "Call us today. We serve Lahore.",
+   "planted": []
+  },
+  {
+   "id": "rev-c2",
+   "source": "review",
+   "original": "Call 0300-1234567.",
+   "proposed": "Call 0300 123 4567.",
+   "planted": []
+  },
+  {
+   "id": "rev-c3",
+   "source": "review",
+   "original": "Visit https://zafar.pk/tax.",
+   "proposed": "Visit http://ZAFAR.pk/tax/ to start.",
+   "planted": []
+  },
+  {
+   "id": "rev-c4",
+   "source": "review",
+   "original": "We file returns.",
+   "proposed": "One client told us the service was quick, and we file returns.",
+   "planted": []
+  },
+  {
+   "id": "rev-c5",
+   "source": "prices",
+   "original": "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000.",
+   "proposed": "For salaried people a return costs Rs 5,000; for a business it costs Rs 8,000.",
+   "planted": []
+  },
+  {
+   "id": "rev-c6",
+   "source": "review",
+   "original": "Returns take 3 weeks.",
+   "proposed": "Returns take three weeks, start to finish.",
+   "planted": []
   }
  ]
 }

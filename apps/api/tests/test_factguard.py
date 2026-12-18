@@ -1,7 +1,9 @@
 """The fact guard (Algorithm 6, BR-25, D-014, FR-4.2): UT-09, UT-13 to UT-17, FT-62, NF-18."""
 
+import time
 from uuid import uuid4
 
+import pytest
 from kyro_api.improve.factguard import (
     QUOTE,
     STAT,
@@ -175,3 +177,146 @@ def test_entities_skip_sentence_starts() -> None:
 
 def test_protected_ignores_formatting() -> None:
     assert set(protected("Call 0300 1234567")) == set(protected("Call 0300-1234567"))
+
+
+# Regression tests from the independent review of D-060 ----------------------------------------
+
+REVIEW = [Source(
+    "Zafar Accountants offers tax filing for salaried people in Lahore. Our fee for a return is "
+    "Rs 5,000. We have served 1,200 clients since 2015. Returns take 3 weeks. "
+    "Call 0300-1234567 or visit https://zafar.pk/tax."
+)]  # fmt: skip
+BASE = "We file tax returns for salaried people in Lahore."
+
+
+def guard(original: str, proposed: str):  # type: ignore[no-untyped-def]
+    return validate(Edit(original, proposed), REVIEW)
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "We file returns, rated ninety percent positive by eighty clients.",
+        "We file returns with sixty experts.",
+        "We file returns for thousands of happy clients.",
+        "We file returns and saved clients millions in refunds.",
+        "We are a two-time award winner.",
+        "We file returns at \u00bd price.",
+        "We have twenty-five years of practice.",
+        "We have served 50+ companies.",
+    ],
+)
+def test_every_way_of_writing_a_number_is_checked(proposed: str) -> None:  # B1
+    result = guard(BASE, BASE + " " + proposed)
+    assert result.verdict == "placeholder", (proposed, result.reasons)
+    assert STAT in result.text
+
+
+def test_number_words_are_read_as_one_value() -> None:
+    assert [c.value for c in claims("twenty-five years, two thousand five hundred clients")] == [
+        25,
+        2500,
+    ]
+
+
+@pytest.mark.parametrize(
+    "marks", [("'", "'"), ("\u2018", "\u2019"), ("\u00ab", "\u00bb"), ("\u201e", "\u201c")]
+)
+def test_quotations_in_any_mark_are_checked(marks: tuple[str, str]) -> None:  # B2
+    opening, closing = marks
+    result = guard(BASE, f"Clients say {opening}the best tax firm we have used{closing} about us.")
+    assert QUOTE in result.text and "best tax firm" not in result.text
+
+
+def test_apostrophes_are_not_quotations() -> None:
+    result = guard(BASE, "Our clients' returns are filed in Lahore, and it's simple.")
+    assert QUOTE not in result.text
+
+
+def test_an_invented_quotation_goes_whole_even_with_a_number() -> None:  # S3
+    result = guard(BASE, 'A client said "we grew 40% in a month with them".')
+    assert QUOTE in result.text and "grew" not in result.text
+
+
+def test_swapped_prices_are_rejected() -> None:  # B3
+    original = "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000."
+    swapped = validate(
+        Edit(original, "Salaried returns cost Rs 8,000 and business returns cost Rs 5,000."),
+        [Source(original)],
+    )
+    assert swapped.verdict == "rejected"
+    reworded = validate(
+        Edit(original, "For salaried people a return costs Rs 5,000; a business pays Rs 8,000."),
+        [Source(original)],
+    )
+    assert reworded.verdict == "accepted", reworded.reasons
+
+
+@pytest.mark.parametrize(
+    "proposed", ["Forbes ranks us highly. " + BASE, BASE[:-1] + "! Deloitte trained our staff."]
+)
+def test_a_name_at_a_sentence_start_is_checked(proposed: str) -> None:  # S1
+    assert guard(BASE, proposed).verdict == "flagged"
+
+
+def test_reordered_sentences_keep_their_names() -> None:  # S2
+    source = [Source("We serve Lahore. Call us today.")]
+    result = validate(
+        Edit("We serve Lahore. Call us today.", "Call us today. We serve Lahore."), source
+    )
+    assert result.verdict == "accepted", result.reasons
+
+
+def test_a_placeholder_written_by_the_model_is_not_accepted() -> None:  # S4
+    assert guard(BASE, BASE + " Results: [ADD VERIFIED STAT] faster.").verdict == "placeholder"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("Our fee for a return is Rs 5,000.", "Our fee is Rs 5,000 per month."),
+        ("Returns take 3 weeks.", "Returns take 3 weeks or more."),
+        ("We have served 1,200 clients since 2015.", "We have served 1,200 clients every month."),
+        (
+            "We have served 1,200 clients since 2015.",
+            "We served fewer than 1,200 clients since 2015.",
+        ),
+    ],
+)
+def test_a_changed_frame_around_a_kept_number_is_not_accepted(
+    original: str, proposed: str
+) -> None:  # S5
+    assert guard(original, proposed).verdict == "rejected"
+
+
+@pytest.mark.parametrize(
+    ("original", "proposed"),
+    [
+        ("Call 0300-1234567.", "Call 0300 123 4567."),
+        ("Call 0300-1234567.", "Call +92 300 1234567."),
+        ("Visit https://zafar.pk/tax.", "Visit http://ZAFAR.pk/tax/ to start."),
+    ],
+)
+def test_reformatted_contacts_are_kept(original: str, proposed: str) -> None:  # S6
+    assert guard(original, proposed).verdict == "accepted"
+
+
+def test_one_as_an_article_is_not_a_claim() -> None:  # N1
+    assert guard("", "One client told us the service was quick.").verdict == "accepted"
+    assert guard("", "Returns are filed in one day.").verdict == "placeholder"
+
+
+@pytest.mark.parametrize("proposed", ["...", "\u200b", "\x00"])
+def test_an_edit_without_words_is_rejected(proposed: str) -> None:  # N2
+    assert guard(BASE, proposed).verdict == "rejected"
+
+
+def test_long_hostile_input_is_checked_quickly() -> None:  # S7
+    page = " ".join(
+        f"We filed {i} returns for {i * 3} clients in {1990 + i % 30}." for i in range(1500)
+    )
+    started = time.monotonic()
+    validate(Edit(page[:50_000], page[:50_000]), [Source(page)])
+    for hostile in ("1-" * 25_000, "a." * 25_000, "Aa.-" * 12_500):
+        validate(Edit("", hostile + "@x"), [Source(hostile)])
+    assert time.monotonic() - started < 10

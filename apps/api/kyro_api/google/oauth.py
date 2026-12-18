@@ -112,7 +112,6 @@ class GoogleOAuth:
             "scope": " ".join(SCOPES),
             "access_type": "offline",
             "prompt": "consent",
-            "include_granted_scopes": "true",
             "state": state,
         }
         return f"{AUTHORIZE_URL}?{urlencode(query)}"

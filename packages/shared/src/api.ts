@@ -487,6 +487,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/sov": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Share Of Voice */
+        get: operations["getShareOfVoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/where-they-win": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Where They Win
+         * @description FT-59: only questions whose answer named a tracked competitor and not the owner, in the
+         *     latest week that Share of Voice counted for this engine, so both read the same answers.
+         */
+        get: operations["getWhereTheyWin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/google": {
         parameters: {
             query?: never;
@@ -1151,15 +1189,6 @@ export interface components {
             status: "setup" | "active" | "archived";
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
-        /** Business */
-        Business: {
-            /** Name */
-            name: string;
-            /** Is Own */
-            is_own: boolean;
-            /** Rank */
-            rank: number | null;
-        };
         /** CallbackBody */
         CallbackBody: {
             /** State */
@@ -1556,6 +1585,20 @@ export interface components {
              */
             status: "ok";
         };
+        /** Marker */
+        Marker: {
+            /** Engine */
+            engine: string;
+            /**
+             * Changed On
+             * Format: date
+             */
+            changed_on: string;
+            /** From Model */
+            from_model: string;
+            /** To Model */
+            to_model: string;
+        };
         /** Meter */
         Meter: {
             /** Used */
@@ -1629,6 +1672,24 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** Point */
+        Point: {
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** K */
+            k: number;
+            /** N */
+            n: number;
+            /** Share */
+            share: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** PreviousScore */
         PreviousScore: {
@@ -1831,7 +1892,7 @@ export interface components {
             /** Sentiment */
             sentiment: string | null;
             /** Businesses */
-            businesses: components["schemas"]["Business"][];
+            businesses: components["schemas"]["kyro_api__results__Business"][];
             /** Sources */
             sources: components["schemas"]["Source"][];
         };
@@ -1852,6 +1913,30 @@ export interface components {
         SessionsEnded: {
             /** Ended */
             ended: number;
+        };
+        /** ShareOfVoice */
+        ShareOfVoice: {
+            /** Engine */
+            engine: string;
+            /** Engines */
+            engines: string[];
+            /** Weeks */
+            weeks: string[];
+            /** Counted */
+            counted: string[];
+            /** Earlier Left Out */
+            earlier_left_out: boolean;
+            /** Questions Left Out */
+            questions_left_out: number;
+            /** Businesses */
+            businesses: components["schemas"]["kyro_api__share_of_voice__Business"][];
+            leader: components["schemas"]["kyro_api__share_of_voice__Business"] | null;
+            /** Leader Within Noise */
+            leader_within_noise: boolean;
+            /** Markers */
+            markers: components["schemas"]["Marker"][];
+            /** Data As Of */
+            data_as_of: string | null;
         };
         /** SiteReadiness */
         SiteReadiness: {
@@ -2019,6 +2104,58 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WhereTheyWin */
+        WhereTheyWin: {
+            /** Engine */
+            engine: string;
+            /** Week */
+            week: string | null;
+            /** Wins */
+            wins: components["schemas"]["Win"][];
+        };
+        /** Win */
+        Win: {
+            /**
+             * Prompt Id
+             * Format: uuid
+             */
+            prompt_id: string;
+            /** Question */
+            question: string;
+            /** Competitors */
+            competitors: string[];
+            /** Engines */
+            engines: string[];
+        };
+        /** Business */
+        kyro_api__results__Business: {
+            /** Name */
+            name: string;
+            /** Is Own */
+            is_own: boolean;
+            /** Rank */
+            rank: number | null;
+        };
+        /** Business */
+        kyro_api__share_of_voice__Business: {
+            /** Competitor Id */
+            competitor_id: string | null;
+            /** Name */
+            name: string;
+            /** Is Own */
+            is_own: boolean;
+            /** Series */
+            series: (components["schemas"]["Point"] | null)[];
+            current: components["schemas"]["Point"] | null;
+            /** Change Points */
+            change_points: number | null;
+            /** Change */
+            change: ("up" | "down" | "within_noise") | null;
+            /** Rank */
+            rank: number | null;
+            /** Rank Within Noise */
+            rank_within_noise: boolean;
         };
     };
     responses: never;
@@ -3712,6 +3849,144 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getShareOfVoice: {
+        parameters: {
+            query?: {
+                engine?: string;
+            };
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareOfVoice"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getWhereTheyWin: {
+        parameters: {
+            query?: {
+                engine?: string;
+            };
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhereTheyWin"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };

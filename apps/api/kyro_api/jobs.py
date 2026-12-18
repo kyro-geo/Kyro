@@ -20,6 +20,8 @@ RELEASE_CREDITS = "kyro.release_expired_credits"
 SETTLE_CALLS = "kyro.settle_abandoned_calls"
 IMPORT_GOOGLE = "kyro.import_google"
 PLAN_GOOGLE_IMPORTS = "kyro.plan_google_imports"
+SHARE_OF_VOICE = "kyro.share_of_voice"
+CATCH_UP_SHARE_OF_VOICE = "kyro.catch_up_share_of_voice"
 
 
 class QueueUnavailableError(Exception):

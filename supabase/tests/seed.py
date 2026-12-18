@@ -243,6 +243,10 @@ def seed_measurement(
         week=week,
         k=1,
         n=1,
+        questions=1,
+        engines=["chatgpt"],
+        answered_through=datetime.now(UTC),
+        config_version="seed",
     )
 
 

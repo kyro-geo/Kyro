@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
+import structlog
 from fastapi import APIRouter, Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
@@ -21,9 +22,10 @@ from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
-from kyro_api.text import fold
+from kyro_api.text import fold, position
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["competitors"])
+log = structlog.stdlib.get_logger(__name__)
 
 METRIC = "competitors_per_brand"
 SUGGESTION_WEEKS = 8  # Suggestions come from the answers of the last 8 weeks.
@@ -78,7 +80,8 @@ class CompetitorList(BaseModel):
 class NewCompetitor(Input):
     name: str = Field(min_length=2, max_length=200)
     url: str = Field(min_length=1, max_length=2048)
-    aliases: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
+    # Three letters at least: a short alias such as "AI" would be found in unrelated answers.
+    aliases: list[Annotated[str, Field(min_length=3, max_length=200)]] = Field(
         default=[], max_length=5
     )
     source: Literal["user", "suggested"] = "user"
@@ -171,6 +174,14 @@ def add_competitor(
         ) from None
     if domain == brand.domain:
         raise problem(400, "own_site", "This is your own website.")
+    own = [fold(name) for name in [brand.name or "", *brand.aliases]]
+    if any(
+        position(name, typed) is not None for name in own for typed in [body.name, *body.aliases]
+    ):
+        # Every answer that names the owner would also count for this competitor (D-054).
+        raise problem(
+            400, "name_overlaps_yours", "This name is part of your own name. Use its full name."
+        )
     rights = limits(connection, user)
     crawl_id = None
     with connection.transaction():
@@ -179,8 +190,20 @@ def add_competitor(
             "select id, status from competitors where brand_id = %s and domain = %s",
             (brand.id, domain),
         ).fetchone()
+        renamed = False
         if existing is not None and existing[1] == "active":
+            # Adding it again with another name or aliases renames it; counts follow (D-055).
+            # Aliases left out of the request are kept, so a retry or a bare name never wipes them.
             competitor_id = existing[0]
+            aliases = body.aliases if "aliases" in body.model_fields_set else None
+            renamed = bool(
+                connection.execute(
+                    "update competitors set name = %s, aliases = coalesce(%s, aliases) "
+                    "where id = %s "
+                    "and (name, aliases) is distinct from (%s, coalesce(%s, aliases)) returning id",
+                    (body.name, aliases, competitor_id, body.name, aliases),
+                ).fetchone()
+            )
         else:
             (used,) = connection.execute(  # type: ignore[misc]
                 "select count(*) from competitors where brand_id = %s and status = 'active'",
@@ -208,7 +231,18 @@ def add_competitor(
             ).fetchone()
     if crawl_id is not None:
         _send_crawl(connection, queue, crawl_id)
+    if crawl_id is not None or renamed:
+        _recount(queue, brand.id)
     return _one(connection, user, brand.id, competitor_id)
+
+
+def _recount(queue: Queue, brand_id: UUID) -> None:
+    """Share of Voice counts the competitor in the stored answers of recent weeks (D-055)."""
+    try:
+        queue(jobs.SHARE_OF_VOICE, str(brand_id))
+    except jobs.QueueUnavailableError:
+        # Refresh on the Share of Voice section counts it again (FR-3.9).
+        log.warning("share_of_voice_not_queued")
 
 
 def _send_crawl(connection: Database, queue: Queue, crawl_id: UUID) -> None:

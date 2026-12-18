@@ -66,11 +66,13 @@ def test_starter_tracks_two_and_the_third_is_refused(
     first = add(api, path, headers, "Rival Dental", "https://www.rival.example/about")
     assert first.status_code == 201, first.text
     assert (first.json()["domain"], first.json()["crawl"]["status"]) == ("rival.example", "queued")
-    assert queue.sent == [("kyro.crawl", queue.sent[0][1])]
+    # Its site is read, and Share of Voice counts it in the stored answers (D-055).
+    brand = path.rsplit("/", 1)[1]
+    assert queue.sent == [("kyro.crawl", queue.sent[0][1]), ("kyro.share_of_voice", brand)]
     # The same address again is the same competitor, and is not read twice.
     again = add(api, path, headers, "Rival Dental", "rival.example")
     assert (again.status_code, again.json()["id"]) == (201, first.json()["id"])
-    assert len(queue.sent) == 1
+    assert len(queue.sent) == 2
     assert add(api, path, headers, "Second Clinic", "second.example").status_code == 201
     third = add(api, path, headers, "Third Clinic", "third.example")
     assert code(third) == (402, "competitor_limit")
@@ -159,7 +161,7 @@ def test_a_competitor_site_is_read_apart_from_the_brand(
     # The brand's profile and readiness are not touched by a competitor's site.
     brand = api.get(path, headers=headers).json()
     assert brand["name"] == "Example Dental"
-    assert queue.sent == [("kyro.crawl", str(crawl_id))]
+    assert queue.sent[0] == ("kyro.crawl", str(crawl_id))
 
 
 def test_customers_cannot_pass_the_limit_with_their_own_rights(

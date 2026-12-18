@@ -61,7 +61,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-11 | Rolling score and band | 3 | Passing | `apps/api/tests/test_stats.py` (rolling); not shown on screen yet |
 | FT-12 | Alert only beyond band | 3 | Passing | Dashboard label: `supabase/tests/test_brands_api.py`, `apps/web/tests/dashboard.test.tsx`; the email waits for Phase 9 (D-047) |
 | FT-13 | Accuracy Check | 3 | Passing | With a fake model: `supabase/tests/test_accuracy.py`, `apps/web/tests/queries.test.tsx`. Not run with a real model (no key) |
-| FT-14 | Competitor analysis | 5 | Not written |  |
+| FT-14 | Competitor analysis | 5 | Passing | Statuses shared across modules: `supabase/tests/test_topic_gaps.py` |
 | FT-15 | Citation gaps | 5 | Not written |  |
 | FT-16 | Sitemap diff alert | 12 | Not written |  |
 | FT-17 | Page rewrite with edit validation | 6 | Not written |  |
@@ -82,7 +82,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-32 | Assistant human escalation | 9 | Not written |  |
 | FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
 | FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
-| FT-35 | Competitor topic gaps (FR-3.3) | 5 | Not written |  |
+| FT-35 | Competitor topic gaps (FR-3.3) | 5 | Passing | `apps/api/tests/test_gaps.py`, `supabase/tests/test_topic_gaps.py` |
 | FT-36 | FAQ generation (FR-4.3) | 6 | Not written |  |
 | FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Not written |  |
 | FT-38 | JSON-LD generation (FR-4.5) | 6 | Not written |  |
@@ -105,9 +105,9 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-55 | Within noise label | 3 | Not written |  |
 | FT-56 | Prompt review counter | 3 | Not written |  |
 | FT-57 | Contradicted claim routing | 3 | Not written | Task is created in Phase 3 and opens its workspace in Phase 6 |
-| FT-58 | Competitor chips | 5 | Not written |  |
-| FT-59 | Where they win | 5 | Not written |  |
-| FT-60 | Topic gap Optimize | 10 | Not written |  |
+| FT-58 | Competitor chips | 5 | Passing | `supabase/tests/test_competitors_api.py`, `apps/web/tests/competitors.test.tsx` |
+| FT-59 | Where they win | 5 | Passing | `supabase/tests/test_share_of_voice.py` |
+| FT-60 | Topic gap Optimize | 10 | Passing | Routes to the Blog Writer placeholder until Phase 10: `supabase/tests/test_topic_gaps.py` |
 | FT-61 | Incoming links | 6 | Not written |  |
 | FT-62 | Key-point check | 6 | Not written |  |
 | FT-63 | Measure tab | 6 | Not written |  |
@@ -127,8 +127,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-77 | Setup resume | 3 | Not written |  |
 | FT-78 | Website Scan order | 3 | Not written |  |
 | FT-79 | Keyword tables | 12 | Not written |  |
-| FT-80 | Optimize statuses | 5 | Not written |  |
-| FT-81 | Refresh cooldown | 5 | Not written |  |
+| FT-80 | Optimize statuses | 5 | Passing | `supabase/tests/test_topic_gaps.py` |
+| FT-81 | Refresh cooldown | 5 | Passing | Two a day per section: `supabase/tests/test_topic_gaps.py` |
 | FT-82 | Free Diagnostics | 6 | Not written |  |
 | FT-83 | Evidence list | 6 | Not written |  |
 | FT-84 | Apply detection and stale edit | 6 | Not written |  |
@@ -149,7 +149,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-99 | AI Queries per plan | 3 | Not written |  |
 | FT-100 | Question pool | 3 | Not written | Agency part completes in Phase 12 |
 | FT-101 | Setup Back | 3 | Passing | `apps/web/e2e/first-value.spec.ts` |
-| FT-102 | Share of Voice trend | 5 | Not written | The 8-point change must carry the "within noise" label (D-009) |
+| FT-102 | Share of Voice trend | 5 | Passing on made-up answers | `apps/api/tests/test_sov.py`, `supabase/tests/test_share_of_voice.py`, `apps/web/tests/competitors.test.tsx`; shown as "+8 pts, within noise" (D-055, SC-32). Not yet run on real engine answers |
 | FT-103 | Page Builder credits | 13 | Not written |  |
 | FT-104 | Draft caps | 11 | Not written |  |
 | FT-105 | Pricing toggles | 9 | Not written |  |
@@ -176,7 +176,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | BR-T01 | Free user, site with 30 pages | 2 | Not written | Crawl stops at 10 pages, not 20 |
 | BR-T02 | Path disallowed by robots.txt | 1 | Passing | `apps/api/tests/test_crawl.py`. The setup screen counts the closed paths |
 | BR-T03 | Brand-specific prompt | 3 | Not written |  |
-| BR-T04 | Starter user adds a third competitor | 5 | Not written |  |
+| BR-T04 | Starter user adds a third competitor | 5 | Passing | 402 naming Pro: `supabase/tests/test_competitors_api.py` |
 | BR-T05 | Concurrent retries of one reservation | 2 | Passing | `supabase/tests/test_ledger.py` |
 | BR-T06 | User A requests user B brand | 1 | Passing | `supabase/tests/test_brands_api.py` and NF-08 |
 | BR-T07 | Brand never mentioned | 1 | Passing | `apps/api/tests/test_score.py` |

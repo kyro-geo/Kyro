@@ -4,9 +4,23 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 4 (Google data) is built and merged (#46 to #53), but its exit check is open.** Do not tag `v0.4.0`. The exit checks of Phase 1 and Phase 3 are also still open (`v0.1.0` and `v0.3.0` are not tagged). Do not start Phase 5 until the team decides, as it did for Phases 3 and 4 (D-040, D-051).
+**Phase 5 (Competitors) is built and merged (#54 to #58), but its exit check is open.** Do not tag `v0.5.0`. The exit checks of Phases 1, 3 and 4 are also still open (`v0.1.0`, `v0.3.0` and `v0.4.0` are not tagged). Do not start Phase 6 until the team decides, as it did for Phases 3, 4 and 5 (D-040, D-051, D-053).
 
-The exact next task: **run the Phase 4 exit check** as soon as the team supplies what Q-015 lists, otherwise the Phase 3 exit check below, or Phase 5 if the team decides to go on.
+The exact next task: **run the Phase 5 exit check** once the engine keys of Q-006 exist (it follows one real week of measurement, so run the Phase 3 exit check first), otherwise the Phase 4 exit check below, or Phase 6 if the team decides to go on.
+
+### The Phase 5 exit check
+
+"The FT-102 fixture passes; values trace to stored answers." Status:
+
+- **FT-102 fixture:** passes on made-up stored answers (`apps/api/tests/test_sov.py`, `supabase/tests/test_share_of_voice.py`). The screen shows 24%, "+8 pts, within noise", #2 of 4 within noise, and leader 28%. The SRS's "▲ 8 pts" cannot be called with overlapping bands, so it carries the "within noise" label (D-055, SC-32).
+- **Values trace to stored answers:** every Share of Voice row stores k, n, the questions, the engines and the last answer counted. Where they win lists the stored answers behind each question. Not yet shown on real engine answers, because no engine has been called (Q-006).
+
+Steps, when the keys exist:
+
+1. Run the Phase 3 exit check (one real week on 3 sites).
+2. On one of those sites, add two real competitors and let their sites be read.
+3. After the week ends, open Competitors. For two questions in Where they win, open the stored answers in AI Queries and check that the competitor is named and the owner is not. Recount one week's k and n by hand from AI Queries and compare it with the Table view.
+4. If both hold, mark FT-102 "Passing" on real answers in `TEST_STATUS.md`, Phase 5 done, and tag `v0.5.0`.
 
 ### The Phase 4 exit check
 
@@ -80,7 +94,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 |---|---|---|---|
 | M1 Web Crawler | demo-ready: up to the plan's page cap, without a browser for JavaScript pages (K-09 open) | 1 | 3 |
 | M2 Query Simulator (measurement) | demo-ready on recorded answers: four engine adapters, weekly schedule with re-runs, shared cache (off), AI Queries, spot-checks, Accuracy Check, Website Scan. Never run with a real key | 1 | 3 |
-| M3 Competitor Intelligence | not started | 5 | 12 |
+| M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh. Keyword tables and new competitor pages wait for Phase 12 | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | not started | 6 | 7 |
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
@@ -101,9 +115,33 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 2 Foundations | done on 17 December 2026, `v0.2.0`; Phase 1's exit check is still open (D-032) |
 | 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
 | 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
-| 5 to 14 | not started |
+| 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
+| 6 to 14 | not started |
 
 ## Session log
+
+### Phase 5, 18 December 2026
+
+Started before the exit checks of Phases 1, 3 and 4 passed, on the team's decision (D-053). All four exit checks are still open.
+
+- **What works for a real user, on a local computer, on made-up stored answers (no engine has been called yet):**
+  - **Your competitors (FR-3.1):** add a competitor by name and website. The plan limit is enforced on the server: Free none, Starter 2, Pro 5; the next one gives 402 naming the plan. The owner's own site, private addresses and names inside the owner's own name are refused. Kyro suggests businesses named in the last 8 weeks of answers, leaving out directories and media; a rejected suggestion stays hidden. Each competitor's site is read with the same SSRF-safe crawler, up to the plan's page cap, and stored apart from the brand's pages (#54, D-054).
+  - **Share of Voice (FR-3.2, Algorithm 16):** per brand, per engine and for all engines: the share of first weekly answers to non-branded questions that name each business, with a 95% Wilson band (n = distinct questions). Only ended weeks are stored. "All engines" counts only questions every engine answered, so an engine outage never reads as a fall. Change, rank and leader are called only when the bands stop overlapping, otherwise "within noise". The 8-week trend has a Chart/Table toggle and model-change markers. Where they win lists the questions where a competitor was named and the owner was not (#55, D-055).
+  - **Topic gaps (FR-3.3):** topics that competitor pages cover and the brand's pages do not, found by clustering stored page embeddings. Each is named after a real competitor page; nothing is generated. With too few pages the section says so (#56, D-056).
+  - **Optimize and statuses (FR-3.8, BR-34):** Optimize makes one Blog Writer task per topic, In progress. Blog Writer opens after launch, so its page says the task is saved. Statuses (Open, In progress, Done; Verified only by a later measurement) are shared, and they outlive a recount (#56).
+  - **Refresh (FR-3.9, BR-44):** two a day per section, retry-safe; a refresh that starts nothing is not counted (#56).
+  - **The screen (S-7):** matches the prototype's sections, with loading, empty, error and locked states, light and dark themes, and 360 px with no sideways scroll (#57).
+- **Real runs:** none on real engine answers (Q-006). The browser test checked the screen on made-up stored rows (`apps/web/e2e/competitors.sql`) in light, dark and 360 px, and the Free lock.
+- **Tests:** see `TEST_STATUS.md`. FT-14, FT-35, FT-58, FT-59, FT-60, FT-80, FT-81, FT-102 and BR-T04 now pass on made-up data. New suites: `test_sov.py` and `test_gaps.py` (API); `test_competitors_api.py`, `test_share_of_voice.py` and `test_topic_gaps.py` (database); `competitors.test.tsx` (web).
+- **Independent review** of the Share of Voice statistics (#55), three rounds, by a subagent that did not write the code:
+  - Round 1 found 2 blocking problems: "all engines" mixed weeks with different engines, and a week still in progress was stored.
+  - Round 2 found 1: an engine failing on most of a week's questions still moved "all engines".
+  - All were fixed with tests. Round 3 found no blocking problem. The non-blocking points were fixed or added to `BACKLOG.md`.
+- **Decisions:** D-053, D-054, D-055, D-056. SRS changes SC-32, SC-33.
+- **Measured costs:** none. No external call; topic gaps run on stored embeddings with numpy.
+- **Known gaps:** see the Phase 5 follow-ups in `BACKLOG.md`. Keyword tables and new competitor pages need Phase 12's providers. Competitor sites are read when added or refreshed, not weekly yet.
+- **Pull requests:** #54 (chips and crawl), #55 (Share of Voice), #56 (topic gaps, routing, refresh), #57 (screen), #58 (these documents). CI was green on each before its squash merge.
+
 
 ### Phase 4, 18 December 2026
 

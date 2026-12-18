@@ -874,3 +874,18 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** none; no model call.
 - **SRS replacement text:** SC-36.
 - **Reversible:** yes (`MEANING_MIN`, `LENGTH_FACTOR`, `LENGTH_SLACK`, `ADDITION_MAX_WORDS`, `SHARED_WORDS` in `kyro_api.improve.factguard`). The thresholds are design defaults to calibrate on labelled edits from the pilot.
+
+## D-061: The writing model and how its proposal is checked
+
+- **Affects:** FR-4.2, FR-4.8, BR-25, BR-43, SEC-9, NFR-20
+- **Problem and evidence:** CLAUDE.md names Claude Sonnet 5.5 for writing. The Claude API reference (18 December 2026) gives `claude-sonnet-5-5` at $2 per million input tokens and $10 per million output tokens, structured outputs through `output_config.format`, adaptive thinking always on (billed as output), and no `temperature`. Structured outputs refuse size limits in the schema. A model can quote a sentence that is not on the page, cite a fact it was not given, or edit the same sentence twice.
+- **Options:** A: an SDK client. B: raw HTTP through the existing `JsonApi`, as the engine adapters do (D-043), so the spend guard reserves money before each attempt and an SDK's own retries cannot pass around it.
+- **Decision:** B.
+  - The prompt is the versioned file `improve/prompts/rewrite_section.v1.txt`. Instructions are in the system prompt; the context pack is the only user content, all of it in delimited data blocks (D-059). It follows the evidence order of BR-43: answer first, verified facts with their evidence ids, entity clarity, then wording. It must not promise results (BR-27).
+  - Effort `medium`; at most 8,000 output tokens; up to 5 edits. A refusal, a cut-off reply or a reply that does not match the schema is an error with its cost logged; nothing is kept.
+  - No server-side fallback to another model: a fallback model's price is not in the spend guard's table, so the cost could not be bounded. A refusal releases the credits; the user can try again.
+  - Every edit is then checked in code: it must quote the target passage exactly (or be a new block), cite only evidence from its own context pack, not overlap another edit, and pass the fact guard (D-060) against the page and that evidence. Text shown to the user, rejected edits included, always has unsupported numbers and quotations replaced. The model's note to the owner is stored as plain text.
+- **Customer effect:** each edit comes with its verdict and reason; nothing invented reaches the screen.
+- **Cost effect:** about $0.03 to $0.05 per rewrite (about 3,000 to 15,000 input and 1,000 to 3,000 output tokens), against 2 credits (about $0.10 of price). Highest possible cost, reserved by the spend guard before each call: $0.12. To be replaced by measured `llm_calls` figures.
+- **SRS replacement text:** none; Algorithm 6 as changed by SC-36 applies.
+- **Reversible:** yes (`WRITER_MODEL`; the prompt version; `MAX_EDITS`, `MAX_OUTPUT_TOKENS` in `kyro_api.improve.writer`).

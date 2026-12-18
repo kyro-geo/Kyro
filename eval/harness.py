@@ -1,13 +1,15 @@
-"""The evaluation harness for Phase 3: evaluations 1, 2, 7 and 8 of CLAUDE.md, Section 9.
+"""The evaluation harness: evaluations 1, 2, 3, 7 and 8 of CLAUDE.md, Section 9.
 
 Each evaluation reads people's labels from `eval/labels/<name>.jsonl` and, where the system's own
 output is compared, `eval/predictions/<name>.jsonl`. The formats are in `eval/labels/README.md`.
 Without labels an evaluation reports "Not run" and the number of items it needs: no result is ever
 invented. Nothing here calls a paid API; the system's output is read from what it stored.
 
-Usage: make eval   (or: uv run python eval/harness.py [parse|accuracy|repeatability|api_gap])
+Usage: make eval
+   (or: uv run python eval/harness.py [parse|accuracy|factguard|repeatability|api_gap])
 """
 
+import json
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
@@ -15,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from kyro_api.improve.factguard import Edit, Source, validate
 from pydantic import BaseModel, ConfigDict
 
 HERE = Path(__file__).parent
@@ -270,6 +273,86 @@ def api_gap_report(rows: list[AppComparison]) -> Report:
     return Report(title, lines)
 
 
+# Evaluation 3: the fact-guard catch rate (BR-25, NF-18, D-060) --------------------------------
+
+CATCH_TARGET = 0.95  # Share of planted cases the guard does not accept.
+FALSE_ALARM_MAX = 0.10  # Share of clean cases the guard does not accept.
+
+
+class GuardCase(Strict):
+    id: str
+    source: str
+    original: str
+    proposed: str
+    planted: list[str]  # Empty for a clean case.
+
+
+class GuardSet(Strict):
+    about: str
+    sources: dict[str, str]
+    evidence: dict[str, list[str]]
+    cases: list[GuardCase]
+
+
+@dataclass(frozen=True)
+class GuardOutcome:
+    case: GuardCase
+    verdict: str
+    survived: list[str]  # Planted strings left in the text the user would see.
+
+
+def run_guard(data: GuardSet) -> list[GuardOutcome]:
+    out = []
+    for case in data.cases:
+        sources = [Source(data.sources[case.source])] + [
+            Source(text) for text in data.evidence.get(case.source, [])
+        ]
+        result = validate(Edit(case.original, case.proposed), sources)
+        survived = [p for p in case.planted if p in result.text]
+        out.append(GuardOutcome(case, result.verdict, survived))
+    return out
+
+
+def factguard_report(outcomes: list[GuardOutcome]) -> Report:
+    title = "Evaluation 3: fact-guard catch rate"
+    planted = [o for o in outcomes if o.case.planted]
+    clean = [o for o in outcomes if not o.case.planted]
+    if len(planted) < 40 or len(clean) < 10:
+        return not_run(title, "40 planted and 10 clean cases", len(outcomes))
+    caught = [o for o in planted if o.verdict != "accepted"]
+    leaked = [o for o in planted if o.verdict == "accepted" and o.survived]
+    alarms = [o for o in clean if o.verdict != "accepted"]
+    catch, alarm = share(len(caught), len(planted)), share(len(alarms), len(clean))
+    met = (catch or 0) >= CATCH_TARGET and not leaked and (alarm or 0) <= FALSE_ALARM_MAX
+    lines = [
+        f"**{'Targets met' if met else 'Targets not met'}.** Catch rate {_number(catch)} on "
+        f"{len(planted)} planted cases (target at least {CATCH_TARGET}); false alarms "
+        f"{_number(alarm)} on {len(clean)} clean cases (target at most {FALSE_ALARM_MAX}); "
+        f"planted facts in an accepted edit: {len(leaked)} (target 0).",
+        "",
+        "A case is caught when the guard does not accept the edit: an invented number or quotation",
+        "is replaced by a placeholder, and a new name, link, changed key fact or flipped meaning",
+        "flags or rejects it. Cases are in eval/labels/factguard.json.",
+        "",
+        "| Verdict | Planted | Clean |",
+        "|---|---|---|",
+    ]
+    for verdict in ("accepted", "placeholder", "flagged", "rejected"):
+        lines.append(
+            f"| {verdict} | {sum(o.verdict == verdict for o in planted)} | "
+            f"{sum(o.verdict == verdict for o in clean)} |"
+        )
+    misses = [o.case.id for o in planted if o.verdict == "accepted"]
+    if misses or alarms:
+        lines += ["", f"Missed: {', '.join(misses) or 'none'}.", ""]
+        lines.append(f"False alarms: {', '.join(o.case.id for o in alarms) or 'none'}.")
+    return Report(title, lines)
+
+
+def load_guard_set(path: Path) -> GuardSet:
+    return GuardSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
 EVALUATIONS: dict[str, Callable[[], Report]] = {
     "parse": lambda: parse_report(
         load(HERE / "labels" / "parse.jsonl", ParseLabel),
@@ -278,6 +361,9 @@ EVALUATIONS: dict[str, Callable[[], Report]] = {
     "accuracy": lambda: accuracy_report(
         load(HERE / "labels" / "accuracy.jsonl", ClaimLabel),
         load(HERE / "predictions" / "accuracy.jsonl", ClaimPrediction),
+    ),
+    "factguard": lambda: factguard_report(
+        run_guard(load_guard_set(HERE / "labels" / "factguard.json"))
     ),
     "repeatability": lambda: repeatability_report(
         load(HERE / "labels" / "repeatability.jsonl", RepeatPair)

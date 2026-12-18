@@ -4,9 +4,32 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 3 (measurement core) is built and merged (#32 to #44), but its exit check is open.** Do not tag `v0.3.0`, and do not start Phase 4 until the team decides, as it did for Phase 3 (D-040). The Phase 1 exit check is also still open: `v0.1.0` is not tagged.
+**Phase 4 (Google data) is built and merged (#46 to #53), but its exit check is open.** Do not tag `v0.4.0`. The exit checks of Phase 1 and Phase 3 are also still open (`v0.1.0` and `v0.3.0` are not tagged). Do not start Phase 5 until the team decides, as it did for Phases 3 and 4 (D-040, D-051).
 
-The exact next task: **run the Phase 3 exit check.** It needs:
+The exact next task: **run the Phase 4 exit check** as soon as the team supplies what Q-015 lists, otherwise the Phase 3 exit check below, or Phase 5 if the team decides to go on.
+
+### The Phase 4 exit check
+
+"Matches the Google interfaces on a test property." It needs, by name only (Q-015):
+
+1. A Google Cloud project with the Google Analytics Data API, the Google Analytics Admin API and the Search Console API enabled.
+2. A web OAuth client with the redirect `<SITE_URL>/settings/google/callback`, stored as `GOOGLE_DATA_CLIENT_ID` and `GOOGLE_DATA_CLIENT_SECRET`, and `SITE_URL` set.
+3. `GOOGLE_TOKEN_KEYS`, made with `uv run python scripts/new_token_key.py`, stored only in `.env` and the secret manager.
+4. A test Google account added as a test user, with a GA4 property and a Search Console site that have some traffic.
+
+Steps, when they are there:
+
+1. Start the stack as for Phase 1, create a Starter account (trial) and a brand.
+2. Settings > Connections > Connect Google; consent with the test account; choose the property and the site.
+3. Wait for the import (or run the `import_google` task), then compare, for the same 30 days: AI visits, total sessions and channels with GA4's Traffic acquisition report; clicks, impressions and countries with Search Console's Performance report (final data only, Pacific dates). Record any difference and its cause here.
+4. Revoke Kyro at myaccount.google.com/permissions; the next import must show Reconnect and keep the history. Reconnect, then Disconnect with and without deleting the data.
+5. If all match, mark IT-10 passed in `TEST_STATUS.md`, Phase 4 done, and tag `v0.4.0`.
+
+The app stays in Google's "Testing" status until Google verifies it, so its refresh tokens expire after 7 days: fine for the check, not for customers.
+
+### The Phase 3 exit check
+
+It needs:
 
 1. The four API keys, from accounts with a monthly limit: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY` and `ANTHROPIC_API_KEY`. Put them in `.env` on the development computer and, for the nightly live smoke test, in GitHub Actions secrets under the same names. Never paste them in chat.
 2. Labelled data, following `eval/labels/README.md`: 100 answers for evaluation 1, 50 claims with two labellers for evaluation 2, and 30 questions compared by hand with the consumer apps for evaluation 8.
@@ -62,9 +85,9 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
-| M8 Reports and Analysis | first dashboard | 1 | 14 |
+| M8 Reports and Analysis | first dashboard, with Google cards and graphs on recorded data (GA4 and Search Console) | 1 | 14 |
 | M9 Public site | not started | 9 | 9 |
-| M10 Accounts, plans and billing | demo-ready without payments: entitlements with 402, the credit ledger, spend caps, Settings, email sign-in; Google and GitHub sign-in built but off | 1 | 12 |
+| M10 Accounts, plans and billing | demo-ready without payments: entitlements with 402, the credit ledger, spend caps, Settings with Connections (Google data per brand, read-only), email sign-in; Google and GitHub sign-in built but off | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
 ## Status of phases
@@ -77,9 +100,29 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 1 Thin slice | built on 17 December 2026; exit check open (key and sites missing) |
 | 2 Foundations | done on 17 December 2026, `v0.2.0`; Phase 1's exit check is still open (D-032) |
 | 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
-| 4 to 14 | not started |
+| 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
+| 5 to 14 | not started |
 
 ## Session log
+
+### Phase 4, 18 December 2026
+
+Started before the exit checks of Phases 1 and 3 passed, on the team's decision (D-051). All three exit checks are still open.
+
+- **What works for a real user, on a local computer, on recorded Google replies (no Google client exists yet):**
+  - **Connect Google per brand** (Settings > Connections): one read-only consent for GA4 and Search Console (`analytics.readonly`, `webmasters.readonly`, plus `openid email` to name the account). The owner then chooses one GA4 property and one Search Console site from the lists Google returns. On Agency, each brand has its own consent. Locked on Free, with the plan that unlocks it (#49, #52).
+  - **Tokens:** only the refresh token is stored, AES-256-GCM encrypted with a key outside the database, bound to its brand, in a table no customer role can read. The OAuth state is random, stored only as a hash, single use, bound to the user and brand, for 10 minutes. The callback is a route with no referrer that clears the code from the address bar (#46, #48, #52, D-052).
+  - **Reconnect and disconnect:** a revoked or expired consent shows "Reconnect" and keeps history. Disconnect removes Kyro's token and, unless another brand uses the same Google account, its access at Google; imported data is deleted only when the owner ticks the box. A different Google account means choosing the properties again (#49).
+  - **Daily import:** 90 days first, then the last 5 days again each day, never today. Each product's days are replaced in one transaction, so a retry changes nothing. Daily totals are asked for on their own, so they match Google's reports. AI visits come from GA4's "AI Assistant" channel or a known assistant's domain. One worker per brand; failures are shown and retried within the hour; calls are logged in `llm_calls` at cost 0 (#50).
+  - **Dashboard:** the four Google cards (AI visits with their share, Google clicks, Impressions, Total sessions), the undercount note, AI traffic over time, organic Google clicks, Acquisition by channel, AI traffic by source and Clicks by country. Each shows "Your accounts" and its period; without data, the next step instead of a number (#51).
+- **Real runs:** none against Google, because no OAuth client or test property exists (Q-015). The browser test checked the dashboard cards and the Connections tab in light, dark and 360 px with no sideways scroll, on made-up imported rows (`apps/web/e2e/google.sql`), and that a forged callback connects nothing.
+- **Tests:** see `TEST_STATUS.md`. FT-73, FT-93 and FT-117 now pass on recorded replies; IT-10 waits for the test property. New suites: `test_google_oauth.py`, `test_google_tokens.py`, `test_google_data.py`, `test_google_import.py` (API), and `test_google.py`, `test_google_api.py`, `test_google_import.py`, `test_google_summary.py` (database).
+- **Independent review** (a subagent that did not write the code) of the token and OAuth code, #48 and #49 together: no blocking problem. Its non-blocking points were fixed before merging (each brand's consent asked on its own, strict key decoding, disconnect for archived brands, open consent windows cancelled on disconnect, properties chosen again after an account change, the callback page rules) or added to `BACKLOG.md`.
+- **Google's documentation** was read on 18 December 2026 before coding (D-052). Two findings changed the design: Search Console rows split by query leave out anonymised queries, so totals are asked for separately; and an app in "Testing" status gets refresh tokens that expire after 7 days, so Google's verification is needed before customers (Q-015).
+- **Decisions:** D-051, D-052. SRS change SC-31.
+- **Measured costs:** none. Google's APIs have no per-call price.
+- **Known gaps:** see the Phase 4 follow-ups in `BACKLOG.md`. The Measure tab part of FR-8.9 comes with Improve Pages (Phase 6).
+- **Pull requests:** #46 (schema), #48 (tokens and OAuth client), #49 (connect, choose, disconnect), #50 (daily import), #51 (dashboard cards and graphs), #52 (Connections tab and callback), #53 (these documents). CI green on each before its squash merge.
 
 ### Phase 3, 18 December 2026
 

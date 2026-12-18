@@ -65,8 +65,20 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 
 - [ ] Crawl pages that need JavaScript with a browser, behind a proxy that uses the network guard (D-029). K-09 measured in part on 18 Dec 2026: the embedding model alone takes about 610 MB in the worker. Playwright and Chromium are not installed, so the browser's memory is not measured yet. Measure it before building
 
-## Phase 4: Google data
-- [ ] OAuth, daily import, cards and graphs, Connections, Reconnect state
+## Phase 4: Google data (built; the exit check waits for the team, Q-015)
+- [x] OAuth per brand with read-only scopes, encrypted tokens (#46, #48, #49, D-052)
+- [x] Daily import, idempotent, with Reconnect state (#50)
+- [x] Dashboard cards and graphs (#51)
+- [x] Connections tab and callback (#52)
+- [ ] Exit check on a test property (IT-10, Q-015)
+- [ ] Before customers: Google's OAuth verification of the app, so refresh tokens stop expiring after 7 days (Q-015)
+- [ ] Disconnect: take a per-account lock around the check that no other brand uses the same Google account before revoking (race between two disconnects; review of Phase 4)
+- [ ] Key rotation: a script and runbook that re-encrypt every stored token with the new key, then retire the old one (tokens are re-sealed only when used today)
+- [ ] Revoke the replaced refresh token when the owner reconnects with the same account
+- [ ] Refuse to start outside local when `SITE_URL` is missing or not https
+- [ ] Consider Search Console's `generativeAi` search type for AI Overviews data, once Google documents it as stable
+- [ ] Let the owner dismiss the Google banner on the dashboard
+- [ ] Use Google presence in the CVI and the Website Scan's indexing check (Phase 3 items above)
 
 ## Phase 5: competitors
 - [ ] Chips and competitor crawl; Share of Voice (D-009); where they win; topic gaps; Optimize routing and statuses

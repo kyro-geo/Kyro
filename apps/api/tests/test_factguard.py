@@ -698,3 +698,40 @@ def test_many_prices_joined_by_and_are_checked_quickly() -> None:  # R7 performa
     started = time.perf_counter()
     validate(Edit(text, "ok"), [Source(text)])
     assert time.perf_counter() - started < 2
+
+
+# Eighth review (D-060): another service's price, and payment terms after "and". ---------------
+
+
+@pytest.mark.parametrize("original", ["Salaried returns cost Rs 5,000.", ""])
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "Salaried and business returns cost Rs 5,000.",
+        "Salaried returns cost Rs 5,000, as do business returns.",
+        "Salaried returns cost Rs 5,000 and business returns cost the same.",
+        "Salaried returns cost Rs 5,000 and business returns cost Rs 5,000.",
+    ],
+)
+def test_a_price_is_not_given_to_another_service(original: str, proposed: str) -> None:  # R8-1
+    assert third(original, proposed) != "accepted"
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        " and tax is charged on top.", " and you pay in advance.", " and it is non-refundable.",
+        " but students pay less.", " but prices rise in July.", ", and late filings cost more.",
+        " and we charge extra for late filings.", " lekin late filing par zyada.",
+        " and it covers one person.", " and include a free consultation.",
+    ],
+)  # fmt: skip
+def test_payment_terms_after_and_are_never_accepted(tail: str) -> None:  # R8-2
+    assert third("Salaried returns cost Rs 5,000.", f"Salaried returns cost Rs 5,000{tail}") != (
+        "accepted"
+    )
+
+
+def test_a_clause_about_the_service_stays_outside_the_price() -> None:  # R8 false alarms
+    assert third("Salaried returns cost Rs 5,000.",
+                 "Salaried returns cost Rs 5,000, and we file it fast.") == "accepted"  # fmt: skip

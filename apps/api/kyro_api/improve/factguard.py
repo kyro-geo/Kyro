@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-8"
+GUARD_VERSION = "2026-12-9"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -526,7 +526,8 @@ def claims(text: str) -> list[Claim]:
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
             frame = _frame(_clause_end(before), _clause_start(rest))
-            window = _window(text[begin:start], rest)
+            # Text that runs into the next number is that number's clause: mark it with a digit.
+            window = _window(text[begin:start], rest + (" 0" if following < finish else ""))
         found.append(
             Claim(
                 kind, value, currency, unit, start, end, text[begin:finish], lead,
@@ -568,7 +569,9 @@ _WINDOW_STOP = re.compile(r"[\"\u201c\u201d\u00ab\u00bb]")
 _OFFER_TALK = re.compile(
     r"\b(?:offer|price|deal|discount|rate|fee|only|until|till|ends?|ending|valid|expires?|new|"
     r"first|limited|this|that|these|those|until|before|after|from|book|booking|subject|if|when|"
-    r"tak|sirf|sale)\b",
+    r"tak|sirf|sale|pay|paid|payment|charge|charged|charges|cost|costs|extra|tax|gst|more|less|"
+    r"cheaper|rise|rises|increase|increases|double|doubles|upfront|advance|refund|refundable|"
+    r"cover|covers|include|includes|included|late|alag|zyada|kam)\b",
     re.IGNORECASE,
 )
 _CLAUSE_LINK = re.compile(r";|:(?!//)|,? \b(?:and|but|or|aur|lekin|whereas)\b", re.IGNORECASE)
@@ -780,6 +783,24 @@ def _same_price_frame(claim: Claim, other: Claim) -> bool:
     return kept(claim.frame) == kept(other.frame)
 
 
+_NONE: frozenset[str] = frozenset()
+
+
+def _foreign_words(found: list[Claim]) -> dict[tuple[str | None, float], frozenset[str]]:
+    """For each price value, the words a source gives only to prices of another value: on a page
+    with "salaried returns cost Rs 5,000 and business returns cost Rs 8,000", "business" for Rs
+    5,000. A price of an edit near such a word restates another service's price."""
+    prices = [c for c in found if c.kind == "currency" and c.distinct][: MAX_SAME_VALUE * 4]
+    own: dict[tuple[str | None, float], set[str]] = {}
+    for c in prices:
+        own.setdefault((c.currency, c.value), set()).update(c.distinct)
+    return {
+        key: frozenset().union(*(words for other, words in own.items()
+                                 if other[0] == key[0] and other[1] != key[1])) - frozenset(mine)
+        for key, mine in own.items()
+    }  # fmt: skip
+
+
 def _price_placed(claim: Claim, other: Claim) -> bool:
     """`claim` restates the price `other` with the same service and frame."""
     if not _same_price_frame(claim, other):
@@ -941,12 +962,19 @@ def validate(
         )
 
     # Numbers: keep only claims that a source states; replace the others, last first.
-    source_claims = _index(c for s in source_texts for c in claims(s))
+    source_list = [c for s in source_texts for c in claims(s)]
+    source_claims = _index(source_list)
+    foreign = _foreign_words(source_list)
     shown = text
     stated = claims(text)
     if len(stated) > MAX_EDIT_CLAIMS:
         return Result("rejected", "", ["It has more numbers than an edit can hold."], keys)
-    unsupported = [c for c in stated if not _supported(c, source_claims)]
+    unsupported = [
+        c for c in stated
+        if not _supported(c, source_claims)
+        or (c.kind == "currency"
+            and (c.lead | c.window) & foreign.get((c.currency, c.value), _NONE))
+    ]  # fmt: skip
     for claim in sorted(unsupported, key=lambda c: -c.start):
         text = text[: claim.start] + STAT + text[claim.end :]
     if unsupported:

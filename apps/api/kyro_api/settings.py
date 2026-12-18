@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     # D-043: Claude with Anthropic's web search tool. Without a key Claude is not asked.
     anthropic_api_key: SecretStr = SecretStr("")
     claude_model: str = "claude-haiku-5-5"
+    # D-052: read-only GA4 and Search Console. Without all three, Google cannot be connected.
+    # The redirect URI registered with Google is SITE_URL + /settings/google/callback.
+    site_url: str = "http://localhost:3000"
+    google_data_client_id: str = ""
+    google_data_client_secret: SecretStr = SecretStr("")
+    # "id:key,id:key" from scripts/new_token_key.py; the first encrypts. Never in the database.
+    google_token_keys: SecretStr = SecretStr("")
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

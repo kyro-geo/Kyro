@@ -25,7 +25,7 @@ create table public.google_connections (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (brand_id, provider),
-  check (status = 'choose_property' or property is not null)
+  check (status <> 'active' or property is not null)
 );
 comment on table public.google_connections is
   'Read-only GA4 and Search Console connections, one per brand and product (BR-37, D-052).';

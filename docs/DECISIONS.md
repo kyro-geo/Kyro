@@ -659,3 +659,18 @@ Reversible: yes. The router can be removed; roles are rows.
 - **Cost effect:** None.
 - **SRS replacement text:** none.
 - **Reversible:** Yes
+
+## D-048: How spot-checks count, retry and recover
+
+- **Affects:** FR-2.12, FR-2.16, BR-44, D-045
+- **Problem and evidence:** FR-2.16 says what a spot-check is, but not how it counts when sending fails, how pins are limited, or what a retried request does. The independent review of #41 raised each of these.
+- **Decision:**
+  - A spot-check counts once, when it is created, against `spot_checks_month` in the allowance ledger, under the account lock. On Agency the count is per account, so the pool is shared across brands.
+  - A retry with the same idempotency key returns the first spot-check and counts nothing. The same key with other questions gets 409 `key_reused`.
+  - If none of its runs could be sent, it is released and does not count. If only some were sent, it counts, and the unsent runs are retried. The hourly planner re-sends spot-check runs that stayed queued past the stale limit, as it does for weekly runs. So a counted spot-check is always asked.
+  - Pins have no limit of their own. "Up to 5" applies to each spot-check, which takes 1 to 5 pinned, active questions. A paused question (after a downgrade) cannot be checked.
+  - Spot-checks are never scored, never re-run and never cached (D-044, D-046).
+- **Customer effect:** A spot-check is never lost after it is counted. A failed start does not use one up.
+- **Cost effect:** None beyond the plan's cap.
+- **SRS replacement text:** none.
+- **Reversible:** Yes

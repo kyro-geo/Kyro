@@ -18,6 +18,7 @@ const score = (changes: Partial<EngineScore>, progress = {}): EngineScore => ({
   answers: 0,
   mentions: 0,
   model_id: null,
+  previous_model_id: null,
   computed_at: null,
   progress: { ...waiting, failure_codes: [], ...progress },
   ...changes,

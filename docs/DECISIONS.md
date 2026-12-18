@@ -920,3 +920,14 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** none (no external call).
 - **SRS replacement text:** FR-4.5: "The system shall generate ready-to-paste JSON-LD for FAQPage, Organization, Article and Product from typed templates filled from stored data; FAQ text is written by the owner or the writing model and checked by the fact guard. A missing value is a marked placeholder and the block is labelled incomplete."
 - **Reversible:** yes (the route; templates are code).
+
+## D-064: Change sets refuse stale edits; export as text, HTML or a minimal Word file
+
+- **Affects:** FR-4.6, FR-4.13, API-11, BR-15, S-9 (never run generated code)
+- **Problem and evidence:** FR-4.13 asks that an edit written for an older version of a page is not handed over. Every edit stores the SHA-256 of the passage it was written for (D-062). The SRS lists DOCX export; python-docx would be a new dependency for three XML parts.
+- **Options:** A: export whatever was accepted. B: check every accepted edit's hash against the stored passage when the change set is made, refuse with 409 `page_changed` on any difference, and apply each edit to the passage as stored. For Word: python-docx, or a minimal package written with `zipfile`.
+- **Decision:** B, and a minimal Word package (content types, relationships, one document part) written with the standard library. `POST /opt-jobs/{job}/change-set` makes the change set once per job (a retry returns the same one) from accepted edits only; 409 `nothing_accepted` with none. `GET /change-sets/{id}/export?format=txt|html|docx` downloads it and records `export_kind = 'download'`; `POST /change-sets/{id}/copied` records a copy. HTML is escaped paragraphs with `X-Content-Type-Options: nosniff`; no model markup reaches it and nothing in any file runs. All three need the `export` feature (402 on Free). Kyro never publishes the text (BR-15).
+- **Customer effect:** a file or text ready to paste, never built from an outdated page; if the page changed, the owner is told to run the rewrite again.
+- **Cost effect:** none.
+- **SRS replacement text:** FR-4.6: "Accepted edits are bundled into a change set, checked against the page as last crawled, and exported as plain text, HTML or DOCX, or as a GitHub pull request. If the page changed since the edits were written, the change set is refused and the user is asked to run the rewrite again."
+- **Reversible:** yes (routes only).

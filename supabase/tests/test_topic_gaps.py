@@ -23,7 +23,7 @@ def direction(axis: int, wobble: int) -> str:
     vector = np.zeros(DIM)
     vector[axis] = 1.0
     vector[(axis + 50 + wobble) % DIM] = 0.15
-    return str(list(vector / np.linalg.norm(vector)))
+    return str((vector / np.linalg.norm(vector)).tolist())
 
 
 def page(db: Connection, brand: str, competitor: UUID | None, url: str, axis: int, i: int) -> None:
@@ -144,8 +144,8 @@ def test_refresh_is_capped_at_two_a_day_per_section(
     queue.sent.clear()
 
     def refresh(section: str, key: str) -> Any:
-        return api.post(f"{path}/competitors/refresh",
-                        json={"section": section, "idempotency_key": key}, headers=headers)  # fmt: skip
+        body = {"section": section, "idempotency_key": key}
+        return api.post(f"{path}/competitors/refresh", json=body, headers=headers)
 
     assert refresh("share_of_voice", "key-0001").status_code == 202
     assert refresh("share_of_voice", "key-0001").status_code == 202  # A retry counts once.
@@ -159,7 +159,12 @@ def test_refresh_is_capped_at_two_a_day_per_section(
         "kyro.topic_gaps",
     ]
     queue.sent.clear()
-    assert refresh("competitors", "key-0005").status_code == 202
+    # The site is still being read from when it was added: nothing new starts, nothing counts.
+    for key in ("key-0005", "key-0006", "key-0007"):
+        assert refresh("competitors", key).status_code == 202
+    assert queue.sent == []
+    db.execute("update crawls set status = 'succeeded' where competitor_id is not null")
+    assert refresh("competitors", "key-0008").status_code == 202
     assert [job for job, _ in queue.sent] == ["kyro.crawl"]
 
 

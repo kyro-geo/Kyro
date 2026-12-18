@@ -273,6 +273,12 @@ def refresh_section(
                     (rights.limit("pages_per_scan") or 1, brand.id),
                 )
             ]
+            if not crawls:
+                # Every site is already being read: nothing new to start, so it does not count.
+                connection.execute(
+                    "select private.release_allowance(%s, %s, %s)", (user, REFRESH, key)
+                )
+                return
     sent = 0
     try:
         if body.section == "competitors":

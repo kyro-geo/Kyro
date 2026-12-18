@@ -120,6 +120,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`queries-${name}.png`), fullPage: true });
     await view.goto("/dashboard");
+    await view.getByText("What are the best dentists in Lahore?").click();
     if (name === "light") {
       // An answer is text. The tag in it is shown, not run.
       const opened = view.locator("details[open]").filter({ hasText: "Sources" });

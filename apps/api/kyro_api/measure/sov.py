@@ -130,7 +130,7 @@ def standings(current: Mapping[Any, Share]) -> dict[Any, Standing]:
 
 _ANSWERS = """
 select r.prompt_id, r.engine, r.status, r.parsed_at is not null as parsed, r.answered_at,
-  coalesce(r.queued_at, r.created_at) < now() - %s::interval as lost,
+  coalesce(r.answered_at, r.queued_at, r.created_at) < %s::timestamptz - %s::interval as lost,
   exists (select from mentions m where m.run_id = r.id and m.is_own) as names_own,
   coalesce(r.raw ->> 'names_text', s.raw ->> 'names_text', r.answer_text, s.answer_text) as text
 from probe_runs r join prompts p on p.id = r.prompt_id
@@ -161,7 +161,9 @@ def snapshot_week(
     with connection.transaction():
         connection.execute("select from brands where id = %s for no key update", (brand_id,))
         with connection.cursor(row_factory=dict_row) as cursor:
-            rows = cursor.execute(_ANSWERS, (STALE, brand_id, week)).fetchall()
+            rows = cursor.execute(
+                _ANSWERS, (now or datetime.now(UTC), STALE, brand_id, week)
+            ).fetchall()
             competitors = {
                 row["id"]: [row["name"] or "", *row["aliases"], row["domain"]]
                 for row in cursor.execute(
@@ -176,7 +178,7 @@ def snapshot_week(
         if not all(_finished(found) for found in by_engine.values()):
             return 0
         answered = {
-            engine: [row for row in found if row["status"] == "succeeded"]
+            engine: [row for row in found if row["status"] == "succeeded" and row["parsed"]]
             for engine, found in by_engine.items()
         }
         groups: dict[str | None, list[dict[str, Any]]] = {
@@ -225,8 +227,12 @@ def snapshot_week(
 
 
 def _finished(rows: Sequence[Mapping[str, Any]]) -> bool:
-    waiting = [row for row in rows if row["status"] in ("queued", "running") and not row["lost"]]
-    return not waiting and all(row["parsed"] for row in rows if row["status"] == "succeeded")
+    """Nothing is waiting: every answer is read, failed, or lost (still waiting or unread past the
+    stale limit, so nothing will finish it now that the week is over)."""
+    return all(
+        row["lost"] or row["status"] == "failed" or (row["status"] == "succeeded" and row["parsed"])
+        for row in rows
+    )
 
 
 def recent_weeks(connection: Connection, brand_id: UUID, now: datetime | None = None) -> list[date]:

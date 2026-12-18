@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -553,3 +553,40 @@ def test_an_engine_whose_terms_forbid_sharing_is_never_stored(
         FakeReader(said("Shop", tone="neutral", quote="Shop")),
     )
     assert committed.execute("select count(*) from shared_answers").fetchone() == (0,)
+
+
+def test_the_cache_follows_the_runs_week_not_the_clock(
+    committed: Connection, payer: Payer, sharing: None
+) -> None:
+    """Found by the independent review: keyed on the clock's week, next week's run took this
+    week's answer, and a run far from today lost its paid answer."""
+    questions(committed, payer, 1)
+    run_all(
+        committed,
+        payer,
+        FakeEngine(reply("Shop.")),
+        FakeReader(said("Shop", tone="neutral", quote="Shop")),
+    )
+    (prompt,) = committed.execute(
+        "select id from prompts where brand_id = %s", (payer.brand_id,)
+    ).fetchone()
+    for week in (WEEK + timedelta(weeks=1), date(2027, 3, 1)):
+        (run,) = committed.execute(
+            "insert into probe_runs (brand_id, prompt_id, engine, week) "
+            "values (%s, %s, 'chatgpt', %s) returning id",
+            (payer.brand_id, prompt, week),
+        ).fetchone()
+        engine = FakeEngine(reply("Shop again."))
+        measure(
+            committed,
+            run,
+            engine,
+            FakeReader(said("Shop", tone="neutral", quote="Shop")),
+            guard(committed),
+        )  # type: ignore[arg-type]
+        assert len(engine.asked) == 1, week  # Another week: asked, not reused.
+        assert committed.execute(
+            "select r.status, s.week from probe_runs r "
+            "join shared_answers s on s.id = r.shared_answer_id where r.id = %s",
+            (run,),
+        ).fetchone() == ("succeeded", week)

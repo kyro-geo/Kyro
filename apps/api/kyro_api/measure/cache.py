@@ -1,5 +1,5 @@
 """The shared answer cache (D-008, D-046): one paid answer serves every brand that asks the same
-generic question on the same engine, in the same market, language, UTC week and run.
+generic question on the same engine, in the same market, language, week and run.
 
 It is used only when all of these hold: the `shared_cache` feature flag is on; the engine's terms
 allow it (`engines.may_cache`); the question does not contain the brand's name; and the run is not
@@ -8,7 +8,7 @@ question, the answer, its sources, and the exact model that wrote it.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -24,12 +24,13 @@ FLAG = "shared_cache"
 
 @dataclass(frozen=True)
 class Key:
+    prompt_id: UUID
     normalized_text: str
     engine: str
     country: str
     city: str
     language: str
-    week: date  # Monday of the ISO week in UTC.
+    week: date  # The run's own week: Monday of the ISO week in its user's time zone.
     run_no: int
 
 
@@ -47,12 +48,13 @@ def _place(value: str | None) -> str:
     return " ".join((value or "").split()).casefold()
 
 
-def key_for(connection: Connection, run_id: UUID, now: datetime | None = None) -> Key | None:
+def key_for(connection: Connection, run_id: UUID) -> Key | None:
     """The cache key of a run, or None when this run must not use the cache."""
     with connection.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """
-            select p.normalized_text, p.language, p.is_branded, r.engine, r.run_no,
+            select r.prompt_id, r.week, p.normalized_text, p.language, p.is_branded, r.engine,
+                   r.run_no,
                    r.spot_check_id, e.may_cache, b.country, b.city,
                    coalesce((select f.enabled from feature_flags f where f.key = %s), false)
                      as flag
@@ -72,32 +74,37 @@ def key_for(connection: Connection, run_id: UUID, now: datetime | None = None) -
         or row["spot_check_id"] is not None
     ):
         return None
-    day = (now or datetime.now(UTC)).astimezone(UTC).date()
+    # The run's week, never the clock's: a late retry or a run planned just after midnight in
+    # the user's time zone must not pick up last week's answer (independent review of D-046).
     return Key(
+        prompt_id=row["prompt_id"],
         normalized_text=row["normalized_text"],
         engine=row["engine"],
         country=_place(row["country"]),
         city=_place(row["city"]),
         language=row["language"],
-        week=date.fromordinal(day.toordinal() - day.weekday()),
+        week=row["week"],
         run_no=row["run_no"],
     )
 
 
 def find(connection: Connection, key: Key) -> Shared | None:
     """The newest stored answer for this key, whichever model wrote it. The run then records that
-    exact model, so the answer is never shown as another model's."""
+    exact model, so the answer is never shown as another model's. An answer this question has
+    already used is never used again: one answer counts once."""
     with connection.cursor(row_factory=dict_row) as cursor:
         row = cursor.execute(
             """
             select id, model_id, answer_text, raw from shared_answers
             where normalized_text = %s and engine = %s and country = %s and city = %s
               and language = %s and week = %s and run_no = %s
+              and not exists (select from probe_runs x
+                              where x.prompt_id = %s and x.shared_answer_id = shared_answers.id)
             order by answered_at desc limit 1
             """,
             (
                 key.normalized_text, key.engine, key.country, key.city, key.language, key.week,
-                key.run_no,
+                key.run_no, key.prompt_id,
             ),
         ).fetchone()  # fmt: skip
     if row is None:

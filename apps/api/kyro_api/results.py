@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter
 from psycopg import sql
@@ -73,7 +74,9 @@ class Business(BaseModel):
 
 
 class Result(BaseModel):
+    prompt_id: UUID
     question: str
+    funnel_stage: Literal["awareness", "consideration", "decision"] | None
     is_branded: bool
     engine: str
     run_no: int  # 1 is the weekly run, which is scored; 2 is a re-run, shown but not scored.
@@ -187,7 +190,8 @@ def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> lis
 
 # Each answer with its question, businesses and sources. Callers add the where and order by.
 RESULTS = sql.SQL("""
-            select r.spot_check_id as spot_check, p.text as question, p.is_branded, r.engine,
+            select r.spot_check_id as spot_check, p.id as prompt_id, p.text as question,
+              p.funnel_stage, p.is_branded, r.engine,
               r.run_no, r.status,
               r.parsed_at is not null as read, r.error_code,
               coalesce(r.answer_text, sa.answer_text) as answer,

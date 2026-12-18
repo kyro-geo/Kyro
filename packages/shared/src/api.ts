@@ -1331,8 +1331,15 @@ export interface components {
         };
         /** Result */
         Result: {
+            /**
+             * Prompt Id
+             * Format: uuid
+             */
+            prompt_id: string;
             /** Question */
             question: string;
+            /** Funnel Stage */
+            funnel_stage: ("awareness" | "consideration" | "decision") | null;
             /** Is Branded */
             is_branded: boolean;
             /** Engine */

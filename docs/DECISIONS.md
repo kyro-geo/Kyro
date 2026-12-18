@@ -811,3 +811,14 @@ Customer effect: Topic gaps lists real competitor pages that the brand has no pa
 Cost effect: none. No external call; numpy runs on stored embeddings.
 SRS replacement text: see SC-33.
 Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITOR_PAGES`, the k range).
+
+## D-057: Phase 6 starts before the exit checks of Phases 1, 3, 4 and 5 pass
+
+- **Affects:** CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+- **Problem and evidence:** On 18 December 2026 the exit checks of Phase 1 (`OPENAI_API_KEY` and three agreed sites), Phase 3 (four engine keys and labelled data), Phase 4 (a Google OAuth client and a test property, Q-015) and Phase 5 (one real week of engine answers) are still open. Phase 6 (Improve Pages) works on pages that are already crawled and stored, and its writing model, GitHub App and live-change detection can be built and tested on recorded fixtures.
+- **Options:** A: wait for the keys, labels, sites, Google client and GitHub App. B: start Phase 6 and keep the four exit checks open, as D-032, D-040, D-051 and D-053 did.
+- **Decision:** B, decided by the team on 18 December 2026 ("start Phase 6"). `v0.1.0`, `v0.3.0`, `v0.4.0` and `v0.5.0` stay untagged until their checks pass. Phase 6's own exit check ("the fact-guard catch rate and the JSON-LD schema validity meet their targets, and the pull request never touches the default branch") runs on recorded model replies and recorded GitHub replies, so `v0.6.0` can be tagged when it passes, with the note that no real writing model or GitHub App has been called yet.
+- **Customer effect:** None yet.
+- **Cost effect:** None until the writing model's key exists (Q-006).
+- **SRS replacement text:** None.
+- **Reversible:** Yes

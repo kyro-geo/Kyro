@@ -4,9 +4,9 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 5 (Competitors) is built and merged (#54 to #58), but its exit check is open.** Do not tag `v0.5.0`. The exit checks of Phases 1, 3 and 4 are also still open (`v0.1.0`, `v0.3.0` and `v0.4.0` are not tagged). Do not start Phase 6 until the team decides, as it did for Phases 3, 4 and 5 (D-040, D-051, D-053).
+**Phase 6 (Improve Pages) is in progress**, started on the team's decision before the exit checks of Phases 1, 3, 4 and 5 pass (D-057). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0` or `v0.5.0` until their checks pass.
 
-The exact next task: **run the Phase 5 exit check** once the engine keys of Q-006 exist (it follows one real week of measurement, so run the Phase 3 exit check first), otherwise the Phase 4 exit check below, or Phase 6 if the team decides to go on.
+The exact next task: finish Phase 6 (see `BACKLOG.md`), then run the open exit checks below once the engine keys of Q-006 and the Google client of Q-015 exist.
 
 ### The Phase 5 exit check
 
@@ -116,7 +116,8 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
 | 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
 | 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
-| 6 to 14 | not started |
+| 6 Improve Pages | in progress, started on 18 December 2026 (D-057) |
+| 7 to 14 | not started |
 
 ## Session log
 

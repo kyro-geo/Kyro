@@ -3,6 +3,7 @@ FR-4.8, FR-10.7, BR-12, BR-25, API-10, FT-28, FT-30, FT-31, D-062). The writing 
 recorded reply in the documented format; nothing is called."""
 
 import json
+import threading
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -14,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from kyro_api import credits, jobs
 from kyro_api.entitlements import load
-from kyro_api.improve.generation import run
+from kyro_api.improve.generation import decide, not_queued, run
 from kyro_api.improve.store import diagnose_brand
 from kyro_api.improve.writer import Writer
 from kyro_api.measure.spend import SpendGuard
@@ -228,3 +229,78 @@ def test_gates(api: TestClient, db: Connection, queue: Any) -> None:
     down = generate(api, path, task, headers, key="key-0002")
     assert down.status_code == 503
     assert left(db, user) == before
+
+
+def test_two_rejections_at_once_still_refund(
+    api: TestClient, db: Connection, database_url: str
+) -> None:
+    """Review finding: both requests saw the other edit as open, and nobody refunded."""
+    path, headers, brand, task = setup(api, db)
+    user = user_of(db, brand)
+    before = left(db, user)
+    job = generate(api, path, task, headers).json()["id"]
+    work(db, job, writer([GOOD, INVENTED]))
+    edits = [e["id"] for e in api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]]
+    barrier = threading.Barrier(len(edits))
+    answers: list[int] = []
+
+    def reject(edit: str) -> None:
+        with psycopg.connect(database_url, autocommit=True) as own:
+            barrier.wait()
+            decide(own, brand_id=UUID(brand), edit_id=UUID(edit), decision="rejected",
+                   final_text=None, confirm=False)  # fmt: skip
+            answers.append(1)
+
+    threads = [threading.Thread(target=reject, args=(e,)) for e in edits]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(answers) == 2
+    assert api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["credit_state"] == "refunded"
+    assert left(db, user) == before
+
+
+def test_a_second_delivery_never_reopens_a_settled_job(api: TestClient, db: Connection) -> None:
+    path, headers, _, task = setup(api, db)
+    job = generate(api, path, task, headers).json()["id"]
+    assert work(db, job, writer([DROPS_PRICE])) == "failed"
+    assert work(db, job, writer([GOOD])) == "failed"
+    state = api.get(f"{path}/opt-jobs/{job}", headers=headers).json()
+    assert (state["status"], state["error_code"]) == ("failed", "all_edits_rejected")
+    # A job a worker has started is not failed by a late queue error.
+    other = generate(api, path, task, headers, key="key-0003").json()["id"]
+    db.execute("update opt_jobs set status = 'running' where id = %s", (other,))
+    not_queued(db, UUID(other))
+    assert api.get(f"{path}/opt-jobs/{other}", headers=headers).json()["credit_state"] == "reserved"
+
+
+def test_retries_stop_after_three_rejected_attempts(api: TestClient, db: Connection) -> None:
+    path, headers, _, task = setup(api, db)
+    for i in range(3):
+        job = generate(api, path, task, headers, key=f"key-100{i}").json()["id"]
+        assert work(db, job, writer([DROPS_PRICE])) == "failed"
+    stopped = generate(api, path, task, headers, key="key-1009")
+    assert stopped.status_code == 429 and stopped.json()["detail"]["code"] == "too_many_attempts"
+
+
+def test_final_text_may_have_lines_but_no_unfilled_placeholder(
+    api: TestClient, db: Connection
+) -> None:
+    path, headers, _, task = setup(api, db)
+    job = generate(api, path, task, headers).json()["id"]
+    work(db, job, writer([GOOD, INVENTED]))
+    good, placeholder = api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
+
+    def accept(edit: str, text: str) -> Any:
+        return api.post(
+            f"{path}/edits/{edit}/decision",
+            json={"decision": "accepted", "final_text": text},
+            headers=headers,
+        )
+
+    for partial in ("[add verified stat of clients", "[ ADD VERIFIED QUOTE"):
+        assert accept(placeholder["id"], partial).json()["detail"]["code"] == "evidence_needed"
+    assert accept(good["id"], "Line one.\x00").status_code == 422
+    done = accept(good["id"], "A tax return costs from Rs 5,000.\nFiled within 3 days.")
+    assert done.status_code == 200 and "\n" in done.json()["final_text"]

@@ -919,3 +919,14 @@ Reversible: yes (`kyro_api.gaps` constants: `PARTIAL_SIMILARITY`, `MIN_COMPETITO
 - **Cost effect:** none beyond D-061; failed calls are logged and capped by the spend guard.
 - **SRS replacement text:** none; FR-10.7 and BR-12 as written.
 - **Reversible:** yes (`REWRITABLE` and `ACTION` in `kyro_api.improve.generation`).
+
+## D-063: JSON-LD built in code, free, with placeholders instead of guesses
+
+- **Affects:** FR-4.5, FT-38, UC-4 (Generate FAQ and JSON-LD), SRS evaluation "Schema validity", Q-005
+- **Problem and evidence:** FR-4.5 builds JSON-LD from templates and lets the model write only text fields. The facts a block needs (name, address, phone, dates, price) are already stored: the brand profile, the crawled page and the evidence list. A model call adds cost and a chance to invent a value, and gives nothing the stored data does not.
+- **Options:** A: templates filled by the writing model, 1 credit. B: templates filled in code from stored data and owner-written FAQ pairs, every FAQ answer through the fact guard, 0 credits.
+- **Decision:** B. `kyro_api.improve.jsonld` builds Organization, FAQPage, Article and Product blocks. A value Kyro does not have is a marked placeholder (`[ADD AUTHOR]`, `[ADD PRICE]`, `[ADD QUESTION]`) and the block is labelled incomplete; an FAQ answer with an unsupported number or quotation gets `[ADD VERIFIED STAT]` or `[ADD VERIFIED QUOTE]`. Every block passes a schema.org type check (context, types, allowed and required properties, URL, date, price, currency and country forms) before it is shown; evaluation 6 runs it on every block built for 7 made-up pages (English, Urdu, Roman Urdu, missing data, hostile values): 28 of 28 pass. The copyable `<script>` escapes `</`, so no value can end the element. `POST /api/brands/{brand}/pages/{page}/jsonld` needs `improve_fixes` (402 on Free) and only the brand's own live pages (404 otherwise). Writing FAQ pairs with the model (Q-005: 2 credits) is left for a later pull request; the owner writes them meanwhile.
+- **Customer effect:** valid, ready-to-paste markup with no invented facts, at no credit cost; gaps are visible.
+- **Cost effect:** none (no external call).
+- **SRS replacement text:** FR-4.5: "The system shall generate ready-to-paste JSON-LD for FAQPage, Organization, Article and Product from typed templates filled from stored data; FAQ text is written by the owner or the writing model and checked by the fact guard. A missing value is a marked placeholder and the block is labelled incomplete."
+- **Reversible:** yes (the route; templates are code).

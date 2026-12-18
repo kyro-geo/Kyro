@@ -20,6 +20,8 @@ BACKEND_ONLY: dict[str, str] = {
     "entitlement_overrides": "read by the entitlement service",
     "email_log": "delivery records for the team",
     "one_time_claims": "would show who used a trial or a free scan",
+    "google_tokens": "encrypted Google refresh tokens (D-052)",
+    "oauth_states": "single-use OAuth states, checked by the server (D-052)",
 }
 
 # Tables that are the same for every customer and hold no customer data.

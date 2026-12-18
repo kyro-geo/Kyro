@@ -708,3 +708,37 @@ Reversible: yes. The router can be removed; roles are rows.
 - **SRS replacement text:** none (Algorithm 7 is followed).
 - **Independent review:** one blocking problem, fixed with a test: a one-word quotation such as "a" passed as evidence. Its non-blocking points about retries, concurrency and cost are fixed with tests, as described above.
 - **Reversible:** Yes (the model and the limits are configuration)
+
+## D-051: Phase 4 starts before the exit checks of Phases 1 and 3 pass
+
+- **Affects:** CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+- **Problem and evidence:** On 18 December 2026 the exit check of Phase 1 still needs `OPENAI_API_KEY` and three agreed business sites, and the exit check of Phase 3 needs the four engine keys and labelled data (Q-006, Q-009). None exists yet. Phase 4's OAuth flow, daily import, dashboard cards and Connections tab can be built and tested on recorded Google replies.
+- **Options:** A: wait for the keys, labels and sites. B: start Phase 4 and keep both exit checks open, as D-032 and D-040 did.
+- **Decision:** B, decided by the team on 18 December 2026. `v0.1.0` and `v0.3.0` stay untagged until their checks pass. Phase 4's own exit check ("matches the Google interfaces on a test property") needs a Google OAuth client and a test property (Q-006, Q-015), so `v0.4.0` waits for it too.
+- **Customer effect:** None yet.
+- **Cost effect:** None. The Google Analytics Data API and the Search Console API have no per-call price.
+- **SRS replacement text:** None.
+- **Reversible:** Yes
+
+## D-052: How Google data is connected, stored and imported
+
+- **Affects:** FR-8.1, FR-8.9, FR-10.17, BR-37, BR-42, UC-30, API-35, data design (`google_connections`, `gsc_metrics`, `ga4_metrics`)
+- **Problem and evidence:** The SRS names three tables and a read-only connection, but leaves open how tokens are kept, how a consent is tied to the user, how AI visits are recognised and which Search Console figures match Google's own screens. Google's documentation was read on 18 December 2026:
+  - OAuth web-server flow (`accounts.google.com/o/oauth2/v2/auth`, `oauth2.googleapis.com/token`, `oauth2.googleapis.com/revoke`): `access_type=offline` gives a refresh token only on the first consent; `state` is recommended against CSRF; a refused or expired refresh token gives `invalid_grant`; the user may untick a scope, so the granted scopes must be read from the token reply. PKCE is documented only for installed apps, not for the web-server flow.
+  - An app in "Testing" status gets refresh tokens that expire after 7 days, and Google allows 100 refresh tokens per Google account and client.
+  - Read-only scopes: `https://www.googleapis.com/auth/analytics.readonly` and `https://www.googleapis.com/auth/webmasters.readonly`.
+  - GA4: `analyticsadmin.googleapis.com/v1beta/accountSummaries` lists properties; `analyticsdata.googleapis.com/v1beta/{property}:runReport` reports, dates as `YYYYMMDD`. GA4's default channel group now has an "AI Assistant" channel (ChatGPT, Gemini, Deepseek, Copilot, Grok), while AI Overviews and AI Mode count as Organic Search. The API's own enum page still lists only 10 channels, so the value is matched as text.
+  - Search Console: `www.googleapis.com/webmasters/v3/sites` and `.../sites/{siteUrl}/searchAnalytics/query`; dates in Pacific time; data normally 2 to 3 days late; at most 25,000 rows a request; countries as ISO alpha-3; rows split by query leave out anonymised queries, so their sum is below the total Google shows.
+- **Options:** for tokens, A: Supabase Vault, B: encryption in the server with a key outside the database. For consent, A: one consent per product, B: one consent per brand for both products.
+- **Decision:**
+  - **One consent per brand** asks for both read-only scopes plus `openid email`, to show which Google account is connected. The customer then chooses one GA4 property and one Search Console site from the lists Google returns; a choice not in that list is refused. On Agency each brand has its own consent (FR-10.17). Google connections need the plan feature `google_data` (402 on Free).
+  - **Tokens:** only the refresh token is stored, in `google_tokens`, encrypted with AES-256-GCM by the server. The key (`GOOGLE_TOKEN_KEYS`) is in the environment, never in the database; the brand's ID is bound to the ciphertext as associated data, so a token cannot be moved to another brand. Each ciphertext names its key, so keys can be rotated. Access tokens are kept only in memory. No token is ever logged. No customer role can read the table.
+  - **CSRF on the callback:** a random state of 32 bytes; only its SHA-256 is stored in `oauth_states`, for one use, by the same signed-in user and brand, within 10 minutes. PKCE is not relied on, because Google does not document it for this flow; the client secret stays on the server.
+  - **Revoked or expired consent:** `invalid_grant` sets the brand's connections to "reconnect"; imported history is kept (FR-8.9). Disconnecting revokes the token at Google, deletes it and the connection rows, and keeps imported history unless the customer also asks to delete it (BR-17, BR-37).
+  - **What is stored**, beyond the SRS tables: daily totals (`gsc_daily`, `ga4_daily`) and Search Console clicks by country (`gsc_countries`), each asked for separately so the cards match Google's own screens. `gsc_metrics` keeps page and query per day without country, which keeps it small; country is in `gsc_countries`.
+  - **AI visits:** a GA4 session counts as an AI visit when its channel is "AI Assistant" or its source is a known assistant's domain (a list in configuration). The cards say AI visits are undercounted (R-15).
+  - **Daily import:** once a day for each active connection, idempotent: each day in the window is replaced in one transaction. The first import reads 90 days; later imports re-read the last 5 days, because Search Console and GA4 revise recent days. "Data as of" is the last imported day. Calls are logged in `llm_calls` with cost 0, so the admin console shows Google's health.
+- **Customer effect:** Owners connect Google once per brand and see their own traffic next to the AI measurements, with the source and "data as of" on every card.
+- **Cost effect:** None per call. A few seconds of worker time per brand a day.
+- **SRS replacement text:** see SC-31 in `SRS_CHANGES.md`.
+- **Reversible:** Yes (the lists, windows and scopes are configuration; the tables can be extended)

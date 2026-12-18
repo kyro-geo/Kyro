@@ -119,6 +119,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByRole("button", { name: /^Pin/ })).toHaveCount(0);
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`queries-${name}.png`), fullPage: true });
+    // Website Scan: the same stored checks, eligibility first (FR-2.15).
+    await view.goto("/scan");
+    await expect(view.getByRole("heading", { name: "Eligibility" })).toBeVisible();
+    await expect(view.getByText("52/100")).toBeVisible();
+    await expect(view.getByText(/Not checked yet: XML sitemap/)).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`scan-${name}.png`), fullPage: true });
     await view.goto("/dashboard");
     await view.getByText("What are the best dentists in Lahore?").click();
     if (name === "light") {

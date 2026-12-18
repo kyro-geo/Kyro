@@ -79,6 +79,25 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
         content_hash="h",
         embedding=str([0.1] * 384),
     )
+    insert(
+        connection,
+        "topic_gaps",
+        brand_id=brand,
+        topic=f"Topic {label}",
+        dedupe_key=f"topic:{label}",
+        competitor_ids=[competitor],
+        page_ids=[page],
+        coverage="none",
+    )
+    insert(
+        connection,
+        "topic_gap_counts",
+        brand_id=brand,
+        status="counted",
+        own_pages=1,
+        competitor_pages=1,
+        config_version="1",
+    )
     seed_money(connection, user_id, brand)
     seed_measurement(connection, label, brand, competitor, passage)
     seed_content(connection, brand, page, passage)

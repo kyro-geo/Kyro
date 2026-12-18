@@ -18,7 +18,7 @@ from kyro_api import (
 )
 from kyro_api.google import routes as google
 from kyro_api.google import summary as google_summary
-from kyro_api.improve import evidence, generation
+from kyro_api.improve import evidence, generation, jsonld
 from kyro_api.improve import routes as improve
 from kyro_api.logs import configure_logging
 from kyro_api.middleware import CorrelationMiddleware
@@ -61,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(google_summary.router)
     app.include_router(improve.router)
     app.include_router(generation.router)
+    app.include_router(jsonld.router)
     app.include_router(evidence.router)
     app.include_router(admin.router)
     return app

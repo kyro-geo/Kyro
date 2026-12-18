@@ -56,6 +56,12 @@ describe("AI Queries numbers", () => {
     const table = rows(results, [question("a"), question("b"), question("c")], null);
     expect(table.map((r) => r.mentioned)).toEqual([true, false, null]);
     expect(table[1]?.rerun).toBe(true);
+    expect(table.map((r) => r.failed)).toEqual([false, false, false]);
+    const failed = { ...answer("d", "chatgpt", null), status: "failed" as const };
+    expect(rows([failed], [question("d")], null)[0]).toMatchObject({
+      failed: true,
+      mentioned: null,
+    });
     expect(table[1]?.instead).toEqual([{ name: "Rival Dental", kind: "brand" }]);
     expect(summary(table)).toMatchObject({ k: 1, n: 2 });
     // The engine filter: on Gemini only, question a was not named.

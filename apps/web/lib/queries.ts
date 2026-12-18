@@ -18,6 +18,8 @@ export type Row = {
   read: number;
   engines: number;
   rerun: boolean;
+  /** Every weekly run of it failed: nothing to show, and nothing is waiting either. */
+  failed: boolean;
   instead: Instead[];
   impact: Impact | null;
   answers: Result[];
@@ -79,6 +81,7 @@ export function rows(results: Result[], questions: Question[], engine: string | 
         read: read.length,
         engines: new Set(first.map((r) => r.engine)).size,
         rerun: answers.some((r) => r.run_no > 1),
+        failed: first.length > 0 && first.every((r) => r.status === "failed"),
         instead: mentioned === false ? instead : [],
         impact:
           mentioned === null

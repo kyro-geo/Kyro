@@ -169,7 +169,9 @@ function Question({ row, brand, locked }: { row: Row; brand: string; locked: boo
         </p>
       </div>
       <div className={styles.cell}>
-        {row.mentioned === null ? (
+        {row.failed ? (
+          <span className="tag warning">Could not ask</span>
+        ) : row.mentioned === null ? (
           <span className="muted">Waiting</span>
         ) : (
           <>

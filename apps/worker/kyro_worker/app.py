@@ -6,7 +6,13 @@ Jobs may run more than once (late acknowledgement, retries), so every job must b
 from typing import Any
 
 from celery import Celery, signals
-from kyro_api.jobs import CORRELATION_HEADER, PLAN_MEASUREMENTS, RELEASE_CREDITS, SETTLE_CALLS
+from kyro_api.jobs import (
+    CORRELATION_HEADER,
+    PLAN_GOOGLE_IMPORTS,
+    PLAN_MEASUREMENTS,
+    RELEASE_CREDITS,
+    SETTLE_CALLS,
+)
 from kyro_api.logs import (
     bind_correlation_id,
     configure_logging,
@@ -43,6 +49,8 @@ app.conf.update(
         "settle-abandoned-calls": {"task": SETTLE_CALLS, "schedule": 600.0},
         # Hourly, so each time zone's day starts within an hour of midnight.
         "plan-measurements": {"task": PLAN_MEASUREMENTS, "schedule": 3600.0},
+        # Each connection is imported once a day; hourly so a failure is retried within the hour.
+        "plan-google-imports": {"task": PLAN_GOOGLE_IMPORTS, "schedule": 3600.0},
     },
 )
 

@@ -9,6 +9,7 @@ Formats follow Google's documentation as read on 18 December 2026 (D-052):
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx2
 
@@ -29,11 +30,11 @@ class Property:
 
 class GoogleData:
     def __init__(self, *, transport: httpx2.BaseTransport | None = None) -> None:
-        self._http = client(transport)
+        self.http = client(transport)
 
     def _get(self, url: str, access_token: str, params: dict[str, Any]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {access_token}"}
-        response = send(self._http, "GET", url, params=params, headers=headers)
+        response = send(self.http, "GET", url, params=params, headers=headers)
         if response.status_code != 200:
             raise status_error(response)
         return reply_json(response)
@@ -75,3 +76,115 @@ def _list(body: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 def _text(value: Any) -> str:
     return value[:500] if isinstance(value, str) else ""
+
+
+# Reports ----------------------------------------------------------------------------------------
+# GA4 Data API `POST analyticsdata.googleapis.com/v1beta/{property}:runReport`: rows of
+# `dimensionValues[].value` and `metricValues[].value` (strings); dates as YYYYMMDD; pages by
+# `limit` and `offset`, with `rowCount` for the whole result.
+# Search Console `POST .../sites/{siteUrl}/searchAnalytics/query`: rows of `keys[]`, `clicks`,
+# `impressions` and `position`; dates as YYYY-MM-DD in Pacific time; pages of at most 25,000 by
+# `startRow`. Days without data are left out by both.
+
+RUN_REPORT_URL = "https://analyticsdata.googleapis.com/v1beta/{property}:runReport"
+SEARCH_ANALYTICS_URL = "https://www.googleapis.com/webmasters/v3/sites/{site}/searchAnalytics/query"
+GA4_PAGE = 50_000
+GSC_PAGE = 25_000
+
+
+class TooManyRowsError(GoogleError):
+    def __init__(self) -> None:
+        super().__init__("google_too_many_rows")
+
+
+def _post(http: httpx2.Client, url: str, access_token: str, body: dict[str, Any]) -> dict[str, Any]:
+    headers = {"Authorization": f"Bearer {access_token}"}
+    response = send(http, "POST", url, json=body, headers=headers)
+    if response.status_code != 200:
+        raise status_error(response)
+    return reply_json(response)
+
+
+def ga4_report(
+    data: GoogleData,
+    access_token: str,
+    property_id: str,
+    start: str,
+    end: str,
+    dimensions: list[str],
+    *,
+    most_rows: int,
+) -> list[tuple[list[str], int]]:
+    """Rows of dimension values and sessions."""
+    if not (property_id.startswith("properties/") and property_id[11:].isdigit()):
+        raise GoogleError("google_property_invalid")
+    url = RUN_REPORT_URL.format(property=property_id)
+    rows: list[tuple[list[str], int]] = []
+    while True:
+        body = {
+            "dateRanges": [{"startDate": start, "endDate": end}],
+            "dimensions": [{"name": name} for name in dimensions],
+            "metrics": [{"name": "sessions"}],
+            "limit": str(GA4_PAGE),
+            "offset": str(len(rows)),
+        }
+        reply = _post(data.http, url, access_token, body)
+        page = _list(reply, "rows")
+        for row in page:
+            values = [_text(v.get("value")) for v in _list(row, "dimensionValues")]
+            metrics = _list(row, "metricValues")
+            if len(values) == len(dimensions) and metrics:
+                rows.append((values, _count(metrics[0].get("value"))))
+        total = reply.get("rowCount")
+        if not page or not isinstance(total, int) or len(rows) >= total:
+            return rows
+        if len(rows) >= most_rows:
+            raise TooManyRowsError
+
+
+def gsc_query(
+    data: GoogleData,
+    access_token: str,
+    site: str,
+    start: str,
+    end: str,
+    dimensions: list[str],
+    *,
+    most_rows: int,
+) -> list[tuple[list[str], int, int, float | None]]:
+    """Rows of keys, clicks, impressions and average position, for Google web search."""
+    url = SEARCH_ANALYTICS_URL.format(site=quote(site, safe=""))
+    rows: list[tuple[list[str], int, int, float | None]] = []
+    while True:
+        body = {
+            "startDate": start,
+            "endDate": end,
+            "dimensions": dimensions,
+            "type": "web",
+            "dataState": "final",
+            "rowLimit": GSC_PAGE,
+            "startRow": len(rows),
+        }
+        page = _list(_post(data.http, url, access_token, body), "rows")
+        for row in page:
+            keys = row.get("keys")
+            if isinstance(keys, list) and len(keys) == len(dimensions):
+                position = row.get("position")
+                rows.append((
+                    [_text(key) for key in keys],
+                    _count(row.get("clicks")),
+                    _count(row.get("impressions")),
+                    float(position) if isinstance(position, int | float) and position > 0 else None,
+                ))  # fmt: skip
+        if len(page) < GSC_PAGE:
+            return rows
+        if len(rows) >= most_rows:
+            raise TooManyRowsError
+
+
+def _count(value: Any) -> int:
+    try:
+        number = round(float(value))
+    except (TypeError, ValueError):
+        return 0
+    return max(number, 0)

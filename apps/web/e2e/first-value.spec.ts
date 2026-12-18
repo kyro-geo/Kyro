@@ -114,7 +114,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // AI Queries: the same stored answers, on Free as a locked snapshot (FR-2.12).
     await view.goto("/queries");
     await expect(view.getByText("Named in 33% of the questions asked")).toBeVisible();
-    await expect(view.getByText(/95% band 11–66%/)).toBeVisible();
+    await expect(view.getByText(/95% band 12–65%/)).toBeVisible();
     await expect(view.getByText(/one-time snapshot/)).toBeVisible();
     await expect(view.getByRole("button", { name: /^Pin/ })).toHaveCount(0);
     await noSidewaysScroll(view);

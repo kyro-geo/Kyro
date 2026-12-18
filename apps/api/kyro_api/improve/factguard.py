@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-7"
+GUARD_VERSION = "2026-12-8"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -562,11 +562,21 @@ def _clause_start(after: str) -> str:
 
 
 WINDOW_WORDS = 5  # Words read on each side of a price for the window check.
-# A window stops at these, but not at a comma: "For new clients, returns cost Rs 5,000".
-_WINDOW_STOP = re.compile(
-    r"[;:\"\u201c\u201d\u2018\u2019\u00ab\u00bb()\[\]]|\b(?:and|but|or|aur|lekin|whereas)\b",
+WINDOW_CHARS = 300  # Text read on each side before clauses are cut, so long inputs stay fast.
+# Only quote marks end a window: a bracket, colon or "and" clause beside a price is part of it.
+_WINDOW_STOP = re.compile(r"[\"\u201c\u201d\u00ab\u00bb]")
+_OFFER_TALK = re.compile(
+    r"\b(?:offer|price|deal|discount|rate|fee|only|until|till|ends?|ending|valid|expires?|new|"
+    r"first|limited|this|that|these|those|until|before|after|from|book|booking|subject|if|when|"
+    r"tak|sirf|sale)\b",
     re.IGNORECASE,
 )
+_CLAUSE_LINK = re.compile(r";|:(?!//)|,? \b(?:and|but|or|aur|lekin|whereas)\b", re.IGNORECASE)
+
+
+def _has_digit(text: str) -> bool:
+    """A clause with a fact of its own: a number, a link or an email address."""
+    return any(ch.isdigit() for ch in text) or "@" in text or bool(_URL.search(text))
 
 
 def _window(before: str, after: str) -> frozenset[str]:
@@ -576,8 +586,27 @@ def _window(before: str, after: str) -> frozenset[str]:
     before = before[cuts[-1] if cuts else 0 :]
     cut = _WINDOW_STOP.search(after)
     after = after[: cut.start() if cut else len(after)]
+    before = " ".join(before[-WINDOW_CHARS:].split()[1:] if len(before) > WINDOW_CHARS
+                      else before.split())  # fmt: skip
+    after = after[:WINDOW_CHARS]
+    # A clause that states a number of its own belongs to that number, not to this price.
+    before_parts = _CLAUSE_LINK.split(before)
+    kept = [before_parts.pop()]
+    while before_parts and not _has_digit(before_parts[-1]):
+        kept.insert(0, before_parts.pop())
+    after_parts = _CLAUSE_LINK.split(after)
+    links = [m.group(0) for m in _CLAUSE_LINK.finditer(after)]
+    taken = [after_parts.pop(0)]
+    while after_parts and not _has_digit(after_parts[0]):
+        # An "and" clause after a price joins it only when it speaks of the price or a limit:
+        # "and the offer ends in June" does, "and we file it fast" does not.
+        if links.pop(0).strip(" ,") not in ";:" and not _OFFER_TALK.search(after_parts[0]):
+            break
+        taken.append(after_parts.pop(0))
+    before, after = " ".join(kept), " ".join(taken)
+    before = _URL.sub(" ", _EMAIL.sub(" ", before) if "@" in before else before)
+    after = _URL.sub(" ", _EMAIL.sub(" ", after) if "@" in after else after)
     near = " ".join([*before.split()[-WINDOW_WORDS:], "|", *after.split()[:WINDOW_WORDS]])
-    near = _URL.sub(" ", _EMAIL.sub(" ", near) if "@" in near else near)
     return _words(near)
 
 
@@ -587,7 +616,8 @@ _PRICE_TALK = frozenset({
     "offered", "get", "getting", "file", "filed", "filing", "service", "package", "only", "just",
     "your", "you", "our", "we", "per", "each", "every", "rupee", "pkr", "kharcha", "qeemat",
     "fees", "hai", "hain", "amount", "total", "rate", "rates", "come", "comes", "cover", "covers",
-    "take", "takes", "need", "needs", "require", "requires", "ask", "asks", "costs",
+    "take", "takes", "need", "needs", "people", "person", "everyone", "anyone", "require",
+    "requires", "ask", "asks", "costs",
 })  # fmt: skip
 
 
@@ -723,14 +753,18 @@ def _supported(claim: Claim, index: _Index) -> bool:
 def _window_changed(
     stated: list[Claim], source_claims: _Index, before: list[Claim], edited: str
 ) -> bool:
+    """Words near a price in the edit that neither the source sentence nor the original has, or
+    words near a price of the original that the edit drops."""
     edit_words = _words(edited)
+    original_words = frozenset().union(*(c.words for c in before))
     for claim in stated:
         if claim.kind != "currency":
             continue
         matches = [
             o for o in source_claims.get(_key(claim), ())[:MAX_SAME_VALUE] if _same_frame(claim, o)
         ]
-        if matches and all(claim.window - o.words - _PRICE_TALK for o in matches):
+        new = claim.window - original_words - _PRICE_TALK
+        if matches and all(new - o.words for o in matches):
             return True
     return any(c.kind == "currency" and c.window - edit_words - _PRICE_TALK for c in before)
 

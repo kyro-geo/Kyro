@@ -657,3 +657,44 @@ def test_a_qualifier_beside_a_price_is_never_accepted(proposed: str) -> None:  #
 def test_a_dropped_condition_is_never_accepted(original: str) -> None:  # R5-3
     verdict = validate(Edit(original, "Salaried returns cost Rs 5,000."), [Source(original)])
     assert verdict.verdict in ("rejected", "flagged")
+
+
+# Seventh review (D-060): a bracket, colon or clause attached to a price. ----------------------
+
+ATTACHED = [
+    "Salaried returns cost Rs 5,000 (this month only).",
+    "Salaried returns cost Rs 5,000 (limited offer).",
+    "Salaried returns cost Rs 5,000 [June only].",
+    "Salaried returns cost Rs 5,000; offer ends in June.",
+    "Salaried returns cost Rs 5,000: a limited-time offer.",
+    "Salaried returns cost Rs 5,000 and the offer ends in June.",
+    "Salaried returns cost Rs 5,000 and that price is for new clients.",
+    "Salaried returns cost Rs 5,000 but only until June.",
+    "This month only: salaried returns cost Rs 5,000.",
+    "New clients only: salaried returns cost Rs 5,000.",
+    "Book this week and salaried returns cost Rs 5,000.",
+]
+
+
+@pytest.mark.parametrize("proposed", ATTACHED)
+def test_an_attached_condition_is_never_accepted(proposed: str) -> None:  # R7-1
+    assert third("Salaried returns cost Rs 5,000.", proposed) in ("rejected", "flagged")
+
+
+@pytest.mark.parametrize("original", ATTACHED[:1] + ATTACHED[5:6] + ATTACHED[8:9] + ATTACHED[3:4])
+def test_an_attached_condition_may_not_be_dropped(original: str) -> None:  # R7-2
+    verdict = validate(Edit(original, "Salaried returns cost Rs 5,000."), [Source(original)])
+    assert verdict.verdict in ("rejected", "flagged")
+
+
+def test_a_clause_with_its_own_fact_is_not_the_price_s() -> None:  # R7 false alarms
+    page = "A consultation costs Rs 2,500. Book online at https://shifa.example/book."
+    edit = "Book a visit at https://shifa.example/book; a consultation costs Rs 2,500."
+    assert validate(Edit("", edit), [Source(page)]).verdict == "accepted"
+
+
+def test_many_prices_joined_by_and_are_checked_quickly() -> None:  # R7 performance
+    text = "Rs 5,000 and " * 3800
+    started = time.perf_counter()
+    validate(Edit(text, "ok"), [Source(text)])
+    assert time.perf_counter() - started < 2

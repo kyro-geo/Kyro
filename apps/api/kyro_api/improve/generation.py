@@ -14,6 +14,7 @@ The model's text is data: it is stored and shown as plain text, never run or pub
 """
 
 import hashlib
+import re
 from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -24,7 +25,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from kyro_api import credits, jobs
 from kyro_api.auth import CurrentUser
@@ -33,7 +34,7 @@ from kyro_api.crawler.embed import Embedder
 from kyro_api.db import Database
 from kyro_api.entitlements import Entitlements, load
 from kyro_api.errors import problem, responses
-from kyro_api.improve.factguard import GUARD_VERSION, PLACEHOLDERS
+from kyro_api.improve.factguard import GUARD_VERSION
 from kyro_api.improve.pack import NoTargetError, build_pack
 from kyro_api.improve.rewrite import Review, review
 from kyro_api.improve.writer import Writer
@@ -48,6 +49,11 @@ ACTION = "rewrite_section"
 # belong to the Blog Writer.
 REWRITABLE = ("rewrite", "structural", "claim")
 Decision = Literal["accepted", "rejected"]
+# Attempts on one task that the fact guard rejected whole, in a day, before Kyro stops retrying:
+# each costs a model call and charges nothing (D-062).
+MAX_REJECTED_ATTEMPTS = 3
+# A placeholder, also when the user edited part of it: "[add verified stat", "[ ADD VERIFIED".
+_PLACEHOLDER = re.compile(r"\[\s*add\s+verified\b", re.IGNORECASE)
 
 
 def _key(task_id: UUID, request_key: str) -> str:
@@ -68,6 +74,17 @@ def start(
     module, kind, page_id = task
     if module != "improve_pages" or kind not in REWRITABLE or page_id is None:
         raise problem(409, "not_rewritable", "This task is not fixed by rewriting a passage.")
+    rejected = connection.execute(
+        "select count(*) from opt_jobs where task_id = %s and error_code = 'all_edits_rejected' "
+        "and finished_at > now() - interval '1 day'",
+        (task_id,),
+    ).fetchone()
+    if rejected and rejected[0] >= MAX_REJECTED_ATTEMPTS:
+        raise problem(
+            429, "too_many_attempts",
+            "Kyro could not write a safe edit for this passage today. Add facts to your evidence "
+            "list, or try again tomorrow.",
+        )  # fmt: skip
     reservation = credits.reserve(
         connection, rights, brand_id=brand_id, action=ACTION, quantity=1, key=_key(task_id, key)
     )
@@ -88,10 +105,10 @@ def start(
 
 def not_queued(connection: Connection, job_id: UUID, reason: str = "queue_unavailable") -> None:
     """Nothing was written (the queue was down, or the writer has no key), so nothing is held
-    or charged."""
+    or charged. A job a worker already started is left to it."""
     found = connection.execute(
         "update opt_jobs set status = 'failed', error_code = %s, finished_at = now() "
-        "where id = %s and status in ('queued', 'running') returning reservation_id",
+        "where id = %s and status = 'queued' returning reservation_id",
         (reason, job_id),
     ).fetchone()
     if found and found[0]:
@@ -166,7 +183,13 @@ def run(
     )  # fmt: skip
     if job["status"] in ("succeeded", "failed"):
         return str(job["status"])
-    connection.execute("update opt_jobs set status = 'running' where id = %s", (job_id,))
+    started = connection.execute(
+        "update opt_jobs set status = 'running' where id = %s and status in ('queued', 'running') "
+        "returning id",
+        (job_id,),
+    ).fetchone()
+    if started is None:  # Another worker settled it since it was read.
+        return "settled"
     written: dict[str, Any] = {}
 
     def generate() -> Review:
@@ -209,11 +232,9 @@ def run(
         return "running"
     except credits.ReservationSettledError as settled:
         error = None if settled.reservation.state == "charged" else "not_delivered"
-    except ValueError:
+    except credits.NothingDeliveredError:
         # Every edit was rejected by the guard: show them with their reasons, charge nothing.
-        found = written.get("review")
-        if found is None or found.delivered:
-            raise
+        found = written["review"]
         with connection.transaction():
             _save_edits(connection, job, written["hash"], found)
         error = "all_edits_rejected"
@@ -255,8 +276,16 @@ def decide(
 ) -> dict[str, Any]:
     """The user accepts or rejects one edit, once. A rejected verdict can never be accepted; a
     flagged edit needs `confirm`; a placeholder must be filled in first. When every edit of the
-    job has been rejected, the credits are refunded (BR-12)."""
+    job has been rejected, the credits are refunded (BR-12), in the same transaction: the job row
+    is locked first, so two rejections at once cannot both miss the last one."""
     with connection.transaction():
+        locked = connection.execute(
+            "select j.id from opt_jobs j join edits e on e.job_id = j.id "
+            "where e.brand_id = %s and e.id = %s for update of j",
+            (brand_id, edit_id),
+        ).fetchone()
+        if locked is None:
+            raise problem(404, "edit_not_found", "We can't find this edit.")
         row = connection.execute(
             "select e.verdict, e.decision, e.proposed, e.job_id, j.reservation_id from edits e "
             "join opt_jobs j on j.id = e.job_id where e.brand_id = %s and e.id = %s "
@@ -275,7 +304,7 @@ def decide(
             if verdict == "flagged" and not confirm:
                 raise problem(409, "confirm_needed", "Check the flagged reason, then confirm.")
             text = (final_text if final_text is not None else proposed).strip()
-            if not text or any(p in text for p in PLACEHOLDERS):
+            if not text or _PLACEHOLDER.search(text):
                 raise problem(409, "evidence_needed", "Fill in each placeholder with a real fact.")
         connection.execute(
             "update edits set decision = %s, decided_at = now(), final_text = %s where id = %s",
@@ -286,12 +315,12 @@ def decide(
             "and (decision is null or decision = 'accepted')) from edits where job_id = %s",
             (job_id,),
         ).fetchone()
-    if decision == "rejected" and open_row and open_row[0] == 0 and reservation_id:
-        state = connection.execute(
-            "select state from credit_reservations where id = %s", (reservation_id,)
-        ).fetchone()
-        if state and state[0] == "charged":
-            credits.refund(connection, reservation_id, "every_edit_rejected")
+        if decision == "rejected" and open_row and open_row[0] == 0 and reservation_id:
+            state = connection.execute(
+                "select state from credit_reservations where id = %s", (reservation_id,)
+            ).fetchone()
+            if state and state[0] == "charged":
+                credits.refund(connection, reservation_id, "every_edit_rejected")
     return _row(connection, edit_id)
 
 
@@ -361,6 +390,15 @@ class DecisionRequest(Input):
     final_text: str | None = Field(default=None, max_length=4_000)
     confirm: bool = False  # Required to accept a flagged edit.
 
+    @field_validator("*")
+    @classmethod
+    def storable(cls, value: Any) -> Any:
+        """Replaces `Input.storable`: an edited passage may hold line breaks, never other
+        control characters."""
+        if isinstance(value, str) and not value.replace("\n", "").replace("\t", "").isprintable():
+            raise ValueError("Use plain text.")
+        return value
+
 
 def _job(connection: Connection, brand_id: UUID, job_id: UUID) -> Job:
     found = job_state(connection, brand_id, job_id)
@@ -373,7 +411,7 @@ def _job(connection: Connection, brand_id: UUID, job_id: UUID) -> Job:
     "/opt-tasks/{task_id}/generate",
     status_code=202,
     operation_id="generateEdits",
-    responses=responses(400, 401, 402, 403, 404, 409, 503),
+    responses=responses(400, 401, 402, 403, 404, 409, 429, 503),
 )
 def generate_edits(
     task_id: UUID,

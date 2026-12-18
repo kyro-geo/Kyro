@@ -735,3 +735,26 @@ def test_payment_terms_after_and_are_never_accepted(tail: str) -> None:  # R8-2
 def test_a_clause_about_the_service_stays_outside_the_price() -> None:  # R8 false alarms
     assert third("Salaried returns cost Rs 5,000.",
                  "Salaried returns cost Rs 5,000, and we file it fast.") == "accepted"  # fmt: skip
+
+
+# Ninth review (D-060): correct rewrites of a passage with two prices. -------------------------
+
+BOTH = "Salaried returns cost Rs 5,000 and business returns cost Rs 8,000."
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "We charge Rs 5,000 for salaried returns and Rs 8,000 for business returns.",
+        "Business returns cost Rs 8,000 while salaried returns cost Rs 5,000.",
+        "Fees: salaried returns Rs 5,000, business returns Rs 8,000.",
+        "Salaried returns cost Rs 5,000, while business returns cost Rs 8,000.",
+    ],
+)
+def test_two_prices_reworded_keep_their_services(proposed: str) -> None:  # R9
+    assert validate(Edit(BOTH, proposed), [Source(BOTH)]).verdict == "accepted"
+
+
+def test_two_prices_swapped_with_the_service_after_are_rejected() -> None:  # R9
+    swapped = "We charge Rs 8,000 for salaried returns and Rs 5,000 for business returns."
+    assert validate(Edit(BOTH, swapped), [Source(BOTH)]).verdict == "rejected"

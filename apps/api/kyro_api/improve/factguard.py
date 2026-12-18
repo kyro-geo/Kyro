@@ -36,7 +36,7 @@ from uuid import UUID
 
 from kyro_api.text import fold
 
-GUARD_VERSION = "2026-12-9"
+GUARD_VERSION = "2026-12-10"
 STAT = "[ADD VERIFIED STAT]"
 QUOTE = "[ADD VERIFIED QUOTE]"
 PLACEHOLDERS = (STAT, QUOTE)
@@ -571,10 +571,16 @@ _OFFER_TALK = re.compile(
     r"first|limited|this|that|these|those|until|before|after|from|book|booking|subject|if|when|"
     r"tak|sirf|sale|pay|paid|payment|charge|charged|charges|cost|costs|extra|tax|gst|more|less|"
     r"cheaper|rise|rises|increase|increases|double|doubles|upfront|advance|refund|refundable|"
-    r"cover|covers|include|includes|included|late|alag|zyada|kam)\b",
+    r"cover|covers|include|includes|included|late|alag|zyada|kam|stock|stocks|last|lasts|same|"
+    r"too|also|likewise|as do|as does|as well)\b",
     re.IGNORECASE,
 )
-_CLAUSE_LINK = re.compile(r";|:(?!//)|,? \b(?:and|but|or|aur|lekin|whereas)\b", re.IGNORECASE)
+_CLAUSE_LINK = re.compile(
+    r";|:(?!//)|,? \b(?:and|but|or|aur|lekin|whereas|while)\b|,", re.IGNORECASE
+)
+
+
+_NUMBER_TOKEN = re.compile(r"\S*\d\S*")
 
 
 def _has_digit(text: str) -> bool:
@@ -603,10 +609,12 @@ def _window(before: str, after: str) -> frozenset[str]:
     while after_parts and not _has_digit(after_parts[0]):
         # An "and" clause after a price joins it only when it speaks of the price or a limit:
         # "and the offer ends in June" does, "and we file it fast" does not.
-        if links.pop(0).strip(" ,") not in ";:" and not _OFFER_TALK.search(after_parts[0]):
+        if links.pop(0).strip() not in (";", ":") and not _OFFER_TALK.search(after_parts[0]):
             break
         taken.append(after_parts.pop(0))
     before, after = " ".join(kept), " ".join(taken)
+    # Never past another number: its words are its own.
+    before, after = _NUMBER_TOKEN.split(before)[-1], _NUMBER_TOKEN.split(after)[0]
     before = _URL.sub(" ", _EMAIL.sub(" ", before) if "@" in before else before)
     after = _URL.sub(" ", _EMAIL.sub(" ", after) if "@" in after else after)
     near = " ".join([*before.split()[-WINDOW_WORDS:], "|", *after.split()[:WINDOW_WORDS]])
@@ -805,7 +813,7 @@ def _price_placed(claim: Claim, other: Claim) -> bool:
     """`claim` restates the price `other` with the same service and frame."""
     if not _same_price_frame(claim, other):
         return False
-    return not other.distinct or bool(claim.lead & other.distinct)
+    return not other.distinct or bool((claim.lead | claim.window) & other.distinct)
 
 
 # Names, quotations and protected elements -----------------------------------------------------
@@ -973,7 +981,7 @@ def validate(
         c for c in stated
         if not _supported(c, source_claims)
         or (c.kind == "currency"
-            and (c.lead | c.window) & foreign.get((c.currency, c.value), _NONE))
+            and c.window & foreign.get((c.currency, c.value), _NONE))
     ]  # fmt: skip
     for claim in sorted(unsupported, key=lambda c: -c.start):
         text = text[: claim.start] + STAT + text[claim.end :]
@@ -1077,7 +1085,7 @@ def _key_points(
             for o in by_value.get(_key(claim), ())[:MAX_SAME_VALUE]
             if _same_frame(claim, o) and not _same_price_frame(claim, o)
         ]
-        placed = [o for o in same if not siblings or not distinct or o.lead & distinct]
+        placed = [o for o in same if not siblings or not distinct or (o.lead | o.window) & distinct]
         if placed:
             keys.kept.append(label)
         elif same or grown or any(_conflicts(claim, other) for other in after):

@@ -224,11 +224,21 @@ def add_competitor(
                 "delete from competitor_rejections where brand_id = %s and name_key = %s",
                 (brand.id, fold(body.name)),
             )
-            (crawl_id,) = connection.execute(  # type: ignore[misc]
-                "insert into crawls (brand_id, competitor_id, trigger, page_limit) "
-                "values (%s, %s, 'manual', %s) returning id",
-                (brand.id, competitor_id, rights.limit("pages_per_scan") or 1),
+            # A competitor removed and added again while its first read is still queued or
+            # running keeps that read: a second one would break crawls_one_active_per_site.
+            active = connection.execute(
+                "select id from crawls where brand_id = %s and competitor_id = %s"
+                " and status in ('queued', 'running')",
+                (brand.id, competitor_id),
             ).fetchone()
+            if active is None:
+                (crawl_id,) = connection.execute(  # type: ignore[misc]
+                    "insert into crawls (brand_id, competitor_id, trigger, page_limit) "
+                    "values (%s, %s, 'manual', %s) returning id",
+                    (brand.id, competitor_id, rights.limit("pages_per_scan") or 1),
+                ).fetchone()
+            else:
+                renamed = True  # Counted again in the stored answers, as after a rename.
     if crawl_id is not None:
         _send_crawl(connection, queue, crawl_id)
     if crawl_id is not None or renamed:

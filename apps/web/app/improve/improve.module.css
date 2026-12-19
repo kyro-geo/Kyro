@@ -45,6 +45,9 @@
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--color-border);
+}
+
+.table td {
   overflow-wrap: anywhere;
 }
 

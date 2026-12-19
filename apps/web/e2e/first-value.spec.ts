@@ -163,6 +163,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "competitors.sql")) },
   );
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "improve.sql")) },
+  );
   for (const { name, colorScheme, width } of [
     { name: "light", colorScheme: "light", width: 1280 },
     { name: "dark", colorScheme: "dark", width: 1280 },
@@ -203,6 +210,19 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     ).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`competitors-${name}.png`), fullPage: true });
+    // Improve Pages: the task, the fact guard's verdicts, export and Measure (FR-4.1 to FR-4.13).
+    await view.goto("/improve");
+    await expect(view.getByRole("heading", { name: "Improve Pages", level: 1 })).toBeVisible();
+    await expect(view.getByText(/Why this task/)).toBeVisible();
+    await expect(view.getByText("Flagged", { exact: true })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Accept anyway" })).toBeVisible();
+    await expect(view.getByRole("link", { name: "Download HTML" })).toBeVisible();
+    const measure = view.getByRole("region", { name: "Measure" });
+    await expect(measure.getByText("Waiting for enough weekly snapshots")).toBeVisible();
+    await expect(measure.getByText(/not proof of cause/)).toBeVisible();
+    await expect(measure.getByRole("button", { name: "Yes, it is live" })).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`improve-${name}.png`), fullPage: true });
     if (name === "light") {
       // A forged or expired Google callback connects nothing, and the code leaves the address bar.
       await view.goto(`/settings/google/callback?state=${"x".repeat(43)}&code=4%2Fmade-up`);

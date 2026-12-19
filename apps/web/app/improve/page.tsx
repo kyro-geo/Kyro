@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+
+import { Refresh } from "@/components/refresh";
+import { Shell } from "@/components/shell";
+import {
+  type AccountRights,
+  api,
+  type Brand,
+  type Catalog,
+  type ChangeMeasure,
+  type ChangeSet,
+  type Diagnostics,
+  type GitHubStatus,
+  type OptJob,
+  type OptTask,
+} from "@/lib/api";
+import { lockFor } from "@/lib/locks";
+
+import { ImproveView } from "./view";
+
+export const metadata: Metadata = { title: "Improve Pages · Kyro" };
+
+const UUID = /^[0-9a-f-]{36}$/;
+const value = <T,>(reply: { ok: true; data: T } | { ok: false }) => (reply.ok ? reply.data : null);
+
+/** S-8 Improve Pages (FR-4.1 to FR-4.13). The API decides every lock, verdict and number. */
+export default async function ImprovePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ task?: string }>;
+}) {
+  const brands = await api<Brand[]>("GET", "/brands");
+  const brand = brands.ok ? brands.data[0] : undefined;
+  if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
+  if (!brand) return <Shell current="improve">{null}</Shell>;
+  const path = `/brands/${brand.id}`;
+  const [rights, catalog, diagnostics, tasks] = await Promise.all([
+    api<AccountRights>("GET", "/account/entitlements"),
+    api<Catalog>("GET", "/plans"),
+    api<Diagnostics>("GET", `${path}/diagnostics`),
+    api<OptTask[]>("GET", `${path}/opt-tasks`),
+  ]);
+  const features = rights.ok ? rights.data.features : {};
+  const plans = catalog.ok ? catalog.data.plans : [];
+  const asked = (await searchParams).task;
+  const list = value(tasks) ?? [];
+  const task =
+    list.find((t) => t.id === asked) ?? (asked && UUID.test(asked) ? undefined : list[0]);
+  const [job, change, measure, github] = await Promise.all([
+    task?.job_id ? api<OptJob>("GET", `${path}/opt-jobs/${task.job_id}`) : null,
+    task?.change_set_id ? api<ChangeSet>("GET", `${path}/change-sets/${task.change_set_id}`) : null,
+    task?.change_set_id
+      ? api<ChangeMeasure>("GET", `${path}/change-sets/${task.change_set_id}/measure`)
+      : null,
+    api<GitHubStatus>("GET", `${path}/github`),
+  ]);
+  const working = job?.ok && (job.data.status === "queued" || job.data.status === "running");
+  return (
+    <Shell brand={brand} current="improve">
+      {working && <Refresh seconds={5} />}
+      <ImproveView
+        brand={brand}
+        diagnostics={diagnostics.ok ? diagnostics.data : "error"}
+        tasks={tasks.ok ? tasks.data : "error"}
+        task={task ?? null}
+        job={job ? value(job) : null}
+        change={change ? value(change) : null}
+        measure={measure ? value(measure) : null}
+        github={value(github)}
+        fixLock={rights.ok ? lockFor(plans, features, "improve_fixes") : null}
+        exportLock={rights.ok ? lockFor(plans, features, "export") : null}
+      />
+    </Shell>
+  );
+}

@@ -70,6 +70,8 @@ class Task(BaseModel):
     status: Status
     why: list[str]
     created_at: datetime
+    job_id: UUID | None = None  # The task's latest rewrite, if any.
+    change_set_id: UUID | None = None  # Its change set, once the owner made one.
 
 
 class Routed(BaseModel):
@@ -125,12 +127,17 @@ def get_diagnostics(brand: OwnBrand, user: CurrentUser, connection: Database) ->
 
 
 _TASKS = """
-select id, module, kind, source, title, target_url, page_id, prompt_id, passage_id, priority,
-  status, why, created_at from tasks
-where brand_id = %(brand)s and dismissed_at is null and module = any(%(modules)s)
-  and (%(priority)s::text is null or priority = %(priority)s)
-order by status in ('done', 'verified'),
-  case priority when 'high' then 0 when 'medium' then 1 else 2 end, created_at, id
+select t.id, t.module, t.kind, t.source, t.title, t.target_url, t.page_id, t.prompt_id,
+  t.passage_id, t.priority, t.status, t.why, t.created_at, job.id as job_id,
+  (select e.change_set_id from edits e where e.job_id = job.id and e.change_set_id is not null
+   limit 1) as change_set_id
+from tasks t
+left join lateral (select j.id from opt_jobs j where j.task_id = t.id
+                   order by j.created_at desc, j.id desc limit 1) job on true
+where t.brand_id = %(brand)s and t.dismissed_at is null and t.module = any(%(modules)s)
+  and (%(priority)s::text is null or t.priority = %(priority)s)
+order by t.status in ('done', 'verified'),
+  case t.priority when 'high' then 0 when 'medium' then 1 else 2 end, t.created_at, t.id
 """
 
 

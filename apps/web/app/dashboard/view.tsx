@@ -49,8 +49,9 @@ export function DashboardView({
       <p className={`note info ${styles.flat}`}>
         {weekly === true && "Each question is asked once a week on every engine of your plan. "}
         {weekly === false && "Free plan: your questions are asked once. "}
-        The answers come from {provider}’s official API with web search on. The {name} app can
-        answer differently, and each answer can change from day to day.
+        {engine
+          ? `The answers come from ${provider}’s official API with web search on. The ${name} app can answer differently, and each answer can change from day to day.`
+          : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
       </p>
       {googleCards}
       <div className={styles.columns}>

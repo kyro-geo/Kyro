@@ -251,8 +251,10 @@ class GitHubApp:
             text = base64.b64decode(found["content"]).decode("utf-8")
         except (ValueError, KeyError):
             raise GitHubError("github_not_text", status=409) from None
-        # Done by an earlier try: no original left and every final there.
-        already = all(o not in text for o, _ in edits) and all(f in text for _, f in edits)
+        # Done by an earlier try: the branch already has a commit the default branch lacks.
+        compared = self._json(self._send(
+            "GET", f"{repo}/compare/{quote(default)}...{quote(branch)}", token))  # fmt: skip
+        already = isinstance(compared, dict) and int(compared.get("ahead_by", 0)) > 0
         if not already:
             try:
                 changed = apply(text, edits).after

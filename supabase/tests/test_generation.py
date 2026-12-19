@@ -30,7 +30,7 @@ Connection = psycopg.Connection[Any]
 PASSAGE = "Our fees are fair. Fees start at Rs 5,000 per return. Returns are filed within 3 days."
 GOOD = {
     "original": "Our fees are fair.",
-    "proposed": "A tax return costs from Rs 5,000 and is filed within 3 days.",
+    "proposed": "A return costs from Rs 5,000 and is filed within 3 days.",
     "evidence": [],
     "why": "Answers the price question first.",
 }
@@ -302,7 +302,7 @@ def test_final_text_may_have_lines_but_no_unfilled_placeholder(
     for partial in ("[add verified stat of clients", "[ ADD VERIFIED QUOTE"):
         assert accept(placeholder["id"], partial).json()["detail"]["code"] == "evidence_needed"
     assert accept(good["id"], "Line one.\x00").status_code == 422
-    done = accept(good["id"], "A tax return costs from Rs 5,000.\nFiled within 3 days.")
+    done = accept(good["id"], "A return costs from Rs 5,000.\nFiled within 3 days.")
     assert done.status_code == 200 and "\n" in done.json()["final_text"]
 
 

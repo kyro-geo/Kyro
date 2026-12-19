@@ -62,6 +62,12 @@ class FakeGitHub:
             return httpx2.Response(200, json={"default_branch": self.default})
         if path == f"/repos/zafar/site/git/ref/heads/{self.default}":
             return httpx2.Response(200, json={"object": {"sha": "abc123"}})
+        if path.startswith("/repos/zafar/site/compare/"):
+            branch = path.split("...", 1)[1]
+            ahead = int(
+                self.files.get(branch, self.files[self.default]) != self.files[self.default]
+            )
+            return httpx2.Response(200, json={"ahead_by": ahead})
         if path.startswith("/repos/zafar/site/git/ref/heads/kyro/"):
             return httpx2.Response(200 if self.branch_exists else 404, json={})
         if path == "/repos/zafar/site/git/refs":
@@ -194,3 +200,13 @@ def test_a_deletion_is_written_even_though_its_empty_final_is_in_the_file() -> N
         title="t", body="b",
     )  # fmt: skip
     assert "Our fees are fair." not in fake.files["kyro/change-0a1b2c3d"]
+
+
+def test_a_retry_never_applies_an_edit_twice() -> None:  # Review: original inside its final
+    fake = FakeGitHub(text="<p>Lahore</p>\n")
+    client = app(fake)
+    edits = [("Lahore", "Lahore, Pakistan")]
+    for _ in range(2):
+        client.open_pull_request(7, "zafar/site", "pages/fees.html", edits,
+                                 change_id="0a1b2c3d", title="t", body="b")  # fmt: skip
+    assert fake.files["kyro/change-0a1b2c3d"] == "<p>Lahore, Pakistan</p>\n"

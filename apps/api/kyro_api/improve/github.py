@@ -31,6 +31,8 @@ BRANCH_PREFIX = "kyro/"
 _REPOSITORY = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 _PATH = re.compile(r"^(?!/)(?!.*(?:^|/)\.\.(?:/|$))[A-Za-z0-9._/ -]{1,300}$")
 PERMISSIONS = {"contents": "write", "pull_requests": "write"}
+_MERGE = re.compile(r"/pulls/\d+/merge/?$|/merges/?$|/merge-upstream/?$")
+MAX_PAGES = 10  # 1,000 repositories or installations at most.
 
 
 class GitHubError(Exception):
@@ -95,7 +97,7 @@ class GitHubApp:
         return jwt.encode(claims, self._key, algorithm="RS256")
 
     def _send(self, method: str, path: str, token: str, **kwargs: Any) -> httpx2.Response:
-        if "/merge" in path or method == "DELETE":
+        if _MERGE.search(path) or method == "DELETE":
             raise GitHubError("github_refused_call", status=500)  # Never merge or delete.
         try:
             response = self._http.request(
@@ -122,10 +124,11 @@ class GitHubApp:
 
     # The installation --------------------------------------------------------------------------
 
-    def user_installations(self, code: str) -> set[int]:
-        """The installations the signed-in GitHub user can reach, from the one-time code GitHub
-        sends with the installation callback. This proves the installation is theirs: an
-        installation id alone could be anyone's."""
+    def user_repositories(self, code: str, installation_id: int) -> list[str]:
+        """The repositories of this installation that the signed-in GitHub user may push to, from
+        the one-time code GitHub sends with the installation callback. An installation id alone
+        could be anyone's, and an installation on a whole organisation reaches repositories a
+        member cannot write to: only these may be chosen. The user's token is revoked at once."""
         try:
             answer = self._http.post(
                 "https://github.com/login/oauth/access_token",
@@ -138,12 +141,42 @@ class GitHubApp:
         token = self._json(answer).get("access_token")
         if not isinstance(token, str) or not token:
             raise GitHubError("github_code_invalid", status=409)
-        found = self._json(self._send("GET", "/user/installations", token,
-                                      params={"per_page": 100}))  # fmt: skip
-        return {
-            i["id"] for i in found.get("installations", [])
-            if isinstance(i, dict) and isinstance(i.get("id"), int)
-        }  # fmt: skip
+        try:
+            installations = self._pages("/user/installations", token, "installations")
+            if installation_id not in {i.get("id") for i in installations}:
+                raise GitHubError("github_not_yours", status=409)
+            repositories = self._pages(
+                f"/user/installations/{installation_id}/repositories", token, "repositories"
+            )
+        finally:
+            self._revoke(token)
+        return sorted(
+            r["full_name"] for r in repositories
+            if isinstance(r.get("full_name"), str) and valid_repository(r["full_name"])
+            and isinstance(r.get("permissions"), dict) and r["permissions"].get("push") is True
+        )  # fmt: skip
+
+    def _pages(self, path: str, token: str, key: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for page in range(1, MAX_PAGES + 1):
+            found = self._json(self._send("GET", path, token,
+                                          params={"per_page": 100, "page": page}))  # fmt: skip
+            items = found.get(key, []) if isinstance(found, dict) else []
+            out += [item for item in items if isinstance(item, dict)]
+            if len(items) < 100:
+                break
+        return out
+
+    def _revoke(self, token: str) -> None:
+        """Ends a user-to-server token. The one DELETE this client sends, to GitHub's own token
+        endpoint and never to a repository; a failure is ignored (the token expires anyway)."""
+        try:
+            self._http.request(
+                "DELETE", f"/applications/{quote(self._client_id)}/token",
+                auth=(self._client_id, self._client_secret), json={"access_token": token},
+            )  # fmt: skip
+        except httpx2.HTTPError:
+            pass
 
     def installation(self, installation_id: int) -> dict[str, Any]:
         """The installation, checked with the app's own token. Raises when it does not exist."""
@@ -167,15 +200,6 @@ class GitHubApp:
         if not isinstance(token, str) or not token:
             raise GitHubError("github_bad_answer")
         return token
-
-    def repositories(self, installation_id: int) -> list[str]:
-        token = self.token(installation_id)
-        found = self._json(self._send("GET", "/installation/repositories", token,
-                                      params={"per_page": 100}))  # fmt: skip
-        return sorted(
-            r["full_name"] for r in found.get("repositories", []) if isinstance(r, dict)
-            and isinstance(r.get("full_name"), str)
-        )  # fmt: skip
 
     # The pull request --------------------------------------------------------------------------
 
@@ -212,7 +236,9 @@ class GitHubApp:
             raise GitHubError("github_bad_answer")
         made = self._send("POST", f"{repo}/git/refs", token,
                           json={"ref": f"refs/heads/{branch}", "sha": sha})  # fmt: skip
-        if made.status_code not in (201, 422):  # 422: the branch exists from an earlier try.
+        if made.status_code == 422:  # The branch may exist from an earlier try: make sure.
+            self._json(self._send("GET", f"{repo}/git/ref/heads/{quote(branch)}", token))
+        elif made.status_code != 201:
             self._json(made, 201)
 
         where = f"{repo}/contents/{quote(path)}"
@@ -225,7 +251,8 @@ class GitHubApp:
             text = base64.b64decode(found["content"]).decode("utf-8")
         except (ValueError, KeyError):
             raise GitHubError("github_not_text", status=409) from None
-        already = all(final in text for _, final in edits)
+        # Done by an earlier try: no original left and every final there.
+        already = all(o not in text for o, _ in edits) and all(f in text for _, f in edits)
         if not already:
             try:
                 changed = apply(text, edits).after

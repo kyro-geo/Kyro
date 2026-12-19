@@ -6,6 +6,9 @@ create table public.github_connections (
   installation_id bigint not null check (installation_id > 0),
   -- "owner/name", chosen by the customer from the repositories the installation reaches.
   repository text check (repository is null or repository ~ '^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$'),
+  -- The repositories the customer's own GitHub user could push to when they connected: the only
+  -- ones they may choose, even when the installation reaches more of an organisation.
+  repositories text[] not null default '{}' check (cardinality(repositories) <= 1000),
   connected_at timestamptz not null default now()
 );
 call private.protect_brand_table('public.github_connections');

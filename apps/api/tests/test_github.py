@@ -26,6 +26,7 @@ class FakeGitHub:
         self.branch_exists = branch_exists
         self.pulls: list[dict[str, Any]] = []
         self.calls: list[tuple[str, str, Any]] = []
+        self.revoked: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         form = request.headers.get("content-type", "").startswith("application/x-www")
@@ -42,6 +43,14 @@ class FakeGitHub:
         if path == "/user/installations":
             assert token == "ghu_user"  # noqa: S105  (the fake's own token)
             return httpx2.Response(200, json={"installations": [{"id": 7}]})
+        if path == "/user/installations/7/repositories":
+            return httpx2.Response(200, json={"repositories": [
+                {"full_name": "zafar/site", "permissions": {"push": True}},
+                {"full_name": "zafar/billing", "permissions": {"push": False, "pull": True}},
+            ]})  # fmt: skip
+        if path == "/applications/Iv1.test/token" and request.method == "DELETE":
+            self.revoked.append(body["access_token"])
+            return httpx2.Response(204)
         if path == "/app/installations/7":
             return httpx2.Response(200, json={"id": 7, "account": {"login": "zafar"}})
         if path == "/app/installations/7/access_tokens":
@@ -53,6 +62,8 @@ class FakeGitHub:
             return httpx2.Response(200, json={"default_branch": self.default})
         if path == f"/repos/zafar/site/git/ref/heads/{self.default}":
             return httpx2.Response(200, json={"object": {"sha": "abc123"}})
+        if path.startswith("/repos/zafar/site/git/ref/heads/kyro/"):
+            return httpx2.Response(200 if self.branch_exists else 404, json={})
         if path == "/repos/zafar/site/git/refs":
             if self.branch_exists:
                 return httpx2.Response(422, json={"message": "Reference already exists"})
@@ -153,14 +164,33 @@ def test_names() -> None:
     )
 
 
-def test_the_installation_and_its_repositories() -> None:
-    client = app(FakeGitHub())
-    assert client.installation(7)["id"] == 7
-    assert client.repositories(7) == ["zafar/site"]
+def test_the_installation() -> None:
+    assert app(FakeGitHub()).installation(7)["id"] == 7
 
 
-def test_the_user_code_proves_which_installations_are_theirs() -> None:
-    client = app(FakeGitHub())
-    assert client.user_installations("good") == {7}
+def test_only_repositories_the_user_can_push_to_and_the_token_is_revoked() -> None:
+    fake = FakeGitHub()
+    client = app(fake)
+    assert client.user_repositories("good", 7) == ["zafar/site"]  # Not zafar/billing.
+    assert fake.revoked == ["ghu_user"]
+    with pytest.raises(GitHubError) as error:
+        client.user_repositories("good", 8)  # Not an installation of theirs.
+    assert error.value.code == "github_not_yours" and fake.revoked == ["ghu_user"] * 2
     with pytest.raises(GitHubError):
-        client.user_installations("stolen")
+        client.user_repositories("stolen", 7)
+
+
+def test_a_file_named_merge_is_not_refused_but_merging_is() -> None:
+    client = app(FakeGitHub())
+    with pytest.raises(GitHubError):
+        client._send("PUT", "/repos/zafar/site/pulls/5/merge", "ghs_test")
+    assert client._send("GET", "/repos/zafar/site/contents/docs/merge.md", "ghs_test")
+
+
+def test_a_deletion_is_written_even_though_its_empty_final_is_in_the_file() -> None:
+    fake = FakeGitHub()
+    app(fake).open_pull_request(
+        7, "zafar/site", "pages/fees.html", [("Our fees are fair.", "")], change_id="0a1b2c3d",
+        title="t", body="b",
+    )  # fmt: skip
+    assert "Our fees are fair." not in fake.files["kyro/change-0a1b2c3d"]

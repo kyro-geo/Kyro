@@ -46,8 +46,9 @@ def test_a_pull_request_end_to_end(api: TestClient, db: Connection) -> None:
     path, headers, job = accepted_job(api, db)
     assert connect(api, path, headers).status_code == 200
     assert api.get(f"{path}/github/repositories", headers=headers).json() == ["zafar/site"]
-    bad = api.put(f"{path}/github", json={"repository": "someone/else"}, headers=headers)
-    assert bad.status_code == 409
+    for other in ("someone/else", "zafar/billing"):  # billing: the user cannot push there.
+        bad = api.put(f"{path}/github", json={"repository": other}, headers=headers)
+        assert bad.status_code == 409
     assert api.put(f"{path}/github", json={"repository": "zafar/site"},
                    headers=headers).status_code == 200  # fmt: skip
     change = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers).json()["id"]

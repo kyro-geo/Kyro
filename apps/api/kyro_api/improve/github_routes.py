@@ -158,34 +158,31 @@ def finish_install(
     limits(connection, user).require(FEATURE)
     app = _require(github)
     try:
-        if body.installation_id not in app.user_installations(body.code):
-            raise problem(409, "github_not_yours", "This GitHub installation is not yours.")
+        allowed = app.user_repositories(body.code, body.installation_id)
         app.installation(body.installation_id)
     except GitHubError as error:
         raise _failed(error) from None
     connection.execute(
-        "insert into github_connections (brand_id, installation_id) values (%s, %s) "
-        "on conflict (brand_id) do update set installation_id = excluded.installation_id, "
+        "insert into github_connections (brand_id, installation_id, repositories) "
+        "values (%s, %s, %s) on conflict (brand_id) do update set "
+        "installation_id = excluded.installation_id, repositories = excluded.repositories, "
         "repository = null, connected_at = now()",
-        (brand_id, body.installation_id),
+        (brand_id, body.installation_id, allowed),
     )
     return GitHubStatus(available=True, allowed=True, connected=True, repository=None)
 
 
 @router.get("/api/brands/{brand_id}/github/repositories", operation_id="listGitHubRepositories",
             responses=responses(401, 402, 403, 404, 409, 502, 503))  # fmt: skip
-def list_repositories(
-    brand: OwnBrand, user: CurrentUser, connection: Database, github: GitHub
-) -> list[str]:
+def list_repositories(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[str]:
+    """The repositories the customer's own GitHub user could push to when they connected."""
     limits(connection, user).require(FEATURE)
-    app = _require(github)
-    found = _connection(connection, brand.id)
-    if found is None:
+    row = connection.execute(
+        "select repositories from github_connections where brand_id = %s", (brand.id,)
+    ).fetchone()
+    if row is None:
         raise problem(409, "github_not_connected", "Connect GitHub first.")
-    try:
-        return app.repositories(found[0])
-    except GitHubError as error:
-        raise _failed(error) from None
+    return list(row[0])
 
 
 @router.put("/api/brands/{brand_id}/github", operation_id="chooseGitHubRepository",
@@ -196,7 +193,8 @@ def choose_repository(
 ) -> GitHubStatus:  # fmt: skip
     if not valid_repository(body.repository):
         raise problem(422, "github_bad_target", "That is not a repository name.")
-    if body.repository not in list_repositories(brand, user, connection, github):
+    _require(github)
+    if body.repository not in list_repositories(brand, user, connection):
         raise problem(409, "github_not_installed", "The Kyro app cannot reach that repository.")
     connection.execute(
         "update github_connections set repository = %s where brand_id = %s",
@@ -242,7 +240,8 @@ def open_pull_request(
             "This change adds new text, which has no place in your file yet. Download it and "
             "paste it where it belongs.",
         )  # fmt: skip
-    title = f"Kyro: suggested changes for {change[4] or change[5] or 'a page'}"[:120]
+    name = " ".join(str(change[4] or change[5] or "a page").split())
+    title = f"Kyro: suggested changes for {name}"[:120]
     text = ("Suggested by Kyro from your accepted edits. Review the diff, then merge it yourself "
             "if you agree. Kyro never merges or publishes.")  # fmt: skip
     try:

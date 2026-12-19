@@ -32,6 +32,13 @@ export type GoogleChoices = Schemas["GoogleChoices"];
 export type GoogleConnection = Schemas["GoogleConnection"];
 export type Question = Schemas["Question"];
 export type SiteReadiness = Schemas["SiteReadiness"];
+export type Diagnostics = Schemas["Diagnostics"];
+export type OptTask = Schemas["Task"];
+export type OptJob = Schemas["Job"];
+export type OptEdit = Schemas["EditOut"];
+export type ChangeSet = Schemas["ChangeSet"];
+export type ChangeMeasure = Schemas["Measure"];
+export type GitHubStatus = Schemas["GitHubStatus"];
 export type Admin = Schemas["Admin"];
 export type AdminUsers = Schemas["AdminUsers"];
 export type AdminSpend = Schemas["Spend"];
@@ -58,6 +65,30 @@ export async function getReadiness(): Promise<Readiness | null> {
     return (await response.json()) as Readiness;
   } catch {
     return null;
+  }
+}
+
+/**
+ * A file from the API (an export), passed through with its own headers. The browser cannot send the
+ * access token itself, so downloads go through the web server.
+ */
+export async function download(path: string): Promise<Response> {
+  const token = await accessToken();
+  if (!token) return new Response("Sign in first.", { status: 401 });
+  try {
+    const answer = await fetch(`${base()}/api${path}`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const headers = new Headers({ "X-Content-Type-Options": "nosniff" });
+    for (const name of ["Content-Type", "Content-Disposition"]) {
+      const value = answer.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return new Response(answer.body, { status: answer.status, headers });
+  } catch {
+    return new Response("The download failed. Try again in a moment.", { status: 502 });
   }
 }
 

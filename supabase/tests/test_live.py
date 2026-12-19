@@ -83,6 +83,8 @@ def test_detected_confirmed_and_measured(api: TestClient, db: Connection) -> Non
     same = api.get(f"{path}/change-sets/{change['id']}/measure", headers=headers).json()
     assert same["state"] == "no_visible_change"
 
+    listed = api.get(f"{path}/opt-tasks", headers=headers).json()
+    assert any(t["job_id"] == job and t["change_set_id"] == change["id"] for t in listed)
     done = api.post(f"{path}/change-sets/{change['id']}/confirm-applied", headers=headers)
     assert done.status_code == 200 and done.json()["status"] == "done"
     status = db.execute("select status from tasks where id = %s", (done.json()["task_id"],))

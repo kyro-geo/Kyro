@@ -246,6 +246,16 @@ def create_change_set(
     return _out(connection, brand.id, create(connection, brand.id, job_id))
 
 
+@router.get("/change-sets/{change_set_id}", operation_id="getChangeSet",
+            responses=responses(401, 402, 403, 404, 409))  # fmt: skip
+def get_change_set(
+    change_set_id: UUID, brand: OwnBrand, user: CurrentUser, connection: Database
+) -> ChangeSet:
+    """A change set as made: its blocks and whether it was exported."""
+    limits(connection, user).require("export")
+    return _out(connection, brand.id, change_set_id)
+
+
 def _exported(connection: Connection, change_set_id: UUID, kind: str) -> None:
     connection.execute(
         "update change_sets set export_kind = %s, exported_at = now() "

@@ -45,6 +45,8 @@ def test_a_change_set_holds_only_accepted_edits(api: TestClient, db: Connection)
     assert "Our fees are fair." in body["blocks"][0]["before"]
     again = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers)
     assert again.json()["id"] == body["id"]  # Made once.
+    read = api.get(f"{path}/change-sets/{body['id']}", headers=headers)
+    assert read.status_code == 200 and read.json() == body
 
     files = {
         kind: api.get(f"{path}/change-sets/{body['id']}/export", params={"format": kind},

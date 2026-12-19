@@ -52,7 +52,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 3 | Perplexity; Serper | `PERPLEXITY_API_KEY`, `SERPER_API_KEY` |
 | Phase 3 | Google AI Studio (Gemini API, paid tier, with a spending limit). Grounding with Google Search has no free tier on Gemini 3 and newer (D-041) | `GEMINI_API_KEY` |
 | Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
-| Phase 6 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` |
+| Phase 6 | GitHub App for pull requests (D-065). Permissions: contents and pull requests, read and write, nothing else. Setup URL `<SITE_URL>/settings/github/callback`, with "Request user authorization (OAuth) during installation" on. Until then, export is text or a file | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` |
 | Phase 8 | Stripe test mode; Safepay sandbox | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
 | Phase 12 | DataForSEO | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
 

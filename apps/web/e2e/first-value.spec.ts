@@ -218,7 +218,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByRole("button", { name: "Accept anyway" })).toBeVisible();
     await expect(view.getByRole("link", { name: "Download HTML" })).toBeVisible();
     const measure = view.getByRole("region", { name: "Measure" });
-    await expect(measure.getByText("Waiting for enough weekly snapshots")).toBeVisible();
+    await expect(
+      measure.getByText("Waiting for enough weekly snapshots", { exact: true }),
+    ).toBeVisible();
     await expect(measure.getByText(/not proof of cause/)).toBeVisible();
     await expect(measure.getByRole("button", { name: "Yes, it is live" })).toBeVisible();
     await noSidewaysScroll(view);

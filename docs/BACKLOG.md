@@ -98,10 +98,18 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
   - [ ] Topic gaps: calibrate the 0.6 partial-coverage threshold and the 6-page minimum on labelled pages
   - [ ] Keyword tables, keyword improvement and new competitor pages (Phase 12, needs DataForSEO and Serper approval)
 
-## Phase 6: Improve Pages
-- [ ] Diagnosis and Fix first; evidence store; context pack
-- [ ] Fact guard (D-014), with evaluation 3 and independent review
-- [ ] Rewrite, FAQ, JSON-LD, export, GitHub App (D-007), live-change detection, Measure tab
+## Phase 6: Improve Pages (built; the exit check waits for the GitHub App, Q-006)
+- [x] Diagnosis and Fix first; evidence store; context pack
+- [x] Fact guard (D-060), with evaluation 3 and independent review (nine passes)
+- [x] Rewrite with reserve, charge on delivery and refund (D-061, D-062), with independent review
+- [x] JSON-LD with evaluation 6 (D-063); change sets, stale-edit check and export (D-064)
+- [x] GitHub App pull requests (D-065), with independent review; applied detection and the Measure tab (D-066); the screen
+- [ ] Exit check on a real repository once the GitHub App exists (steps in `PROGRESS.md`)
+- [ ] FAQ pairs written by the model (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37)
+- [ ] The prototype's per-page tabs (Diagnostics, FAQs, Headings, JSON-LD, Evidence) on the screen: the API exists for diagnosis, JSON-LD and evidence; the screen shows the task, edits, export and Measure
+- [ ] Connect GitHub and choose a repository in Settings > Connections (the API exists; the screen links there)
+- [ ] Re-check a saved GitHub repository list when the user reconnects, and count failed token revokes as a metric (review follow-ups, D-065)
+- [ ] Mini retrieval test labelled "simulated prediction" (FR-4.9): not built; the Measure tab shows only real weekly snapshots
 
 ## Phase 7: Results
 - [ ] Simulate and choose the verdict method (W-01), with independent review

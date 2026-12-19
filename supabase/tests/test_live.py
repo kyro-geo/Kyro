@@ -107,3 +107,27 @@ def test_an_edit_on_a_changed_page_is_stale(api: TestClient, db: Connection) -> 
                (fresh[0]["passage_id"],))  # fmt: skip
     stale = api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
     assert stale[0]["stale"] is True
+
+
+def test_search_console_before_and_after(api: TestClient, db: Connection) -> None:  # FT-63
+    path, headers, job = accepted_job(api, db)
+    brand = path.rsplit("/", 1)[1]
+    change = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers).json()
+    today = datetime.now(UTC).date()
+    live = datetime.combine(today - timedelta(days=10), datetime.min.time(), UTC)
+    db.execute("update change_sets set detected_live_at = %s where id = %s", (live, change["id"]))
+    url = db.execute("select p.url from change_sets c join pages p on p.id = c.page_id "
+                     "where c.id = %s", (change["id"],)).fetchone()  # fmt: skip
+    assert url is not None
+    insert(db, "google_connections", brand_id=brand, provider="gsc", property="sc-domain:x",
+           status="active", imported_through=today - timedelta(days=2))  # fmt: skip
+    for back, clicks, shown in ((5, 2, 40), (20, 3, 60), (40, 50, 900), (-3, 9, 120)):
+        insert(db, "gsc_metrics", brand_id=brand, date=live.date() - timedelta(days=back),
+               page=url[0], query="dentist", clicks=clicks, impressions=shown)  # fmt: skip
+    gsc = api.get(f"{path}/change-sets/{change['id']}/measure", headers=headers).json()
+    gsc = gsc["search_console"]
+    assert gsc["connected"] and gsc["data_as_of"] == str(today - timedelta(days=2))
+    # 28 days before the live date (day 40 is outside); up to 28 after, as far as imported.
+    assert (gsc["clicks_before"], gsc["impressions_before"]) == (5, 100)
+    assert (gsc["clicks_after"], gsc["impressions_after"]) == (9, 120)
+    assert gsc["days_before"] == 28 and gsc["days_after"] == 8

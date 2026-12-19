@@ -4,9 +4,24 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 6 (Improve Pages) is in progress**, started on the team's decision before the exit checks of Phases 1, 3, 4 and 5 pass (D-057). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0` or `v0.5.0` until their checks pass.
+**Phase 6 (Improve Pages) is built** (#60 to #70). Its exit check is open on one point: a pull request on a real repository, which needs the GitHub App (Q-006). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until their checks pass.
 
-The exact next task: finish Phase 6 (see `BACKLOG.md`), then run the open exit checks below once the engine keys of Q-006 and the Google client of Q-015 exist.
+The exact next task: **Phase 7 (Results)**, in a new session, starting with "Simulate and choose the verdict method (W-01), with independent review" in `BACKLOG.md`. This holds only if the team again decides to go on before the open exit checks pass, as it did for Phases 5 and 6 (D-053, D-057). Otherwise, run the open exit checks below once the engine keys (Q-006), the Google client (Q-015) and the GitHub App (Q-006) exist.
+
+### The Phase 6 exit check
+
+"Fact-guard catch rate and schema validity meet their targets, and the pull request never touches the default branch." Status:
+
+- **Fact-guard catch rate (evaluation 3):** met. Catch rate 1.000 on 95 planted cases (target at least 0.95); false alarms 0.095 on 42 clean cases (target at most 0.10); no planted fact in an accepted edit (`eval/reports/factguard.md`, `uv run python -m eval.harness factguard`). The guard is code, so this is its real behaviour. The writing model itself has not run with a real key (Q-006), so its own rate of unsupported claims is not measured yet.
+- **Schema validity (evaluation 6):** met. 28 of 28 generated JSON-LD blocks pass the schema.org type check (`eval/reports/jsonld.md`).
+- **The pull request never touches the default branch:** shown on a recorded fake of GitHub's API (`apps/api/tests/test_github.py`): the default branch's head never changes, every write checks for a `kyro/` branch, and merge endpoints are refused in the client. Not yet on a real repository, because the GitHub App is not registered.
+
+Steps, when the team has registered the GitHub App (Q-006: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`; permissions contents and pull requests only):
+
+1. Create a throwaway test repository holding one HTML page whose text Kyro has crawled, and note the default branch's head commit.
+2. In Kyro, connect GitHub for that repository, accept one rewrite edit, prepare the fixed page and open the pull request.
+3. Check on GitHub: the pull request comes from `kyro/change-<id>` into the default branch, its diff holds only the accepted edits, the default branch's head is unchanged, and nothing was merged. Open it a second time: no second branch, commit or pull request.
+4. If all hold, mark FT-18 "Passing" on a real repository in `TEST_STATUS.md`, Phase 6 done, and tag `v0.6.0`.
 
 ### The Phase 5 exit check
 
@@ -95,7 +110,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M1 Web Crawler | demo-ready: up to the plan's page cap, without a browser for JavaScript pages (K-09 open) | 1 | 3 |
 | M2 Query Simulator (measurement) | demo-ready on recorded answers: four engine adapters, weekly schedule with re-runs, shared cache (off), AI Queries, spot-checks, Accuracy Check, Website Scan. Never run with a real key | 1 | 3 |
 | M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh. Keyword tables and new competitor pages wait for Phase 12 | 5 | 12 |
-| M4 Content Optimizer (Improve Pages) | not started | 6 | 7 |
+| M4 Content Optimizer (Improve Pages) | demo-ready on recorded model answers: diagnosis and Fix first (free), evidence store and context packs, rewrite with the fact guard and key-point check, reserve and charge on delivery, JSON-LD, change sets with the stale-edit check, text, HTML and Word export, GitHub pull requests (off until the App exists), applied detection, the Measure tab, the screen. FAQ pairs and heading suggestions by the model are open | 6 | 7 |
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
@@ -116,10 +131,42 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
 | 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
 | 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
-| 6 Improve Pages | in progress, started on 18 December 2026 (D-057) |
+| 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App missing, Q-006) |
 | 7 to 14 | not started |
 
 ## Session log
+
+### Phase 6, 18 to 19 December 2026
+
+Started before the exit checks of Phases 1, 3, 4 and 5 passed, on the team's decision (D-057).
+
+- **What works for a real user, on a local computer, on recorded model answers (no model or GitHub call has been made with a real key):**
+  - **Diagnosis and Fix first (FR-4.1, FR-4.10):** every page gets the eligibility, specifics, answer-first and wording flags, in the evidence order of BR-43. Tasks come from lost questions, the Website Scan, Accuracy Check and the dashboard, with High, Medium and Low priority and "Why this task". All of it is free, and Free accounts can view it (#60).
+  - **Evidence and context packs (FR-4.11, FR-4.12):** facts from crawled pages and facts the owner adds, edits or deletes. Each pack holds the target passage, its questions and allowed evidence only, with page text inside delimited data blocks (#61).
+  - **Rewrite with the fact guard (FR-4.2, FR-4.8, BR-25):**
+    - every number, price and quotation must match the evidence, including the words around it;
+    - an unsupported one becomes a placeholder, and the edit is flagged or rejected with its reason;
+    - a dropped or contradicted key point rejects the edit (#62, #63, D-060, D-061).
+  - **Credits (BR-12, BR-32):** 2 credits are reserved for a rewrite. They are charged only on delivery and released on failure. If every edit is rejected, they are refunded. A retry never charges twice (#64, D-062).
+  - **JSON-LD (FR-4.5):** Organization, FAQPage, Article and Product blocks from stored data, with placeholders instead of guesses (#67, D-063).
+  - **Export (FR-4.6, FR-4.13):**
+    - a change set holds the accepted edits only, and is refused when the page changed since they were written;
+    - text, HTML and Word files; generated content is never run (#66, D-064).
+  - **GitHub pull requests (FR-4.6, BR-15):** through a GitHub App with contents and pull requests permissions only. Only repositories the user's own GitHub account can push to may be chosen. Each pull request comes from a `kyro/` branch, never the default branch, and Kyro never merges. Off until the App exists (#68, D-065).
+  - **Applied detection and Measure (FR-4.9, FR-4.13, API-36):**
+    - after each crawl, an exported change is detected when its text is on the page, and the owner confirms it to set Done (never Verified);
+    - Measure compares the question panel's mention rate before and after, with 95% Wilson bands. It waits for 2 full weeks, says "No visible change yet" while the bands overlap, never claims a cause, and shows Search Console clicks and impressions when connected (#69, D-066).
+  - **The screen (S-8):** fix order, pages to improve, the task table with Status, Why this task, the rewrite with its credit cost (locked on Free), edits with verdicts and Accept / Accept anyway / Reject, downloads, "I copied it", the pull request and Measure. Checked in light, dark and 360 px with no sideways scroll (#70).
+- **Evaluations:** evaluation 3 (fact guard) and evaluation 6 (JSON-LD) meet their targets (see the exit check above).
+- **Tests:** see `TEST_STATUS.md`. FT-17, FT-18 (on a recorded fake of GitHub), FT-25 to FT-29, FT-38, FT-61 to FT-63 and FT-82 to FT-84 now pass. The full Python suite has 1,237 tests; the web suite has 45.
+- **Independent reviews** by subagents that did not write the code:
+  - **Fact guard (#62):** nine passes. Passes 1 to 8 found blocking gaps, among them qualifiers, conditions, clause joins, another service's price and payment terms. Each was fixed with tests and evaluation cases (D-060). Pass 9 and a confirmation pass found no blocking problem.
+  - **Credits (#64):** the first pass found a blocking race: two rejections at once could refund twice. It is fixed with a row lock and tests. The second pass found no blocking problem (D-062).
+  - **GitHub App (#68):** one blocking problem. An organisation member could choose any repository the installation reached. Now the user's own push permission is required, through their own token, which is then revoked. The re-review found no blocking problem; its should-fixes were fixed or added to `BACKLOG.md`.
+- **Decisions:** D-057 to D-066. SRS changes up to SC-38.
+- **Measured costs:** none. No external call was made; rewrite cost is logged per call in `llm_calls` once a key exists.
+- **Known gaps:** see the Phase 6 items in `BACKLOG.md`. The open ones are FAQ pairs and heading suggestions by the model, the per-page tabs of the prototype, connecting GitHub from Settings, and the simulated-prediction test.
+- **Pull requests:** #60, #61, #62, #63, #64, #66, #67 (replaced #65, closed when its base branch was deleted), #68, #69, #70 and this documents pull request. CI was green on each before its squash merge.
 
 ### Phase 5, 18 December 2026
 

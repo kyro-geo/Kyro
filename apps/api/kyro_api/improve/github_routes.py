@@ -31,7 +31,7 @@ OPEN_STATES = 5
 
 
 def get_github(settings: Annotated[Settings, Depends(get_settings)]) -> GitHubApp | None:
-    """None until the team has registered the App (Q-021)."""
+    """None until the team has registered the App (Q-006)."""
     key = settings.github_app_private_key.get_secret_value()
     secret = settings.github_app_client_secret.get_secret_value()
     if not (settings.github_app_id and settings.github_app_slug and key

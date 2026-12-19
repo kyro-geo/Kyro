@@ -344,6 +344,8 @@ def seed_content(
     )
     insert(connection, "drafts", brand_id=brand, task_id=task, kind="listing", body="A small shop.")
     insert(connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own")
+    insert(connection, "github_connections", brand_id=brand, installation_id=7,
+           repository="shop/site", repositories=["shop/site"])  # fmt: skip
 
 
 def seed_google(connection: psycopg.Connection[Any], label: str, brand: UUID) -> None:

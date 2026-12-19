@@ -181,7 +181,7 @@ def finish_consent(
     # Used up first, so a replayed or raced callback finds nothing (CSRF, D-052).
     row = connection.execute(
         "update oauth_states set used_at = now() where state_hash = %s and user_id = %s "
-        "and used_at is null and expires_at > now() returning brand_id",
+        "and provider = 'google' and used_at is null and expires_at > now() returning brand_id",
         (_hash(body.state), user),
     ).fetchone()
     if row is None:

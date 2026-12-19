@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     google_data_client_secret: SecretStr = SecretStr("")
     # "id:key,id:key" from scripts/new_token_key.py; the first encrypts. Never in the database.
     google_token_keys: SecretStr = SecretStr("")
+    # D-065: the GitHub App (contents and pull requests only). Without all five, pull requests are
+    # off and export is text or a file. Its setup URL is SITE_URL + /settings/github/callback,
+    # with "Request user authorization (OAuth) during installation" switched on.
+    github_app_id: str = ""
+    github_app_slug: str = ""
+    github_app_private_key: SecretStr = SecretStr("")
+    github_app_client_id: str = ""
+    github_app_client_secret: SecretStr = SecretStr("")
     # The first import reads this many days; later ones re-read the last few, which Google revises.
     google_backfill_days: int = Field(default=90, ge=1, le=480)
     google_reread_days: int = Field(default=5, ge=1, le=30)

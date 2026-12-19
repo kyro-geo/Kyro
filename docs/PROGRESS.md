@@ -92,7 +92,7 @@ Other things the team must supply:
 
 | Needed | For | Without it |
 |---|---|---|
-| A Supabase project on Postgres 17: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` | staging | Accounts work locally only |
+| ~~A Supabase project on Postgres 17~~ Done 19 December 2026: project `ejxjhtiklavwxkgxjtau` (eu-west-2) exists and all 25 migrations are applied with `scripts/migrate.py` through the session pooler (port 5432). Keys are in `.env` only | staging | — |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, then `GOOGLE_SIGN_IN_ENABLED=true` and `GITHUB_SIGN_IN_ENABLED=true`. Callback URL for both apps: `<SUPABASE_URL>/auth/v1/callback` (D-036) | Google and GitHub sign-in | Email sign-in only; the buttons stay hidden |
 | A sending domain and `RESEND_API_KEY` | emails to real addresses | A local mailbox |
 | `RESEND_API_KEY` for the team's alert emails (spend cap, provider pause) | alerts by email | Alerts are shown in the admin console only |

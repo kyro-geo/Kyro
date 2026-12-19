@@ -1033,6 +1033,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/change-sets/{change_set_id}/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Measure
+         * @description API-36: the Measure tab of one change.
+         */
+        get: operations["getChangeMeasure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/change-sets/{change_set_id}/confirm-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Applied
+         * @description The owner confirms the detected change: its task is Done (FR-4.13). Never Verified.
+         */
+        post: operations["confirmApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/evidence": {
         parameters: {
             query?: never;
@@ -1741,6 +1781,19 @@ export interface components {
             /** Answers */
             answers: number;
         };
+        /** Confirmed */
+        Confirmed: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "done";
+        };
         /** Connected */
         Connected: {
             /**
@@ -1916,6 +1969,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
         };
         /**
          * EngineScore
@@ -2271,6 +2329,32 @@ export interface components {
             /** To Model */
             to_model: string;
         };
+        /** Measure */
+        Measure: {
+            /**
+             * Change Set Id
+             * Format: uuid
+             */
+            change_set_id: string;
+            /** Detected Live At */
+            detected_live_at: string | null;
+            /** Questions */
+            questions: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_live" | "waiting" | "no_visible_change" | "higher_after" | "lower_after";
+            /** Weeks After */
+            weeks_after: number;
+            before: components["schemas"]["Rate"];
+            after: components["schemas"]["Rate"];
+            /** Weekly */
+            weekly: components["schemas"]["WeekPoint"][];
+            search_console: components["schemas"]["SearchConsole"];
+            /** Note */
+            note: string;
+        };
         /** Meter */
         Meter: {
             /** Used */
@@ -2534,6 +2618,21 @@ export interface components {
             /** Questions */
             questions: string[];
         };
+        /** Rate */
+        Rate: {
+            /** Weeks */
+            weeks: number;
+            /** Answers */
+            answers: number;
+            /** Mentioned */
+            mentioned: number;
+            /** Rate */
+            rate: number | null;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+        };
         /** Readiness */
         Readiness: {
             /**
@@ -2672,6 +2771,25 @@ export interface components {
             module: "blog_writer" | "improve_pages";
             /** Target */
             target: string;
+        };
+        /** SearchConsole */
+        SearchConsole: {
+            /** Connected */
+            connected: boolean;
+            /** Days Before */
+            days_before: number;
+            /** Days After */
+            days_after: number;
+            /** Clicks Before */
+            clicks_before: number | null;
+            /** Clicks After */
+            clicks_after: number | null;
+            /** Impressions Before */
+            impressions_before: number | null;
+            /** Impressions After */
+            impressions_after: number | null;
+            /** Data As Of */
+            data_as_of: string | null;
         };
         /** SessionsEnded */
         SessionsEnded: {
@@ -2961,6 +3079,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WeekPoint */
+        WeekPoint: {
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Answers */
+            answers: number;
+            /** Mentioned */
+            mentioned: number;
         };
         /** WhereTheyWin */
         WhereTheyWin: {
@@ -7187,6 +7317,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getChangeMeasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_set_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measure"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                change_set_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Confirmed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

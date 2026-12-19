@@ -365,7 +365,11 @@ def job_state(connection: Connection, brand_id: UUID, job_id: UUID) -> dict[str,
         if job is None:
             return None
         job["edits"] = cursor.execute(
-            "select * from edits where job_id = %s order by position, id", (job_id,)
+            # Stale: the passage changed (or is gone) since the edit was written (FR-4.13).
+            "select e.*, (p.text is null or encode(sha256(convert_to(p.text, 'UTF8')), 'hex') "
+            "<> e.source_hash) as stale from edits e left join passages p on p.id = e.passage_id "
+            "where e.job_id = %s order by e.position, e.id",
+            (job_id,),
         ).fetchall()
     return job
 
@@ -393,6 +397,7 @@ class EditOut(BaseModel):
     final_text: str | None
     decided_at: datetime | None
     created_at: datetime
+    stale: bool = False  # The page changed since: regenerate before use (FR-4.13).
 
 
 class Job(BaseModel):

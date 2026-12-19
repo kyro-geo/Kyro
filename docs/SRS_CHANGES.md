@@ -84,3 +84,9 @@ Tests were renumbered, and these requirement blocks still name the old numbers.
 ## SC-37 (D-063): FR-4.5 JSON-LD from stored data
 
 Replace FR-4.5's requirement with: "The system shall generate ready-to-paste JSON-LD for FAQPage, Organization, Article and Product from typed templates filled from stored data; FAQ text is written by the owner or the writing model and checked by the fact guard. A missing value is a marked placeholder and the block is labelled incomplete."
+
+## SC-38 (D-066): FR-4.13 applied detection and FR-4.9 Measure tab
+
+Add to FR-4.13: "After each crawl of the brand's own site, an exported change is detected as live when every accepted final text appears on the page and every deleted text is absent, after Unicode normalisation, case folding and whitespace collapsing. The owner confirms it to set the task to Done."
+
+Add to FR-4.9: "The Measure tab pools the first weekly runs of the change's question panel on every engine, up to four weeks before the live week against every full week after it, each with a 95% Wilson band, and Search Console clicks and impressions for the page over 28 days on each side of the live date."

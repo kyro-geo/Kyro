@@ -14,7 +14,7 @@ from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
 from kyro_api.google.store import Google
-from kyro_api.improve import generation
+from kyro_api.improve import generation, live
 from kyro_api.improve.evidence import refresh_crawled_facts
 from kyro_api.improve.store import diagnose_brand, measured_since_diagnosis
 from kyro_api.improve.writer import Writer
@@ -99,6 +99,8 @@ def crawl(crawl_id: str) -> None:
         if own is not None:
             # Facts the pages state, for the evidence list and the fact guard (FR-4.12).
             refresh_crawled_facts(connection, own[0])
+            # Exported changes now on the page: "Applied detected" (FR-4.13, D-066).
+            live.detect(connection, own[0])
     if own is not None:
         # New pages: diagnose them again and update the tasks (FR-4.10, FR-4.13).
         diagnose.delay(str(own[0]))

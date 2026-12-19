@@ -5608,6 +5608,204 @@
         }
       }
     },
+    "/api/brands/{brand_id}/change-sets/{change_set_id}/measure": {
+      "get": {
+        "tags": [
+          "improve"
+        ],
+        "summary": "Get Measure",
+        "description": "API-36: the Measure tab of one change.",
+        "operationId": "getChangeMeasure",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "change_set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Change Set Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Measure"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/change-sets/{change_set_id}/confirm-applied": {
+      "post": {
+        "tags": [
+          "improve"
+        ],
+        "summary": "Confirm Applied",
+        "description": "The owner confirms the detected change: its task is Done (FR-4.13). Never Verified.",
+        "operationId": "confirmApplied",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "change_set_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Change Set Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmed"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/evidence": {
       "get": {
         "tags": [
@@ -8066,6 +8264,26 @@
         ],
         "title": "CompetitorList"
       },
+      "Confirmed": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "done",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "status"
+        ],
+        "title": "Confirmed"
+      },
       "Connected": {
         "properties": {
           "brand_id": {
@@ -8538,6 +8756,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
           }
         },
         "type": "object",
@@ -9596,6 +9819,83 @@
         ],
         "title": "Marker"
       },
+      "Measure": {
+        "properties": {
+          "change_set_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Change Set Id"
+          },
+          "detected_live_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Live At"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_live",
+              "waiting",
+              "no_visible_change",
+              "higher_after",
+              "lower_after"
+            ],
+            "title": "State"
+          },
+          "weeks_after": {
+            "type": "integer",
+            "title": "Weeks After"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "after": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPoint"
+            },
+            "type": "array",
+            "title": "Weekly"
+          },
+          "search_console": {
+            "$ref": "#/components/schemas/SearchConsole"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change_set_id",
+          "detected_live_at",
+          "questions",
+          "state",
+          "weeks_after",
+          "before",
+          "after",
+          "weekly",
+          "search_console",
+          "note"
+        ],
+        "title": "Measure"
+      },
       "Meter": {
         "properties": {
           "used": {
@@ -10345,6 +10645,65 @@
         ],
         "title": "Questions"
       },
+      "Rate": {
+        "properties": {
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "mentioned": {
+            "type": "integer",
+            "title": "Mentioned"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weeks",
+          "answers",
+          "mentioned",
+          "rate",
+          "low",
+          "high"
+        ],
+        "title": "Rate"
+      },
       "Readiness": {
         "properties": {
           "status": {
@@ -10731,6 +11090,90 @@
           "target"
         ],
         "title": "Routed"
+      },
+      "SearchConsole": {
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "days_before": {
+            "type": "integer",
+            "title": "Days Before"
+          },
+          "days_after": {
+            "type": "integer",
+            "title": "Days After"
+          },
+          "clicks_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks Before"
+          },
+          "clicks_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks After"
+          },
+          "impressions_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions Before"
+          },
+          "impressions_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impressions After"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "connected",
+          "days_before",
+          "days_after",
+          "clicks_before",
+          "clicks_after",
+          "impressions_before",
+          "impressions_after",
+          "data_as_of"
+        ],
+        "title": "SearchConsole"
       },
       "SessionsEnded": {
         "properties": {
@@ -11551,6 +11994,30 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeekPoint": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "mentioned": {
+            "type": "integer",
+            "title": "Mentioned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "answers",
+          "mentioned"
+        ],
+        "title": "WeekPoint"
       },
       "WhereTheyWin": {
         "properties": {

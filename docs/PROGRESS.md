@@ -97,7 +97,7 @@ Other things the team must supply:
 | A sending domain and `RESEND_API_KEY` | emails to real addresses | A local mailbox |
 | `RESEND_API_KEY` for the team's alert emails (spend cap, provider pause) | alerts by email | Alerts are shown in the admin console only |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | bot protection at sign-up | No bot protection: do not open sign-up to the public |
-| Vercel, Hetzner and `SENTRY_DSN` | a staging site | Local only |
+| ~~Vercel~~ Done 19 December 2026: the frontend (`apps/web`, root directory `apps/web`, Node 24) is deployed on Vercel with `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SITE_URL`. The backend (API, worker, beat, Redis) runs locally only for now, so `API_URL` is not set on Vercel and screens that need the API do not work there. Still needed: a server for the backend (Hetzner or Azure for Students) and `SENTRY_DSN` | a staging site | Frontend hosted; backend local only |
 
 Urgent questions: the submission date (Q-001), protection of `main` (Q-002), and the reading of OpenAI's terms (Q-012).
 

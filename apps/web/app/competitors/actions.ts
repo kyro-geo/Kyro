@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { api } from "@/lib/api";
 
-export type ActionState = { error?: string; done?: string };
+export type ActionState = { error?: string; done?: string; upgrade?: boolean };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const brandPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, "brand"))}`;
@@ -17,7 +17,9 @@ export async function addCompetitor(_: ActionState, form: FormData): Promise<Act
     url: text(form, "url"),
     source: text(form, "source") === "suggested" ? "suggested" : "user",
   });
-  if (!reply.ok) return { error: reply.problem.message };
+  // FR-10.4: at the plan limit the refusal comes with the upgrade path.
+  if (!reply.ok)
+    return { error: reply.problem.message, upgrade: reply.problem.code === "competitor_limit" };
   revalidatePath("/competitors");
   return { done: "Added. Kyro is reading its site and counting it in your stored answers." };
 }

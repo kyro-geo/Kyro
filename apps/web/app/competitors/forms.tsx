@@ -22,6 +22,11 @@ function Said({ state }: { state: ActionState }) {
           {state.error}
         </p>
       )}
+      {state.upgrade && (
+        <a className="button primary" href="/settings?tab=billing">
+          See plans
+        </a>
+      )}
       {state.done && (
         <p className="note info" role="status">
           {state.done}
@@ -53,7 +58,15 @@ function Action(props: {
   );
 }
 
-export function AddCompetitor({ brand, name }: { brand: string; name?: string }) {
+export function AddCompetitor({
+  brand,
+  name,
+  full = false,
+}: {
+  brand: string;
+  name?: string;
+  full?: boolean;
+}) {
   const [state, submit, pending] = useActionState<ActionState, FormData>(addCompetitor, {});
   const id = name ? `site-${name.replace(/\W+/g, "-")}` : "new";
   return (
@@ -82,9 +95,15 @@ export function AddCompetitor({ brand, name }: { brand: string; name?: string })
         {name ? `Website of ${name}` : "Competitor website"}
       </label>
       <input id={`${id}-url`} name="url" placeholder="Their website, e.g. rival.com" required />
-      <button className="button" disabled={pending}>
+      <button className="button" disabled={pending || full}>
         {name ? `Accept ${name}` : "Add"}
       </button>
+      {full && !state.error && (
+        <p className="note info" role="status">
+          You have reached your plan&apos;s competitor limit.{" "}
+          <a href="/settings?tab=billing">See plans</a> to track more.
+        </p>
+      )}
       <Said state={state} />
     </form>
   );

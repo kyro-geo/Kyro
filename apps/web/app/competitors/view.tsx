@@ -141,7 +141,7 @@ function YourCompetitors({ brand, competitors, planName, keys }: Props) {
           ))}
         </ul>
       )}
-      <AddCompetitor brand={brand.id} />
+      <AddCompetitor brand={brand.id} full={limit !== null && used >= limit} />
       <p className="muted">
         {limit === null ? `${used} tracked` : `${Math.min(used, limit)} of ${limit} on ${planName}`}
         . Directories and media are not competitors: they appear in Off-Site.

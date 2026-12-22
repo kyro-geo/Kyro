@@ -17,6 +17,7 @@ from kyro_api import (
     spot_checks,
     topic_gaps,
 )
+from kyro_api.billing import webhooks as billing_webhooks
 from kyro_api.google import routes as google
 from kyro_api.google import summary as google_summary
 from kyro_api.improve import (
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
+    app.include_router(billing_webhooks.router)
     return app
 
 

@@ -116,7 +116,7 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
   }
 });
 
-test("security & data: export my data, then delete the account", async ({ page }) => {
+test("security & data: export my data, then delete the account", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   const email = `e2e-delete-${Date.now()}@example.test`;
   const password = `local-${crypto.randomUUID()}`;
@@ -135,6 +135,8 @@ test("security & data: export my data, then delete the account", async ({ page }
   await page.goto("/settings?tab=security");
   await page.getByLabel(/Type your email address to confirm/).fill("someone@else.example");
   await page.getByRole("button", { name: "Delete my account for good" }).click();
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path: testInfo.outputPath("delete-mismatch.png"), fullPage: true });
   await expect(page.getByText("That does not match. Type it exactly as shown.")).toBeVisible();
   await page.getByLabel(/Type your email address to confirm/).fill(email);
   await page.getByRole("button", { name: "Delete my account for good" }).click();

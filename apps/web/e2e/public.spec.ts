@@ -46,6 +46,8 @@ for (const { name, colorScheme, width } of [
     await page.screenshot({ path: testInfo.outputPath(`docs-${name}.png`), fullPage: true });
     await page.goto("/blog");
     await page.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
+    await page.goto("/unsubscribe?token=u1.sample.weekly_email.sig");
+    await page.screenshot({ path: testInfo.outputPath(`unsubscribe-${name}.png`), fullPage: true });
     await context.close();
   });
 }
@@ -106,4 +108,23 @@ test("Analyze my website carries the address into sign-up (FR-9.3)", async ({ pa
   await page.getByRole("button", { name: "Analyze my website" }).first().click();
   await expect(page).toHaveURL(/\/signup\?site=/);
   await expect(page.getByText("setup starts with")).toContainText("example.com");
+});
+
+test("an unsubscribe link asks before it changes anything (D-083)", async ({ page }) => {
+  await page.goto("/unsubscribe?token=u1.sample.weekly_email.sig");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Unsubscribe from Kyro emails");
+  await expect(page.getByRole("button", { name: "Unsubscribe" })).toBeVisible();
+  const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+  expect(robots).toContain("noindex");
+  await page.goto("/unsubscribe");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "This unsubscribe link is not valid",
+  );
+});
+
+test("the one-click endpoint refuses a POST without a token", async ({ request }) => {
+  const response = await request.post("/unsubscribe/one-click", {
+    form: { "List-Unsubscribe": "One-Click" },
+  });
+  expect(response.status()).toBe(400);
 });

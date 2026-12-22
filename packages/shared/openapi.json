@@ -195,6 +195,200 @@
         }
       }
     },
+    "/api/account/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get Notifications",
+        "description": "API-52.",
+        "operationId": "getNotifications",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Set Notifications",
+        "description": "API-52: saves only what was sent. Turning a switch off is always allowed; turning on one\nthat the plan does not include is refused with 402 and the plan that has it (BR-46).",
+        "operationId": "setNotifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/email/unsubscribe": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Unsubscribe",
+        "description": "Public: the signed token is the authority. Idempotent; billing emails are not affected.",
+        "operationId": "unsubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unsubscribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unsubscribed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/profile": {
       "get": {
         "tags": [
@@ -9300,6 +9494,90 @@
         ],
         "title": "Catalog"
       },
+      "Change": {
+        "properties": {
+          "weekly_email": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Email"
+          },
+          "pdf_report": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Report"
+          },
+          "alert_real_change": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Real Change"
+          },
+          "alert_fix_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Fix Verified"
+          },
+          "alert_new_competitor_page": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert New Competitor Page"
+          },
+          "alert_broken_connection": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Broken Connection"
+          },
+          "alert_usage_limit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Usage Limit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Change"
+      },
       "ChangeAccepted": {
         "properties": {
           "status": {
@@ -11731,6 +12009,43 @@
         ],
         "title": "NewFact"
       },
+      "Notifications": {
+        "properties": {
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/Preference"
+            },
+            "type": "array",
+            "title": "Preferences"
+          },
+          "billing_always_on": {
+            "type": "boolean",
+            "title": "Billing Always On"
+          },
+          "undeliverable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bounced",
+                  "complained"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undeliverable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "preferences",
+          "billing_always_on",
+          "undeliverable"
+        ],
+        "title": "Notifications"
+      },
       "PageDiagnosis": {
         "properties": {
           "id": {
@@ -11986,6 +12301,50 @@
           "high"
         ],
         "title": "Point"
+      },
+      "Preference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "weekly_email",
+              "pdf_report",
+              "alert_real_change",
+              "alert_fix_verified",
+              "alert_new_competitor_page",
+              "alert_broken_connection",
+              "alert_usage_limit"
+            ],
+            "title": "Id"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "required_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Plan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "on",
+          "available",
+          "required_plan"
+        ],
+        "title": "Preference"
       },
       "PreviousScore": {
         "properties": {
@@ -14045,6 +14404,37 @@
           "computed_at"
         ],
         "title": "TrackedChange"
+      },
+      "Unsubscribe": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "Unsubscribe"
+      },
+      "Unsubscribed": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "weekly_email",
+              "all"
+            ],
+            "title": "Scope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "Unsubscribed"
       },
       "Usage": {
         "properties": {

@@ -86,6 +86,11 @@ class Settings(BaseSettings):
     # EMAIL_FROM must be an address on the team's verified sending domain (Q-019).
     resend_api_key: SecretStr = SecretStr("")
     email_from: str = ""
+    # D-083: signs one-click unsubscribe links (any long random string; changing it voids old
+    # links). Without it no weekly email is queued, because it could not be unsubscribed from.
+    email_token_key: SecretStr = SecretStr("")
+    # D-083: Resend's webhook signing secret ("whsec_..."), for bounces and complaints.
+    resend_webhook_secret: SecretStr = SecretStr("")
     # The API's public address, which the payment providers return to and call.
     api_url: str = "http://localhost:8000"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.

@@ -103,6 +103,7 @@ def seed_account(connection: psycopg.Connection[Any], label: str) -> Account:
     seed_content(connection, brand, page, passage)
     seed_google(connection, label, brand)
     ticket = insert(connection, "support_tickets", user_id=user_id, brand_id=brand, question="How?")
+    insert(connection, "notification_preferences", user_id=user_id, weekly_email=False)
     insert(
         connection,
         "ticket_messages",

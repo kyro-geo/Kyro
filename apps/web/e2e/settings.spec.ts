@@ -41,6 +41,27 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
     "Needs Starter",
   );
 
+  // Plan & billing and Usage (FR-10.5, FR-10.10, FR-10.11, D-074): test mode is labelled, the
+  // plans come from the plans configuration, and nothing can be bought here (CI has no Stripe).
+  await page.goto("/settings?tab=billing");
+  await expect(page.getByText("Test mode: no real payments.")).toBeVisible();
+  for (const name of ["Free", "Starter", "Pro", "Agency"]) {
+    await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("region", { name: "Starter", exact: true })).toContainText("$19");
+  await expect(page.getByRole("button", { name: "Choose Starter" })).toBeDisabled();
+  await expect(page.getByText("Add-ons start on a paid plan.")).toBeVisible();
+  await page.getByRole("link", { name: "PKR · Safepay" }).click();
+  await expect(page.getByText("PKR payments are not open yet")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Starter", exact: true })).toContainText(
+    "Rs 3,999",
+  );
+  await page.getByRole("link", { name: "Yearly · 2 months free" }).click();
+  await expect(page.getByRole("region", { name: "Pro", exact: true })).toContainText("Rs 99,990");
+  await page.goto("/settings?tab=usage");
+  await expect(page.getByText("Tracked questions")).toBeVisible();
+  await expect(page.getByText("No credits used yet.")).toBeVisible();
+
   // Email change (FR-10.9): links go to both addresses; the change needs both, then Settings again.
   const moved = email.replace("e2e-settings-", "e2e-moved-");
   await page.goto("/settings");
@@ -78,7 +99,7 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
   ] as const) {
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width, height: 800 });
-    for (const tab of ["profile", "billing", "connections", "security"]) {
+    for (const tab of ["profile", "billing", "usage", "connections", "security"]) {
       await page.goto(`/settings?tab=${tab}`);
       await noSidewaysScroll(page);
     }

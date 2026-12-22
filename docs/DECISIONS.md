@@ -1095,3 +1095,13 @@ Customer effect: the 14 days start when there is something to measure, not at si
 Cost effect: bounds trial cost to one per site.
 SRS replacement text: In BR-48 replace "New accounts get one 14-day Starter trial without a card." with "A new account gets one 14-day Starter trial without a card, starting when its first brand is added. A website domain gets at most one trial."
 Reversible: yes
+
+## D-077: In test mode every paid plan can be checked out; in live mode only plans on sale
+Affects: FR-10.5, FR-10.16, API-42, API-43, D-074
+Problem and evidence: every row in `plans` has `on_sale = false`, because no plan may be sold before the team's legal identity, Stripe live mode and the legal pages exist (Q-016). The checkout must still work end to end for the FYP demo and the tests, with Stripe test keys and test cards, where no money moves.
+Options: A, set `on_sale = true` in a migration (changes a plan setting the team owns, Section 3.4); B, ignore `on_sale` (would also sell in live mode); C, ignore `on_sale` only while `BILLING_LIVE_MODE` is off, and require it in live mode.
+Decision: C. `start_checkout` and upgrades in `change_plan` check `plans.on_sale` only when `billing_live_mode` is on. With the flag off (the default, and the only setting in use), a live Stripe key is refused at start (D-074), so a test-mode checkout is the only payment that can happen. The screen shows "Test mode: no real payments" while the flag is off. Price IDs come from `STRIPE_PRICE_IDS`; Kyro never sends an amount of its own to Stripe.
+Customer effect: none until launch; in the demo the paid plans can be tried with Stripe's test cards.
+Cost effect: none.
+SRS replacement text: none (test-mode behaviour only).
+Reversible: yes (`BILLING_LIVE_MODE`, `plans.on_sale`)

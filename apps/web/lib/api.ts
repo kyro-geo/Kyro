@@ -22,6 +22,7 @@ export type Result = Schemas["Result"];
 export type SpotCheck = Schemas["SpotCheck"];
 export type AccuracyClaim = Schemas["AccuracyClaim"];
 export type Usage = Schemas["Usage"];
+export type Billing = Schemas["Billing"];
 export type CompetitorList = Schemas["CompetitorList"];
 export type ShareOfVoice = Schemas["ShareOfVoice"];
 export type WhereTheyWin = Schemas["WhereTheyWin"];

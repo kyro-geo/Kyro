@@ -72,3 +72,8 @@ The adapter is behind `SAFEPAY_ENABLED=false` and labelled "Unverified" (D-075).
 - `safepay_order_stale` in the log: a PKR payment arrived after the account changed (an upgrade priced for a period that has ended or been renewed, or a PKR payment while a USD plan is active). It bought nothing. Refund it in the Safepay dashboard.
 - `safepay_amount_differs`: the paid amount is not the order's amount. Nothing is applied; check the payment in the Safepay dashboard and refund or contact the customer.
 - `safepay_partial_refund`: nothing changes in Kyro. Decide by hand whether to adjust credits or the plan in the admin console.
+
+### Account deletion that Stripe blocks (D-078)
+Delete account first cancels every Stripe subscription of the account, then asks Stripe again. If any request fails, nothing is deleted and the customer sees "We could not stop your paid plan". Common causes:
+- **A revoked or restricted key (401, 403).** Fix the key; the customer can then try again.
+- **A subscription id Stripe no longer knows (404).** This happens, for example, after test data was cleared in the dashboard. Check in the Stripe dashboard that the customer has no running subscription. Then mark the row ended: `update subscriptions set status = 'ended' where provider_subscription_id = '<id>'`. After that, delete the Stripe customer, or remove its `billing_customers` row. The customer can then delete the account.

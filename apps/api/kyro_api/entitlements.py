@@ -238,7 +238,7 @@ select p.created_at,
   (select coalesce(sum(o.quantity * a.quantity), 0)::int from subscription_add_ons o
      join add_ons a on a.id = o.add_on_id
      where o.user_id = p.id and a.grants = 'questions' and o.status <> 'ended'
-       and o.current_period_end > %(now)s),
+       and o.current_period_end + %(grace)s > %(now)s),
   (select coalesce(jsonb_object_agg(o.key, o.value), '{}') from entitlement_overrides o
      where o.user_id = p.id and o.expires_at > %(now)s)
 from profiles p where p.id = %(user)s
@@ -320,7 +320,7 @@ def load(
     role = connection.execute("select current_user").fetchone()
     if role is None or role[0] == "kyro_user":
         raise RuntimeError("entitlements are read with the server's rights")
-    row = connection.execute(_ACCOUNT, {"user": user_id, "now": now}).fetchone()
+    row = connection.execute(_ACCOUNT, {"user": user_id, "now": now, "grace": GRACE}).fetchone()
     if row is None:
         raise LookupError("no such account")
     created_at, subscription, extra_questions, overrides = row

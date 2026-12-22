@@ -185,12 +185,13 @@ _CANDIDATES = (
     "select user_id from subscriptions "  # noqa: S608 - fixed text
     "where status <> 'ended' and (" + _DUE + ") union "
     "select user_id from subscription_add_ons "
-    "where status <> 'ended' and current_period_end <= %(now)s"
+    "where status <> 'ended' and current_period_end + %(grace)s <= %(now)s"
 )
-# Extra questions that were removed, or not paid again, end with their period (FR-10.16).
+# Extra questions that were removed, or not paid again, end with their period (FR-10.16), after
+# the same grace as a plan, so a renewal event that comes late never pauses paid questions.
 _END_ADD_ONS = (
     "update subscription_add_ons set status = 'ended' where user_id = %(user)s "
-    "and status <> 'ended' and current_period_end <= %(now)s returning id"
+    "and status <> 'ended' and current_period_end + %(grace)s <= %(now)s returning id"
 )
 _END = (
     "update subscriptions set status = 'ended' "  # noqa: S608 - fixed text

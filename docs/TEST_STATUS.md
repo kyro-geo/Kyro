@@ -96,7 +96,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
 | FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |
 | FT-48 | Registration, login, logout (FR-10.1) | 1 | Not written |  |
-| FT-49 | Upgrade, downgrade, cancel (FR-10.6) | 8 | Not written |  |
+| FT-49 | Upgrade, downgrade, cancel (FR-10.6) | 8 | Passing | On Stripe fixtures: `supabase/tests/test_billing_api.py` (upgrade prorated at once, declined upgrade keeps the plan, downgrade scheduled and undone, cancel), `supabase/tests/test_stripe_events.py` (applied only from signed events). Not yet in Stripe test mode (Q-016) |
 | FT-50 | URL-only setup | 3 | Not written |  |
 | FT-51 | Uncrawlable site | 3 | Not written |  |
 | FT-52 | AI Queries engine filter | 3 | Not written |  |
@@ -143,7 +143,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-93 | Google connection | 4 | Passing | On recorded replies: `supabase/tests/test_google_api.py` (consent, choose, revoke shows Reconnect, history kept, disconnect), `supabase/tests/test_google_import.py`, `apps/api/tests/test_google_oauth.py`. The Measure tab part waits for Phase 6 |
 | FT-94 | Outcome check | 14 | Not written |  |
 | FT-95 | Account | 8 | Not written |  |
-| FT-96 | Billing | 8 | Not written |  |
+| FT-96 | Billing | 8 | Passing | `apps/web/e2e/settings.spec.ts` (test-mode banner, plan cards from the configuration, PKR closed, light, dark, 360 px), `supabase/tests/test_billing_api.py` (invoices from stored events) |
 | FT-97 | Usage | 8 | Passing | `supabase/tests/test_account_api.py::test_usage_equals_the_ledger` (API); the Usage tab follows in Phase 2 |
 | FT-98 | Theme toggle | 1 | Not written |  |
 | FT-99 | AI Queries per plan | 3 | Not written |  |
@@ -156,18 +156,18 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-106 | Email verification | 1 | Not written |  |
 | FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |
 | FT-108 | Usage ledger | 2 | Passing | `supabase/tests/test_account_api.py`, `supabase/tests/test_credits.py` (cycles, no rollover). Agency pooling: one pool per account |
-| FT-109 | Payment webhooks | 8 | Not written |  |
-| FT-110 | Plan changes | 8 | Not written | Agency part completes in Phase 12 |
+| FT-109 | Payment webhooks | 8 | Passing | `supabase/tests/test_webhooks.py` (replay, double delivery, failed then retried, bad signature), `test_stripe_events.py`, `test_safepay.py` (Safepay unverified, D-075) |
+| FT-110 | Plan changes | 8 | Passing (single brand) | `supabase/tests/test_plan_limits.py` (questions above the limit paused newest first and back on upgrade; archived brands stay archived). Agency part completes in Phase 12 |
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
 | FT-112 | Spot-checks | 3 | Passing | `supabase/tests/test_spot_checks.py`, `apps/web/tests/queries.test.tsx` |
 | FT-113 | Brands | 12 | Not written |  |
 | FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
-| FT-115 | Trial | 8 | Not written |  |
-| FT-116 | Top-ups | 8 | Not written |  |
+| FT-115 | Trial | 8 | Passing | `supabase/tests/test_plan_limits.py` (14-day Starter trial on the first brand, no second trial per account, address or domain, Free on day 15 with every row kept) |
+| FT-116 | Top-ups | 8 | Passing | `supabase/tests/test_billing_api.py` (a paid plan needed, one-off checkout), `test_stripe_events.py` (credits granted once on the event), `test_safepay.py` (PKR, unverified) |
 | FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
 | FT-118 | Notifications | 8 | Not written |  |
 | FT-119 | Security | 8 | Not written |  |
-| FT-120 | Retention | 8 | Not written |  |
+| FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
 
 ## Business-rule tests
 
@@ -215,7 +215,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | NF-08 | Two-account RLS test on every user table | 0c | Passing | `supabase/tests/test_isolation.py`. Covers every new table, or fails |
 | NF-09 | TLS scan, secret scan in CI | 0b | Not written |  |
 | NF-10 | Cache content audit | 3 | Not written |  |
-| NF-11 | Data export and deletion request | 8 | Not written |  |
+| NF-11 | Data export and deletion request | 8 | Passing | `supabase/tests/test_account_data.py` (export holds only the account's rows; deletion cancels Stripe first and deletes nothing if Stripe still bills), `apps/web/e2e/settings.spec.ts` (export download, wrong then right confirmation) |
 | NF-12 | Usability test, 5 users | 9 | Not written |  |
 | NF-13 | UI inspection checklist | 1 | Not written |  |
 | NF-14 | llm_calls audit and spend cap test | 2 | Passing | `supabase/tests/test_spend_caps.py`, `supabase/tests/test_measure.py` |

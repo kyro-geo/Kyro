@@ -84,3 +84,43 @@ def test_nothing_accepted_and_other_brands(api: TestClient, db: Connection) -> N
     other_path, other_headers, _, _ = setup(api, db)
     assert api.post(f"{other_path}/opt-jobs/{job}/change-set",
                     headers=other_headers).status_code == 404  # fmt: skip
+
+
+FAQ = {
+    "question_number": 1, "question": "What does a return cost?",
+    "answer": "A return costs from Rs 5,000.", "evidence": [], "why": "Answers a lost question.",
+}  # fmt: skip
+
+
+def test_an_faq_is_stored_labelled_and_exported_with_its_question(  # FR-4.3, FT-36
+    api: TestClient, db: Connection
+) -> None:
+    path, headers, brand, task = setup(api, db)
+    user_of(db, brand)
+    job = generate(api, path, task, headers).json()["id"]
+    assert work(db, job, writer([GOOD], faqs=[FAQ])) == "succeeded"
+    edits = api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
+    (pair,) = [e for e in edits if e["kind"] == "faq"]
+    assert pair["question"] == FAQ["question"] and pair["answers"] == "question 0"
+    assert pair["verdict"] == "accepted" and pair["original"] == ""
+    for edit in edits:
+        api.post(f"{path}/edits/{edit['id']}/decision", json={"decision": "accepted"},
+                 headers=headers)  # fmt: skip
+    change = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers).json()
+    assert f"{FAQ['question']}\n{FAQ['answer']}" in change["blocks"][0]["after"]
+
+
+def test_an_faq_question_with_an_unverified_fact_cannot_be_used(  # review finding 1
+    api: TestClient, db: Connection
+) -> None:
+    path, headers, brand, task = setup(api, db)
+    user_of(db, brand)
+    job = generate(api, path, task, headers).json()["id"]
+    asked = FAQ | {"question": "Why do 70% of Lahore firms pick us?"}
+    assert work(db, job, writer([GOOD], faqs=[asked])) == "succeeded"
+    (pair,) = [e for e in api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
+               if e["kind"] == "faq"]  # fmt: skip
+    assert "70%" not in pair["question"]
+    used = api.post(f"{path}/edits/{pair['id']}/decision",
+                    json={"decision": "accepted", "confirm": True}, headers=headers)  # fmt: skip
+    assert used.status_code == 409 and used.json()["detail"]["code"] == "evidence_needed"

@@ -215,3 +215,17 @@ def test_another_account_cannot_route_or_read(api: TestClient, db: Connection) -
     response = api.post(f"{path}/improve/route", json={"source": "scan", "id": "x"}, headers=other)
     assert response.status_code == 404
     del headers
+
+
+def test_heading_and_entity_suggestions_on_free(api: TestClient, db: Connection) -> None:  # FT-37
+    path, headers, brand = setup(api, db)
+    _, pages = site(db, brand)
+    db.execute("update pages set headings = '[]' where id = %s", (pages[0],))
+    found = api.get(f"{path}/pages/{pages[0]}/structure", headers=headers)
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert body["outline"] and body["outline"][0]["level"] == 1 and body["current"] == []
+    assert " is a" in body["entity"] or " is an" in body["entity"]
+    other_path, other_headers, _ = setup(api, db)
+    assert api.get(f"{other_path}/pages/{pages[0]}/structure",
+                   headers=other_headers).status_code == 404  # fmt: skip

@@ -31,11 +31,12 @@ from kyro_api.measure.provider import (
     price_in,
 )
 
-REWRITE_VERSION = "rewrite_section.v1"
+REWRITE_VERSION = "rewrite_section.v2"  # v2: FAQ pairs too (FR-4.3, D-067).
 REWRITE = files(__package__).joinpath("prompts", f"{REWRITE_VERSION}.txt").read_text("utf-8")
 MAX_OUTPUT_TOKENS = 8_000  # Thinking counts as output.
 ASSUMED_MAX_INPUT_TOKENS = 20_000  # A context pack is at most about 60,000 characters.
 MAX_EDITS = 5
+MAX_FAQS = 3
 # https://platform.claude.com/docs/en/about-claude/pricing, as of 18 December 2026. No cache is
 # written, so cache writes are never billed.
 PRICES = {
@@ -58,10 +59,21 @@ class ProposedEdit(BaseModel):
     why: str = Field(max_length=300)
 
 
+class ProposedFaq(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_number: int  # 1-based, into the context pack's questions.
+    question: str = Field(max_length=300)
+    answer: str = Field(max_length=1_500)
+    evidence: list[str] = Field(max_length=20)
+    why: str = Field(max_length=300)
+
+
 class Proposal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     edits: list[ProposedEdit] = Field(max_length=MAX_EDITS)
+    faqs: list[ProposedFaq] = Field(default_factory=list, max_length=MAX_FAQS)
 
 
 def schema() -> dict[str, Any]:

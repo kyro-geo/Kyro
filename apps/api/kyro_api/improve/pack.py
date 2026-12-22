@@ -79,7 +79,8 @@ class ContextPack:
         parts.append("</page>")
         parts.append(f"<target_passage id={_attr(str(self.target.id))}>\n"
                      f"{_data(self.target.text)}\n</target_passage>")  # fmt: skip
-        parts += [f"<question>{_data(q)}</question>" for q in self.prompts]
+        parts += [f'<question number="{n}">{_data(q)}</question>'
+                  for n, q in enumerate(self.prompts, 1)]  # fmt: skip
         if self.keyword:
             parts.append(f"<keyword>{_data(self.keyword)}</keyword>")
         parts += [f"<named_instead>{_data(name)}</named_instead>" for name in self.named_instead]

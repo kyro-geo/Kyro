@@ -1093,6 +1093,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/pages/{page_id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Structure
+         * @description FR-4.4: suggested headings and an entity description for one of the brand's pages.
+         */
+        get: operations["getPageStructure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/evidence": {
         parameters: {
             query?: never;
@@ -1994,6 +2014,16 @@ export interface components {
              * @default false
              */
             stale: boolean;
+            /**
+             * Kind
+             * @default passage
+             * @enum {string}
+             */
+            kind: "passage" | "faq";
+            /** Question */
+            question?: string | null;
+            /** Answers */
+            answers?: string | null;
         };
         /**
          * EngineScore
@@ -2255,6 +2285,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadingOut */
+        HeadingOut: {
+            /**
+             * Level
+             * @enum {integer}
+             */
+            level: 1 | 2;
+            /** Text */
+            text: string;
+            /** Reason */
+            reason: string;
         };
         /** Health */
         Health: {
@@ -2937,6 +2979,25 @@ export interface components {
             prompt_ids: string[];
             /** Idempotency Key */
             idempotency_key: string;
+        };
+        /** StructureOut */
+        StructureOut: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Entity */
+            entity: string;
+            /** Outline */
+            outline: components["schemas"]["HeadingOut"][];
+            /** Notes */
+            notes: string[];
+            /** Current */
+            current: [
+                number,
+                string
+            ][];
         };
         /**
          * Suggestion
@@ -7540,6 +7601,74 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPageStructure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

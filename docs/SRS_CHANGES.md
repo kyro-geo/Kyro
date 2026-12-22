@@ -90,3 +90,9 @@ Replace FR-4.5's requirement with: "The system shall generate ready-to-paste JSO
 Add to FR-4.13: "After each crawl of the brand's own site, an exported change is detected as live when every accepted final text appears on the page and every deleted text is absent, after Unicode normalisation, case folding and whitespace collapsing. The owner confirms it to set the task to Done."
 
 Add to FR-4.9: "The Measure tab pools the first weekly runs of the change's question panel on every engine, up to four weeks before the live week against every full week after it, each with a 95% Wilson band, and Search Console clicks and impressions for the page over 28 days on each side of the live date."
+
+## SC-39 (D-067): FR-4.3 FAQ pairs and FR-4.4 heading suggestions
+
+Add to FR-4.3: "FAQ pairs are proposed with the passage rewrite, up to three per generation, each labelled with the lost question it answers, and checked by the fact guard like any edit."
+
+Add to FR-4.4: "Suggestions are built without a model from the brand profile, the page's crawled headings and its open lost questions; a missing fact is a typed placeholder."

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from kyro_api.improve.factguard import Edit, KeyPoints, Result, Source, validate
 from kyro_api.improve.pack import ContextPack, _data
-from kyro_api.improve.writer import Proposal
+from kyro_api.improve.writer import Proposal, ProposedFaq
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,8 @@ class Reviewed:
     evidence_refs: list[UUID]
     why: str
     result: Result
+    question: str | None = None  # An FAQ pair: its question; `proposed` is its answer.
+    answers: str | None = None  # The context pack's question it answers.
 
     @property
     def delivered(self) -> bool:
@@ -102,7 +104,52 @@ def review(
         if original:
             used.append(original)
         out.edits.append(Reviewed(original, result.text, refs or [], _plain(edit.why), result))
+    for faq in proposal.faqs:
+        out.edits.append(_faq(pack, faq, sources, names, similarity))
     return out
+
+
+def _masked(text: str, limit: int = 1_000) -> str:
+    """The stored question: masking can make it longer. Cut at a word, so no placeholder is
+    split; the column holds 1,000 characters."""
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0]
+
+
+_ORDER = {"accepted": 0, "placeholder": 1, "flagged": 2, "rejected": 3}
+
+
+def _faq(
+    pack: ContextPack,
+    faq: ProposedFaq,
+    sources: list[Source],
+    names: list[str],
+    similarity: Callable[[str, str], float] | None,
+) -> Reviewed:
+    """FR-4.3: an FAQ pair is new text. Its question and its answer each pass the fact guard; the
+    pair takes the worse verdict. It must answer one of the pack's questions."""
+    refs = _ids(faq.evidence)
+    # Cut before masking, so a placeholder is never cut in half (the model's limit is 300 too).
+    question = validate(Edit("", _space(faq.question)[:300]), sources, names=names)
+    if not faq.question.strip():
+        answer = _refused("It has no question.", faq.answer, sources)
+        answers = None
+    elif not 1 <= faq.question_number <= len(pack.prompts):
+        answer = _refused("It does not answer one of the questions for this page.", faq.answer,
+                          sources)  # fmt: skip
+        answers = None
+    elif refs is None:
+        answer = _refused("It cites evidence that is not in your evidence list.", faq.answer,
+                          sources)  # fmt: skip
+        answers = pack.prompts[faq.question_number - 1][:500]
+    else:
+        answer = validate(Edit("", faq.answer, refs), sources, names=names, similarity=similarity)
+        answers = pack.prompts[faq.question_number - 1][:500]  # Stored label: at most 500.
+    worse = max(question, answer, key=lambda r: _ORDER[r.verdict])
+    reasons = [*question.reasons, *(r for r in answer.reasons if r not in question.reasons)]
+    result = Result(worse.verdict, answer.text, reasons, answer.key_points)
+    asked = _masked(question.text) or "(no question)"
+    return Reviewed("", answer.text, refs or [], _plain(faq.why), result, question=asked,
+                    answers=answers)  # fmt: skip
 
 
 _TAGS = re.compile(r"<[^>]*>")

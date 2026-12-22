@@ -161,8 +161,9 @@ def _save_edits(
     for position, edit in enumerate(found.edits):
         connection.execute(
             "insert into edits (brand_id, job_id, passage_id, original, proposed, evidence_refs, "
-            "verdict, reason, why, key_points, source_hash, guard_version, position) "
-            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "verdict, reason, why, key_points, source_hash, guard_version, position, kind, "
+            "question, answers) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 job["brand_id"], job["id"], job["passage_id"], edit.original, edit.proposed,
                 edit.evidence_refs, edit.result.verdict, edit.result.reason, edit.why,
@@ -171,6 +172,8 @@ def _save_edits(
                        "contradicted": edit.result.key_points.contradicted,
                        "blocked": edit.result.key_points.blocked}),
                 source_hash, GUARD_VERSION, position,
+                "faq" if edit.question is not None else "passage", edit.question,
+                edit.answers if edit.question is not None else None,
             ),
         )  # fmt: skip
 
@@ -309,14 +312,15 @@ def decide(
         if locked is None:
             raise problem(404, "edit_not_found", "We can't find this edit.")
         row = connection.execute(
-            "select e.verdict, e.decision, e.proposed, e.job_id, j.reservation_id from edits e "
+            "select e.verdict, e.decision, e.proposed, e.job_id, j.reservation_id, e.question "
+            "from edits e "
             "join opt_jobs j on j.id = e.job_id where e.brand_id = %s and e.id = %s "
             "for update of e",
             (brand_id, edit_id),
         ).fetchone()
         if row is None:
             raise problem(404, "edit_not_found", "We can't find this edit.")
-        verdict, decided, proposed, job_id, reservation_id = row
+        verdict, decided, proposed, job_id, reservation_id, question = row
         if decided is not None:
             raise problem(409, "already_decided", "You already decided on this edit.")
         text: str | None = None
@@ -328,6 +332,12 @@ def decide(
             text = (final_text if final_text is not None else proposed).strip()
             if not text or _PLACEHOLDER.search(text):
                 raise problem(409, "evidence_needed", "Fill in each placeholder with a real fact.")
+            if question is not None and _PLACEHOLDER.search(question):
+                # An FAQ's question cannot be edited here: one with a fact Kyro could not verify
+                # is never used (D-067).
+                raise problem(409, "evidence_needed",
+                              "This question has a fact Kyro could not verify. Reject it, or "
+                              "rewrite again.")  # fmt: skip
         connection.execute(
             "update edits set decision = %s, decided_at = now(), final_text = %s where id = %s",
             (decision, text, edit_id),
@@ -398,6 +408,9 @@ class EditOut(BaseModel):
     decided_at: datetime | None
     created_at: datetime
     stale: bool = False  # The page changed since: regenerate before use (FR-4.13).
+    kind: Literal["passage", "faq"] = "passage"
+    question: str | None = None  # An FAQ pair's question (FR-4.3).
+    answers: str | None = None  # The lost question the FAQ answers.
 
 
 class Job(BaseModel):

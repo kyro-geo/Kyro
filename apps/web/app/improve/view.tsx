@@ -7,6 +7,7 @@ import type {
   GitHubStatus,
   OptJob,
   OptTask,
+  PageStructure,
 } from "@/lib/api";
 import { decidable, FIX_ORDER, MEASURE, rate, VERDICT } from "@/lib/improve";
 import type { Lock } from "@/lib/locks";
@@ -38,6 +39,7 @@ type Props = {
   github: GitHubStatus | null;
   fixLock: Lock | null;
   exportLock: Lock | null;
+  structure?: PageStructure | null;
 };
 
 export function ImproveView(props: Props) {
@@ -175,6 +177,7 @@ function Detail({
   github,
   fixLock,
   exportLock,
+  structure,
 }: Props & { task: OptTask }) {
   const edits = job?.edits ?? [];
   const accepted = edits.filter((e) => e.decision === "accepted").length;
@@ -217,16 +220,28 @@ function Detail({
               </span>
             )}
           </div>
-          <div className={styles.compare}>
+          {e.kind === "faq" ? (
             <div>
-              <p className="muted">Before</p>
-              <p>{e.original || "(new text)"}</p>
-            </div>
-            <div>
-              <p className="muted">After</p>
+              <p className="muted">
+                FAQ{e.answers ? ` · answers the lost question “${e.answers}”` : ""}
+              </p>
+              <p>
+                <strong>{e.question}</strong>
+              </p>
               <p>{e.final_text ?? e.proposed}</p>
             </div>
-          </div>
+          ) : (
+            <div className={styles.compare}>
+              <div>
+                <p className="muted">Before</p>
+                <p>{e.original || "(new text)"}</p>
+              </div>
+              <div>
+                <p className="muted">After</p>
+                <p>{e.final_text ?? e.proposed}</p>
+              </div>
+            </div>
+          )}
           {e.reason && <p className="muted">{e.reason}</p>}
           {decidable(e) && (
             <Decide brand={brand.id} edit={e.id} flagged={e.verdict === "flagged"} />
@@ -242,6 +257,7 @@ function Detail({
           <MakeChangeSet brand={brand.id} job={job.id} />
         ))}
       {change && <Export brand={brand.id} change={change} github={github} />}
+      {structure && <Headings structure={structure} />}
       {measure && change && (
         <Measure brand={brand.id} change={change.id} measure={measure} task={task} />
       )}
@@ -349,6 +365,35 @@ function Measure({
       <p className="muted">
         This is an observation after you published, not proof of cause.{" "}
         <a href="/results">Results</a> compares it with pages you left unchanged.
+      </p>
+    </section>
+  );
+}
+
+/** FR-4.4: from stored data only; the owner copies what they want. */
+function Headings({ structure }: { structure: PageStructure }) {
+  return (
+    <section aria-label="Headings" className={styles.block}>
+      <h3>Headings and entity line</h3>
+      <p>
+        <span className="muted">Entity line: </span>
+        {structure.entity}
+      </p>
+      {structure.notes.map((note) => (
+        <p key={note} className="muted">
+          {note}
+        </p>
+      ))}
+      <ul className={styles.list}>
+        {structure.outline.map((h) => (
+          <li key={`${h.level}-${h.text}`}>
+            <span className="tag">H{h.level}</span> {h.text}
+            <div className="muted">{h.reason}</div>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        Suggestions from your stored page and profile. Copy what fits; Kyro never publishes it.
       </p>
     </section>
   );

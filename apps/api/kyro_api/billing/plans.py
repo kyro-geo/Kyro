@@ -114,7 +114,9 @@ def _fit_brands(connection: Connection, user_id: UUID, limit: int | None,
     if restored:
         connection.execute(
             "update brands set archived_at = null, archive_reason = null, "
-            "status = case when name is null then 'setup' else 'active' end where id = any(%s)",
+            # Back to where it was: measured, or still in setup (where edits stay open).
+            "status = case when exists (select from probe_runs r where r.brand_id = brands.id) "
+            "then 'active' else 'setup' end where id = any(%s)",
             (restored,),
         )
     return 0, len(restored)
@@ -130,9 +132,10 @@ _PAUSE = (
     "select p.id" + _COUNTED + " and p.status in ('suggested', 'active') "
     "order by coalesce(p.activated_at, p.created_at) desc, p.id desc limit %(n)s)"
 )
+# A question that was never activated returns as a suggestion, not as a question to ask.
 _RESUME = (
-    "update prompts set status = 'active', pause_reason = null, "  # noqa: S608 - fixed text
-    "activated_at = coalesce(activated_at, now()) where id in ("
+    "update prompts set pause_reason = null, "  # noqa: S608 - fixed text
+    "status = case when activated_at is null then 'suggested' else 'active' end where id in ("
     "select p.id" + _COUNTED + " and p.status = 'paused' and p.pause_reason = 'plan_limit' "
     "order by coalesce(p.activated_at, p.created_at), p.id limit %(n)s)"
 )
@@ -173,34 +176,44 @@ def reconcile(
     return result
 
 
-_LAPSED = """
-update subscriptions set status = 'ended'
-where status <> 'ended' and (
-  (status = 'trialing' and trial_end <= %(now)s)
-  or (cancel_at_period_end and current_period_end <= %(now)s)
-  or (status = 'past_due' and past_due_since + %(grace)s <= %(now)s)
-  or (status = 'active' and current_period_end + %(grace)s <= %(now)s))
-returning user_id
-"""
+_DUE = """
+(status = 'trialing' and trial_end <= %(now)s)
+or (cancel_at_period_end and current_period_end <= %(now)s)
+or (status = 'past_due' and past_due_since + %(grace)s <= %(now)s)
+or (status = 'active' and current_period_end + %(grace)s <= %(now)s)"""
+_CANDIDATES = (
+    "select distinct user_id from subscriptions "  # noqa: S608 - fixed text
+    "where status <> 'ended' and (" + _DUE + ")"
+)
+_END = (
+    "update subscriptions set status = 'ended' "  # noqa: S608 - fixed text
+    "where user_id = %(user)s and status <> 'ended' and (" + _DUE + ") returning id"
+)
 
 
 def sweep(connection: Connection, *, now: datetime | None = None) -> int:
-    """Hourly. Ends trials, cancelled periods and grace periods that are over, then fits each of
+    """Hourly. Ends trials, cancelled periods and grace periods that are over, and fits each of
     those accounts to Free. The entitlement service already treats them as Free from the exact
-    moment (BR-48, BR-52); this records it and pauses what Free does not include."""
+    moment (BR-48, BR-52); this records it and pauses what Free does not include.
+
+    Each account is ended and fitted in one transaction, so a crash or an error leaves it for the
+    next run instead of ending it without pausing anything. One account's error does not stop the
+    others. Lock order, as in the webhook handlers: the subscription row, the question pool, then
+    the account."""
     now = now or datetime.now(UTC)
-    with connection.transaction():
-        users = {
-            row[0]
-            for row in connection.execute(
-                _LAPSED, {"now": now, "grace": entitlements.GRACE}
-            ).fetchall()
-        }
+    values = {"now": now, "grace": entitlements.GRACE}
+    users = [row[0] for row in connection.execute(_CANDIDATES, values).fetchall()]
+    ended = 0
     for user_id in sorted(users):
         try:
-            reconcile(connection, user_id, now=now)
+            with connection.transaction():
+                if connection.execute(_END, values | {"user": user_id}).fetchone():
+                    reconcile(connection, user_id, now=now)
+                    ended += 1
         except LookupError:
             continue  # Deleted in the meantime.
-    if users:
-        log.info("subscriptions_ended", count=len(users))
-    return len(users)
+        except Exception:  # Logged; the account is tried again next hour.
+            log.exception("subscription_sweep_failed", user_id=str(user_id))
+    if ended:
+        log.info("subscriptions_ended", count=ended)
+    return ended

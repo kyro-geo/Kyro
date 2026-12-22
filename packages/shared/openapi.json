@@ -6658,6 +6658,174 @@
         }
       }
     },
+    "/api/brands/{brand_id}/blog/topics": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "List Topics",
+        "description": "FR-5.1: open topics first, High before Medium before Low. With no probe data and no\ntopic gaps the list is empty.",
+        "operationId": "listBlogTopics",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Topics"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/blog/topics/{task_id}/brief": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Get Brief",
+        "description": "FR-5.2: why this topic, the existing-page check, the target prompts, the choices and the\ncost, before anything is spent. Opening it costs no credit (FT-65).",
+        "operationId": "getBlogBrief",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brief"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -9457,6 +9625,133 @@
         ],
         "title": "Brand"
       },
+      "Brief": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "topic",
+              "fix_first",
+              "keyword",
+              "user"
+            ],
+            "title": "Source"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why"
+          },
+          "competitors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Competitors"
+          },
+          "existing_page": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExistingPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/TargetPrompt"
+            },
+            "type": "array",
+            "title": "Prompts"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "languages": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ur-Latn",
+                "ur"
+              ]
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "formats": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "how_to",
+                "listicle",
+                "comparison",
+                "guide"
+              ]
+            },
+            "type": "array",
+            "title": "Formats"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/Costs"
+          },
+          "facts": {
+            "type": "integer",
+            "title": "Facts"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "topic",
+          "source",
+          "why",
+          "competitors",
+          "existing_page",
+          "prompts",
+          "city",
+          "languages",
+          "formats",
+          "costs",
+          "facts",
+          "draft_id"
+        ],
+        "title": "Brief"
+      },
       "Catalog": {
         "properties": {
           "plans": {
@@ -10012,6 +10307,30 @@
           "url"
         ],
         "title": "ConsentUrl"
+      },
+      "Costs": {
+        "properties": {
+          "article": {
+            "type": "integer",
+            "title": "Article"
+          },
+          "article_refresh": {
+            "type": "integer",
+            "title": "Article Refresh"
+          },
+          "suggest_metadata": {
+            "type": "integer",
+            "title": "Suggest Metadata"
+          }
+        },
+        "type": "object",
+        "required": [
+          "article",
+          "article_refresh",
+          "suggest_metadata"
+        ],
+        "title": "Costs",
+        "description": "From the credit costs configuration (BR-7); never written into the screen."
       },
       "Country": {
         "properties": {
@@ -10677,6 +10996,39 @@
         ],
         "title": "EngineScore",
         "description": "`measured` is null until every answer is in and read. It is never a guess."
+      },
+      "ExistingPage": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "covers",
+              "partial"
+            ],
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "url",
+          "title",
+          "coverage"
+        ],
+        "title": "ExistingPage"
       },
       "ExtraQuestions": {
         "properties": {
@@ -13811,6 +14163,42 @@
         "title": "Suggestion",
         "description": "A business that answers named, with how many answers named it. Never a guess: every\nsuggestion comes from stored answers."
       },
+      "TargetPrompt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "lost": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lost"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "lost",
+          "selected"
+        ],
+        "title": "TargetPrompt"
+      },
       "Task": {
         "properties": {
           "id": {
@@ -14052,6 +14440,93 @@
         ],
         "title": "TopUpRequest"
       },
+      "Topic": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "topic",
+              "fix_first",
+              "keyword",
+              "user"
+            ],
+            "title": "Source"
+          },
+          "competitors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Competitors"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Priority"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified"
+            ],
+            "title": "Status"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why"
+          },
+          "draft_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "topic",
+          "source",
+          "competitors",
+          "priority",
+          "status",
+          "why",
+          "draft_id",
+          "created_at"
+        ],
+        "title": "Topic"
+      },
       "TopicGap": {
         "properties": {
           "id": {
@@ -14187,6 +14662,35 @@
           "data_as_of"
         ],
         "title": "TopicGaps"
+      },
+      "Topics": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topics",
+          "data_as_of"
+        ],
+        "title": "Topics"
       },
       "TrackedChange": {
         "properties": {

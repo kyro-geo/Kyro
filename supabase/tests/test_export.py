@@ -108,3 +108,19 @@ def test_an_faq_is_stored_labelled_and_exported_with_its_question(  # FR-4.3, FT
                  headers=headers)  # fmt: skip
     change = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers).json()
     assert f"{FAQ['question']}\n{FAQ['answer']}" in change["blocks"][0]["after"]
+
+
+def test_an_faq_question_with_an_unverified_fact_cannot_be_used(  # review finding 1
+    api: TestClient, db: Connection
+) -> None:
+    path, headers, brand, task = setup(api, db)
+    user_of(db, brand)
+    job = generate(api, path, task, headers).json()["id"]
+    asked = FAQ | {"question": "Why do 70% of Lahore firms pick us?"}
+    assert work(db, job, writer([GOOD], faqs=[asked])) == "succeeded"
+    (pair,) = [e for e in api.get(f"{path}/opt-jobs/{job}", headers=headers).json()["edits"]
+               if e["kind"] == "faq"]  # fmt: skip
+    assert "70%" not in pair["question"]
+    used = api.post(f"{path}/edits/{pair['id']}/decision",
+                    json={"decision": "accepted", "confirm": True}, headers=headers)  # fmt: skip
+    assert used.status_code == 409 and used.json()["detail"]["code"] == "evidence_needed"

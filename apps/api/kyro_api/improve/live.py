@@ -64,10 +64,13 @@ def detect(connection: Connection, brand_id: UUID) -> int:
         (brand_id,),
     ).fetchall()
     for change_id, page_text in sets:
-        edits = connection.execute(
-            "select original, final_text from edits where change_set_id = %s", (change_id,)
+        rows = connection.execute(
+            "select original, final_text, question from edits where change_set_id = %s",
+            (change_id,),
         ).fetchall()
-        if is_live(page_text, [(o, f or "") for o, f in edits]):
+        # An FAQ pair is live only with its question on the page as well (D-067).
+        edits = [(o, f or "") for o, f, _ in rows] + [("", q) for _, _, q in rows if q]
+        if is_live(page_text, edits):
             found += connection.execute(
                 "update change_sets set detected_live_at = now() "
                 "where id = %s and detected_live_at is null",

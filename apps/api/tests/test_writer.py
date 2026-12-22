@@ -199,3 +199,11 @@ def test_the_schema_asks_for_faqs() -> None:
     assert "faqs" in schema()["properties"]
     with pytest.raises(ValueError):
         Proposal.model_validate({"edits": [], "faqs": [faq().model_dump()] * 4})
+
+
+def test_a_long_tracked_question_fits_the_stored_label() -> None:  # Review finding 2
+    from dataclasses import replace
+
+    long = replace(PACK, prompts=["q" * 1_000])
+    (result,) = review(long, Proposal(edits=[], faqs=[faq()])).edits
+    assert result.answers is not None and len(result.answers) == 500

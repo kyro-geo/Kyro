@@ -4,7 +4,7 @@
 
 alter table public.edits
   add column kind text not null default 'passage' check (kind in ('passage', 'faq')),
-  add column question text check (length(question) between 1 and 300),
+  add column question text check (length(question) between 1 and 1000),  -- Masked text grows.
   add column answers text check (length(answers) between 1 and 500),
   add check ((kind = 'faq') = (question is not null)),
   add check (kind = 'passage' or original = ''),

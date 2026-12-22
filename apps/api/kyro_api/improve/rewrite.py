@@ -122,7 +122,8 @@ def _faq(
     """FR-4.3: an FAQ pair is new text. Its question and its answer each pass the fact guard; the
     pair takes the worse verdict. It must answer one of the pack's questions."""
     refs = _ids(faq.evidence)
-    question = validate(Edit("", _space(faq.question)), sources, names=names)
+    # Cut before masking, so a placeholder is never cut in half (the model's limit is 300 too).
+    question = validate(Edit("", _space(faq.question)[:300]), sources, names=names)
     if not faq.question.strip():
         answer = _refused("It has no question.", faq.answer, sources)
         answers = None
@@ -133,15 +134,15 @@ def _faq(
     elif refs is None:
         answer = _refused("It cites evidence that is not in your evidence list.", faq.answer,
                           sources)  # fmt: skip
-        answers = pack.prompts[faq.question_number - 1]
+        answers = pack.prompts[faq.question_number - 1][:500]
     else:
         answer = validate(Edit("", faq.answer, refs), sources, names=names, similarity=similarity)
-        answers = pack.prompts[faq.question_number - 1]
+        answers = pack.prompts[faq.question_number - 1][:500]  # Stored label: at most 500.
     worse = max(question, answer, key=lambda r: _ORDER[r.verdict])
     reasons = [*question.reasons, *(r for r in answer.reasons if r not in question.reasons)]
     result = Result(worse.verdict, answer.text, reasons, answer.key_points)
     return Reviewed("", answer.text, refs or [], _plain(faq.why), result,
-                    question=question.text[:300] or "(no question)", answers=answers)  # fmt: skip
+                    question=question.text or "(no question)", answers=answers)  # fmt: skip
 
 
 _TAGS = re.compile(r"<[^>]*>")

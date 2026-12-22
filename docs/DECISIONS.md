@@ -1092,6 +1092,7 @@ Decision: B, behind `SAFEPAY_ENABLED` (off), labelled "Unverified" on screen and
 Customer effect: PKR customers pay each period with a card, JazzCash, Easypaisa or Raast, after a reminder 7 days and 1 day before the end. Nothing renews by surprise.
 Cost effect: Safepay's fee of about 2.5% per payment, in live mode only.
 SRS replacement text: In FR-10.5 add: "PKR plans are paid per period through Safepay. Kyro sends a reminder before each period ends; a period that is not paid gets the 7-day grace period and then moves to Free."
+Built (22 December 2026), still off and unverified: `billing/safepay.py` (sandbox client, raw-body HMAC-SHA512 check, event parsing), `billing/pkr.py` (orders priced from `prices`, never from the request; the proration above; applying a paid order once) and `POST /api/webhooks/safepay` (404 while off). An order is a row in `payment_orders` (server only). It is applied only when Safepay's own report says `TRACKER_ENDED` and the paid amount and currency equal the order's; otherwise the event fails and is retried. A refund, partial refund, dispute or reversal of a paid top-up revokes its unspent credits; of a plan period, it ends the Safepay subscription now. A payment that arrives after its order was cancelled or expired is never applied, and the team refunds it. Downgrades are not ordered: the customer pays the lower plan when the period ends. The PKR checkout stays closed until the sandbox check (Q-017).
 Reversible: yes (`SAFEPAY_ENABLED`)
 
 ## D-076: When the trial starts, and one trial per address and per domain

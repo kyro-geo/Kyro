@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from kyro_api.auth import CurrentUser
 from kyro_api.billing.routes import StripeDep
-from kyro_api.billing.stripe import StripeError
+from kyro_api.billing.stripe import StripeClient, StripeError
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
 
@@ -34,7 +34,8 @@ router = APIRouter(prefix="/api/account", tags=["settings"])
 # Tables with the account's own rows. The owner column is user_id, or brand_id for a brand's rows.
 BY_USER = (
     "profiles", "brands", "subscriptions", "subscription_add_ons", "invoices", "credit_grants",
-    "credit_reservations", "usage_events", "payment_orders", "support_tickets",
+    "credit_reservations", "credit_entries", "usage_events", "payment_orders", "support_tickets",
+    "ticket_messages", "billing_customers",
 )  # fmt: skip
 BY_BRAND = (
     "competitors", "competitor_rejections", "crawls", "pages", "passages", "readiness_reports",
@@ -126,6 +127,57 @@ def _expected(connection: Database, user: UUID) -> set[str]:
     return {email[0]} if email and email[0] else set()
 
 
+_OVER = ("canceled", "incomplete_expired")
+
+
+def _stop_stripe(connection: Database, user: UUID, stripe: StripeClient | None) -> int:
+    """Cancels every Stripe subscription of the account, then checks with Stripe that none still
+    bills. Covers one whose webhook has not arrived yet (listed by the Stripe customer). Raises
+    StripeError when any step fails or a subscription is still running, so nothing is deleted."""
+    known = {row[0] for row in connection.execute(
+        "select provider_subscription_id from subscriptions where user_id = %s "
+        "and provider = 'stripe' and provider_subscription_id is not null",
+        (user,),
+    ).fetchall()}  # fmt: skip
+    customers = [row[0] for row in connection.execute(
+        "select customer_id from billing_customers where user_id = %s and provider = 'stripe'",
+        (user,),
+    ).fetchall()]  # fmt: skip
+    if not known and not customers:
+        return 0
+    if stripe is None:
+        raise StripeError("payments_not_set_up", status=503)
+
+    def running() -> set[str]:
+        found: set[str] = set()
+        for customer in customers:
+            page = stripe.get("/v1/subscriptions", {"customer": customer, "status": "all",
+                                                    "limit": 100})  # fmt: skip
+            if page.get("has_more"):
+                raise StripeError("stripe_too_many_subscriptions")
+            found |= {
+                str(item["id"]) for item in page.get("data") or []
+                if item.get("status") not in _OVER
+            }  # fmt: skip
+        for subscription in known - found:
+            if stripe.get(f"/v1/subscriptions/{subscription}").get("status") not in _OVER:
+                found.add(subscription)
+        return found
+
+    live = running()
+    for subscription in sorted(live):
+        try:
+            stripe.delete(f"/v1/subscriptions/{subscription}", {},
+                          key=f"delete-account:{subscription}")  # fmt: skip
+        except StripeError as error:
+            if error.code != "stripe_refused_request":
+                raise
+            # A refusal can mean "already cancelled" or a bad key: Stripe's own answer decides.
+    if running():
+        raise StripeError("stripe_still_billing")
+    return len(live)
+
+
 @router.post("/delete", operation_id="deleteAccount", status_code=204,
              responses=responses(400, 401, 403, 502, 503))  # fmt: skip
 def delete_account(
@@ -135,22 +187,11 @@ def delete_account(
     is deleted and the customer is asked to try again."""
     if body.confirm.strip().lower() not in _expected(connection, user):
         raise problem(400, "confirm_mismatch", "That does not match. Type it exactly as shown.")
-    paid = connection.execute(
-        "select provider_subscription_id from subscriptions where user_id = %s "
-        "and provider = 'stripe' and status <> 'ended'",
-        (user,),
-    ).fetchone()
-    if paid:
-        if stripe is None:
-            raise problem(503, "payments_not_set_up",
-                          "We could not stop your paid plan. Nothing was deleted; try again "
-                          "later.")  # fmt: skip
-        try:
-            stripe.delete(f"/v1/subscriptions/{paid[0]}", {}, key=f"delete-account:{paid[0]}")
-        except StripeError as error:
-            if error.code != "stripe_refused_request":  # Refused: already cancelled at Stripe.
-                raise problem(502, error.code, "We could not stop your paid plan. Nothing was "
-                              "deleted; try again in a moment.") from None  # fmt: skip
+    try:
+        stopped = _stop_stripe(connection, user, stripe)
+    except StripeError as error:
+        raise problem(error.status, error.code, "We could not stop your paid plan. Nothing was "
+                      "deleted; try again in a moment.") from None  # fmt: skip
     with connection.transaction():
         connection.execute("delete from auth.users where id = %s", (user,))
-    log.info("account_deleted", had_paid_plan=bool(paid))
+    log.info("account_deleted", stopped_subscriptions=stopped)

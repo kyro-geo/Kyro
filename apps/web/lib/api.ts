@@ -60,26 +60,29 @@ const base = () => process.env.API_URL ?? "http://localhost:8000";
 export async function exportAccount(): Promise<Response> {
   const token = await accessToken();
   if (!token) redirect("/login");
+  const failed = () =>
+    Response.redirect(new URL("/settings?tab=security&notice=failed", siteUrl()), 303);
+  let response: Response;
   try {
-    const response = await fetch(`${base()}/api/account/export`, {
+    response = await fetch(`${base()}/api/account/export`, {
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(60_000),
     });
-    if (response.status === 401) redirect("/login?notice=ended");
-    if (!response.ok)
-      return Response.redirect(new URL("/settings?tab=security&notice=failed", siteUrl()), 303);
-    return new Response(response.body, {
-      headers: {
-        "Content-Type": "application/json",
-        "Content-Disposition":
-          response.headers.get("content-disposition") ?? 'attachment; filename="kyro-export.json"',
-        "Cache-Control": "no-store",
-      },
-    });
   } catch {
-    return Response.redirect(new URL("/settings?tab=security&notice=failed", siteUrl()), 303);
+    return failed();
   }
+  // Outside the try: redirect() works by throwing.
+  if (response.status === 401) redirect("/login?notice=ended");
+  if (!response.ok) return failed();
+  return new Response(response.body, {
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Disposition":
+        response.headers.get("content-disposition") ?? 'attachment; filename="kyro-export.json"',
+      "Cache-Control": "no-store",
+    },
+  });
 }
 
 const siteUrl = () => process.env.SITE_URL || "http://localhost:3000";

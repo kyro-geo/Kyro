@@ -54,18 +54,53 @@ def test_the_export_holds_the_accounts_rows_and_nothing_else(
     assert all("embedding" not in column for row in tables["passages"] for column in row)
 
 
+class FakeStripe:
+    """Subscriptions by customer. `refuse` answers every call with that HTTP status."""
+
+    def __init__(self) -> None:
+        self.subscriptions: dict[str, dict[str, str]] = {}
+        self.calls: list[tuple[str, str]] = []
+        self.refuse: int | None = None
+        self.refuse_delete_only = False
+        self.cancelled_elsewhere = False  # Cancelled meanwhile: Stripe refuses the second cancel.
+
+    def add(self, customer: str, status: str = "active") -> str:
+        sub = f"sub_{uuid4().hex[:10]}"
+        self.subscriptions[sub] = {"id": sub, "customer": customer, "status": status}
+        return sub
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.calls.append((request.method, request.url.path))
+        if self.refuse and (request.method == "DELETE" or not self.refuse_delete_only):
+            return httpx2.Response(self.refuse, json={"error": {"type": "invalid_request_error"}})
+        if request.url.path == "/v1/subscriptions":
+            customer = request.url.params["customer"]
+            data = [s for s in self.subscriptions.values() if s["customer"] == customer]
+            return httpx2.Response(200, json={"data": data, "has_more": False, "livemode": False})
+        sub = request.url.path.rsplit("/", 1)[1]
+        if sub not in self.subscriptions:
+            return httpx2.Response(404, json={"error": {"code": "resource_missing"}})
+        if request.method == "DELETE":
+            self.subscriptions[sub]["status"] = "canceled"
+            if self.cancelled_elsewhere:
+                return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
+        return httpx2.Response(200, json={**self.subscriptions[sub], "livemode": False})
+
+
 @pytest.fixture
-def stripe_calls(api: TestClient, settings: Settings) -> list[httpx2.Request]:
-    calls: list[httpx2.Request] = []
-
-    def answer(request: httpx2.Request) -> httpx2.Response:
-        calls.append(request)
-        return httpx2.Response(200, json={"id": "sub_x", "livemode": False, "status": "canceled"})
-
+def stripe(api: TestClient, settings: Settings) -> FakeStripe:
+    fake = FakeStripe()
     settings.stripe_secret_key = SecretStr("sk_test_fake")
-    client = StripeClient(settings, transport=httpx2.MockTransport(answer))
+    client = StripeClient(settings, transport=httpx2.MockTransport(fake))
     api.app.dependency_overrides[routes.get_stripe] = lambda: client  # type: ignore[attr-defined]
-    return calls
+    return fake
+
+
+def customer(db: Connection, user: UUID) -> str:
+    cus = f"cus_{uuid4().hex[:10]}"
+    insert(db, "billing_customers", user_id=user, provider="stripe", customer_id=cus,
+           livemode=False)  # fmt: skip
+    return cus
 
 
 def test_delete_needs_the_domain_typed(api: TestClient, db: Connection) -> None:
@@ -77,17 +112,20 @@ def test_delete_needs_the_domain_typed(api: TestClient, db: Connection) -> None:
 
 
 def test_delete_removes_every_row_and_keeps_invoices_without_the_user(
-    api: TestClient, db: Connection, stripe_calls: list[httpx2.Request]
+    api: TestClient, db: Connection, stripe: FakeStripe
 ) -> None:
     headers = login(db)
     user = user_of(headers)
     shop, domain = brand(db, user)
     insert(db, "prompts", brand_id=shop, text="q", normalized_text="q", is_branded=False,
            source="user", status="active", activated_at=NOW)  # fmt: skip
-    sub = f"sub_{uuid4().hex[:10]}"
+    cus = customer(db, user)
+    sub = stripe.add(cus, "past_due")
+    missed = stripe.add(cus, "trialing")  # Its webhook has not arrived: no row in Kyro.
+    stripe.add(cus, "canceled")
     insert(db, "subscriptions", user_id=user, plan_id="starter", provider="stripe",
-           provider_subscription_id=sub, currency="USD", period="month", status="active",
-           current_period_start=NOW - timedelta(days=3),
+           provider_subscription_id=sub, currency="USD", period="month", status="past_due",
+           past_due_since=NOW, current_period_start=NOW - timedelta(days=3),
            current_period_end=NOW + timedelta(days=27))  # fmt: skip
     invoice = f"in_{uuid4().hex[:10]}"
     insert(db, "invoices", user_id=user, provider="stripe", provider_invoice_id=invoice,
@@ -95,10 +133,10 @@ def test_delete_removes_every_row_and_keeps_invoices_without_the_user(
            issued_at=NOW)  # fmt: skip
     response = api.post("/api/account/delete", json={"confirm": domain.upper()}, headers=headers)
     assert response.status_code == 204
-    # Stripe stops billing first.
-    assert [(r.method, r.url.path) for r in stripe_calls] == [
-        ("DELETE", f"/v1/subscriptions/{sub}")
-    ]
+    # Stripe stops billing first, for both running subscriptions.
+    assert {stripe.subscriptions[s]["status"] for s in (sub, missed)} == {"canceled"}
+    deleted = sorted(path for method, path in stripe.calls if method == "DELETE")
+    assert deleted == sorted([f"/v1/subscriptions/{sub}", f"/v1/subscriptions/{missed}"])
     assert db.execute("select 1 from auth.users where id = %s", (user,)).fetchone() is None
     assert db.execute("select 1 from brands where id = %s", (shop,)).fetchone() is None
     assert db.execute("select 1 from prompts where brand_id = %s", (shop,)).fetchone() is None
@@ -108,7 +146,35 @@ def test_delete_removes_every_row_and_keeps_invoices_without_the_user(
                       (invoice,)).fetchone() == (None,)  # fmt: skip
 
 
-def test_nothing_is_deleted_when_stripe_cannot_stop_the_plan(
+@pytest.mark.parametrize("delete_only", [True, False])
+def test_a_refused_key_deletes_nothing_while_stripe_still_bills(
+    api: TestClient, db: Connection, stripe: FakeStripe, delete_only: bool
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    _, domain = brand(db, user)
+    sub = stripe.add(customer(db, user))
+    stripe.refuse, stripe.refuse_delete_only = 401, delete_only  # A revoked or restricted key.
+    response = api.post("/api/account/delete", json={"confirm": domain}, headers=headers)
+    assert response.status_code == 502
+    assert stripe.subscriptions[sub]["status"] == "active"
+    assert db.execute("select 1 from auth.users where id = %s", (user,)).fetchone()
+
+
+def test_a_refusal_for_a_subscription_already_cancelled_still_deletes(
+    api: TestClient, db: Connection, stripe: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    _, domain = brand(db, user)
+    sub = stripe.add(customer(db, user))
+    stripe.cancelled_elsewhere = True
+    response = api.post("/api/account/delete", json={"confirm": domain}, headers=headers)
+    assert response.status_code == 204
+    assert stripe.subscriptions[sub]["status"] == "canceled"
+
+
+def test_nothing_is_deleted_when_stripe_cannot_be_reached(
     api: TestClient, db: Connection, settings: Settings
 ) -> None:
     def down(request: httpx2.Request) -> httpx2.Response:
@@ -120,10 +186,7 @@ def test_nothing_is_deleted_when_stripe_cannot_stop_the_plan(
     headers = login(db)
     user = user_of(headers)
     _, domain = brand(db, user)
-    insert(db, "subscriptions", user_id=user, plan_id="starter", provider="stripe",
-           provider_subscription_id=f"sub_{uuid4().hex[:10]}", currency="USD", period="month",
-           status="active", current_period_start=NOW - timedelta(days=3),
-           current_period_end=NOW + timedelta(days=27))  # fmt: skip
+    customer(db, user)
     response = api.post("/api/account/delete", json={"confirm": domain}, headers=headers)
     assert response.status_code == 502
     assert db.execute("select 1 from auth.users where id = %s", (user,)).fetchone()
@@ -200,3 +263,30 @@ def test_failed_payment_events_lose_their_body_after_stripes_retry_window(
         (old, fresh),
     ).fetchall())  # fmt: skip
     assert found == {old: True, fresh: False}
+
+
+def test_starter_keeps_six_calendar_months(db: Connection, database_url: str) -> None:
+    from kyro_api import retention
+
+    user = user_of(login(db))
+    insert(db, "subscriptions", user_id=user, plan_id="starter", provider="stripe",
+           provider_subscription_id=f"sub_{uuid4().hex[:10]}", currency="USD", period="month",
+           status="active", current_period_start=NOW - timedelta(days=3),
+           current_period_end=NOW + timedelta(days=27))  # fmt: skip
+    shop, _ = brand(db, user)
+    monday = NOW.date() - timedelta(days=NOW.weekday())
+    old, kept = monday - timedelta(weeks=30), monday - timedelta(weeks=20)
+    probe(db, shop, old)
+    probe(db, shop, kept)
+    with psycopg.connect(database_url, autocommit=True) as connection:
+        retention.run(connection, delete=True)
+    assert runs(db, shop) == [kept]
+
+
+def test_the_cutoff_counts_calendar_months() -> None:
+    from kyro_api.retention import _cutoff
+
+    assert _cutoff(datetime(2026, 8, 31, tzinfo=UTC), None, 6) == datetime(2026, 2, 28, tzinfo=UTC)
+    assert _cutoff(datetime(2026, 3, 15, tzinfo=UTC), None, 6) == datetime(2025, 9, 15, tzinfo=UTC)
+    assert _cutoff(datetime(2026, 3, 15, tzinfo=UTC), 30, None) == datetime(2026, 2, 13, tzinfo=UTC)
+    assert _cutoff(NOW, None, None) is None

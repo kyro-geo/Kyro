@@ -149,13 +149,15 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
     if row is None:
         raise problem(404, "draft_not_found", "We can't find this draft.")
     detected, prompt_ids = row
-    # Only engines measured before it went live count after it too: a plan change that adds an
-    # engine must not read as a change in mentions.
+    # Only engines measured both before and after it went live count: a plan change that adds
+    # or drops an engine must not read as a change in mentions.
     engines = [e for (e,) in connection.execute(
-        "select distinct engine from probe_runs where brand_id = %s and prompt_id = any(%s) "
+        "select engine from probe_runs where brand_id = %s and prompt_id = any(%s) "
         "and spot_check_id is null and run_no = 1 and status = 'succeeded' "
-        "and week < date_trunc('week', coalesce(%s, now()))::date",
-        (brand_id, prompt_ids, detected),
+        "group by engine having bool_or(week < date_trunc('week', coalesce(%s, now()))::date) "
+        "and (%s::timestamptz is null "
+        "or bool_or(week > date_trunc('week', %s::timestamptz)::date))",
+        (brand_id, prompt_ids, detected, detected, detected),
     )]  # fmt: skip
     questions = [q for (q,) in connection.execute(
         "select text from prompts where brand_id = %s and id = any(%s) order by text",
@@ -287,6 +289,9 @@ def _read_own_page(fetcher: Fetcher, url: str, domain: str) -> Page:
         return rules.reachable and rules.allows(address)
 
     try:
+        if not robots.rules(url).reachable:
+            raise problem(422, "robots_unreadable", "We could not read your robots.txt, so "
+                          "Kyro does not read the page. Try again later.")  # fmt: skip
         if not allowed(url):
             raise problem(422, "robots_blocked", "Your robots.txt does not let Kyro read it.")
         page = fetcher.get(url, allow=allowed, accept="text/html")
@@ -327,12 +332,16 @@ def set_live_url(
     finally:
         connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
     text = extract(page.url, page.body, page.headers.get("content-type", "")).text
+    if len(_paragraphs(draft.body)) < MIN_MATCHED:
+        raise problem(409, "article_too_short", "This article is too short to recognise on a "
+                      "page. Confirm it yourself once it is published.")  # fmt: skip
     if not is_published(text, draft.body):
         raise problem(409, "article_not_on_page", "We could not find the article on that page.")
     connection.execute(
         "update article_drafts set detected_at = coalesce(detected_at, now()), live_url = %s, "
-        "live_page_id = (select id from pages where brand_id = %s and competitor_id is null "
-        "and url = %s limit 1), export_kind = coalesce(export_kind, 'copy'), "
+        "live_page_id = coalesce((select id from pages where brand_id = %s "
+        "and competitor_id is null and url = %s limit 1), live_page_id), "
+        "export_kind = coalesce(export_kind, 'copy'), "
         "exported_at = coalesce(exported_at, now()) where id = %s and discarded_at is null",
         (page.url, brand.id, page.url, draft_id),
     )

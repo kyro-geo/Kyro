@@ -276,6 +276,11 @@ def test_an_engine_added_after_publishing_does_not_count(api: TestClient, db: Co
                (brand, monday(21)))  # fmt: skip
     found = api.get(f"{path}/blog/drafts/{draft}/measure", headers=headers).json()
     assert found["after"]["answers"] == found["before"]["answers"]
+    # A downgrade drops an engine after publishing: it leaves both sides too.
+    db.execute("delete from probe_runs where brand_id = %s and engine = 'gemini' and week > %s",
+               (brand, monday(21)))  # fmt: skip
+    found = api.get(f"{path}/blog/drafts/{draft}/measure", headers=headers).json()
+    assert found["after"]["answers"] == found["before"]["answers"]
 
 
 def test_redirects_off_site_and_robots_are_refused(api: TestClient, db: Connection) -> None:
@@ -304,4 +309,4 @@ def test_redirects_off_site_and_robots_are_refused(api: TestClient, db: Connecti
     assert post(f"https://{domain[0]}.evil.example/fees") == (422, "not_your_site")
     fake.pages[f"{site}/robots.txt"] = FetchError("unreachable")
     fake.pages[f"{site}/fees"] = b"<p>x</p>"
-    assert post(f"{site}/fees") == (422, "robots_blocked")  # Unreadable robots.txt: no.
+    assert post(f"{site}/fees") == (422, "robots_unreadable")  # Unreadable robots.txt: no.

@@ -52,7 +52,7 @@ def _user_of(connection: Connection, obj: dict[str, Any]) -> UUID | None:
             user = UUID(str(value))
         except ValueError:
             user = None
-        if user and connection.execute("select from profiles where id = %s", (user,)).fetchone():
+        if user and connection.execute("select 1 from profiles where id = %s", (user,)).fetchone():
             return user
     customer = obj.get("customer")
     if isinstance(customer, str):
@@ -138,7 +138,7 @@ def subscription_changed(connection: Connection, event: Incoming, settings: Sett
     _remember_customer(connection, user, obj.get("customer"), event.livemode)
     row = connection.execute(
         "select id, plan_id, period, scheduled_plan_id, current_period_start, provider_event_at, "
-        "past_due_since, keep_brand_id from subscriptions "
+        "past_due_since, keep_brand_id, status from subscriptions "
         "where provider = 'stripe' and provider_subscription_id = %s for update",
         (obj.get("id"),),
     ).fetchone()
@@ -148,7 +148,19 @@ def subscription_changed(connection: Connection, event: Incoming, settings: Sett
     plan, period_name, scheduled = found.id, found.period, None
     keep = row[7] if row else None
     if row:
-        _, current, current_period, scheduled_plan, started, _, _, _ = row
+        _, current, current_period, scheduled_plan, started, _, _, _, was = row
+        if (
+            was == "ended"
+            and status != "ended"
+            and connection.execute(
+                "select 1 from subscriptions where user_id = %s and status <> 'ended' and id <> %s",
+                (user, row[0]),
+            ).fetchone()
+        ):
+            # Kyro ended it after the grace period and the account has a new plan since: Stripe's
+            # late payment must not replace it. The team refunds it (runbook).
+            log.error("stripe_payment_on_ended_subscription")
+            return True
         renewed = period[0] > started
         lower = _rank(connection, found.id) < _rank(connection, current)
         if found.id == scheduled_plan and lower and not renewed:

@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from kyro_api import credits, entitlements
-from kyro_api.billing import events
+from kyro_api.billing import events, stripe_handlers  # noqa: F401 - registers the handlers
 from kyro_api.billing.handlers import stripe_handler
 from kyro_api.settings import Settings
 from seed import create_user, insert
@@ -107,8 +107,9 @@ def test_a_paid_checkout_replaces_the_trial_only_on_the_webhook(
 def test_a_replayed_subscription_event_changes_nothing(stripe: Stripe, db: Connection,
                                                        user: UUID) -> None:  # fmt: skip
     obj = stripe.subscription()
-    assert stripe.send("customer.subscription.created", obj, event_id="evt_same_1") == "processed"
-    assert stripe.send("customer.subscription.created", obj, event_id="evt_same_1") == "duplicate"
+    same = f"evt_{uuid4().hex}"
+    assert stripe.send("customer.subscription.created", obj, event_id=same) == "processed"
+    assert stripe.send("customer.subscription.created", obj, event_id=same) == "duplicate"
     count = db.execute("select count(*) from subscriptions where user_id = %s", (user,)).fetchone()
     assert count == (1,)
 
@@ -257,12 +258,10 @@ def test_extra_questions_raise_the_limit_while_paid(stripe: Stripe, db: Connecti
     stripe.send("customer.subscription.created", stripe.subscription(extra=extra))
     rights = entitlements.load(db, user, now=START + timedelta(days=2))
     assert rights.limit("questions") == 15 + 25
-    assert entitlements.load(db, user, now=START + MONTH + timedelta(days=1)).limit(
-        "questions"
-    ) in (15, 40)  # After the period: grace keeps the plan; the add-on ended with its period.
-    assert entitlements.load(db, user, now=START + MONTH + timedelta(days=1)).limit(
-        "questions"
-    ) == 15
+    # After the period the plan is in grace (not renewed), and the add-on ended with its period.
+    assert (
+        entitlements.load(db, user, now=START + MONTH + timedelta(days=1)).limit("questions") == 15
+    )
 
 
 # Top-ups -----------------------------------------------------------------------------------
@@ -315,3 +314,16 @@ def test_a_refunded_or_disputed_top_up_can_no_longer_be_spent(
     assert db.execute(
         "select status from invoices where provider_invoice_id = 'pi_3'"
     ).fetchone() == ("refunded",)
+
+
+def test_a_late_payment_on_an_ended_subscription_never_replaces_a_newer_plan(
+    stripe: Stripe, db: Connection, user: UUID, billing: Settings
+) -> None:
+    stripe.send("customer.subscription.created", stripe.subscription("price_pro_m"))
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user,))
+    newer = Stripe(db, billing, user)
+    newer.clock = stripe.clock + 10
+    newer.send("customer.subscription.created", newer.subscription("price_starter_m"))
+    stripe.clock = newer.clock
+    stripe.send("customer.subscription.updated", stripe.subscription("price_pro_m"))
+    assert row(db, user)[0] == "starter"

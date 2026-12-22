@@ -134,7 +134,7 @@ def delete_account(
     """BR-17: permanent. Stops a Stripe subscription first; if Stripe cannot be reached, nothing
     is deleted and the customer is asked to try again."""
     if body.confirm.strip().lower() not in _expected(connection, user):
-        raise problem(400, "confirm_mismatch", "Type your website's domain to confirm.")
+        raise problem(400, "confirm_mismatch", "That does not match. Type it exactly as shown.")
     paid = connection.execute(
         "select provider_subscription_id from subscriptions where user_id = %s "
         "and provider = 'stripe' and status <> 'ended'",

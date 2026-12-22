@@ -56,6 +56,34 @@ export type Readiness = paths["/api/ready"]["get"]["responses"][200]["content"][
 const TIMEOUT_MS = 10_000;
 const base = () => process.env.API_URL ?? "http://localhost:8000";
 
+/** Export my data (API-40, BR-17): the API's JSON file, passed through as a download. */
+export async function exportAccount(): Promise<Response> {
+  const token = await accessToken();
+  if (!token) redirect("/login");
+  try {
+    const response = await fetch(`${base()}/api/account/export`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (response.status === 401) redirect("/login?notice=ended");
+    if (!response.ok)
+      return Response.redirect(new URL("/settings?tab=security&notice=failed", siteUrl()), 303);
+    return new Response(response.body, {
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Disposition":
+          response.headers.get("content-disposition") ?? 'attachment; filename="kyro-export.json"',
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch {
+    return Response.redirect(new URL("/settings?tab=security&notice=failed", siteUrl()), 303);
+  }
+}
+
+const siteUrl = () => process.env.SITE_URL || "http://localhost:3000";
+
 /** Reads the API's readiness. Returns null when the API cannot be reached or answers nonsense. */
 export async function getReadiness(): Promise<Readiness | null> {
   try {

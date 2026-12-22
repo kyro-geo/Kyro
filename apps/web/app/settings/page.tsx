@@ -29,7 +29,7 @@ import {
   startGitHub,
   startGoogle,
 } from "./actions";
-import { EmailForm, PasswordForm, ProfileForm } from "./forms";
+import { DeleteAccountForm, EmailForm, PasswordForm, ProfileForm } from "./forms";
 import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
@@ -132,7 +132,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         />
       )}
       {tab === "notifications" && <NotificationsTab lock={lock} />}
-      {tab === "security" && <SecurityTab />}
+      {tab === "security" && <SecurityTab brands={brands} />}
     </Shell>
   );
 }
@@ -564,7 +564,7 @@ function NotificationsTab({ lock }: { lock: (feature: string) => Lock | null }) 
   );
 }
 
-async function SecurityTab() {
+async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
   const [security, providers] = await Promise.all([
     api<AccountSecurity>("GET", "/account/security"),
     enabledProviders(),
@@ -572,6 +572,8 @@ async function SecurityTab() {
   if (!security.ok) return <Failed message={security.problem.message} />;
   const { has_password, sign_in_methods, sessions, activity } = security.data;
   const email = sign_in_methods.find((m) => m.email)?.email;
+  const domain = brands.ok ? brands.data[0]?.domain : undefined;
+  const deleteHint = domain ? `your website's domain (${domain})` : "your email address";
   return (
     <>
       <Card title="Sign-in">
@@ -665,14 +667,18 @@ async function SecurityTab() {
         </p>
         <Line
           title="Export my data"
-          detail="Your brands, questions, answers, scores and drafts in one file."
+          detail="Your brands, questions, answers, scores, drafts and invoices in one JSON file."
         >
-          <span className="tag">Not available yet</span>
+          <a className="button" href="/settings/export" download>
+            Export my data
+          </a>
         </Line>
-        <Line title="Delete account" detail="Removes everything for good. This cannot be undone.">
-          <span className="tag">Not available yet</span>
+        <Line
+          title="Delete account"
+          detail="Removes everything for good and stops any paid plan at once. This cannot be undone."
+        >
+          <DeleteAccountForm hint={deleteHint} />
         </Line>
-        <p className="muted">Export and deletion arrive with the account update (Phase 8).</p>
       </Card>
     </>
   );

@@ -143,3 +143,13 @@ export async function disconnectGitHub(form: FormData): Promise<void> {
   revalidatePath("/settings");
   redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-disconnected" : "github-failed"}`);
 }
+
+// Delete account (FR-10.19, BR-17, D-078): the domain typed to confirm; the API stops any paid plan
+// at Stripe first and deletes nothing if that fails.
+export async function deleteAccount(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const reply = await api("POST", "/account/delete", { confirm: text(form, "confirm") });
+  if (!reply.ok) return { error: reply.problem.message };
+  const client = await sessionClient();
+  await client.auth.signOut({ scope: "local" });
+  redirect("/login?notice=deleted");
+}

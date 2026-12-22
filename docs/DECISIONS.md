@@ -1118,3 +1118,13 @@ Customer effect: none until launch; in the demo the paid plans can be tried with
 Cost effect: none.
 SRS replacement text: none (test-mode behaviour only).
 Reversible: yes (`BILLING_LIVE_MODE`, `plans.on_sale`)
+
+## D-078: Export, account deletion and history retention
+Affects: API-40, FR-10.19, FR-10.20, BR-17, BR-49, FT-120
+Problem and evidence: Security & data needs Export my data and Delete account (BR-17), and FR-10.20 asks a daily job to delete history past the plan limit. Deleting an account while Stripe still bills it would charge a customer who no longer exists, and the retention job deletes customer data for good.
+Options: A) delete the sign-in user only; B) stop the paid plan at Stripe first, then delete; C) for retention, delete at once; D) build retention behind a switch and ask the team.
+Decision: B and D. Delete account asks for the brand's domain (or the email when there is no brand), cancels any Stripe subscription at once and, only if that worked, deletes the sign-in user; every customer table cascades from it, and invoices stay without the user for the accounts. Export is one JSON file of every row Kyro keeps for the account, without Google tokens, OAuth states, Kyro's own cost and email records, and embedding vectors. Retention follows `history_days` in the plans configuration, deletes only measurement history (answers, scores, Share of Voice snapshots, spot-checks, imported Google rows), and deletes only when `RETENTION_DELETE_ENABLED` is true (Q-018); otherwise it counts and logs. The same daily job clears the body of payment events that failed more than 4 days ago.
+Customer effect: a full copy on request; deletion that never leaves a running charge.
+Cost effect: none.
+SRS replacement text: In FR-10.19 add: "Deleting the account stops any paid plan at the payment provider first; if that fails, nothing is deleted."
+Reversible: yes (`RETENTION_DELETE_ENABLED`); account deletion is permanent by design.

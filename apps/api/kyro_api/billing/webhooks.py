@@ -5,16 +5,19 @@ signed event is stored and applied exactly once (billing.events). A handler fail
 the provider delivers the event again.
 """
 
-from typing import Annotated, Any
+from collections.abc import Callable, Generator, Iterator
+from typing import Annotated, Any, cast
 
+import psycopg
 import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from kyro_api.billing import events
 from kyro_api.billing import stripe as stripe_api
 from kyro_api.billing.handlers import stripe_handler
-from kyro_api.db import Database
+from kyro_api.db import request_connection
 from kyro_api.settings import Settings, get_settings
 
 log = structlog.stdlib.get_logger(__name__)
@@ -37,11 +40,36 @@ def _answer(status: int, code: str) -> JSONResponse:
     return JSONResponse({"code": code}, status)
 
 
+Connect = Callable[[], Iterator[psycopg.Connection[Any]]]
+
+
+def connector() -> Connect:
+    """A connection is taken only after the signature is checked, so unsigned requests cannot use
+    up the pool."""
+    return request_connection
+
+
+def _receive(connect: Connect, incoming: events.Incoming, handler: events.Handler) -> Any:
+    # Blocking database work, run in a thread so the event loop is never held (it may wait for a
+    # row lock while another delivery of the same event finishes).
+    # request_connection and the tests' stand-ins are generators.
+    opened = cast(Generator[psycopg.Connection[Any]], connect())
+    try:
+        connection = next(opened)
+        return {"received": True, "outcome": events.receive(connection, incoming, handler)}
+    except events.EventIdReusedError:
+        return _answer(400, "id_reused")  # Not a retry: Stripe should stop.
+    except events.HandlerFailedError:
+        return _answer(500, "failed")  # Stripe delivers it again.
+    finally:
+        opened.close()  # Returns the connection to the pool.
+
+
 @router.post("/api/webhooks/stripe")
 async def stripe_webhook(
     request: Request,
-    connection: Database,
     settings: Annotated[Settings, Depends(get_settings)],
+    connect: Annotated[Connect, Depends(connector)],
 ) -> Any:
     secret = settings.stripe_webhook_secret.get_secret_value()
     if not secret:
@@ -64,9 +92,7 @@ async def stripe_webhook(
         # A live event never reaches test billing, and the reverse (D-074).
         log.error("webhook_mode_mismatch", provider="stripe", livemode=event.livemode)
         return _answer(400, "mode_mismatch")
-    incoming = events.Incoming("stripe", event.id, event.type, event.livemode, event.object)
-    try:
-        outcome = events.receive(connection, incoming, stripe_handler(settings))
-    except events.HandlerFailedError:
-        return _answer(500, "failed")
-    return {"received": True, "outcome": outcome}
+    incoming = events.Incoming(
+        "stripe", event.id, event.type, event.livemode, event.object, event.created
+    )
+    return await run_in_threadpool(_receive, connect, incoming, stripe_handler(settings))

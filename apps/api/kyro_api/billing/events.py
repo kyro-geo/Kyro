@@ -30,10 +30,15 @@ class Incoming:
     type: str
     livemode: bool
     payload: dict[str, Any]
+    created: int = 0  # When the provider made the event, in Unix seconds: events come in any order.
 
 
 class HandlerFailedError(Exception):
     """The handler raised. The event is stored as failed and the provider should retry."""
+
+
+class EventIdReusedError(Exception):
+    """The same ID came with other content. Never applied; stored as failed; not worth a retry."""
 
 
 # A handler applies the event inside the given transaction and returns False when the event does
@@ -44,6 +49,8 @@ Handler = Callable[[Connection, Incoming], bool]
 def receive(connection: Connection, event: Incoming, handler: Handler) -> Outcome:
     if not connection.autocommit:
         raise RuntimeError("webhooks need an autocommit connection")
+    error: str | None = None
+    outcome: Outcome = "ignored"
     with connection.transaction():
         connection.execute(
             "insert into webhook_events (provider, event_id, type, livemode, payload) "
@@ -61,19 +68,17 @@ def receive(connection: Connection, event: Incoming, handler: Handler) -> Outcom
             log.info("webhook_duplicate", provider=event.provider, type=event.type)
             return "duplicate"
         if (known_type, known_mode) != (event.type, event.livemode):
-            # The same ID with other content is not a retry: never apply it.
-            log.error("webhook_id_reused", provider=event.provider)
-            raise HandlerFailedError("event id reused")
-        error: str | None = None
-        applied = False
-        try:
-            with connection.transaction():  # A savepoint: a failure undoes only the handler.
-                applied = handler(connection, event)
-        except Exception as caught:  # Every failure is stored, then raised again.
-            # The class name only: a message could hold customer data.
-            error = type(caught).__name__
+            # The same ID with other content is not a retry: never apply it, but keep a record.
+            error = "id_reused"
+        else:
+            try:
+                with connection.transaction():  # A savepoint: a failure undoes only the handler.
+                    applied = handler(connection, event)
+                outcome = "processed" if applied else "ignored"
+            except Exception as caught:  # Every failure is stored, then raised again.
+                # The class name only: a message could hold customer data.
+                error = type(caught).__name__
         if error is None:
-            outcome: Outcome = "processed" if applied else "ignored"
             connection.execute(
                 "update webhook_events set status = %s, attempts = attempts + 1, error = null, "
                 "processed_at = now(), payload = null where provider = %s and event_id = %s",
@@ -85,6 +90,9 @@ def receive(connection: Connection, event: Incoming, handler: Handler) -> Outcom
                 "error = %s where provider = %s and event_id = %s",
                 (error, event.provider, event.event_id),
             )
+    if error == "id_reused":
+        log.error("webhook_id_reused", provider=event.provider)
+        raise EventIdReusedError(event.event_id)
     if error is not None:
         log.error("webhook_failed", provider=event.provider, type=event.type, error=error)
         raise HandlerFailedError(error)

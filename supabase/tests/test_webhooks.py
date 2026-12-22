@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from kyro_api.billing import events, handlers
+from kyro_api.billing import events, handlers, webhooks
 from kyro_api.settings import Settings
 from pydantic import SecretStr
 from seed import create_user
@@ -79,23 +79,35 @@ def test_an_event_is_applied_once_and_its_replay_changes_nothing(
     assert row == ("processed", 1, None, True)
 
 
-def test_two_deliveries_at_the_same_moment_apply_once(database_url: str, db: Connection,
-                                                      user: UUID) -> None:  # fmt: skip
-    event = incoming(user)
-    calls: list[str] = []
+def deliver_together(
+    database_url: str, event: events.Incoming, deliveries: list[events.Handler]
+) -> list[str]:
+    """Each handler in its own thread and connection, all released at once. A thread's error is
+    returned as its outcome, so a failure names its cause."""
     outcomes: list[str] = []
-    start = threading.Barrier(4)
+    start = threading.Barrier(len(deliveries))
 
-    def deliver() -> None:
-        with psycopg.connect(database_url, autocommit=True) as connection:
-            start.wait()
-            outcomes.append(events.receive(connection, event, grant_handler(calls, pause=0.2)))
+    def deliver(handler: events.Handler) -> None:
+        try:
+            with psycopg.connect(database_url, autocommit=True) as connection:
+                start.wait()
+                outcomes.append(events.receive(connection, event, handler))
+        except Exception as error:
+            outcomes.append(type(error).__name__)
 
-    threads = [threading.Thread(target=deliver) for _ in range(4)]
+    threads = [threading.Thread(target=deliver, args=(h,)) for h in deliveries]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
+    return outcomes
+
+
+def test_two_deliveries_at_the_same_moment_apply_once(database_url: str, db: Connection,
+                                                      user: UUID) -> None:  # fmt: skip
+    event = incoming(user)
+    calls: list[str] = []
+    outcomes = deliver_together(database_url, event, [grant_handler(calls, pause=0.2)] * 4)
     assert sorted(outcomes) == ["duplicate", "duplicate", "duplicate", "processed"]
     assert len(calls) == 1
     assert balance(db, user) == 10
@@ -119,6 +131,26 @@ def test_a_failed_event_changes_nothing_and_is_applied_on_the_retry(
     assert balance(db, user) == 10
 
 
+def test_when_one_of_two_simultaneous_deliveries_fails_the_other_applies_it(
+    database_url: str, db: Connection, user: UUID
+) -> None:
+    event = incoming(user)
+    calls: list[str] = []
+    outcomes = deliver_together(
+        database_url,
+        event,
+        [grant_handler(calls, pause=0.2, fail=True), grant_handler(calls, pause=0.2)],
+    )
+    # Whichever ran first: the failing one is rolled back and the other applies the event once.
+    assert sorted(outcomes) in (["HandlerFailedError", "processed"], ["duplicate", "processed"])
+    assert balance(db, user) == 10
+
+
+def test_receive_needs_an_autocommit_connection(connection: Connection, user: UUID) -> None:
+    with pytest.raises(RuntimeError, match="autocommit"):
+        events.receive(connection, incoming(user), grant_handler([]))
+
+
 def test_an_event_that_does_not_concern_kyro_is_ignored_once(db: Connection, user: UUID) -> None:
     calls: list[str] = []
     event = incoming(user, kind="customer.created")
@@ -136,10 +168,14 @@ def test_the_same_id_with_other_content_is_never_applied(db: Connection, user: U
             (first.event_id, first.type),
         )
     other = incoming(user, first.event_id)
-    with pytest.raises(events.HandlerFailedError):
+    with pytest.raises(events.EventIdReusedError):
         events.receive(db, other, grant_handler(calls))
     assert calls == []
     assert balance(db, user) == 0
+    row = db.execute(
+        "select status, error from webhook_events where event_id = %s", (first.event_id,)
+    ).fetchone()
+    assert row == ("failed", "id_reused")
 
 
 # Through the API ---------------------------------------------------------------------------
@@ -159,8 +195,14 @@ def signature(raw: bytes, secret: str = SECRET) -> str:
 
 @pytest.fixture
 def stripe_api(api: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch,
-               calls: list[str]) -> Iterator[TestClient]:  # fmt: skip
+               calls: list[str], database_url: str) -> Iterator[TestClient]:  # fmt: skip
     settings.stripe_webhook_secret = SecretStr(SECRET)
+
+    def connect() -> Iterator[Connection]:
+        with psycopg.connect(database_url, autocommit=True) as connection:
+            yield connection
+
+    api.app.dependency_overrides[webhooks.connector] = lambda: connect  # type: ignore[attr-defined]
 
     def handle(connection: Connection, event: events.Incoming, _: Settings) -> bool:
         return grant_handler(calls)(connection, event)
@@ -215,6 +257,65 @@ def test_a_live_event_never_reaches_test_billing(
     response = post(stripe_api, raw, signature(raw))
     assert (response.status_code, response.json()["code"]) == (400, "mode_mismatch")
     assert calls == []
+
+
+def test_a_test_event_never_reaches_live_billing(
+    stripe_api: TestClient, settings: Settings, user: UUID, calls: list[str]
+) -> None:
+    settings.billing_live_mode = True
+    raw = body(user, f"evt_{uuid4().hex}")
+    assert post(stripe_api, raw, signature(raw)).json()["code"] == "mode_mismatch"
+    assert calls == []
+
+
+@pytest.mark.parametrize("value", ["é" * 64, "²", "0" * 63])
+def test_strange_signature_values_are_refused_not_errors(
+    stripe_api: TestClient, user: UUID, value: str
+) -> None:
+    raw = body(user, f"evt_{uuid4().hex}")
+    at = int(time.time())
+    for header in (f"t={at},v1={value}", f"t={value},v1={'0' * 64}"):
+        response = stripe_api.post(
+            "/api/webhooks/stripe",
+            content=raw,
+            headers={"stripe-signature": header.encode("latin-1")},  # type: ignore[dict-item]
+        )
+        assert response.status_code == 400
+
+
+def test_a_timestamp_changed_after_signing_is_refused(stripe_api: TestClient, user: UUID) -> None:
+    raw = body(user, f"evt_{uuid4().hex}")
+    signed = signature(raw)
+    at = int(signed.split(",")[0][2:])
+    assert post(stripe_api, raw, signed.replace(f"t={at}", f"t={at + 1}")).status_code == 400
+
+
+def test_a_failed_delivery_is_applied_on_stripes_redelivery(
+    stripe_api: TestClient, db: Connection, user: UUID, monkeypatch: pytest.MonkeyPatch,
+    calls: list[str],
+) -> None:  # fmt: skip
+    def broken(connection: Connection, event: events.Incoming, _: Settings) -> bool:
+        raise RuntimeError("down")
+
+    event_id = f"evt_{uuid4().hex}"
+    raw = body(user, event_id)
+    with monkeypatch.context() as patch:
+        patch.setitem(handlers.STRIPE, "credits.bought", broken)
+        assert post(stripe_api, raw, signature(raw)).status_code == 500
+    status = "select status from webhook_events where event_id = %s"
+    assert db.execute(status, (event_id,)).fetchone() == ("failed",)
+    again = post(stripe_api, raw, signature(raw))
+    assert (again.status_code, again.json()["outcome"]) == (200, "processed")
+    assert db.execute(status, (event_id,)).fetchone() == ("processed",)
+    assert balance(db, user) == 10
+
+
+def test_a_reused_id_is_refused_without_a_retry(stripe_api: TestClient, user: UUID) -> None:
+    event_id = f"evt_{uuid4().hex}"
+    raw = body(user, event_id, kind="customer.created")
+    assert post(stripe_api, raw, signature(raw)).json()["outcome"] == "ignored"
+    other = body(user, event_id, live=False).replace(b"credits.bought", b"customer.updated")
+    assert post(stripe_api, other, signature(other)).status_code == 200  # Already ignored.
 
 
 def test_a_handler_failure_asks_stripe_to_retry(

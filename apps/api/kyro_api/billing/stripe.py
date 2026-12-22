@@ -12,6 +12,7 @@ match the configured mode.
 import hashlib
 import hmac
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -29,6 +30,8 @@ TOLERANCE_SECONDS = 300  # The default of Stripe's own libraries.
 MAX_BODY_BYTES = 512 * 1024
 _LIVE_PREFIXES = ("sk_live_", "rk_live_", "sk_org_live_")
 _TEST_PREFIXES = ("sk_test_", "rk_test_", "sk_org_test_")
+_DIGITS = re.compile(r"[0-9]{1,12}")
+_HEX = re.compile(r"[0-9a-f]{64}")
 
 
 class BillingNotReadyError(Exception):
@@ -78,9 +81,11 @@ def _signatures(header: str) -> tuple[int, list[str]]:
     # Entries may come in any order, and unknown ones are ignored (v0, debug entries).
     for part in header.split(","):
         name, _, value = part.strip().partition("=")
-        if name == "t" and value.isdigit():
+        # ASCII digits and hex only: anything else can never match, and must not reach the
+        # comparison, which refuses non-ASCII text with an error.
+        if name == "t" and _DIGITS.fullmatch(value):
             timestamp = int(value)
-        elif name == "v1" and value:
+        elif name == "v1" and _HEX.fullmatch(value):
             found.append(value)
     if timestamp is None or not found:
         raise SignatureError("malformed")
@@ -111,7 +116,7 @@ class Event:
     type: str
     livemode: bool
     object: dict[str, Any]
-    created: int
+    created: int  # Unix seconds. Stripe does not deliver events in order.
 
 
 def parse_event(body: bytes) -> Event:

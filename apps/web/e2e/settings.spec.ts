@@ -102,6 +102,12 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
     for (const tab of ["profile", "billing", "usage", "connections", "security"]) {
       await page.goto(`/settings?tab=${tab}`);
       await noSidewaysScroll(page);
+      if (tab === "billing" || tab === "usage") {
+        await page.screenshot({
+          path: testInfo.outputPath(`${tab}-${colorScheme}-${width}.png`),
+          fullPage: true,
+        });
+      }
     }
     await page.screenshot({
       path: testInfo.outputPath(`settings-${colorScheme}-${width}.png`),

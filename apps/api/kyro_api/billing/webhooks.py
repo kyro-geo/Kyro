@@ -14,7 +14,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from kyro_api.billing import events, stripe_handlers  # noqa: F401 - registers the handlers
+from kyro_api.billing import events, pkr, stripe_handlers  # noqa: F401 - registers the handlers
+from kyro_api.billing import safepay as safepay_api
 from kyro_api.billing import stripe as stripe_api
 from kyro_api.billing.handlers import stripe_handler
 from kyro_api.db import request_connection
@@ -24,13 +25,13 @@ log = structlog.stdlib.get_logger(__name__)
 router = APIRouter(tags=["billing"], include_in_schema=False)
 
 
-async def _body(request: Request) -> bytes | None:
+async def _body(request: Request, limit: int = stripe_api.MAX_BODY_BYTES) -> bytes | None:
     """The raw bytes, as signed. None when the body is too large to be an event."""
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > stripe_api.MAX_BODY_BYTES:
+        if size > limit:
             return None
         chunks.append(chunk)
     return b"".join(chunks)
@@ -96,3 +97,44 @@ async def stripe_webhook(
         "stripe", event.id, event.type, event.livemode, event.object, event.created
     )
     return await run_in_threadpool(_receive, connect, incoming, stripe_handler(settings))
+
+
+def get_safepay(settings: Annotated[Settings, Depends(get_settings)]) -> Any:
+    """The Safepay client, or None while the unverified adapter is off (D-075)."""
+    try:
+        return safepay_api.SafepayClient(settings)
+    except stripe_api.BillingNotReadyError:
+        return None
+
+
+@router.post("/api/webhooks/safepay")
+async def safepay_webhook(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    connect: Annotated[Connect, Depends(connector)],
+    client: Annotated[Any, Depends(get_safepay)],
+) -> Any:
+    """UNVERIFIED (D-075). Off unless SAFEPAY_ENABLED. The body is only a hint: the order is applied
+    from the state Kyro reads from Safepay (billing.pkr.apply)."""
+    if client is None:
+        return _answer(404, "not_found")
+    secret = settings.safepay_webhook_secret.get_secret_value()
+    if not secret:
+        log.error("webhook_not_configured", provider="safepay")
+        return _answer(503, "not_configured")
+    body = await _body(request, safepay_api.MAX_BODY_BYTES)
+    if body is None:
+        log.warning("webhook_too_large", provider="safepay")
+        return _answer(400, "invalid")
+    try:
+        safepay_api.verify_signature(body, request.headers.get("x-sfpy-signature"), secret)
+        event = safepay_api.parse_event(body)
+    except stripe_api.SignatureError as error:
+        log.warning("webhook_signature_invalid", provider="safepay", reason=str(error))
+        return _answer(400, "invalid")
+    except ValueError:
+        log.warning("webhook_not_an_event", provider="safepay")
+        return _answer(400, "invalid")
+    # Only the tracker is kept: Kyro reads the rest from Safepay.
+    incoming = events.Incoming("safepay", event.id, event.type, False, {"tracker": event.tracker})
+    return await run_in_threadpool(_receive, connect, incoming, pkr.handler(client))

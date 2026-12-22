@@ -19,6 +19,7 @@ BACKEND_ONLY: dict[str, str] = {
     "feature_flags": "read by the server, which applies them",
     "entitlement_overrides": "read by the entitlement service",
     "email_log": "delivery records for the team",
+    "payment_orders": "Safepay orders, read through the billing API (D-075)",
     "one_time_claims": "would show who used a trial or a free scan",
     "google_tokens": "encrypted Google refresh tokens (D-052)",
     "oauth_states": "single-use OAuth states, checked by the server (D-052)",

@@ -66,3 +66,9 @@ The adapter is behind `SAFEPAY_ENABLED=false` and labelled "Unverified" (D-075).
    - the stored event has the `evt_` token and the tracker.
 4. Record the result in Q-017. If the signature fails, keep the flag off and record the raw header and the body length (never the body) for the fix.
 - Partial refunds (`charge.refunded` with `refunded` false) leave the top-up credits in place and are logged as `stripe_partial_refund`: decide by hand whether to adjust credits in the admin console.
+
+### Safepay orders that need the team
+
+- `safepay_order_stale` in the log: a PKR payment arrived after the account changed (an upgrade priced for a period that has ended or been renewed, or a PKR payment while a USD plan is active). It bought nothing. Refund it in the Safepay dashboard.
+- `safepay_amount_differs`: the paid amount is not the order's amount. Nothing is applied; check the payment in the Safepay dashboard and refund or contact the customer.
+- `safepay_partial_refund`: nothing changes in Kyro. Decide by hand whether to adjust credits or the plan in the admin console.

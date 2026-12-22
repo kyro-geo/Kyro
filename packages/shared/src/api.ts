@@ -1163,6 +1163,27 @@ export interface paths {
         patch: operations["editEvidence"];
         trace?: never;
     };
+    "/api/brands/{brand_id}/change-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Results
+         * @description FR-8.8 and the dashboard's "Did the changes work?" (FR-8.1): each exported change with
+         *     its latest weekly verdict. Locked on Free (402).
+         */
+        get: operations["getChangeResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/me": {
         parameters: {
             query?: never;
@@ -1737,6 +1758,32 @@ export interface components {
             credit_costs: {
                 [key: string]: number;
             };
+        };
+        /** ChangeGroup */
+        ChangeGroup: {
+            /** Questions */
+            questions: number;
+            /** Before Named */
+            before_named: number;
+            /** Before Total */
+            before_total: number;
+            /** After Named */
+            after_named: number;
+            /** After Total */
+            after_total: number;
+        };
+        /** ChangeResults */
+        ChangeResults: {
+            /** Changes */
+            changes: components["schemas"]["TrackedChange"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Test Weeks */
+            test_weeks: number;
+            /** Method */
+            method: string;
         };
         /** ChangeSet */
         ChangeSet: {
@@ -3130,6 +3177,58 @@ export interface components {
             gaps: components["schemas"]["TopicGap"][];
             /** Data As Of */
             data_as_of: string | null;
+        };
+        /** TrackedChange */
+        TrackedChange: {
+            /**
+             * Change Set Id
+             * Format: uuid
+             */
+            change_set_id: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Exported At */
+            exported_at: string | null;
+            /** Detected Live At */
+            detected_live_at: string | null;
+            /** Weeks Since Live */
+            weeks_since_live: number | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "not_live" | "too_early" | "helped" | "unclear" | "lower" | "no_visible_change" | "higher_after" | "lower_after";
+            /** Reason */
+            reason: string | null;
+            /**
+             * Evidence
+             * @enum {string}
+             */
+            evidence: "held_out" | "before_after";
+            /** Held Out Pages */
+            held_out_pages: string[];
+            /** Week */
+            week: string | null;
+            /** Snapshots */
+            snapshots: number;
+            /** Tests */
+            tests: number;
+            /** Level */
+            level: number | null;
+            changed: components["schemas"]["ChangeGroup"] | null;
+            held: components["schemas"]["ChangeGroup"] | null;
+            /** Net */
+            net: number | null;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /** Model Changed */
+            model_changed: boolean;
+            /** Computed At */
+            computed_at: string | null;
         };
         /** Usage */
         Usage: {
@@ -7981,6 +8080,73 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getChangeResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeResults"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

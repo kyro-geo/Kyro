@@ -10,6 +10,7 @@ from kyro_api import (
     brands,
     competitors,
     health,
+    outcomes,
     profile,
     results,
     share_of_voice,
@@ -75,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(live.router)
     app.include_router(structure.router)
     app.include_router(evidence.router)
+    app.include_router(outcomes.router)
     app.include_router(admin.router)
     return app
 

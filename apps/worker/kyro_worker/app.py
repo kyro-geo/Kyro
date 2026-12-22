@@ -8,6 +8,7 @@ from typing import Any
 from celery import Celery, signals
 from kyro_api.jobs import (
     CATCH_UP_SHARE_OF_VOICE,
+    COMPUTE_VERDICTS,
     CORRELATION_HEADER,
     DIAGNOSE_MEASURED,
     PLAN_GOOGLE_IMPORTS,
@@ -55,6 +56,8 @@ app.conf.update(
         "plan-google-imports": {"task": PLAN_GOOGLE_IMPORTS, "schedule": 3600.0},
         # Weeks that ended without a later answer to count them (D-055).
         "catch-up-share-of-voice": {"task": CATCH_UP_SHARE_OF_VOICE, "schedule": 3600.0},
+        # Held-out verdicts of the last ended week (FR-8.8); stored answers only, no paid call.
+        "compute-verdicts": {"task": COMPUTE_VERDICTS, "schedule": 3600.0},
         # New answers can change which questions are lost (FR-4.1); no paid call.
         "diagnose-measured-brands": {"task": DIAGNOSE_MEASURED, "schedule": 3600.0},
     },

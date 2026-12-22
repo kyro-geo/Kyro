@@ -30,6 +30,7 @@ GENERATE = "kyro.generate_edits"
 SWEEP_SUBSCRIPTIONS = "kyro.sweep_subscriptions"
 SEND_EMAILS = "kyro.send_emails"
 QUEUE_RENEWAL_REMINDERS = "kyro.queue_renewal_reminders"
+APPLY_RETENTION = "kyro.apply_retention"
 
 
 class QueueUnavailableError(Exception):

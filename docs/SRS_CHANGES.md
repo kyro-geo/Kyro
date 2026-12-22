@@ -54,6 +54,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-37 | FR-10.6 | Add: "A downgrade at the next billing date is set as the price of the next invoice; the current plan stays until the period ends. Changing from yearly to monthly billing is done by cancelling and choosing monthly at the end of the year." | D-074 |
 | SC-38 | FR-10.5 | Add: "PKR plans are paid per period through Safepay. Kyro sends a reminder before each period ends; a period that is not paid gets the 7-day grace period and then moves to Free." | D-075 |
 | SC-39 | BR-48, FR-10.15 | Replace "New accounts get one 14-day Starter trial without a card." with "A new account gets one 14-day Starter trial without a card, starting when its first brand is added. A website domain gets at most one trial." | D-076 |
+| SC-40 | FR-10.19 | Add: "Deleting the account stops any paid plan at the payment provider first; if that fails, nothing is deleted." | D-078 |
 | SC-41 | FR-10.18 | Add: "The renewal reminder is sent 7 days before a yearly plan renews or a prepaid PKR period ends." | D-079 |
 
 ## SC-09: corrected test references

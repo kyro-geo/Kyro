@@ -5,7 +5,13 @@ import { useActionState } from "react";
 import type { AccountProfile } from "@/lib/api";
 import type { Country } from "@/lib/words";
 
-import { changeEmail, changePassword, saveProfile, type SettingsState } from "./actions";
+import {
+  changeEmail,
+  changePassword,
+  deleteAccount,
+  saveProfile,
+  type SettingsState,
+} from "./actions";
 import styles from "./settings.module.css";
 
 // The most used zones first; the saved one is always offered.
@@ -182,6 +188,21 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
           {pending ? "Saving…" : hasPassword ? "Change password" : "Set a password"}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** FR-10.19: permanent, so the domain (or the email without a brand) is typed to confirm. */
+export function DeleteAccountForm({ hint }: { hint: string }) {
+  const [state, action, pending] = useActionState(deleteAccount, {});
+  return (
+    <form action={action}>
+      <label htmlFor="delete-confirm">Type {hint} to confirm</label>
+      <input id="delete-confirm" name="confirm" autoComplete="off" required />
+      <Outcome state={state} />
+      <button className="button" type="submit" disabled={pending}>
+        {pending ? "Deleting…" : "Delete my account for good"}
+      </button>
     </form>
   );
 }

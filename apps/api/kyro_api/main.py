@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from kyro_api import (
     account,
+    account_data,
     admin,
     brands,
     competitors,
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)
+    app.include_router(account_data.router)
     app.include_router(billing_webhooks.router)
     return app
 

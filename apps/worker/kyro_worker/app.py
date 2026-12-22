@@ -7,6 +7,7 @@ from typing import Any
 
 from celery import Celery, signals
 from kyro_api.jobs import (
+    APPLY_RETENTION,
     CATCH_UP_SHARE_OF_VOICE,
     COMPUTE_VERDICTS,
     CORRELATION_HEADER,
@@ -67,6 +68,7 @@ app.conf.update(
         "sweep-subscriptions": {"task": SWEEP_SUBSCRIPTIONS, "schedule": 3600.0},
         "send-emails": {"task": SEND_EMAILS, "schedule": 60.0},
         "queue-renewal-reminders": {"task": QUEUE_RENEWAL_REMINDERS, "schedule": 86400.0},
+        "apply-retention": {"task": APPLY_RETENTION, "schedule": 86400.0},
     },
 )
 

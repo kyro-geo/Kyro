@@ -115,3 +115,29 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
     });
   }
 });
+
+test("security & data: export my data, then delete the account", async ({ page }) => {
+  test.setTimeout(60_000);
+  const email = `e2e-delete-${Date.now()}@example.test`;
+  const password = `local-${crypto.randomUUID()}`;
+  await signUp(page, email, password);
+  await page.goto(await confirmationLink(email));
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  // Export (API-40, BR-17): one JSON file with the account's own rows.
+  const exported = await page.request.get("/settings/export");
+  expect(exported.status()).toBe(200);
+  expect(exported.headers()["content-disposition"]).toContain("attachment");
+  const body = (await exported.json()) as { account: { email: string } };
+  expect(body.account.email).toBe(email);
+
+  // Delete (FR-10.19): a wrong confirmation deletes nothing; the right one signs out.
+  await page.goto("/settings?tab=security");
+  await page.getByLabel(/Type your email address to confirm/).fill("someone@else.example");
+  await page.getByRole("button", { name: "Delete my account for good" }).click();
+  await expect(page.getByText("That does not match. Type it exactly as shown.")).toBeVisible();
+  await page.getByLabel(/Type your email address to confirm/).fill(email);
+  await page.getByRole("button", { name: "Delete my account for good" }).click();
+  await expect(page).toHaveURL(/\/login\?notice=deleted$/);
+  await expect(page.getByText("Your account and its data are deleted.")).toBeVisible();
+});

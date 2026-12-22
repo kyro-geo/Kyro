@@ -9,7 +9,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, mail, outcomes, pipeline
+from kyro_api import credits, jobs, mail, outcomes, pipeline, retention
 from kyro_api.billing import plans as billing_plans
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
@@ -304,3 +304,12 @@ def queue_renewal_reminders() -> int:
     """FR-10.18: yearly Stripe plans and prepaid PKR periods, 7 days before they end."""
     with database() as connection:
         return mail.queue_renewal_reminders(connection)
+
+
+@app.task(name=jobs.APPLY_RETENTION, time_limit=1800)  # type: ignore[untyped-decorator]
+def apply_retention() -> int:
+    """FR-10.20, BR-49: daily. Deletes measurement history past the plan's limit only when
+    RETENTION_DELETE_ENABLED is on (Q-018); otherwise counts and logs. No paid call."""
+    with database() as connection:
+        swept = retention.run(connection, delete=get_settings().retention_delete_enabled)
+        return sum(swept.rows.values())

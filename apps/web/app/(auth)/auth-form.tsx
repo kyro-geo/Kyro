@@ -13,6 +13,7 @@ const NOTICES: Record<string, string> = {
   confirmed: "Your email address is confirmed. Sign in to continue.",
   link: "This link has expired or was used before. Sign in, and we can send you a new one.",
   ended: "Your session has ended. Sign in again.",
+  deleted: "Your account and its data are deleted. Any paid plan is stopped.",
   oauth: "Sign-in with Google or GitHub did not finish. Try again, or use your email.",
 };
 

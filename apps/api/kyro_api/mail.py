@@ -1,4 +1,4 @@
-"""Billing emails: receipt, payment failed (7-day grace) and renewal reminder (FR-10.18, BR-52, D-079).
+"""Billing emails: receipt, payment failed with 7-day grace, renewal reminder (FR-10.18, D-079).
 
 Billing emails are always sent on paid plans, so they carry no unsubscribe link (FR-10.18). They are
 queued in `email_log` by the event that causes them, once per invoice or period (a unique key), and
@@ -35,7 +35,8 @@ KINDS = ("receipt", "payment_failed", "renewal_reminder")
 
 def queue(connection: Connection, user: UUID, kind: str, ref: str) -> None:
     """Once per (kind, ref): a replayed event queues nothing new."""
-    assert kind in KINDS
+    if kind not in KINDS:
+        raise ValueError(kind)
     connection.execute(
         "insert into email_log (user_id, kind, idempotency_key, ref) values (%s, %s, %s, %s) "
         "on conflict (user_id, idempotency_key) do nothing",
@@ -114,7 +115,7 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
         if status != "active" or cancelling or period_end.date().isoformat() != end:
             return None  # Cancelled, changed or already renewed since it was queued.
         price = connection.execute(
-            "select amount_minor, currency from prices pr join subscriptions s "
+            "select pr.amount_minor, pr.currency from prices pr join subscriptions s "
             "on pr.plan_id = s.plan_id and pr.currency = s.currency and pr.period = s.period "
             "where s.id::text = %s",
             (subscription,),
@@ -123,7 +124,8 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
         if provider == "stripe":
             return Message(to, f"Your Kyro {plan} plan renews on {_day(period_end)}",
                            f"Your {plan} plan renews on {_day(period_end)}{cost}. Nothing to do "
-                           f"if you want to keep it. To change or cancel it: {billing}\n")  # fmt: skip
+                           "if you want to keep it. To change or cancel it: "
+                           f"{billing}\n")  # fmt: skip
         return Message(to, f"Your Kyro {plan} plan ends on {_day(period_end)}",
                        f"Your prepaid {plan} plan ends on {_day(period_end)}. Pay for the next "
                        f"period{cost} to keep it: {billing}\nIf you do nothing, the account "
@@ -212,7 +214,17 @@ def deliver(connection: Connection, sender: Resend | None, settings: Settings, *
                 break
             row = dict(zip(("id", "user_id", "kind", "ref", "attempts", "created_at"), found,
                            strict=True))  # fmt: skip
-            message = compose(connection, row, settings)
+            try:
+                with connection.transaction():
+                    message = compose(connection, row, settings)
+            except psycopg.Error:  # One bad row never stops the others.
+                log.exception("email_compose_failed", kind=row["kind"])
+                connection.execute(
+                    "update email_log set status = 'failed', error_code = 'compose_failed' "
+                    "where id = %s",
+                    (row["id"],),
+                )
+                continue
             if message is None or now - row["created_at"] > STALE or sender is None:
                 if sender is None and message is not None and now - row["created_at"] <= STALE:
                     break  # Not set up yet: leave it queued.

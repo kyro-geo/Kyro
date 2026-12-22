@@ -95,6 +95,12 @@ The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.e
 - **Default:** PKR prices are shown, and PKR checkout says "PKR payments are not open yet".
 - **Also to confirm in the sandbox** (the adapter assumes them, `billing/safepay.py`): where the `sec_` API key goes in `POST /order/payments/v3/`; the path that reports a payment's state (assumed `/reporter/api/v1/payments/{tracker}`); that `amount` is in paisa (Rs 3,999 sent as 399900), since a rupee amount would charge 100 times the price; and whether checkout needs a TBT token or a `cks_` checkout secret. The orders, proration and webhook are built and tested on recorded shapes.
 
+### Q-019: Sending billing emails (D-079)
+Billing emails are built and tested but send nothing until the team sets them up. Needed by name:
+- `RESEND_API_KEY`: a Resend API key with sending access only, in the server environment (and staging).
+- `EMAIL_FROM`: an address on a sending domain verified in Resend, with SPF, DKIM and DMARC records (Section 8), for example `Kyro <billing@<domain>>`.
+- **Default:** no emails are sent; queued ones are dropped after 3 days.
+
 ## Needed before launch
 
 ### Q-004: Which legal entity will take payments?

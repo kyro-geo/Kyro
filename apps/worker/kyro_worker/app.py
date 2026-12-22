@@ -13,7 +13,9 @@ from kyro_api.jobs import (
     DIAGNOSE_MEASURED,
     PLAN_GOOGLE_IMPORTS,
     PLAN_MEASUREMENTS,
+    QUEUE_RENEWAL_REMINDERS,
     RELEASE_CREDITS,
+    SEND_EMAILS,
     SETTLE_CALLS,
     SWEEP_SUBSCRIPTIONS,
 )
@@ -63,6 +65,8 @@ app.conf.update(
         "diagnose-measured-brands": {"task": DIAGNOSE_MEASURED, "schedule": 3600.0},
         # Ended trials, cancelled periods and grace periods fit the account to Free (BR-52).
         "sweep-subscriptions": {"task": SWEEP_SUBSCRIPTIONS, "schedule": 3600.0},
+        "send-emails": {"task": SEND_EMAILS, "schedule": 60.0},
+        "queue-renewal-reminders": {"task": QUEUE_RENEWAL_REMINDERS, "schedule": 86400.0},
     },
 )
 

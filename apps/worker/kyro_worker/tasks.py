@@ -12,6 +12,7 @@ import structlog
 from kyro_api import credits, jobs, mail, outcomes, pipeline, retention, weekly
 from kyro_api.billing import plans as billing_plans
 from kyro_api.blog import generation as blog_generation
+from kyro_api.blog import live as blog_live
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
@@ -103,6 +104,8 @@ def crawl(crawl_id: str) -> None:
             refresh_crawled_facts(connection, own[0])
             # Exported changes now on the page: "Applied detected" (FR-4.13, D-066).
             live.detect(connection, own[0])
+            # Exported articles now on the site: "Applied detected" (FR-5.6).
+            blog_live.detect(connection, own[0])
     if own is not None:
         # New pages: diagnose them again and update the tasks (FR-4.10, FR-4.13).
         diagnose.delay(str(own[0]))
@@ -220,6 +223,11 @@ def compute_verdicts() -> int:
                 written += outcomes.compute_week(connection, brand, week)
             except Exception:
                 log.exception("verdicts_failed", brand_id=str(brand), week=week.isoformat())
+            try:
+                # Published articles observed with their target questions (FR-5.6).
+                blog_live.verify(connection, brand)
+            except Exception:
+                log.exception("article_verify_failed", brand_id=str(brand))
     return written
 
 

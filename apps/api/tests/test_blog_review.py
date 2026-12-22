@@ -272,3 +272,12 @@ def test_a_bad_reply_is_a_paid_failure(text: str, stop: str, code: str) -> None:
         write_article(reply(text, stop), pack())
     assert failure.value.code == code
     assert failure.value.usage is not None  # The spend guard records what was paid.
+
+
+def test_a_placeholder_does_not_hide_an_invented_number() -> None:
+    """BR-25: the owner's own placeholder must not let a made-up number pass unflagged."""
+    found = check("We served 5,000 clients over [ADD VERIFIED STAT] years.", EVIDENCE,
+                  names=NAMES)  # fmt: skip
+    assert [p.verdict for p in found] == ["flagged"]
+    kept = check("We have served clients for [ADD VERIFIED STAT] years.", EVIDENCE, names=NAMES)
+    assert [p.verdict for p in kept] != ["flagged"]

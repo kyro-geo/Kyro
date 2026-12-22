@@ -221,8 +221,11 @@ def check(body: str, evidence: Sequence[Evidence], *, names: Iterable[str]) -> l
     for kind, where, text in blocks_of(body):
         result = guard(kind, where, text)
         reasons = [r.replace("replaced", "found") for r in result.reasons]
-        verdict = "flagged" if result.verdict == "placeholder" and not any(
-            p in text for p in PLACEHOLDERS
-        ) else result.verdict  # fmt: skip
+        # The guard put a placeholder where the owner wrote a number or a quotation: that claim
+        # is unsupported, even when the passage already had a placeholder of its own.
+        added = sum(result.text.count(p) for p in PLACEHOLDERS) > sum(
+            text.count(p) for p in PLACEHOLDERS
+        )
+        verdict = "flagged" if result.verdict == "placeholder" and added else result.verdict
         found.append(Passage(kind, where, text, verdict, reasons, []))
     return found

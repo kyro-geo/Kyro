@@ -7063,6 +7063,657 @@
         }
       }
     },
+    "/api/brands/{brand_id}/blog/drafts": {
+      "post": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Create Draft",
+        "description": "API-38 and UC-32: Write my own. Free of credits; Kyro does not rewrite the text.",
+        "operationId": "createArticleDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/blog/drafts/{draft_id}": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Get Draft",
+        "operationId": "getArticleDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Save Draft",
+        "description": "Autosave: a new version, if the editor started from the current one.",
+        "operationId": "saveArticleDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/blog/drafts/{draft_id}/restore": {
+      "post": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Restore",
+        "description": "FR-5.3: restoring creates a new version; the history stays as it was.",
+        "operationId": "restoreArticleVersion",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Restore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/blog/drafts/{draft_id}/checks": {
+      "get": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Get Checks",
+        "description": "The Checks, SEO and Schema tabs for the saved text. Free of credits (FT-66, FT-85).",
+        "operationId": "checkArticleDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checks"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/blog/drafts/{draft_id}/discard": {
+      "post": {
+        "tags": [
+          "blog"
+        ],
+        "summary": "Discard",
+        "description": "The owner rejects the draft. Its text and history are cleared, which cannot be undone; a\ngenerated one is refunded while it was never exported (BR-12, D-086), up to\n`DISCARD_REFUNDS_PER_30_DAYS` (D-087). Repeating it returns the same answer. Allowed on any\nplan, so a downgraded account can still clear its drafts.",
+        "operationId": "discardArticleDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discarded"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -10383,44 +11034,6 @@
         ],
         "title": "ChangeSet"
       },
-      "Check": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "tier": {
-            "type": "integer",
-            "title": "Tier"
-          },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "passed": {
-            "type": "boolean",
-            "title": "Passed"
-          },
-          "blocking": {
-            "type": "boolean",
-            "title": "Blocking"
-          },
-          "detail": {
-            "type": "string",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "tier",
-          "label",
-          "passed",
-          "blocking",
-          "detail"
-        ],
-        "title": "Check"
-      },
       "CheckoutRequest": {
         "properties": {
           "plan": {
@@ -10456,6 +11069,70 @@
           "currency"
         ],
         "title": "CheckoutRequest"
+      },
+      "Checks": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_run",
+              "checked"
+            ],
+            "title": "State"
+          },
+          "words": {
+            "type": "integer",
+            "title": "Words"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/PassageCheck"
+            },
+            "type": "array",
+            "title": "Passages"
+          },
+          "placeholders": {
+            "type": "integer",
+            "title": "Placeholders"
+          },
+          "unsupported": {
+            "type": "integer",
+            "title": "Unsupported"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/kyro_api__blog__checks__Check"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "schema_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Schema"
+            },
+            "type": "array",
+            "title": "Schema Blocks"
+          },
+          "related_pages": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedPage"
+            },
+            "type": "array",
+            "title": "Related Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "words",
+          "passages",
+          "placeholders",
+          "unsupported",
+          "checks",
+          "schema_blocks",
+          "related_pages"
+        ],
+        "title": "Checks"
       },
       "Competitor": {
         "properties": {
@@ -11032,6 +11709,25 @@
         ],
         "title": "Diagnostics"
       },
+      "Discarded": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Draft Id"
+          },
+          "refunded": {
+            "type": "boolean",
+            "title": "Refunded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "refunded"
+        ],
+        "title": "Discarded"
+      },
       "Disconnected": {
         "properties": {
           "revoked_at_google": {
@@ -11044,6 +11740,220 @@
           "revoked_at_google"
         ],
         "title": "Disconnected"
+      },
+      "Draft": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "own"
+            ],
+            "title": "Mode"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur-Latn",
+              "ur"
+            ],
+            "title": "Language"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "how_to",
+              "listicle",
+              "comparison",
+              "guide"
+            ],
+            "title": "Format"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "prompt_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Prompt Ids"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "seo": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Seo"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "passages": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Passages"
+          },
+          "evidence_changed": {
+            "type": "boolean",
+            "title": "Evidence Changed"
+          },
+          "export_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Kind"
+          },
+          "exported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exported At"
+          },
+          "live_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Url"
+          },
+          "detected_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected At"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "job_id",
+          "mode",
+          "language",
+          "topic",
+          "format",
+          "city",
+          "prompt_ids",
+          "title",
+          "body",
+          "seo",
+          "version",
+          "passages",
+          "evidence_changed",
+          "export_kind",
+          "exported_at",
+          "live_url",
+          "detected_at",
+          "confirmed_at",
+          "created_at",
+          "updated_at",
+          "versions"
+        ],
+        "title": "Draft"
       },
       "EditOut": {
         "properties": {
@@ -12761,6 +13671,77 @@
         ],
         "title": "NewCompetitor"
       },
+      "NewDraft": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 60000,
+            "title": "Body",
+            "default": ""
+          },
+          "seo": {
+            "$ref": "#/components/schemas/Seo"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Topic",
+            "default": ""
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur-Latn",
+              "ur"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "how_to",
+              "listicle",
+              "comparison",
+              "guide"
+            ],
+            "title": "Format",
+            "default": "guide"
+          },
+          "prompt_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Prompt Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NewDraft"
+      },
       "NewFact": {
         "properties": {
           "text": {
@@ -12858,7 +13839,7 @@
           },
           "checks": {
             "items": {
-              "$ref": "#/components/schemas/Check"
+              "$ref": "#/components/schemas/kyro_api__improve__routes__Check"
             },
             "type": "array",
             "title": "Checks"
@@ -12895,6 +13876,48 @@
           "priority"
         ],
         "title": "PageDiagnosis"
+      },
+      "PassageCheck": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "placeholder",
+              "flagged",
+              "rejected"
+            ],
+            "title": "Verdict"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "where",
+          "text",
+          "verdict",
+          "reasons"
+        ],
+        "title": "PassageCheck"
       },
       "Pin": {
         "properties": {
@@ -13725,6 +14748,24 @@
         ],
         "title": "Rejection"
       },
+      "RelatedPage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "RelatedPage"
+      },
       "RepositoryChoice": {
         "properties": {
           "repository": {
@@ -13740,6 +14781,21 @@
           "repository"
         ],
         "title": "RepositoryChoice"
+      },
+      "Restore": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "Restore"
       },
       "Result": {
         "properties": {
@@ -13996,6 +15052,76 @@
         ],
         "title": "Routed"
       },
+      "Save": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 60000,
+            "title": "Body",
+            "default": ""
+          },
+          "seo": {
+            "$ref": "#/components/schemas/Seo"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Base Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "base_version"
+        ],
+        "title": "Save"
+      },
+      "Schema": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "Article",
+              "FAQPage"
+            ],
+            "title": "Type"
+          },
+          "json_ld": {
+            "type": "string",
+            "title": "Json Ld"
+          },
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "placeholders": {
+            "type": "integer",
+            "title": "Placeholders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "json_ld",
+          "valid",
+          "problems",
+          "placeholders"
+        ],
+        "title": "Schema"
+      },
       "SearchConsole": {
         "properties": {
           "connected": {
@@ -14079,6 +15205,55 @@
           "data_as_of"
         ],
         "title": "SearchConsole"
+      },
+      "Seo": {
+        "properties": {
+          "meta_title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Meta Title",
+            "default": ""
+          },
+          "meta_description": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Meta Description",
+            "default": ""
+          },
+          "focus_keyword": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Focus Keyword",
+            "default": ""
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Slug",
+            "default": ""
+          },
+          "canonical_url": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Canonical Url",
+            "default": ""
+          },
+          "og_title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Og Title",
+            "default": ""
+          },
+          "og_description": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Og Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Seo"
       },
       "SessionsEnded": {
         "properties": {
@@ -15471,6 +16646,30 @@
         ],
         "title": "ValidationError"
       },
+      "Version": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "label",
+          "created_at"
+        ],
+        "title": "Version"
+      },
       "WeekPoint": {
         "properties": {
           "week": {
@@ -15564,6 +16763,29 @@
         ],
         "title": "Win"
       },
+      "kyro_api__blog__checks__Check": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "passed"
+        ],
+        "title": "Check"
+      },
       "kyro_api__google__routes__CallbackBody": {
         "properties": {
           "state": {
@@ -15632,6 +16854,44 @@
           "code"
         ],
         "title": "CallbackBody"
+      },
+      "kyro_api__improve__routes__Check": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "blocking": {
+            "type": "boolean",
+            "title": "Blocking"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tier",
+          "label",
+          "passed",
+          "blocking",
+          "detail"
+        ],
+        "title": "Check"
       },
       "kyro_api__results__Business": {
         "properties": {

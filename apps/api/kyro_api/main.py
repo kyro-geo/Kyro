@@ -23,6 +23,7 @@ from kyro_api import (
 )
 from kyro_api.billing import routes as billing
 from kyro_api.billing import webhooks as billing_webhooks
+from kyro_api.blog import drafts as blog_drafts
 from kyro_api.blog import generation as blog_generation
 from kyro_api.blog import topics as blog_topics
 from kyro_api.google import routes as google
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(blog_topics.router)
     app.include_router(blog_generation.router)
+    app.include_router(blog_drafts.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)

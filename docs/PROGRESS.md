@@ -4,7 +4,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 6 (Improve Pages) is built** (#60 to #70). Its exit check is open on one point: a pull request on a real repository, which needs the GitHub App (Q-006). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until their checks pass.
+**Phase 6 (Improve Pages) is built** (#60 to #73). Its exit check is open on one point: a pull request on a real repository, which needs the GitHub App (Q-006). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until their checks pass.
 
 The exact next task: **Phase 7 (Results)**, in a new session, starting with "Simulate and choose the verdict method (W-01), with independent review" in `BACKLOG.md`. This holds only if the team again decides to go on before the open exit checks pass, as it did for Phases 5 and 6 (D-053, D-057). Otherwise, run the open exit checks below once the engine keys (Q-006), the Google client (Q-015) and the GitHub App (Q-006) exist.
 
@@ -136,6 +136,23 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 
 ## Session log
 
+### Phase 6 follow-ups, 22 December 2026
+
+- **What now works for a real user, on a local computer, on recorded data:**
+  - **Connect GitHub in Settings > Connections (FR-4.6, FR-10.17):** Free sees a locked "Connect GitHub. Needs Starter" link. Paid plans see "Not available yet" until the team registers the GitHub App (Q-006). After that, the owner installs the App, picks a repository their own GitHub account can push to, or disconnects. A forged or expired GitHub return link connects nothing (#72).
+  - **FAQ pairs (FR-4.3):** up to 3 per rewrite, in the same writing call and at the same 2 credits, each labelled with the lost question it answers. The question and the answer both pass the fact guard. A question with a fact Kyro could not verify can never be accepted. Pairs are exported as question then answer. A pull request refuses them, so they go by download (#73, D-067).
+  - **Headings and entity line (FR-4.4):** built from stored data without a model, free and also on Free. Missing facts are typed placeholders (#73, D-067).
+- **CI:** Pillow advisory GHSA-rr9w-vmjp-9cg9 has no fixed release yet. The team approved a time-boxed ignore: only this ID, only until a fix ships, and CI fails after 21 January 2027 (#74, D-068).
+- **Evaluations:** evaluation 3 was re-run after the writing prompt changed (`rewrite_section.v2`). Its targets are still met: catch rate 1.000, false alarms 0.095.
+- **Tests:** FT-36 and FT-37 now pass. The full Python suite has 1,249 tests, and the web suite has 46.
+- **Independent reviews:**
+  - **FAQ pairs (#73):** the first pass found 2 blocking problems: a placeholder in an FAQ question could be exported, and a long tracked question could crash a paid job. Both are fixed with tests. The re-review found nothing blocking, and its last point is fixed too.
+  - **GitHub settings (#72):** nothing blocking. The state is bound to the user, used once and expires, and the redirect allow-list holds. Its minor findings were fixed: the lock follows the `export` gate, a 402 shows the plan notice, and the callback never falls back to localhost.
+- **Decisions:** D-067 and D-068. SRS changes up to SC-39.
+- **Measured costs:** none. No external call was made.
+- **Known gaps** (in `BACKLOG.md`): the prototype's per-page tabs, storing dismissed heading suggestions, and the simulated-prediction test. The GitHub exit check still needs the App (Q-006).
+- **Pull requests:** #72, #73, #74 and this documents pull request.
+
 ### Phase 6, 18 to 19 December 2026
 
 Started before the exit checks of Phases 1, 3, 4 and 5 passed, on the team's decision (D-057).
@@ -165,7 +182,7 @@ Started before the exit checks of Phases 1, 3, 4 and 5 passed, on the team's dec
   - **GitHub App (#68):** one blocking problem. An organisation member could choose any repository the installation reached. Now the user's own push permission is required, through their own token, which is then revoked. The re-review found no blocking problem; its should-fixes were fixed or added to `BACKLOG.md`.
 - **Decisions:** D-057 to D-066. SRS changes up to SC-38.
 - **Measured costs:** none. No external call was made; rewrite cost is logged per call in `llm_calls` once a key exists.
-- **Known gaps:** see the Phase 6 items in `BACKLOG.md`. The open ones are FAQ pairs and heading suggestions by the model, the per-page tabs of the prototype, connecting GitHub from Settings, and the simulated-prediction test.
+- **Known gaps:** see the Phase 6 items in `BACKLOG.md`. FAQ pairs, heading suggestions and GitHub in Settings were added on 22 December (see above).
 - **Pull requests:** #60, #61, #62, #63, #64, #66, #67 (replaced #65, closed when its base branch was deleted), #68, #69, #70 and this documents pull request. CI was green on each before its squash merge.
 
 ### Phase 5, 18 December 2026

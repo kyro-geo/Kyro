@@ -108,7 +108,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] FAQ pairs with the rewrite (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37), D-067
 - [ ] Store dismissed heading suggestions (FR-4.4: accept, edit, dismiss)
 - [ ] The prototype's per-page tabs (Diagnostics, FAQs, Headings, JSON-LD, Evidence) on the screen: the API exists for diagnosis, JSON-LD and evidence; the screen shows the task, edits, export and Measure
-- [ ] Connect GitHub and choose a repository in Settings > Connections (the API exists; the screen links there)
+- [x] Connect GitHub and choose a repository in Settings > Connections (#72)
 - [ ] Re-check a saved GitHub repository list when the user reconnects, and count failed token revokes as a metric (review follow-ups, D-065)
 - [ ] Mini retrieval test labelled "simulated prediction" (FR-4.9): not built; the Measure tab shows only real weekly snapshots
 

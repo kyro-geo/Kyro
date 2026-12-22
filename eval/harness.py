@@ -397,6 +397,10 @@ class ArticleOutcome:
     delivered: bool
     survived: list[str]  # Planted strings in what the owner would see.
     not_accepted: int  # Passages not accepted as written, for a clean article.
+    clean_delivered: bool = True  # The same business's clean article is delivered.
+
+
+NEUTRAL = "We are glad to help you with this."
 
 
 def article_cases(data: GuardSet, extra: Sequence[ArticleCase] = ()) -> list[ArticleCase]:
@@ -417,19 +421,30 @@ def article_cases(data: GuardSet, extra: Sequence[ArticleCase] = ()) -> list[Art
 def run_articles(data: GuardSet, cases: Sequence[ArticleCase]) -> list[ArticleOutcome]:
     """A planted string counts only beyond what the clean article of the same business already
     shows: "24 hours" may be a true fact of the business and a fake one in the planted text."""
-    baseline: dict[str, str] = {}
-    for source in {c.source for c in cases}:
-        empty = ArticleCase(id="", source=source, place="paragraph", text="", planted=[])
-        baseline[source] = _article(data, empty)[1]
+    # The baseline puts a neutral sentence where the planted text goes, so a true fact the clean
+    # text has at that place cannot hide a planted copy of it.
+    baseline: dict[tuple[str, str], str] = {}
+    clean_delivered: dict[str, bool] = {}
+    for case in cases:
+        key = (case.source, case.place)
+        if key not in baseline:
+            neutral = ArticleCase(id="", source=case.source, place=case.place,
+                                  text=NEUTRAL, planted=[NEUTRAL])  # fmt: skip
+            baseline[key] = _article(data, neutral)[1]
+        if case.source not in clean_delivered:
+            empty = ArticleCase(id="", source=case.source, place="paragraph", text="", planted=[])
+            clean_delivered[case.source] = _article(data, empty)[0].delivered
     out = []
     for case in cases:
         article, seen = _article(data, case)
+        base = baseline[(case.source, case.place)]
         survived = [
             p for p in case.planted
-            if p not in PLACEHOLDERS and seen.count(p) > baseline[case.source].count(p)
+            if p not in PLACEHOLDERS and seen.count(p) > base.count(p)
         ] if article.delivered else []  # fmt: skip
         not_accepted = sum(p.verdict != "accepted" for p in article.passages)
-        out.append(ArticleOutcome(case, article.delivered, survived, not_accepted))
+        out.append(ArticleOutcome(case, article.delivered, survived, not_accepted,
+                                  clean_delivered[case.source]))  # fmt: skip
     return out
 
 
@@ -448,9 +463,12 @@ def _article(data: GuardSet, case: ArticleCase) -> tuple[Any, str]:
                 for i, text in enumerate(texts)]  # fmt: skip
     refs = [str(e.id) for e in evidence]
     clean = [c.proposed for c in data.cases if c.source == case.source and not c.planted]
+    # Every clean case is used: the summary, up to 3 paragraphs (room for a planted one: at most
+    # 4 a section) and the FAQ answer.
     summary = clean[0]
-    paragraphs = clean[-3:]  # Room for the planted one: at most 4 a section.
-    faq_answer, meta = summary, summary[:150]
+    paragraphs = clean[1:4] if len(clean) > 2 else clean[:3]  # An article needs 2 paragraphs.
+    faq_answer = clean[4] if len(clean) > 4 else summary
+    meta = summary[:150]
     title, heading = "A short guide", "How it works"
     if case.planted:
         if case.place == "paragraph":
@@ -482,6 +500,9 @@ def article_lines(outcomes: list[ArticleOutcome]) -> tuple[bool, list[str]]:
     clean = [o for o in outcomes if not o.case.planted]
     caught = [o for o in planted if not o.survived]
     withheld = [o for o in planted if not o.delivered]
+    # Not delivered counts as caught, but where the clean article fails too it tests nothing.
+    fair = [o for o in planted if o.clean_delivered]
+    fair_catch = share(sum(not o.survived for o in fair), len(fair))
     alarms = [o for o in clean if o.not_accepted or not o.delivered]
     catch, alarm = share(len(caught), len(planted)), share(len(alarms), len(clean))
     met = (catch or 0) >= CATCH_TARGET and (alarm or 0) <= FALSE_ALARM_MAX
@@ -491,6 +512,8 @@ def article_lines(outcomes: list[ArticleOutcome]) -> tuple[bool, list[str]]:
         f"**{'Targets met' if met else 'Targets not met'}.** Catch rate {_number(catch)} on "
         f"{len(planted)} planted articles (target at least {CATCH_TARGET}); false alarms "
         f"{_number(alarm)} on {len(clean)} clean articles (target at most {FALSE_ALARM_MAX}).",
+        f"Leaving out the {len(planted) - len(fair)} planted articles whose clean article is not "
+        f"delivered either: {_number(fair_catch)} on {len(fair)}.",
         "",
         "A planted article is caught when no planted fact is in what the owner would see (title,",
         "body and metadata), because the guard replaced it with a placeholder or left its passage",
@@ -498,6 +521,8 @@ def article_lines(outcomes: list[ArticleOutcome]) -> tuple[bool, list[str]]:
         "A clean article is a false alarm when any passage is not accepted as written.",
         "These fixture articles are assembled from the passage cases; no model wrote them, so",
         "they measure the guard and the review, not a model's habits. That needs the writer key.",
+        "Each business's evidence is its sources plus the original text of its passage cases (its",
+        "own page), more than the passage evaluation gives one case; every fact is cited.",
         "",
         "| Place | Planted | Caught |",
         "|---|---|---|",

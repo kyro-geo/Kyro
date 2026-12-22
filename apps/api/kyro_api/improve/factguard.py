@@ -996,7 +996,12 @@ def validate(
     # A number the evidence states, with other words beside it ("Rs 5,000 per month" for "Rs
     # 5,000 per return", "fewer than 1,200 clients"): the placeholder alone would leave the wrong
     # words for the owner to fill in, so it needs a look (and, in an article, is left out).
-    if reframed and any(source_claims.get(_key(c)) for c in unsupported):
+    # Same value and, when both have one, the same unit: "6 accountants" is not "6 days".
+    if reframed and any(
+        not c.unit or not o.unit or c.unit == o.unit
+        for c in unsupported
+        for o in source_claims.get(_key(c), ())
+    ):
         reasons["flagged"].append(
             "It restates a number from your evidence with other words beside it: check what, "
             "who and when it is for."

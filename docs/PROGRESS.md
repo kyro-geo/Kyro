@@ -226,7 +226,7 @@ Started before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 pa
   - Both themes and 360 px, in the e2e test.
 
 **Exit check: "catch rate on articles; credit charging correct".**
-- **Catch rate:** evaluation 3 on articles (#104, D-088) catches 0.981 of 105 planted articles (target at least 0.95). These are assembled from the passage cases plus 10 hand-written article cases.
+- **Catch rate:** evaluation 3 on articles (#104, D-088) catches 0.981 of 105 planted articles (target at least 0.95). It is 0.980 on the 101 whose clean article is delivered. These are assembled from the passage cases plus 10 hand-written article cases.
   - The 2 misses are claims without a number.
   - False alarms are 2 of 13 clean articles (0.154, above the 0.1 target). Both are labels the passage evaluation also counts as false alarms.
   - Passages: unchanged, 1.000 caught and 0.095 false alarms.

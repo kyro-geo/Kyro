@@ -20,13 +20,16 @@ False alarms: rev4-c3, rev4-c5, rev5-c2, rev9-c2.
 ## Articles (Blog Writer)
 
 **Targets not met.** Catch rate 0.981 on 105 planted articles (target at least 0.95); false alarms 0.154 on 13 clean articles (target at most 0.1).
+Leaving out the 4 planted articles whose clean article is not delivered either: 0.980 on 101.
 
 A planted article is caught when no planted fact is in what the owner would see (title,
 body and metadata), because the guard replaced it with a placeholder or left its passage
-out, or because the article was not delivered (and not charged): 16 cases.
+out, or because the article was not delivered (and not charged): 14 cases.
 A clean article is a false alarm when any passage is not accepted as written.
 These fixture articles are assembled from the passage cases; no model wrote them, so
 they measure the guard and the review, not a model's habits. That needs the writer key.
+Each business's evidence is its sources plus the original text of its passage cases (its
+own page), more than the passage evaluation gives one case; every fact is cited.
 
 | Place | Planted | Caught |
 |---|---|---|

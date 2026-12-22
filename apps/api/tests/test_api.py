@@ -55,3 +55,13 @@ def test_unexpected_errors_hide_details_and_keep_the_id(
     assert "internal detail" not in response.text
     assert response.json()["correlation_id"] == response.headers[CORRELATION_HEADER]
     assert {"request_failed", "request"} <= {str(line["event"]) for line in log_lines(capsys)}
+
+
+def test_the_method_is_public_and_matches_the_code() -> None:
+    from kyro_api.measure.stats import CVI_WEIGHTS
+
+    body = TestClient(create_app()).get("/api/method").json()
+    weights = body["cvi_weights"]
+    assert (weights["measured"], weights["readiness"], weights["google"]) == CVI_WEIGHTS
+    assert (body["rerun_low"], body["rerun_high"], body["confidence"]) == (0.2, 0.8, 0.95)
+    assert body["validated"] is False

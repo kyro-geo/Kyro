@@ -12,6 +12,7 @@ export type AccountRights = Schemas["AccountRights"];
 export type AccountSecurity = Schemas["AccountSecurity"];
 export type AccountSession = Schemas["AccountSession"];
 export type Catalog = Schemas["Catalog"];
+export type Method = Schemas["Method"];
 export type Brand = Schemas["Brand"];
 export type CrawlStatus = Schemas["CrawlStatus"];
 export type EngineScore = Schemas["EngineScore"];
@@ -103,18 +104,23 @@ export async function getReadiness(): Promise<Readiness | null> {
   }
 }
 
-/** The plans configuration for the public site (FR-9.4). Null when the API cannot be reached. */
-export async function publicCatalog(): Promise<Catalog | null> {
+async function publicGet<T>(path: string): Promise<T | null> {
   try {
-    const response = await fetch(`${base()}/api/plans`, {
+    const response = await fetch(`${base()}/api${path}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
     });
-    return response.ok ? ((await response.json()) as Catalog) : null;
+    return response.ok ? ((await response.json()) as T) : null;
   } catch {
     return null;
   }
 }
+
+/** The plans configuration for the public site (FR-9.4). Null when the API cannot be reached. */
+export const publicCatalog = () => publicGet<Catalog>("/plans");
+
+/** The scoring method's weights and limits, for Documentation (FR-9.5). */
+export const publicMethod = () => publicGet<Method>("/method");
 
 /**
  * A file from the API (an export), passed through with its own headers. The browser cannot send the

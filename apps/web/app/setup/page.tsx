@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { Refresh } from "@/components/refresh";
 import { api, type Brand, type CrawlStatus, type QuestionList } from "@/lib/api";
+import { siteHint } from "@/lib/site-hint";
 import { countries, scanError } from "@/lib/words";
 
 import { ProfileForm, QuestionsForm, ScanAgainForm, WebsiteForm } from "./forms";
@@ -16,7 +17,7 @@ const STEPS = ["Website", "Scan", "Questions", "Results"];
 
 /** Every step is drawn from what is stored, so the setup continues after a reload (FR-2.1). */
 export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
-  const { step } = await searchParams;
+  const { step, site } = await searchParams;
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok)
     return (
@@ -41,7 +42,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           The address is all we need to start. Kyro reads up to 10 public pages and respects your
           robots.txt.
         </p>
-        <WebsiteForm domain={brand?.domain} />
+        <WebsiteForm domain={brand?.domain} typed={brand ? undefined : siteHint(site)} />
       </Frame>
     );
 

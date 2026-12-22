@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 /** The public site (S-1, S-2, FR-9.1): every page works logged out, in both themes and at 360 px. */
 const PAGES = [
+  { path: "/", heading: "Get your business named in AI answers", draft: false },
+  { path: "/pricing", heading: "Plans you can read in one minute", draft: false },
   { path: "/terms", heading: "Terms of Service" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/refunds", heading: "Refund Policy" },
@@ -20,15 +22,18 @@ for (const { name, colorScheme, width } of [
       viewport: { width, height: 800 },
     });
     const page = await context.newPage();
-    for (const { path, heading } of PAGES) {
+    for (const { path, heading, draft = true } of PAGES) {
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      await expect(page.getByRole("note")).toContainText("Draft: to be reviewed by the team.");
+      if (draft)
+        await expect(page.getByRole("note")).toContainText("Draft: to be reviewed by the team.");
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
     await page.screenshot({ path: testInfo.outputPath(`legal-${name}.png`), fullPage: true });
+    await page.goto("/");
+    await page.screenshot({ path: testInfo.outputPath(`landing-${name}.png`), fullPage: true });
     await context.close();
   });
 }
@@ -54,4 +59,25 @@ test("the menu works at 360 px with the keyboard", async ({ browser, baseURL }) 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Pricing" }).first()).toBeVisible();
   await context.close();
+});
+
+test("the pricing toggles change every price to the configured one (FT-105)", async ({ page }) => {
+  await page.goto("/pricing");
+  const plans = page.getByRole("list", { name: "Plans" });
+  await expect(plans).toContainText("Rs 3,999 /month");
+  await page.getByRole("link", { name: "USD" }).click();
+  await expect(plans).toContainText("$19 /month");
+  await expect(plans).toContainText("$49 /month");
+  await page.getByRole("link", { name: /Yearly/ }).click();
+  await expect(plans).toContainText("$190 /year");
+  await expect(plans).toContainText("$990 /year");
+  await expect(page.getByText("Test mode: no real payment is taken yet.")).toBeVisible();
+});
+
+test("Analyze my website carries the address into sign-up (FR-9.3)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Your website").first().fill("https://www.example.com/about");
+  await page.getByRole("button", { name: "Analyze my website" }).first().click();
+  await expect(page).toHaveURL(/\/signup\?site=/);
+  await expect(page.getByText("setup starts with")).toContainText("example.com");
 });

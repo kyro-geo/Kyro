@@ -103,6 +103,19 @@ export async function getReadiness(): Promise<Readiness | null> {
   }
 }
 
+/** The plans configuration for the public site (FR-9.4). Null when the API cannot be reached. */
+export async function publicCatalog(): Promise<Catalog | null> {
+  try {
+    const response = await fetch(`${base()}/api/plans`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    return response.ok ? ((await response.json()) as Catalog) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A file from the API (an export), passed through with its own headers. The browser cannot send the
  * access token itself, so downloads go through the web server.

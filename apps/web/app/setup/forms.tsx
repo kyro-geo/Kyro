@@ -56,14 +56,15 @@ function Step({
   );
 }
 
-export function WebsiteForm({ domain }: { domain?: string }) {
+/** `typed` is the address from the landing page (FR-9.3): it pre-fills the box, nothing more. */
+export function WebsiteForm({ domain, typed }: { domain?: string; typed?: string }) {
   return (
     <Step action={addWebsite} back={domain ? "/setup" : undefined} next="Analyze">
       <label htmlFor="url">Website</label>
       <input
         id="url"
         name="url"
-        defaultValue={domain}
+        defaultValue={domain ?? typed}
         placeholder="yourbusiness.com"
         autoComplete="url"
         autoCapitalize="none"

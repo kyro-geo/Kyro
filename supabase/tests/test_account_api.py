@@ -36,6 +36,7 @@ def test_the_plans_are_public_and_come_from_configuration(api: TestClient) -> No
     assert {"currency": "PKR", "period": "month", "amount_minor": 999900} in pro["prices"]
     assert catalog["credit_costs"]["rewrite_section"] == 2
     assert [a["id"] for a in catalog["add_ons"]] == ["credits_10", "questions_25"]
+    assert catalog["test_mode"] is True  # The pricing page says no real payment is taken.
 
 
 def test_entitlements_need_a_login(api: TestClient) -> None:

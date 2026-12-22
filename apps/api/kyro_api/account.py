@@ -5,15 +5,16 @@ changing anything in the browser changes nothing (FT-107, FT-114).
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from kyro_api.credits import ensure_monthly_credits
 from kyro_api.db import Database
 from kyro_api.entitlements import FeatureValue, Rights, Source
 from kyro_api.errors import responses
+from kyro_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/api", tags=["account"])
 
@@ -45,10 +46,14 @@ class AddOn(BaseModel):
     prices: list[Price]
 
 
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
 class Catalog(BaseModel):
     plans: list[PlanInfo]
     add_ons: list[AddOn]
     credit_costs: dict[str, int]
+    test_mode: bool  # True until billing live mode: the pricing page says no payment is taken.
 
 
 class PlanRef(BaseModel):
@@ -81,7 +86,7 @@ def _prices(connection: Database, column: str) -> dict[str, list[Price]]:
 
 
 @router.get("/plans", operation_id="listPlans")
-def list_plans(connection: Database) -> Catalog:
+def list_plans(connection: Database, settings: SettingsDep) -> Catalog:
     """Public: the pricing page and the Plan & billing tab read the same configuration."""
     plan_prices = _prices(connection, "plan_id")
     add_on_prices = _prices(connection, "add_on_id")
@@ -120,6 +125,7 @@ def list_plans(connection: Database) -> Catalog:
             for id, name, grants, quantity, valid_months in add_ons
         ],
         credit_costs=dict(costs.fetchall()),
+        test_mode=not settings.billing_live_mode,
     )
 
 

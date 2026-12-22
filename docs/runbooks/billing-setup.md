@@ -1,0 +1,67 @@
+# Billing setup (Stripe test mode, Safepay sandbox)
+
+Kyro never creates, changes or deletes anything in the Stripe or Safepay dashboards. The team does these steps by hand, in **test mode** or the **sandbox** only, and records in `docs/QUESTIONS.md` (Q-016, Q-017) the names of the values it stored. Never paste a key in chat, an issue or a pull request.
+
+Live mode stays off. The API refuses to start with a `sk_live_` or `rk_live_` key unless `BILLING_LIVE_MODE=true`, and that needs a legal entity first (Q-004).
+
+## Stripe (USD)
+
+### 1. Products and prices
+In the Stripe dashboard, with **Test mode** on, open Product catalogue > Add product. Create the products below with these exact amounts. They are the amounts of the `prices` table (`supabase/migrations/20261217110000_plans.sql`); if they ever differ, the table wins and the Stripe price must be replaced.
+
+| Key in `STRIPE_PRICE_IDS` | Product | Price | Billing |
+|---|---|---|---|
+| `starter:month` | Kyro Starter | $19.00 | Recurring, monthly |
+| `starter:year` | Kyro Starter | $190.00 | Recurring, yearly |
+| `pro:month` | Kyro Pro | $49.00 | Recurring, monthly |
+| `pro:year` | Kyro Pro | $490.00 | Recurring, yearly |
+| `agency:month` | Kyro Agency | $99.00 | Recurring, monthly |
+| `agency:year` | Kyro Agency | $990.00 | Recurring, yearly |
+| `credits_10:once` | Kyro 10 credits | $5.00 | One-off |
+| `questions_25:month` | Kyro 25 extra questions | $15.00 | Recurring, monthly |
+
+Store the eight price IDs as one JSON object on one line, for example:
+
+```
+STRIPE_PRICE_IDS={"starter:month":"price_...","starter:year":"price_...","pro:month":"price_...","pro:year":"price_...","agency:month":"price_...","agency:year":"price_...","credits_10:once":"price_...","questions_25:month":"price_..."}
+```
+
+Then check them against the table (this reads Stripe in test mode and changes nothing):
+
+```
+uv run python scripts/check_stripe_prices.py
+```
+
+### 2. Webhook endpoint
+Developers > Webhooks > Add endpoint:
+- URL: `<API_URL>/api/webhooks/stripe`
+- API version: `2026-12-16.endive` (the version in `STRIPE_API_VERSION`)
+- Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`
+
+Reveal the signing secret (`whsec_...`) and store it as `STRIPE_WEBHOOK_SECRET`.
+
+On a development computer, the Stripe CLI forwards test events instead: `stripe listen --forward-to localhost:8000/api/webhooks/stripe`. It prints its own `whsec_` secret for that session.
+
+### 3. Customer Portal
+Settings > Billing > Customer portal: allow updating payment methods and viewing invoices. Switch off plan changes and cancellation in the portal, because Kyro makes those itself (they must go through the entitlement rules).
+
+### 4. Failed payments
+Settings > Billing > Subscriptions and emails > Manage failed payments: Smart Retries with the last retry within **7 days**, then **cancel the subscription**. This matches the 7-day grace period of BR-52. Leave Stripe's own customer emails off; Kyro sends the billing emails.
+
+### 5. Tax
+Leave Stripe Tax off until the team has a legal entity and tax registrations (Q-004). Kyro's `STRIPE_TAX_ENABLED` stays `false` until then.
+
+### 6. Check
+With the stack running and the variables set, buy Starter monthly in Settings > Plan & billing with the test card `4242 4242 4242 4242`. The plan must change only after the webhook arrives (watch the API log for `webhook_processed`). Then upgrade to Pro, schedule a downgrade, undo it, cancel, buy 10 credits, and use `4000 0000 0000 0341` (attaches but fails) to see the grace notice.
+
+## Safepay (PKR), unverified
+
+The adapter is behind `SAFEPAY_ENABLED=false` and labelled "Unverified" (D-075).
+
+1. In the Safepay sandbox dashboard, copy the API key (`SAFEPAY_API_KEY`) and the secret key (`SAFEPAY_SECRET_KEY`).
+2. Developers > Endpoints: add `<API_URL>/api/webhooks/safepay` and copy its shared secret as `SAFEPAY_WEBHOOK_SECRET`.
+3. Set `SAFEPAY_ENABLED=true` on a development computer only, pay one Starter month with a sandbox card, and check:
+   - the API log shows `webhook_processed` for `payment.succeeded`, not `webhook_signature_invalid`;
+   - the plan changed only after the webhook;
+   - the stored event has the `evt_` token and the tracker.
+4. Record the result in Q-017. If the signature fails, keep the flag off and record the raw header and the body length (never the body) for the fix.

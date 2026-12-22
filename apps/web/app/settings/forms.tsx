@@ -197,8 +197,8 @@ export function DeleteAccountForm({ hint }: { hint: string }) {
   const [state, action, pending] = useActionState(deleteAccount, {});
   return (
     <form action={action}>
-      <label htmlFor="confirm">Type {hint} to confirm</label>
-      <input id="confirm" name="confirm" autoComplete="off" required />
+      <label htmlFor="delete-confirm">Type {hint} to confirm</label>
+      <input id="delete-confirm" name="confirm" autoComplete="off" required />
       <Outcome state={state} />
       <button className="button" type="submit" disabled={pending}>
         {pending ? "Deleting…" : "Delete my account for good"}

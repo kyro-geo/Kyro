@@ -12,6 +12,7 @@ shows no switch that does nothing (D-080).
 import base64
 import hashlib
 import hmac
+import re
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -54,8 +55,9 @@ GATE: dict[Switch, str | None] = {
     "alert_broken_connection": None,
     "alert_usage_limit": None,
 }
-# Emails that exist today. The others are stored, so they start right when they are built.
-BUILT: frozenset[Switch] = frozenset({"weekly_email"})
+# Emails that exist today. The others are stored, so they start right when they are built. Empty
+# until the weekly email's sender ships: no switch may promise an email that is never sent (D-080).
+BUILT: frozenset[Switch] = frozenset()
 
 
 class Preference(BaseModel):
@@ -151,6 +153,8 @@ def set_notifications(body: Change, user: CurrentUser, connection: Database) -> 
 
 Scope = Literal["weekly_email", "all"]
 _VERSION = "u1"
+_HEX = re.compile(r"[0-9a-f]{32}")
+_SIGNATURE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def _mac(key: str, user: UUID, scope: str) -> str:
@@ -171,10 +175,10 @@ def read_token(key: str, token: str) -> tuple[UUID, Scope] | None:
     parts = token.split(".")
     if len(parts) != 4 or parts[0] != _VERSION or parts[2] not in ("weekly_email", "all"):
         return None
-    try:
-        user = UUID(hex=parts[1])
-    except ValueError:
+    # One spelling only, and ASCII before compare_digest (it raises on other text).
+    if not _HEX.fullmatch(parts[1]) or not _SIGNATURE.fullmatch(parts[3]):
         return None
+    user = UUID(hex=parts[1])
     if not hmac.compare_digest(parts[3], _mac(key, user, parts[2])):
         return None
     return user, parts[2]  # type: ignore[return-value]
@@ -189,10 +193,15 @@ class Unsubscribed(BaseModel):
     scope: Scope
 
 
-@router.post("/email/unsubscribe", operation_id="unsubscribe", responses=responses(400))
+@router.post("/email/unsubscribe", operation_id="unsubscribe", responses=responses(400, 503))
 def unsubscribe(body: Unsubscribe, connection: Database, settings: SettingsDep) -> Unsubscribed:
     """Public: the signed token is the authority. Idempotent; billing emails are not affected."""
-    found = read_token(settings.email_token_key.get_secret_value(), body.token)
+    key = settings.email_token_key.get_secret_value()
+    if not key:
+        # A deploy without the key: real links must not be called broken, and the team must see it.
+        log.error("email_token_key_missing")
+        raise problem(503, "unsubscribe_unavailable", "Unsubscribing is not available right now.")
+    found = read_token(key, body.token)
     if found is None:
         raise problem(400, "invalid_link", "This unsubscribe link is not valid.")
     user, scope = found

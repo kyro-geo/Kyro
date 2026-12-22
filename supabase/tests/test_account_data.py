@@ -290,3 +290,31 @@ def test_the_cutoff_counts_calendar_months() -> None:
     assert _cutoff(datetime(2026, 3, 15, tzinfo=UTC), None, 6) == datetime(2025, 9, 15, tzinfo=UTC)
     assert _cutoff(datetime(2026, 3, 15, tzinfo=UTC), 30, None) == datetime(2026, 2, 13, tzinfo=UTC)
     assert _cutoff(NOW, None, None) is None
+
+
+# Tables keyed by user that the export leaves out on purpose: operations data, not the customer's.
+NOT_EXPORTED = {
+    "admin_roles",  # Kyro team roles.
+    "email_log",  # The outbox: kind and status only, no address or text.
+    "entitlement_overrides",  # Team adjustments; the effect shows in the exported plan and credits.
+    "llm_calls",  # Cost accounting per provider call.
+    "oauth_states",  # Short-lived sign-in state.
+    "spend_counters",  # Spend caps (BR-30).
+}
+
+
+def test_every_table_keyed_by_user_is_exported(db: Connection) -> None:
+    """BR-17: a new table with a user_id column must be added to the export or named here."""
+    from kyro_api.account_data import BY_USER
+
+    keyed = {
+        name
+        for (name,) in db.execute(
+            "select distinct c.table_name from information_schema.columns c "
+            "join information_schema.tables t using (table_schema, table_name) "
+            "where c.table_schema = 'public' and c.column_name = 'user_id' "
+            "and t.table_type = 'BASE TABLE'"
+        ).fetchall()
+    }
+    missing = keyed - set(BY_USER) - NOT_EXPORTED
+    assert sorted(missing) == [], sorted(missing)

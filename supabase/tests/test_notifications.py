@@ -42,8 +42,8 @@ def test_everything_is_on_until_changed_and_billing_stays_on(
     shown = prefs(body)
     assert all(p["on"] for p in shown.values())
     assert body["billing_always_on"] is True and body["undeliverable"] is None
-    # Only the weekly email exists today (D-080): the others are listed, not offered as switches.
-    assert [p for p, v in shown.items() if v["available"]] == ["weekly_email"]
+    # No switch is offered before its email is sent (D-080): the weekly email's sender comes next.
+    assert [p for p, v in shown.items() if v["available"]] == []
     assert shown["weekly_email"]["required_plan"] is None
     assert shown["alert_new_competitor_page"]["required_plan"] == "pro"
 
@@ -159,6 +159,9 @@ def test_a_forged_or_altered_link_changes_nothing(api: TestClient, db: Connectio
         good[:-2],
         "",
         "u1." + "x" * 300,
+        good[:-1] + "é",  # Non-ASCII: refused, never a server error.
+        good.replace(user.hex, user.hex.upper()),  # One spelling of the account only.
+        good.replace(user.hex, str(user)),
     ]
     for bad in forged:
         assert code(api.post("/api/email/unsubscribe", json={"token": bad})) == (
@@ -175,7 +178,11 @@ def test_without_a_key_no_link_is_accepted(
     user, _ = account(db, "starter")
     good = unsubscribe_token(KEY, user, "weekly_email")
     settings.email_token_key = SecretStr("")
-    assert code(api.post("/api/email/unsubscribe", json={"token": good})) == (400, "invalid_link")
+    # Not "invalid": the link is fine, the server is misconfigured (and logs it for the team).
+    assert code(api.post("/api/email/unsubscribe", json={"token": good})) == (
+        503,
+        "unsubscribe_unavailable",
+    )
 
 
 def test_a_link_of_a_deleted_account_answers_the_same_and_stores_nothing(

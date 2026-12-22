@@ -9,7 +9,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, mail, outcomes, pipeline, retention
+from kyro_api import credits, jobs, mail, outcomes, pipeline, retention, weekly
 from kyro_api.billing import plans as billing_plans
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
@@ -304,6 +304,14 @@ def queue_renewal_reminders() -> int:
     """FR-10.18: yearly Stripe plans and prepaid PKR periods, 7 days before they end."""
     with database() as connection:
         return mail.queue_renewal_reminders(connection)
+
+
+@app.task(name=jobs.QUEUE_WEEKLY_EMAILS, time_limit=300)  # type: ignore[untyped-decorator]
+def queue_weekly_emails() -> int:
+    """FR-8.2: hourly. Queues each brand's weekly email once, after Monday 08:00 local time.
+    Nothing is queued without EMAIL_TOKEN_KEY (no unsubscribe link). No paid call."""
+    with database() as connection:
+        return weekly.queue_weekly(connection, get_settings())
 
 
 @app.task(name=jobs.APPLY_RETENTION, time_limit=1800)  # type: ignore[untyped-decorator]

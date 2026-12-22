@@ -1,4 +1,5 @@
-"""Billing emails: receipt, payment failed with 7-day grace, renewal reminder (FR-10.18, D-079).
+"""Billing emails: receipt, payment failed with 7-day grace, renewal reminder (FR-10.18, D-079),
+and the sending of the weekly email (FR-8.2, kyro_api.weekly).
 
 Billing emails are always sent on paid plans, so they carry no unsubscribe link (FR-10.18). They are
 queued in `email_log` by the event that causes them, once per invoice or period (a unique key), and
@@ -33,7 +34,8 @@ STALE = timedelta(days=3)
 MOST_ATTEMPTS = 8
 WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the subscription event.
 REMINDER_AHEAD = timedelta(days=7)
-KINDS = ("receipt", "payment_failed", "renewal_reminder")
+KINDS = ("receipt", "payment_failed", "renewal_reminder", "weekly")
+BILLING = ("receipt", "payment_failed", "renewal_reminder")
 
 
 def queue(connection: Connection, user: UUID, kind: str, ref: str) -> None:
@@ -52,6 +54,8 @@ class Message:
     to: str
     subject: str
     text: str
+    category: str = "billing"
+    headers: tuple[tuple[str, str], ...] = ()  # The weekly email's List-Unsubscribe (RFC 8058).
 
 
 def _money(amount_minor: int, currency: str) -> str:
@@ -81,6 +85,14 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
     if not found or not found[0]:
         return None
     to, zone, kind, ref = found[0], found[1], row["kind"], row["ref"]
+    if kind == "weekly":
+        from kyro_api import weekly  # Here: weekly imports the account modules, which use mail.
+
+        made = weekly.compose(connection, row["user_id"], ref, settings)
+        if made is None:
+            return None
+        subject, text, headers = made
+        return Message(to, subject, text, "weekly", tuple(headers.items()))
     billing = f"{settings.site_url}/settings?tab=billing"
     if kind in ("receipt", "payment_failed"):
         invoice = connection.execute(
@@ -188,15 +200,17 @@ class Resend:
         return "Resend()"
 
     def send(self, message: Message, *, key: str) -> str:
-        body = {
+        body: dict[str, Any] = {
             "from": self.sender,
             "to": [message.to],
             "subject": message.subject,
             "text": message.text,
             "html": '<pre style="font-family:inherit;white-space:pre-wrap">'
             f"{html.escape(message.text)}</pre>",
-            "tags": [{"name": "category", "value": "billing"}],
+            "tags": [{"name": "category", "value": message.category}],
         }
+        if message.headers:
+            body["headers"] = dict(message.headers)
         try:
             response = self._http.post("/emails", json=body, headers={"Idempotency-Key": key})
         except httpx2.HTTPError:
@@ -220,13 +234,14 @@ class Resend:
 
 
 def _give_up(connection: Connection, row: dict[str, Any], code: str) -> None:
-    """A billing email that will never be sent: failed, and an alert for the team (Section 8)."""
+    """An email that will never be sent: failed, and an alert for the team (Section 8)."""
     connection.execute(
         "update email_log set status = 'failed', error_code = %s where id = %s", (code, row["id"])
     )
     with connection.transaction():  # A failed alert insert never undoes the update above.
-        raise_alert(connection, "billing_email_failed", f"{row['kind']}:{code}",
-                    "A billing email could not be sent.", email=row["kind"],
+        what = "weekly" if row["kind"] == "weekly" else "billing"
+        raise_alert(connection, f"{what}_email_failed", f"{row['kind']}:{code}",
+                    f"A {what} email could not be sent.", email=row["kind"],
                     code=code)  # fmt: skip
 
 

@@ -95,6 +95,11 @@ The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.e
 - **Default:** PKR prices are shown, and PKR checkout says "PKR payments are not open yet".
 - **Also to confirm in the sandbox** (the adapter assumes them, `billing/safepay.py`): where the `sec_` API key goes in `POST /order/payments/v3/`; the path that reports a payment's state (assumed `/reporter/api/v1/payments/{tracker}`); that `amount` is in paisa (Rs 3,999 sent as 399900), since a rupee amount would charge 100 times the price; and whether checkout needs a TBT token or a `cks_` checkout secret. The orders, proration and webhook are built and tested on recorded shapes.
 
+### Q-018: History retention (FR-10.20, BR-49)
+BR-49 keeps history 30 days on Free, 6 months on Starter and in full on Pro and Agency; the plans configuration says the same (`history_days`, `history_months`). The daily retention job is built and tested, but it deletes nothing until `RETENTION_DELETE_ENABLED=true`, because it removes customer data for good; until then it only counts and logs what it would remove.
+- **Needed:** may the job delete on staging and production (`RETENTION_DELETE_ENABLED=true`)?
+- **Default:** the job only counts.
+
 ## Needed before launch
 
 ### Q-004: Which legal entity will take payments?

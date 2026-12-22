@@ -7,6 +7,7 @@ from typing import Any
 
 from celery import Celery, signals
 from kyro_api.jobs import (
+    APPLY_RETENTION,
     CATCH_UP_SHARE_OF_VOICE,
     COMPUTE_VERDICTS,
     CORRELATION_HEADER,
@@ -63,6 +64,7 @@ app.conf.update(
         "diagnose-measured-brands": {"task": DIAGNOSE_MEASURED, "schedule": 3600.0},
         # Ended trials, cancelled periods and grace periods fit the account to Free (BR-52).
         "sweep-subscriptions": {"task": SWEEP_SUBSCRIPTIONS, "schedule": 3600.0},
+        "apply-retention": {"task": APPLY_RETENTION, "schedule": 86400.0},
     },
 )
 

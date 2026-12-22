@@ -11,6 +11,7 @@ import psycopg
 import structlog
 from kyro_api import credits, jobs, mail, outcomes, pipeline, retention, weekly
 from kyro_api.billing import plans as billing_plans
+from kyro_api.blog import generation as blog_generation
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
@@ -128,6 +129,20 @@ def generate_edits(job_id: str) -> str:
         return generation.run(
             connection, UUID(job_id), writer=found, guard=guard, embed=local_embedder
         )
+
+
+@app.task(name=jobs.GENERATE_ARTICLE, time_limit=900)  # type: ignore[untyped-decorator]
+def generate_article(job_id: str) -> str:
+    """One paid article or refresh (FR-5.2, D-086). Without the key the job fails and its
+    credits are released; the API refuses new articles in that case."""
+    found = writer()
+    settings = get_settings()
+    with database() as connection:
+        if found is None:
+            generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            return "failed"
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        return blog_generation.run(connection, UUID(job_id), writer=found, guard=guard)
 
 
 @app.task(name=jobs.DIAGNOSE_MEASURED, time_limit=120)  # type: ignore[untyped-decorator]

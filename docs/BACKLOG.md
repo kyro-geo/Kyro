@@ -114,8 +114,11 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Mini retrieval test labelled "simulated prediction" (FR-4.9): not built; the Measure tab shows only real weekly snapshots
 
 ## Phase 7: Results
-- [ ] Simulate and choose the verdict method (W-01), with independent review
-- [ ] Assignment, weekly verdicts, Results screen, before/after report
+- [x] Simulate and choose the verdict method (W-01), with independent review (#76, D-070)
+- [x] Assignment, weekly verdicts, Results screen, before/after report (#77 to #80, D-071, D-072)
+- [ ] Calibrate the verdict method on real held-out outcomes once pilot sites exist (evaluation 11, Phase 14); the simulation in `eval/w01_verdict.py` uses a modelled process, not real data
+- [ ] "Outcome check" (FR-8.10, FT-94): needs about 6 weekly points and GA4 AI-referral visits (Phase 14)
+- [ ] Results: page through more than 50 changes; the counts cover the 50 returned (D-072)
 
 ## Phase 8: billing and account
 - [ ] Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review

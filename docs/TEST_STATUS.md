@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 42 | 0 | 77 |
+| Functional | 120 | 44 | 0 | 75 |
 | Business rules | 12 | 5 | 0 | 7 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 3 | 0 | 17 |
@@ -78,7 +78,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-28 | Passage-level generation | 6 | Passing | On recorded model answers: `supabase/tests/test_generation.py` (JSON edits with evidence references, reserved once, charged on delivery, refunded when every edit is rejected, released on failure) |
 | FT-29 | Evidence store | 6 | Passing | `supabase/tests/test_evidence.py` (add, edit, delete with source; a deleted fact never comes back) |
 | FT-30 | Sandbox test | 6 | Not written | Feature is off by default (D-013) |
-| FT-31 | Measured effect | 7 | Not written |  |
+| FT-31 | Measured effect | 7 | Passing | On recorded answers: `supabase/tests/test_live.py::test_detected_confirmed_and_measured` (the same question panel before and after the change goes live, with 95% bands, "Waiting", "No visible change yet" and "Higher after you published"), and `supabase/tests/test_outcomes.py` (the held-out effect through the weekly job) |
 | FT-32 | Assistant human escalation | 9 | Not written |  |
 | FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
 | FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
@@ -121,7 +121,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-71 | Listing workspace | 11 | Not written |  |
 | FT-72 | Subreddits cited | 11 | Not written |  |
 | FT-73 | Dashboard with and without Google | 4 | Passing | On recorded data: `supabase/tests/test_google_summary.py` (API, 402 on Free, no numbers without data), `apps/web/e2e/first-value.spec.ts` (Free lock, then cards and graphs on `e2e/google.sql`, light, dark, 360 px). Real property: IT-10 |
-| FT-74 | Before/after report | 7 | Not written |  |
+| FT-74 | Before/after report | 7 | Passing | On recorded data: the Measure tab (`supabase/tests/test_live.py`, `apps/web/tests/improve.test.tsx`) shows probe before and after with bands, Search Console clicks and impressions when connected, and the Results verdict label (FR-8.4, #80) |
 | FT-75 | Assistant | 9 | Not written |  |
 | FT-76 | Google and GitHub sign-in | 2 | Written, not run | Needs the OAuth apps (Q-006). Checked locally with a dummy GitHub app: only switched-on buttons show, the redirect carries a PKCE challenge, state and scope `user:email`, and a cancelled or failed return lands on a clear notice. The browser test checks that no button shows while sign-in is off. Linking by verified email is GoTrue behaviour (D-036), not yet seen with a real provider |
 | FT-77 | Setup resume | 3 | Not written |  |
@@ -138,8 +138,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-88 | Reddit panel | 11 | Not written |  |
 | FT-89 | Reply workspace | 11 | Not written |  |
 | FT-90 | Weekly changes | 11 | Not written |  |
-| FT-91 | Results verdict | 7 | Passing | `apps/api/tests/test_verdict.py`: the SRS fixture is Helped with the hand-computed band +3.0 to +57.0 points, and Unclear with two changes under test at once (D-070, `docs/results_hand_calculation.md`) |
-| FT-92 | Results too early | 7 | Passing | `apps/api/tests/test_verdict.py`: 0, 1 and 2 snapshots give Too early with no band |
+| FT-91 | Results verdict | 7 | Passing | `apps/api/tests/test_verdict.py`: the SRS fixture is Helped with the hand-computed band +3.0 to +57.0 points, and Unclear with two changes under test at once (D-070, `docs/results_hand_calculation.md`); through the weekly job, fixture 1 is stored as Helped with band 0.44214 to 1.21064 (`supabase/tests/test_outcomes.py`); the screen shows it (`apps/web/tests/results.test.tsx`, browser check) |
+| FT-92 | Results too early | 7 | Passing | `apps/api/tests/test_verdict.py`: 0, 1 and 2 snapshots give Too early with no band; `supabase/tests/test_outcomes.py::test_two_snapshots_are_too_early` through the weekly job; `apps/web/tests/results.test.tsx` draws no number for it |
 | FT-93 | Google connection | 4 | Passing | On recorded replies: `supabase/tests/test_google_api.py` (consent, choose, revoke shows Reconnect, history kept, disconnect), `supabase/tests/test_google_import.py`, `apps/api/tests/test_google_oauth.py`. The Measure tab part waits for Phase 6 |
 | FT-94 | Outcome check | 14 | Not written |  |
 | FT-95 | Account | 8 | Not written |  |

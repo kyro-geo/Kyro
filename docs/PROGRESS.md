@@ -4,9 +4,17 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 6 (Improve Pages) is built** (#60 to #73). Its exit check is open on one point: a pull request on a real repository, which needs the GitHub App (Q-006). Do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until their checks pass.
+**Phase 7 (Results) is done** (#76 to #80, `v0.7.0`). Its exit check passes on fixtures (see below). It was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-069). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 7 (Results)**, in a new session, starting with "Simulate and choose the verdict method (W-01), with independent review" in `BACKLOG.md`. This holds only if the team again decides to go on before the open exit checks pass, as it did for Phases 5 and 6 (D-053, D-057). Otherwise, run the open exit checks below once the engine keys (Q-006), the Google client (Q-015) and the GitHub App (Q-006) exist.
+The exact next task: **Phase 8 (billing and account)**, in a new session, starting with "Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review" in `BACKLOG.md`. This holds only if the team again decides to go on before the open exit checks pass, as it did for Phases 5, 6 and 7 (D-053, D-057, D-069). Otherwise, run the open exit checks below once the engine keys (Q-006), the Google client (Q-015) and the GitHub App (Q-006) exist.
+
+### The Phase 7 exit check
+
+"Fixture verdicts match a hand calculation; 'Too early' is shown under 3 snapshots." Status: **passes.**
+
+- **Hand calculation:** `docs/results_hand_calculation.md` works six fixtures by hand. `apps/api/tests/test_verdict.py` checks each number, including the SRS fixture (Helped, band +3.0 to +57.0 points; Unclear at T = 2). Fixture 1 also runs through the weekly job from stored probe runs, which stores Helped with band 0.44214 to 1.21064 (`supabase/tests/test_outcomes.py`). The screen shows it as +83 pts, band +44 to +121 (`apps/web/tests/results.test.tsx` and the browser check).
+- **Too early:** 0, 1 and 2 snapshots give Too early with no band in the unit tests and through the job, and the screen draws no number for it.
+- **Not yet shown:** verdicts on real engine answers. No real answer has been measured yet (Q-006), so the method has run only on fixtures and on the simulation in `eval/w01_verdict.py`. That simulation uses a modelled process, not real data. Evaluation 11 (the held-out study on pilot sites) is in Phase 14.
 
 ### The Phase 6 exit check
 
@@ -114,7 +122,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
-| M8 Reports and Analysis | first dashboard, with Google cards and graphs on recorded data (GA4 and Search Console) | 1 | 14 |
+| M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email, PDF and assistant not started | 1 | 14 |
 | M9 Public site | not started | 9 | 9 |
 | M10 Accounts, plans and billing | demo-ready without payments: entitlements with 402, the credit ledger, spend caps, Settings with Connections (Google data per brand, read-only), email sign-in; Google and GitHub sign-in built but off | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
@@ -132,9 +140,31 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
 | 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
 | 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App missing, Q-006) |
-| 7 to 14 | not started |
+| 7 Results | done on 22 December 2026 (#76 to #80), `v0.7.0`; exit check passes on fixtures. Started before the earlier exit checks passed (D-069) |
+| 8 to 14 | not started |
 
 ## Session log
+
+### Phase 7, 22 December 2026
+
+Started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-069).
+
+- **What now works for a real user, on a local computer, on fixtures:**
+  - **Held-out assignment (FR-8.8, BR-36):** when a change set is made, Kyro freezes the changed page's tracked questions and up to 3 similar unchanged pages' questions. Pages changed through Kyro in the last 12 weeks, competitor pages and gone pages are never held out. Without a suitable page the change is measured before and after only (#77, D-071).
+  - **Weekly verdicts (Algorithm 10 replaced, D-070):** each question counts once, so one question that moved on its own widens the band. The band is the wider of a Welch band over questions and the pooled Algorithm 10 band, and it is widened when several changes are tested at once (Bonferroni). Too early under 3 snapshots; Helped only when the whole band is above zero and the page's own rate rose; before-and-after rows never say Helped or Lower. The job runs hourly, writes each ended week once per change, and moves the task from Done to Verified while the latest verdict is Helped (#76, #78, D-072).
+  - **Results screen (S-16):** summary counts, "How a verdict is decided" in plain words, each change with its counts, net points and band, a band chart with a text alternative, model-change and weaker-evidence notes. Locked on Free. Checked in light, dark and 360 px (#79).
+  - **Dashboard:** a "Did the changes work?" card with the latest verdicts and a link to Results (#79).
+  - **Before/after report (FR-8.4):** the Measure tab shows the Results verdict next to its before-and-after figures (#80).
+- **Wording:** the task brief asked for "No visible change yet", "Unclear" and "Too early" only. The SRS and the prototype also have Helped and Lower. D-070 keeps them for held-out comparisons only, with observational wording ("observed after you published, compared with pages you left unchanged; not proof of cause"). Before-and-after rows use "Higher after you published", "Lower after you published" and "No visible change yet". The team should confirm this reading.
+- **Evaluations:** the verdict-method simulation (`eval/w01_verdict.py`, `eval/reports/w01_verdict.md`, 21 scenarios, 2,000 trials each). Under question-level drift, Algorithm 10 as written gave false verdicts in about 8% of trials. The chosen method stayed between 0.2% and 4.8%. The simulation uses a modelled process, not real data.
+- **Tests:** FT-31, FT-74, FT-91 and FT-92 now pass. The full Python suite has 1,281 tests, and the web suite has 52.
+- **Independent reviews** by subagents that did not write the code:
+  - **Verdict method (#76):** pass 1 found no blocking problem but three important cases (a zero floor at 0 or n, a floor narrower than Welch, Helped while the page's own rate fell); all fixed. Pass 2 found an error in the fixture 6 hand calculation; replaced and tested. Pass 3 found no blocking problem.
+  - **Weekly job (#78):** pass 1 found one blocking problem (a change whose held-out pages were all changed later stayed Too early for 8 weeks) and four important ones (drafts counted as later changes, before weeks ignored detection lag, the due list never emptied, one failing brand stopped the loop). All fixed with tests. Pass 2 found no blocking problem; its nit is fixed.
+- **Decisions:** D-069 to D-072. SRS changes up to SC-40.
+- **Measured costs:** none. No external call was made; verdicts read stored answers only.
+- **Known gaps** (in `BACKLOG.md`): calibration on real outcomes, the outcome check (FR-8.10, FT-94), and paging past 50 changes on Results.
+- **Pull requests:** #76, #77, #78, #79, #80 and this documents pull request. CI was green on each before its squash merge.
 
 ### Phase 6 follow-ups, 22 December 2026
 

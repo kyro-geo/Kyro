@@ -1192,3 +1192,24 @@ Customer effect: one click stops the weekly email from any mail app; Settings sh
 Cost effect: none (no new provider; fewer sends to dead addresses).
 SRS replacement text: In FR-10.18 add: "Only notifications that Kyro sends in this version have a working switch; the others are shown as not available yet. Every non-billing email carries a signed one-click unsubscribe link (RFC 8058) that works without signing in. A permanent bounce or a spam complaint stops non-billing email to that address until the address changes."
 Reversible: yes (the unsubscribe key and webhook secret are configuration; the table is additive).
+
+## D-084: What the weekly email says, and when
+Affects: FR-8.2, UC-24, BR-10, BR-27, BR-42, D-083
+Problem and evidence: FR-8.2 asks for a short weekly email with what changed and the next best action, but leaves out the send time, what to do with a week that was not measured, and how to treat an engine that is down. An email that fills gaps with zeros, or reports noise as change, would break BR-10 and BR-42.
+Options: A) send on a fixed UTC hour; B) send after Monday 08:00 in the owner's time zone, once per brand and week; C) send only when something moved.
+Decision: B, with these rules:
+- It is queued hourly, from Monday 08:00 to Tuesday 08:00 in the owner's time zone, for the ISO week that just ended. It is keyed by brand and week, so it is sent at most once. Missed by Tuesday 08:00 means not sent: news a week late helps no one.
+- It is one email per brand (several on Agency).
+- **Measured Score:** the stored weekly score of each engine in the plan, with its 95% band. A change is reported only when the bands do not overlap; otherwise it says "within noise". An engine in the plan with no score for the week is marked "not updated this week". A model change is named.
+- **The other sections:**
+  - the dashboard's Fix first (the top three open tasks);
+  - Share of Voice for all engines together, comparing the same engines both weeks;
+  - domains cited for the first time or no longer cited (weekly runs only);
+  - verdicts reached in the week.
+- "No visible change yet" is said when every compared score is within noise. A week with no score on any engine sends nothing.
+- No projections, and a standing note that API answers can differ from the consumer apps.
+- When it is sent, the plan, the switch, a bounce or complaint, the brand's status and the signing key are all checked again. A row that fails any check is dropped as suppressed.
+Customer effect: a short Monday email with only measured numbers, their uncertainty and the next fixes.
+Cost effect: no paid API call; one Resend email per brand per week.
+SRS replacement text: In FR-8.2 add: "The weekly email is sent once per brand after Monday 08:00 in the owner's time zone, for the ISO week that ended. It reports only stored measurements with their bands, marks engines without a score as not updated, says 'No visible change yet' when nothing moved beyond noise, and is not sent for a week with no measurement."
+Reversible: yes (the switch, `EMAIL_TOKEN_KEY`, and the `queue-weekly-emails` beat entry).

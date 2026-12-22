@@ -1225,6 +1225,48 @@ export interface paths {
         patch: operations["editEvidence"];
         trace?: never;
     };
+    "/api/brands/{brand_id}/blog/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Topics
+         * @description FR-5.1: open topics first, High before Medium before Low. With no probe data and no
+         *     topic gaps the list is empty.
+         */
+        get: operations["listBlogTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/blog/topics/{task_id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Brief
+         * @description FR-5.2: why this topic, the existing-page check, the target prompts, the choices and the
+         *     cost, before anything is spent. Opening it costs no credit (FT-65).
+         */
+        get: operations["getBlogBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -2030,6 +2072,39 @@ export interface components {
             status: "setup" | "active" | "archived";
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
+        /** Brief */
+        Brief: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "prompt" | "topic" | "fix_first" | "keyword" | "user";
+            /** Why */
+            why: string[];
+            /** Competitors */
+            competitors: string[];
+            existing_page: components["schemas"]["ExistingPage"] | null;
+            /** Prompts */
+            prompts: components["schemas"]["TargetPrompt"][];
+            /** City */
+            city: string | null;
+            /** Languages */
+            languages: ("en" | "ur-Latn" | "ur")[];
+            /** Formats */
+            formats: ("how_to" | "listicle" | "comparison" | "guide")[];
+            costs: components["schemas"]["Costs"];
+            /** Facts */
+            facts: number;
+            /** Draft Id */
+            draft_id: string | null;
+        };
         /** Catalog */
         Catalog: {
             /** Plans */
@@ -2222,6 +2297,18 @@ export interface components {
         ConsentUrl: {
             /** Url */
             url: string;
+        };
+        /**
+         * Costs
+         * @description From the credit costs configuration (BR-7); never written into the screen.
+         */
+        Costs: {
+            /** Article */
+            article: number;
+            /** Article Refresh */
+            article_refresh: number;
+            /** Suggest Metadata */
+            suggest_metadata: number;
         };
         /** Country */
         Country: {
@@ -2447,6 +2534,23 @@ export interface components {
             /** Computed At */
             computed_at: string | null;
             progress: components["schemas"]["Progress"];
+        };
+        /** ExistingPage */
+        ExistingPage: {
+            /**
+             * Page Id
+             * Format: uuid
+             */
+            page_id: string;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "covers" | "partial";
         };
         /** ExtraQuestions */
         ExtraQuestions: {
@@ -3533,6 +3637,20 @@ export interface components {
             /** Answers */
             answers: number;
         };
+        /** TargetPrompt */
+        TargetPrompt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /** Lost */
+            lost: boolean | null;
+            /** Selected */
+            selected: boolean;
+        };
         /** Task */
         Task: {
             /**
@@ -3621,6 +3739,42 @@ export interface components {
              */
             currency: "USD" | "PKR";
         };
+        /** Topic */
+        Topic: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "prompt" | "topic" | "fix_first" | "keyword" | "user";
+            /** Competitors */
+            competitors: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done" | "verified";
+            /** Why */
+            why: string[];
+            /** Draft Id */
+            draft_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** TopicGap */
         TopicGap: {
             /**
@@ -3659,6 +3813,13 @@ export interface components {
             competitor_pages: number;
             /** Gaps */
             gaps: components["schemas"]["TopicGap"][];
+            /** Data As Of */
+            data_as_of: string | null;
+        };
+        /** Topics */
+        Topics: {
+            /** Topics */
+            topics: components["schemas"]["Topic"][];
             /** Data As Of */
             data_as_of: string | null;
         };
@@ -8755,6 +8916,123 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listBlogTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topics"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getBlogBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

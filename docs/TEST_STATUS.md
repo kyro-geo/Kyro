@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 55 | 0 | 64 |
+| Functional | 120 | 63 | 0 | 56 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -68,7 +68,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-16 | Sitemap diff alert | 12 | Not written |  |
 | FT-17 | Page rewrite with edit validation | 6 | Passing | On recorded model answers: `apps/api/tests/test_factguard.py`, `apps/api/tests/test_writer.py`, `supabase/tests/test_generation.py` (placeholder for an unsupported number; each edit accepted, flagged or rejected with a reason); split view in `apps/web/tests/improve.test.tsx` and the browser test |
 | FT-18 | Export and GitHub PR | 6 | Passing | Files: `supabase/tests/test_export.py` (text, HTML, Word). Pull request on a recorded fake GitHub: `apps/api/tests/test_github.py`, `supabase/tests/test_github_api.py` (branch `kyro/change-<id>`, diff, default branch unchanged, no merge call). Not yet on a real repository (Q-006: GitHub App) |
-| FT-19 | Article generation | 10 | Not written |  |
+| FT-19 | Article generation | 10 | Passing | Recorded model replies: `supabase/tests/test_blog_generation.py` (reserve, charge on delivery, release on every failure, one draft per topic); `apps/api/tests/test_blog_review.py`; evaluation 3, articles. A real model run needs `ANTHROPIC_API_KEY` (Q-006) |
 | FT-20 | Programmatic batch | 13 | Not written | Similarity threshold is 0.85, not 0.9 |
 | FT-21 | Off-page targets | 11 | Not written |  |
 | FT-22 | Dashboard and weekly email | 9 | Passing | Dashboard part from Phase 3; email content in `supabase/tests/test_weekly_email.py` (bands, within noise, not updated engines, fixes, Share of Voice, verdicts), on fixtures (D-084) |
@@ -88,7 +88,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-36 | FAQ generation (FR-4.3) | 6 | Passing | On recorded model answers: `apps/api/tests/test_writer.py` (labelled with the lost question; placeholder without evidence; question guarded too), `supabase/tests/test_export.py` (stored and exported as question then answer) |
 | FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Passing | `apps/api/tests/test_structure.py` (outline for a page with no headings, placeholders, no repeats), `supabase/tests/test_improve_diagnosis.py` (on Free; another account gets 404). Accept, edit and dismiss are by copying; dismissals are not stored |
 | FT-38 | JSON-LD generation (FR-4.5) | 6 | Passing | `apps/api/tests/test_jsonld.py`, `supabase/tests/test_jsonld_api.py`; evaluation 6: 28 of 28 blocks pass the schema.org type check (`eval/reports/jsonld.md`) |
-| FT-39 | Content gap topics (FR-5.1) | 10 | Not written |  |
+| FT-39 | Content gap topics (FR-5.1) | 10 | Passing | `supabase/tests/test_blog_topics.py`; topic gaps route here (`test_topic_gaps.py`) |
 | FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Not written |  |
 | FT-41 | Batch limit, estimate and ZIP (FR-6.4–FR-6.6) | 13 | Not written |  |
 | FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Not written |  |
@@ -109,14 +109,14 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-57 | Contradicted claim routing | 3 | Not written | Task is created in Phase 3 and opens its workspace in Phase 6 |
 | FT-58 | Competitor chips | 5 | Passing | `supabase/tests/test_competitors_api.py`, `apps/web/tests/competitors.test.tsx` |
 | FT-59 | Where they win | 5 | Passing | `supabase/tests/test_share_of_voice.py` |
-| FT-60 | Topic gap Optimize | 10 | Passing | Routes to the Blog Writer placeholder until Phase 10: `supabase/tests/test_topic_gaps.py` |
+| FT-60 | Topic gap Optimize | 10 | Passing | Routes to Blog Writer: `supabase/tests/test_topic_gaps.py` |
 | FT-61 | Incoming links | 6 | Passing | `supabase/tests/test_improve_diagnosis.py::test_incoming_links_open_the_right_task`; `apps/api/tests/test_diagnose.py::test_no_task_promises_a_gain` |
 | FT-62 | Key-point check | 6 | Passing | `apps/api/tests/test_factguard.py` (an edit dropping a key fact is rejected); evaluation 3 |
 | FT-63 | Measure tab | 6 | Passing | `supabase/tests/test_live.py` (Search Console fixture: before and after clicks and impressions; waiting, no visible change and observed states with 95% bands; never causal); `apps/web/tests/improve.test.tsx` |
-| FT-64 | Topics table routing | 10 | Not written |  |
-| FT-65 | Brief and existing-page check | 10 | Not written |  |
-| FT-66 | Article editor | 10 | Not written |  |
-| FT-67 | Article pull request | 10 | Not written |  |
+| FT-64 | Topics table routing | 10 | Passing | `supabase/tests/test_blog_topics.py`; `apps/web/tests/blog.test.tsx` |
+| FT-65 | Brief and existing-page check | 10 | Passing | `supabase/tests/test_blog_topics.py` (brief, target questions, existing page) |
+| FT-66 | Article editor | 10 | Passing | `supabase/tests/test_blog_drafts.py` (versions, conflict, restore, discard and its refund cap); `apps/web/tests/blog.test.tsx`; `e2e/first-value.spec.ts` (light, dark, 360 px) |
+| FT-67 | Article pull request | 10 | Passing | Recorded GitHub fake: `supabase/tests/test_blog_output.py` (adds only the article file on a `kyro/` branch, never overwrites, Pro only). A real repository needs the GitHub App (Q-006) |
 | FT-68 | Page Builder patterns | 13 | Not written |  |
 | FT-69 | Row validation | 13 | Not written |  |
 | FT-70 | Quality checks | 13 | Not written |  |
@@ -134,8 +134,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-82 | Free Diagnostics | 6 | Passing | `supabase/tests/test_improve_diagnosis.py::test_free_sees_the_diagnosis_with_zero_credits`; the rewrite is locked on screen (`apps/web/tests/improve.test.tsx`) |
 | FT-83 | Evidence list | 6 | Passing | `supabase/tests/test_evidence.py::test_facts_from_pages_and_a_deleted_one_never_comes_back` |
 | FT-84 | Apply detection and stale edit | 6 | Passing | `supabase/tests/test_live.py` (detected after the page holds the text; a changed passage marks its edit stale), `supabase/tests/test_export.py` (a stale change set is refused) |
-| FT-85 | Write my own | 10 | Not written |  |
-| FT-86 | Article verification | 10 | Not written |  |
+| FT-85 | Write my own | 10 | Passing | `supabase/tests/test_blog_drafts.py` (free, checks flag but never change the owner's text) |
+| FT-86 | Article verification | 10 | Passing | `supabase/tests/test_blog_live.py` (detection after a crawl, pasted URL, confirm, before/after with bands, Verified by the system only) |
 | FT-87 | Page Builder schema | 13 | Not written |  |
 | FT-88 | Reddit panel | 11 | Not written |  |
 | FT-89 | Reply workspace | 11 | Not written |  |

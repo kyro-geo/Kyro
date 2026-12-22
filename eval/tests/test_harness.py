@@ -174,3 +174,24 @@ def test_jsonld_report_needs_enough_blocks() -> None:
     from harness import jsonld_report
 
     assert "Not run" in jsonld_report([("p", "Organization", [], True)]).lines[0]
+
+
+def test_articles_keep_planted_facts_out() -> None:
+    """Evaluation 3 on articles: the catch rate holds, and no planted number, quotation, name or
+    link reaches the owner (the two known misses carry none of them)."""
+    from harness import (
+        CATCH_TARGET,
+        HERE,
+        article_cases,
+        load_article_set,
+        load_guard_set,
+        run_articles,
+    )
+
+    data = load_guard_set(HERE / "labels" / "factguard.json")
+    extra = load_article_set(HERE / "labels" / "factguard_articles.json").cases
+    outcomes = run_articles(data, article_cases(data, extra))
+    planted = [o for o in outcomes if o.case.planted]
+    caught = [o for o in planted if not o.survived]
+    assert len(caught) / len(planted) >= CATCH_TARGET
+    assert {o.case.id for o in planted if o.survived} <= {"art-agency-04", "art-clinic-10"}

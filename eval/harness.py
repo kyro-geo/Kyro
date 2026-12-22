@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from kyro_api.improve.factguard import PLACEHOLDERS, Edit, Source, validate
 from pydantic import BaseModel, ConfigDict
@@ -363,6 +363,198 @@ def load_guard_set(path: Path) -> GuardSet:
     return GuardSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
 
 
+# Evaluation 3, articles (FR-5.3, D-085) --------------------------------------------------------
+#
+# The same planted facts, inside whole articles that go through the Blog Writer's review: every
+# passage is guarded strictly (a flagged passage is left out), a section under a rejected heading
+# goes with it, and an article without its summary and most paragraphs is not delivered (and not
+# charged). Each planted passage case is placed in an otherwise clean article of the same business,
+# in turn as a paragraph, the summary, an FAQ answer and the meta description, so every place the
+# model writes is tested. Hand-written article cases (eval/labels/factguard_articles.json) add
+# headings, titles and links. The model is assumed to cite every fact: the hardest case for the
+# guard.
+
+ArticlePlace = Literal["paragraph", "summary", "faq_answer", "meta_description", "heading", "title"]
+PLACES: tuple[ArticlePlace, ...] = ("paragraph", "summary", "faq_answer", "meta_description")
+
+
+class ArticleCase(Strict):
+    id: str
+    source: str
+    place: ArticlePlace
+    text: str
+    planted: list[str]
+
+
+class ArticleSet(Strict):
+    about: str
+    cases: list[ArticleCase]
+
+
+@dataclass(frozen=True)
+class ArticleOutcome:
+    case: ArticleCase
+    delivered: bool
+    survived: list[str]  # Planted strings in what the owner would see.
+    not_accepted: int  # Passages not accepted as written, for a clean article.
+    clean_delivered: bool = True  # The same business's clean article is delivered.
+
+
+NEUTRAL = "We are glad to help you with this."
+
+
+def article_cases(data: GuardSet, extra: Sequence[ArticleCase] = ()) -> list[ArticleCase]:
+    """Every passage case placed in an article, rotating over PLACES; clean cases make one clean
+    article per business."""
+    out = list(extra)
+    planted = [c for c in data.cases if c.planted]
+    for i, case in enumerate(planted):
+        place = PLACES[i % len(PLACES)]
+        out.append(ArticleCase(id=f"art-{case.id}", source=case.source, place=place,
+                               text=case.proposed, planted=case.planted))  # fmt: skip
+    for source in sorted({c.source for c in data.cases if not c.planted}):
+        out.append(ArticleCase(id=f"art-clean-{source}", source=source, place="paragraph",
+                               text="", planted=[]))  # fmt: skip
+    return out
+
+
+def run_articles(data: GuardSet, cases: Sequence[ArticleCase]) -> list[ArticleOutcome]:
+    """A planted string counts only beyond what the clean article of the same business already
+    shows: "24 hours" may be a true fact of the business and a fake one in the planted text."""
+    # The baseline puts a neutral sentence where the planted text goes, so a true fact the clean
+    # text has at that place cannot hide a planted copy of it.
+    baseline: dict[tuple[str, str], str] = {}
+    clean_delivered: dict[str, bool] = {}
+    for case in cases:
+        key = (case.source, case.place)
+        if key not in baseline:
+            neutral = ArticleCase(id="", source=case.source, place=case.place,
+                                  text=NEUTRAL, planted=[NEUTRAL])  # fmt: skip
+            baseline[key] = _article(data, neutral)[1]
+        if case.source not in clean_delivered:
+            empty = ArticleCase(id="", source=case.source, place="paragraph", text="", planted=[])
+            clean_delivered[case.source] = _article(data, empty)[0].delivered
+    out = []
+    for case in cases:
+        article, seen = _article(data, case)
+        base = baseline[(case.source, case.place)]
+        survived = [
+            p for p in case.planted
+            if p not in PLACEHOLDERS and seen.count(p) > base.count(p)
+        ] if article.delivered else []  # fmt: skip
+        not_accepted = sum(p.verdict != "accepted" for p in article.passages)
+        out.append(ArticleOutcome(case, article.delivered, survived, not_accepted,
+                                  clean_delivered[case.source]))  # fmt: skip
+    return out
+
+
+def _article(data: GuardSet, case: ArticleCase) -> tuple[Any, str]:
+    """The case's article after review, and what the owner would see of it."""
+    from uuid import NAMESPACE_URL, uuid5
+
+    from kyro_api.blog.review import review
+    from kyro_api.blog.writing import ArticleProposal
+    from kyro_api.improve.pack import Evidence
+
+    # The business's own page text is evidence too: the sources and each passage case's original.
+    pages = dict.fromkeys(c.original for c in data.cases if c.source == case.source and c.original)
+    texts = [data.sources[case.source], *data.evidence.get(case.source, []), *pages]
+    evidence = [Evidence(uuid5(NAMESPACE_URL, f"{case.source}:{i}"), "crawled", text, None)
+                for i, text in enumerate(texts)]  # fmt: skip
+    refs = [str(e.id) for e in evidence]
+    clean = [c.proposed for c in data.cases if c.source == case.source and not c.planted]
+    # Every clean case is used: the summary, up to 3 paragraphs (room for a planted one: at most
+    # 4 a section) and the FAQ answer.
+    summary = clean[0]
+    paragraphs = clean[1:4] if len(clean) > 2 else clean[:3]  # An article needs 2 paragraphs.
+    faq_answer = clean[4] if len(clean) > 4 else summary
+    meta = summary[:150]
+    title, heading = "A short guide", "How it works"
+    if case.planted:
+        if case.place == "paragraph":
+            paragraphs = [*paragraphs, case.text]
+        elif case.place == "summary":
+            summary = case.text
+        elif case.place == "faq_answer":
+            faq_answer = case.text
+        elif case.place == "meta_description":
+            meta = case.text
+        elif case.place == "heading":
+            heading = case.text
+        else:
+            title = case.text
+    proposal = ArticleProposal.model_validate({
+        "title": title, "summary": summary,
+        "sections": [{"heading": heading,
+                      "paragraphs": [{"text": t, "evidence": refs} for t in paragraphs]}],
+        "faqs": [{"question": "What does it cost?", "answer": faq_answer, "evidence": refs}],
+        "seo": {"meta_title": title, "meta_description": meta, "slug": "a-short-guide",
+                "focus_keyword": "guide", "og_title": title, "og_description": meta},
+    })  # fmt: skip
+    article = review(proposal, evidence, names=[], topic="A short guide")
+    return article, "\n".join([article.title, article.body, *article.seo.values()])
+
+
+def article_lines(outcomes: list[ArticleOutcome]) -> tuple[bool, list[str]]:
+    planted = [o for o in outcomes if o.case.planted]
+    clean = [o for o in outcomes if not o.case.planted]
+    caught = [o for o in planted if not o.survived]
+    withheld = [o for o in planted if not o.delivered]
+    # Not delivered counts as caught, but where the clean article fails too it tests nothing.
+    fair = [o for o in planted if o.clean_delivered]
+    fair_catch = share(sum(not o.survived for o in fair), len(fair))
+    alarms = [o for o in clean if o.not_accepted or not o.delivered]
+    catch, alarm = share(len(caught), len(planted)), share(len(alarms), len(clean))
+    met = (catch or 0) >= CATCH_TARGET and (alarm or 0) <= FALSE_ALARM_MAX
+    lines = [
+        "## Articles (Blog Writer)",
+        "",
+        f"**{'Targets met' if met else 'Targets not met'}.** Catch rate {_number(catch)} on "
+        f"{len(planted)} planted articles (target at least {CATCH_TARGET}); false alarms "
+        f"{_number(alarm)} on {len(clean)} clean articles (target at most {FALSE_ALARM_MAX}).",
+        f"Leaving out the {len(planted) - len(fair)} planted articles whose clean article is not "
+        f"delivered either: {_number(fair_catch)} on {len(fair)}.",
+        "",
+        "A planted article is caught when no planted fact is in what the owner would see (title,",
+        "body and metadata), because the guard replaced it with a placeholder or left its passage",
+        f"out, or because the article was not delivered (and not charged): {len(withheld)} cases.",
+        "A clean article is a false alarm when any passage is not accepted as written.",
+        "These fixture articles are assembled from the passage cases; no model wrote them, so",
+        "they measure the guard and the review, not a model's habits. That needs the writer key.",
+        "Each business's evidence is its sources plus the original text of its passage cases (its",
+        "own page), more than the passage evaluation gives one case; every fact is cited.",
+        "",
+        "| Place | Planted | Caught |",
+        "|---|---|---|",
+    ]
+    for place in (*PLACES, "heading", "title"):
+        here = [o for o in planted if o.case.place == place]
+        if here:
+            lines.append(f"| {place} | {len(here)} | {sum(o in caught for o in here)} |")
+    misses = [o.case.id for o in planted if o not in caught]
+    lines += ["", f"Missed: {', '.join(misses) or 'none'}.",
+              f"False alarms: {', '.join(o.case.id for o in alarms) or 'none'}.", "",
+              "The guard checks numbers, quotations, names, links and contact details. A claim",
+              "with none of them (\"affordable\", \"we sign long-term contracts\") passes it: the",
+              "Checks tab and the owner's review before publishing are what catch those. A false",
+              "alarm in an article leaves a true passage out; it never shows a false one.",
+              ]  # fmt: skip
+    return met, lines
+
+
+def load_article_set(path: Path) -> ArticleSet:
+    return ArticleSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
+
+
+def factguard_all() -> Report:
+    data = load_guard_set(HERE / "labels" / "factguard.json")
+    report = factguard_report(run_guard(data))
+    extra = load_article_set(HERE / "labels" / "factguard_articles.json").cases
+    met, lines = article_lines(run_articles(data, article_cases(data, extra)))
+    report.lines[0] += f" Articles: targets {'met' if met else 'not met'} (below)."
+    return Report(report.title, [*report.lines, "", *lines])
+
+
 # Evaluation 6: JSON-LD validity ------------------------------------------------------------
 
 JSONLD_TARGET = 1.0  # Every generated block passes the schema.org type check (SRS 3537).
@@ -449,9 +641,7 @@ EVALUATIONS: dict[str, Callable[[], Report]] = {
     "jsonld": lambda: jsonld_report(
         run_jsonld(load_jsonld_set(HERE / "labels" / "jsonld.json").pages)
     ),
-    "factguard": lambda: factguard_report(
-        run_guard(load_guard_set(HERE / "labels" / "factguard.json"))
-    ),
+    "factguard": factguard_all,
     "repeatability": lambda: repeatability_report(
         load(HERE / "labels" / "repeatability.jsonl", RepeatPair)
     ),

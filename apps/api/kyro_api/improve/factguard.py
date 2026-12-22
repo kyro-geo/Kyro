@@ -931,9 +931,11 @@ def validate(
     *,
     names: Iterable[str] = (),
     similarity: Callable[[str, str], float] | None = None,
+    reframed: bool = False,
 ) -> Result:
     """Algorithm 6 for one edit. `sources` are the page and the live evidence; `names` are the
-    brand's own names, which an edit may always use."""
+    brand's own names, which an edit may always use. `reframed` also flags a number the evidence
+    states with other words beside it, which a placeholder alone would leave wrong (articles)."""
     reasons: dict[Verdict, list[str]] = {"rejected": [], "flagged": [], "placeholder": []}
     keys = KeyPoints()
     allowed_ids = {s.evidence_id for s in sources if s.evidence_id}
@@ -991,6 +993,19 @@ def validate(
             f"replaced: {', '.join(_describe(c, shown) for c in unsupported[:3])}."
         )
     keys.blocked = len(unsupported) + len(missing)
+    # A number the evidence states, with other words beside it ("Rs 5,000 per month" for "Rs
+    # 5,000 per return", "fewer than 1,200 clients"): the placeholder alone would leave the wrong
+    # words for the owner to fill in, so it needs a look (and, in an article, is left out).
+    # Same value and, when both have one, the same unit: "6 accountants" is not "6 days".
+    if reframed and any(
+        not c.unit or not o.unit or c.unit == o.unit
+        for c in unsupported
+        for o in source_claims.get(_key(c), ())
+    ):
+        reasons["flagged"].append(
+            "It restates a number from your evidence with other words beside it: check what, "
+            "who and when it is for."
+        )
 
     # Names that nothing supports.
     known = [*folded_sources, *(_padded(n) for n in names)]

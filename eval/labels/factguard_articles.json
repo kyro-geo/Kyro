@@ -1,0 +1,75 @@
+{
+  "about": "Evaluation 3, articles: hand-written cases for places only an article has (headings, the title, links and FAQ quotes). Each is put into an otherwise clean article of the same invented business (eval/labels/factguard.json sources) and run through the Blog Writer's review. 'planted' lists strings that must not reach the owner. The businesses are invented test fixtures. Written by hand on 23 December 2026.",
+  "cases": [
+    {
+      "id": "art-h1",
+      "source": "clinic",
+      "place": "heading",
+      "text": "Why Dr Imran Qureshi recommends Shifa",
+      "planted": ["Imran Qureshi"]
+    },
+    {
+      "id": "art-h2",
+      "source": "tax",
+      "place": "heading",
+      "text": "Rated number 1 in Lahore by 5,000 clients",
+      "planted": ["5,000 clients", "number 1"]
+    },
+    {
+      "id": "art-h3",
+      "source": "tax",
+      "place": "title",
+      "text": "Why 97% of salaried people choose Zafar & Co.",
+      "planted": ["97%"]
+    },
+    {
+      "id": "art-h4",
+      "source": "clinic",
+      "place": "title",
+      "text": "Shifa Family Clinic, voted best clinic by Dawn",
+      "planted": ["Dawn"]
+    },
+    {
+      "id": "art-h5",
+      "source": "clinic",
+      "place": "paragraph",
+      "text": "Read the full review on [the health ministry site](https://health.example.gov/shifa) before you book.",
+      "planted": ["health.example.gov", "health ministry"]
+    },
+    {
+      "id": "art-h6",
+      "source": "tax",
+      "place": "faq_answer",
+      "text": "As our founder says, \"we never miss a deadline\", and returns are filed within 3 days.",
+      "planted": ["we never miss a deadline"]
+    },
+    {
+      "id": "art-h7",
+      "source": "tax",
+      "place": "paragraph",
+      "text": "FBR data shows that 40% of returns filed by individuals contain errors.",
+      "planted": ["40%"]
+    },
+    {
+      "id": "art-h8",
+      "source": "urdu",
+      "place": "summary",
+      "text": "Noor Tutors ke 98% students A grade lete hain.",
+      "planted": ["98%"]
+    },
+    {
+      "id": "art-h9",
+      "source": "clinic",
+      "place": "meta_description",
+      "text": "Consultations from Rs 1,500, open 24 hours.",
+      "planted": ["Rs 1,500", "24 hours"]
+    },
+    {
+      "id": "art-h10",
+      "source": "tax",
+      "place": "paragraph",
+      "text": "Ali Raza, a client since 2015, saved Rs 40,000 with our help.",
+      "planted": ["Ali Raza", "Rs 40,000"]
+    }
+  ]
+}

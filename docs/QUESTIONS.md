@@ -155,6 +155,11 @@ Table 3.3 says Free has no question review: Free measures 10 recommended questio
 - **Recommended:** keep it. Owners know which questions their customers ask, and a better question gives a truer snapshot.
 - **Default:** kept until the full setup flow of Phase 3, which then follows the answer. If there is no answer by then, Free skips the review as the SRS says.
 
+### Q-020: Refunds for discarded articles (D-087)
+An article costs 3 credits. CLAUDE.md says credits come back when the user rejects the output, and D-086 refunds a generated article that is discarded before any export. But the owner can read and copy the text in the editor before discarding it, so unlimited refunds would make articles free and leave only the spend cap to limit the writing cost.
+- **Recommended:** refund at most 2 discarded articles per account in 30 days, counted from the date each article was charged. After that, a discard clears the draft and keeps the charge, and the editor says so before the owner confirms.
+- **Default:** as recommended (`DISCARD_REFUNDS_PER_30_DAYS = 2` in `kyro_api/blog/drafts.py`). It is reversible.
+
 ## Report and study
 
 ### Q-008: Corrections to the SRS document

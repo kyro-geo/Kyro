@@ -12,6 +12,7 @@ the text (D-086).
 """
 
 import re
+from urllib.parse import urlsplit
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -38,6 +39,10 @@ FEATURE = "blog_writer"
 MAX_BODY = 60_000  # Characters: an article of about 8,000 words.
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DraftId = Annotated[UUID, Path()]
+# D-087: refunds for discarded articles an account gets in 30 days. A draft can be read and
+# copied before it is discarded, so an unlimited refund would make articles free. Reversible;
+# the team decides the number (Q-020).
+DISCARD_REFUNDS_PER_30_DAYS = 2
 
 
 class Seo(Input):
@@ -59,8 +64,10 @@ class Seo(Input):
     @field_validator("canonical_url")
     @classmethod
     def web_address(cls, value: str) -> str:
-        if value and not value.startswith("https://"):
-            raise ValueError("Use an https:// address.")
+        if value:
+            parts = urlsplit(value)
+            if parts.scheme != "https" or not parts.hostname or " " in value:
+                raise ValueError("Use an https:// address.")
         return value
 
 
@@ -191,6 +198,12 @@ def create_draft(body: NewDraft, brand: OwnBrand, user: CurrentUser, connection:
         if not found:
             raise problem(404, "topic_not_found", "We can't find this topic.")
         topic = topic or found[0].topic
+    known = {row[0] for row in connection.execute(
+        "select id from prompts where brand_id = %s and id = any(%s) and status <> 'removed'",
+        (brand.id, body.prompt_ids),
+    )}  # fmt: skip
+    if set(body.prompt_ids) - known:
+        raise problem(404, "question_not_found", "We can't find one of the target questions.")
     with connection.transaction():
         try:
             row = connection.execute(
@@ -210,6 +223,18 @@ def create_draft(body: NewDraft, brand: OwnBrand, user: CurrentUser, connection:
             "values (%s, %s, 1, 'started', %s, %s, %s)",
             (brand.id, row[0], body.title, body.body, Jsonb(body.seo.model_dump())),
         )
+        if body.task_id is not None:
+            moved = connection.execute(
+                "update tasks set status = 'in_progress' where id = %s and status = 'open' "
+                "returning id",
+                (body.task_id,),
+            ).fetchone()
+            if moved:
+                connection.execute(
+                    "insert into task_events (brand_id, task_id, from_status, to_status, actor) "
+                    "values (%s, %s, 'open', 'in_progress', 'user')",
+                    (brand.id, body.task_id),
+                )
     return load_draft(connection, brand.id, row[0])
 
 
@@ -299,20 +324,26 @@ class Discarded(BaseModel):
 def discard(
     draft_id: DraftId, brand: OwnBrand, user: CurrentUser, connection: Database
 ) -> Discarded:
-    """The owner rejects the draft. Its text is cleared; a generated one is refunded while it
-    was never exported (BR-12, D-086). Safe to repeat. Allowed on any plan, so a downgraded
-    account can still clear its drafts."""
+    """The owner rejects the draft. Its text and history are cleared, which cannot be undone; a
+    generated one is refunded while it was never exported (BR-12, D-086), up to
+    `DISCARD_REFUNDS_PER_30_DAYS` (D-087). Repeating it returns the same answer. Allowed on any
+    plan, so a downgraded account can still clear its drafts."""
     with connection.transaction():
         row = connection.execute(
-            "select d.mode, d.exported_at, r.id, r.state, d.task_id from article_drafts d "
-            "left join opt_jobs j on j.id = d.job_id "
+            "select d.mode, d.exported_at, r.id, r.state, d.task_id, d.discarded_at, r.reason, "
+            "r.user_id from article_drafts d "
+            "left join opt_jobs j on j.id = d.job_id and j.brand_id = d.brand_id "
             "left join credit_reservations r on r.id = j.reservation_id "
-            "where d.brand_id = %s and d.id = %s and d.discarded_at is null for update of d",
+            "and r.brand_id = d.brand_id and r.action in ('article', 'article_refresh') "
+            "where d.brand_id = %s and d.id = %s for update of d",
             (brand.id, draft_id),
         ).fetchone()
         if row is None:
             raise problem(404, "draft_not_found", "We can't find this draft.")
-        mode, exported, reservation, state, task_id = row
+        mode, exported, reservation, state, task_id, gone, reason, payer = row
+        if gone is not None:  # Already discarded: the answer it got then.
+            return Discarded(draft_id=draft_id,
+                             refunded=state == "refunded" and reason == "article_discarded")  # fmt: skip
         connection.execute(
             "update article_drafts set discarded_at = now(), title = '', body = '', "
             "seo = '{}', passages = '[]' where id = %s",
@@ -334,6 +365,14 @@ def discard(
         # In the same transaction: the text is never cleared without the refund, or the
         # refund made without clearing the text.
         refunded = mode == "generated" and exported is None and state == "charged"
+        if refunded:
+            used = connection.execute(
+                "select count(*) from credit_reservations where user_id = %s "
+                "and state = 'refunded' and reason = 'article_discarded' "
+                "and settled_at > now() - interval '30 days'",
+                (payer,),
+            ).fetchone()
+            refunded = bool(used is not None and used[0] < DISCARD_REFUNDS_PER_30_DAYS)
         if refunded:
             credits.refund(connection, reservation, "article_discarded")
     return Discarded(draft_id=draft_id, refunded=refunded)

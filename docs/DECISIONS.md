@@ -1249,3 +1249,17 @@ Customer effect: topics and briefs anyone can read; articles whose every figure 
 Cost effect: one writing-model call per article or refresh, one smaller call per Suggest metadata; checks, briefs and detection make no paid call.
 SRS replacement text: In FR-5.2 replace "external facts are off by default and carry a source URL when on" with "external facts are off by default; when on, only facts the owner added with a source URL are used". In FR-5.6 add: "Verification compares the target prompts before and after the live week with 95% bands; an article is not part of the held-out comparison in this version."
 Reversible: yes (the plan features `blog_writer` and `export`, the credit costs, and the brief's choices are configuration).
+
+## D-087: A cap on refunds for discarded articles
+Affects: FR-5.2, FR-5.3, BR-7, BR-12, D-086
+Problem and evidence: an independent review of PR #99 found that the D-086 refund opens a cost hole. An owner can generate an article (3 credits), copy its text from the editor (which records no export), discard it, get the 3 credits back, and do it again. Each round costs a writing-model call, and only the per-user spend cap would stop it.
+Options:
+- A: no refund on discard. This breaks "released when the user rejects".
+- B: refund only within N hours of generation. This is still free if the owner copies quickly.
+- C: refund at most a few discards per account in 30 days.
+- D: count discards toward the daily attempt cap. This is per topic, so changing topics avoids it.
+Decision: C. At most `DISCARD_REFUNDS_PER_30_DAYS = 2` refunds, counted by the date each article was charged. A refresh exported before is never refunded, even if the new text was not exported; this is the conservative reading of D-086. Repeating a discard returns the first answer.
+Customer effect: an owner who rejects an article gets the credits back twice a month. After that, a discard keeps the charge. The editor must say so before the owner confirms; this is in the web pull request.
+Cost effect: writing cost per account is bounded by the plan's credits plus 6 refunded credits a month.
+SRS replacement text: FR-5.3 (add): "Discarding a generated draft before any copy, download or pull request refunds its credits, at most twice per account in 30 days."
+Reversible: yes. `DISCARD_REFUNDS_PER_30_DAYS` in `kyro_api/blog/drafts.py`. The team decides the number (Q-020).

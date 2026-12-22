@@ -15,6 +15,7 @@ from test_blog_generation import (  # noqa: F401 - the fixtures, too
     work,
     writer,
 )
+from kyro_api.blog.drafts import DISCARD_REFUNDS_PER_30_DAYS
 from test_blog_topics import setup
 from test_brands_api import code, login, prepare
 from test_credits import left
@@ -129,9 +130,8 @@ def test_discarding_an_unexported_article_refunds_it(api: TestClient, db: Connec
     gone = db.execute("select body from article_drafts where id = %s", (draft,)).fetchone()
     assert gone == ("",)
     assert db.execute("select status from tasks where id = %s", (task,)).fetchone() == ("open",)
-    assert code(api.post(f"{path}/blog/drafts/{draft}/discard", headers=headers)) == (
-        404, "draft_not_found",
-    )  # fmt: skip
+    again = api.post(f"{path}/blog/drafts/{draft}/discard", headers=headers)
+    assert again.json() == {"draft_id": draft, "refunded": True}  # The same answer, once.
     assert left(db, user) == before + 3
 
 
@@ -163,3 +163,59 @@ def test_free_cannot_write_and_others_cannot_read(api: TestClient, db: Connectio
         402, "plan_required",
     )  # fmt: skip
     del headers, path
+
+
+def test_an_own_draft_is_never_refunded(api: TestClient, db: Connection) -> None:
+    path, headers, _, task, user = ready(api, db)
+    draft = api.post(f"{path}/blog/drafts", json={"task_id": task, "body": OWN},
+                     headers=headers).json()  # fmt: skip
+    assert db.execute("select status from tasks where id = %s", (task,)).fetchone() == (
+        "in_progress",
+    )  # fmt: skip
+    before = left(db, user)
+    reply = api.post(f"{path}/blog/drafts/{draft['id']}/discard", headers=headers)
+    assert reply.json()["refunded"] is False and left(db, user) == before
+
+
+def test_discard_refunds_are_capped(api: TestClient, db: Connection) -> None:
+    """D-087: copy the text, discard, get the credits back, again and again would make articles
+    free. Only `DISCARD_REFUNDS_PER_30_DAYS` discards a month are refunded."""
+    path, headers, task, user, draft = generated(api, db)
+    refunds = []
+    for attempt in range(DISCARD_REFUNDS_PER_30_DAYS + 1):
+        if attempt:
+            job = generate(api, path, task, headers, idempotency_key=f"key-10{attempt:02d}")
+            assert work(db, job.json()["id"], writer()) == "succeeded"
+            found = draft_of(db, task)
+            assert found is not None
+            draft = str(found["id"])
+        reply = api.post(f"{path}/blog/drafts/{draft}/discard", headers=headers)
+        refunds.append(reply.json()["refunded"])
+    assert refunds == [True] * DISCARD_REFUNDS_PER_30_DAYS + [False]
+    del user
+
+
+def test_discard_works_after_a_downgrade(api: TestClient, db: Connection) -> None:
+    path, headers, _, user, draft = generated(api, db)
+    db.execute("delete from subscriptions where user_id = %s", (user,))
+    assert api.post(f"{path}/blog/drafts/{draft}/discard", headers=headers).status_code == 200
+
+
+def test_foreign_questions_and_missing_versions_are_refused(
+    api: TestClient, db: Connection
+) -> None:
+    path, headers, _, _, draft = generated(api, db)
+    other = login(db)
+    prepare(api, other)
+    foreign = db.execute(
+        "select id from prompts where brand_id <> (select brand_id from article_drafts "
+        "where id = %s) limit 1",
+        (draft,),
+    ).fetchone()
+    assert foreign is not None
+    created = api.post(f"{path}/blog/drafts", json={"prompt_ids": [str(foreign[0])]},
+                       headers=headers)  # fmt: skip
+    assert code(created) == (404, "question_not_found")
+    restored = api.post(f"{path}/blog/drafts/{draft}/restore", json={"version": 99},
+                        headers=headers)  # fmt: skip
+    assert code(restored) == (404, "version_not_found")

@@ -76,10 +76,10 @@ class Proposal(BaseModel):
     faqs: list[ProposedFaq] = Field(default_factory=list, max_length=MAX_FAQS)
 
 
-def schema() -> dict[str, Any]:
+def schema(model: type[BaseModel] = Proposal) -> dict[str, Any]:
     """The strict schema without size limits, which structured outputs do not take; the limits
     are checked again when the reply is read."""
-    found = _schema(Proposal)
+    found = _schema(model)
 
     def plain(node: Any) -> None:
         if isinstance(node, dict):
@@ -155,17 +155,22 @@ class Writer:
     def highest_cost(self) -> Decimal:
         return highest_cost(self.model)
 
-    def rewrite(self, pack: ContextPack) -> tuple[Proposal, Usage]:
+    def structured(
+        self, system: str, content: str, schema: dict[str, Any], *, max_tokens: int
+    ) -> tuple[Any, Usage]:
+        """One call with a strict JSON schema. Returns the parsed JSON and the usage; a refusal,
+        a cut-off or invalid JSON is a ProviderError that still carries the usage, so the spend
+        guard records what was paid."""
         raw = self._api.post(
             {
                 "model": self.model,
-                "max_tokens": MAX_OUTPUT_TOKENS,
+                "max_tokens": max_tokens,
                 "output_config": {
                     "effort": "medium",
-                    "format": {"type": "json_schema", "schema": schema()},
+                    "format": {"type": "json_schema", "schema": schema},
                 },
-                "system": REWRITE,
-                "messages": [{"role": "user", "content": pack.render()}],
+                "system": system,
+                "messages": [{"role": "user", "content": content}],
             }
         )
         usage = usage_of(self.model, raw)
@@ -177,7 +182,15 @@ class Writer:
         if reason != "end_turn":
             raise ProviderError("rewrite_incomplete", usage=usage)
         try:
-            proposal = Proposal.model_validate(json.loads(_text(raw)))
-        except (ValueError, ValidationError):
+            return json.loads(_text(raw)), usage
+        except ValueError:
             raise ProviderError("rewrite_invalid", usage=usage) from None
-        return proposal, usage
+
+    def rewrite(self, pack: ContextPack) -> tuple[Proposal, Usage]:
+        found, usage = self.structured(
+            REWRITE, pack.render(), schema(), max_tokens=MAX_OUTPUT_TOKENS
+        )
+        try:
+            return Proposal.model_validate(found), usage
+        except ValidationError:
+            raise ProviderError("rewrite_invalid", usage=usage) from None

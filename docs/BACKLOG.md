@@ -146,13 +146,18 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Restore test of the backups (needs the hosted project, Q-006)
 
 ## After launch
-- [ ] Phase 10: Blog Writer
+- [x] Phase 10: Blog Writer (built on 23 December 2026, #97 to #104, `v0.10.0`)
 - [ ] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012)
 - [ ] Phase 12: keywords, new competitor pages, Agency brands, PDF
 - [ ] Phase 13: Page Builder, with evaluation 9
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Blog Writer with a real model: 20 generated articles checked by hand, after `ANTHROPIC_API_KEY` (Q-021)
+- [ ] Blog Writer verification: Wilson bands treat repeated answers to the same questions as independent; consider a cluster-aware interval, for Improve's Measure tab too
+- [ ] Fact guard: claims without a number ("affordable", "long-term contracts") pass it; consider the accuracy judge for articles
+- [ ] `Input.storable` (`kyro_api/brands.py`) refuses the zero-width non-joiner, which Urdu text uses; check the effect on Urdu drafts and allow it if safe
+- [ ] Blog Writer: the analytics events for exported, detected and Verified articles (the PR's "how we will know")
 - [ ] Password reset (the change of email address is done, in Settings)
 - [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist
 - [ ] Decide whether Google and GitHub sign-ups also pass Turnstile and the disposable-email block (BR-51, D-036)

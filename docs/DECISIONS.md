@@ -1263,3 +1263,18 @@ Customer effect: an owner who rejects an article gets the credits back twice a m
 Cost effect: writing cost per account is bounded by the plan's credits plus 6 refunded credits a month.
 SRS replacement text: FR-5.3 (add): "Discarding a generated draft before any copy, download or pull request refunds its credits, at most twice per account in 30 days."
 Reversible: yes. `DISCARD_REFUNDS_PER_30_DAYS` in `kyro_api/blog/drafts.py`. The team decides the number (Q-020).
+
+## D-088: In an article, a known number with other words beside it is left out
+Affects: FR-5.3, BR-25, evaluation 3, D-086
+Problem and evidence: Evaluation 3 was extended to whole articles (eval/labels/factguard_articles.json and the passage cases placed in articles). The first run caught 0.848 of 105 planted articles. In most misses the model text restated a true number with a false frame, for example "Our fee is Rs 5,000 per month" when the evidence says "per return", or "fewer than 1,200 clients". The guard swaps the number for `[ADD VERIFIED STAT]` but keeps "per month" beside it. An owner who fills in the real number then publishes a false claim. In Improve Pages the original passage catches this through the key-point check; an article has no original passage.
+Options:
+- A: change the shared guard for every edit. This would also change Improve's additions, which 34 existing tests pin as placeholder.
+- B: a `reframed` switch, on only for model-written article text. A number that the evidence states, but with other words beside it, is flagged; the article's strict review then leaves the passage out.
+- C: do nothing and rely on the owner's review.
+Decision: B. `validate(..., reframed=True)` in `blog.review._Guard` when it is strict, that is for model text. Write my own (the owner's text) is unchanged.
+Customer effect: such a passage is left out of the article and listed in Checks with the reason "It restates a number from your evidence with other words beside it". The article never carries a wrong frame beside a placeholder.
+Cost effect: none. Articles that lose too many passages are not delivered and not charged, as before.
+Measured result: on the article fixtures, the catch rate rose from 0.848 to 0.981 (105 planted; target at least 0.95). The passage evaluation is unchanged: 1.000 catch rate, 0.095 false alarms. Two misses remain, both claims without a number ("affordable", "we sign long-term contracts"); this guard does not judge those. False alarms on articles are 2 of 13 clean ones (0.154, target at most 0.1). Both are labels the passage evaluation already counts as false alarms; in an article they leave a true passage out and never show a false one.
+SRS replacement text: FR-5.3 (add): "In generated text, a number the evidence states but with other words beside it (what, who, when or how often) is not replaced by a placeholder: the passage is left out and listed in Checks."
+Reversible: yes. The `reframed` argument of `kyro_api.improve.factguard.validate`.
+

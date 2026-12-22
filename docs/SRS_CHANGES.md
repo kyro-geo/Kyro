@@ -59,6 +59,9 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-42 | FR-9.1 | Replace "a live demo clearly labelled “sample data”" with "a walk-through of the four steps, labelled sample, that shows no invented score or count". | D-082 |
 | SC-43 | FR-10.18 | Add: "Only notifications that Kyro sends in this version have a working switch; the others are shown as not available yet. Every non-billing email carries a signed one-click unsubscribe link (RFC 8058) that works without signing in. A permanent bounce or a spam complaint stops non-billing email to that address until the address changes." | D-083 |
 | SC-44 | FR-8.2 | Add: "The weekly email is sent once per brand after Monday 08:00 in the owner's time zone, for the ISO week that ended. It reports only stored measurements with their bands, marks engines without a score as not updated, says 'No visible change yet' when nothing moved beyond noise, and is not sent for a week with no measurement." | D-084 |
+| SC-45 | FR-5.2, FR-5.6 | In FR-5.2 replace "external facts are off by default and carry a source URL when on" with "external facts are off by default; when on, only facts the owner added with a source URL are used". In FR-5.6 add: "Verification compares the target prompts' weekly mention rate in the 4 full weeks before and after the live week, on the engines measured on both sides, with 95% bands, after at least two full weekly snapshots; an article is not part of the held-out comparison in this version." | D-086 |
+| SC-46 | FR-5.3 | Add: "Discarding a generated draft before any copy, download or pull request refunds its credits, at most twice per account in 30 days." | D-087 |
+| SC-47 | FR-5.3 | Add: "In generated text, a number the evidence states but with other words beside it (what, who, when or how often) is not replaced by a placeholder: the passage is left out and listed in Checks." | D-088 |
 
 ## SC-09: corrected test references
 

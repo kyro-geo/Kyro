@@ -160,6 +160,13 @@ An article costs 3 credits. CLAUDE.md says credits come back when the user rejec
 - **Recommended:** refund at most 2 discarded articles per account in 30 days, counted from the date each article was charged. After that, a discard clears the draft and keeps the charge, and the editor says so before the owner confirms.
 - **Default:** as recommended (`DISCARD_REFUNDS_PER_30_DAYS = 2` in `kyro_api/blog/drafts.py`). It is reversible.
 
+### Q-021: What Blog Writer needs from the team (Phase 10)
+Blog Writer is built and tested on recorded model replies and a fake GitHub. To run it for real:
+- **`ANTHROPIC_API_KEY`** (Q-006, Phase 3 row). The writer is `claude-sonnet-5-5`. Without the key, Generate and Suggest metadata answer "not available" and reserve nothing. With it, the fact-guard evaluation on real articles can run: 20 generated articles, checked by hand for any fact the guard let through.
+- **The GitHub App** (Q-006, Phase 6 row: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`) for the Pro article pull request.
+- **Q-020:** the number of refunded discards a month (default 2).
+- **Check the plan features:** the article pull request is Pro and Agency only (`article_pull_request`), and the article costs 3 credits, as `credit_costs` says. Both follow CLAUDE.md Section 11. Say if either should change.
+
 ## Report and study
 
 ### Q-008: Corrections to the SRS document

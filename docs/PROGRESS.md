@@ -4,9 +4,11 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 9 (public site, email, legal) is built** (#91 to #95, `v0.9.0`). Its exit check, "Launch line met", is **NOT met**; the item-by-item status is below and in `docs/LAUNCH_CHECKLIST.md`. Phase 9 was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-081). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
+**Phase 10 (Blog Writer) is built** (#97 to #104, `v0.10.0`). Its exit check, "catch rate on articles; credit charging correct", passes on fixtures. The article catch rate is 0.981 on 105 planted articles. Credit charging is covered by passing tests. Real model articles need `ANTHROPIC_API_KEY` (Q-021). See the Phase 10 log below.
 
-The exact next task: **Phase 10 (Blog Writer)**, in a new session, starting with "Phase 10: Blog Writer" in `BACKLOG.md`. This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081). Otherwise the next work is unblocking the launch line, by name:
+**The launch line (Phase 9) is still NOT met**; the status is below and in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
+
+The exact next task: **Phase 11 (Off-Site)**, in a new session, starting with "Phase 11: Off-Site" in `BACKLOG.md`. Build citation gaps and the listing workspace first, with a CI check that no code requests Reddit (D-012). This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085). Otherwise the next work is unblocking the launch line, by name:
 - Q-004: the legal entity that takes payments.
 - Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
 - Q-009: pilot businesses and labellers.
@@ -154,7 +156,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M2 Query Simulator (measurement) | demo-ready on recorded answers: four engine adapters, weekly schedule with re-runs, shared cache (off), AI Queries, spot-checks, Accuracy Check, Website Scan. Never run with a real key | 1 | 3 |
 | M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh. Keyword tables and new competitor pages wait for Phase 12 | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | demo-ready on recorded model answers: diagnosis and Fix first (free), evidence store and context packs, rewrite with the fact guard and key-point check, reserve and charge on delivery, JSON-LD, change sets with the stale-edit check, text, HTML and Word export, GitHub pull requests (off until the App exists), applied detection, the Measure tab, the screen. FAQ pairs and heading suggestions by the model are open | 6 | 7 |
-| M5 Blog Writer | not started | 10 | 10 |
+| M5 Blog Writer | demo-ready on recorded model replies: topics, the free brief, metered generation (3 credits, charged on delivery) with the fact guard on every passage, Write my own with free checks, the editor with versions, SEO, Schema, Links and Checks, Suggest metadata (1 credit), copy, downloads and the Pro pull request, detection of the published article and before/after verification. Needs `ANTHROPIC_API_KEY` for real articles (Q-021) | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
 | M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF and assistant not started | 1 | 14 |
@@ -178,9 +180,86 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 7 Results | done on 22 December 2026 (#76 to #80), `v0.7.0`; exit check passes on fixtures. Started before the earlier exit checks passed (D-069) |
 | 8 Billing and account | done on 22 December 2026 (#84 to #89), `v0.8.0`; exit check passes on recorded fixtures; test mode only. Started before the earlier exit checks passed (D-073) |
 | 9 Public site, email, legal | built on 23 December 2026 (#91 to #95), `v0.9.0`; the exit check "Launch line met" is NOT met (see above). Started before the earlier exit checks passed (D-081) |
-| 10 to 14 | not started |
+| 10 Blog Writer | built on 23 December 2026 (#97 to #104), `v0.10.0`; exit check passes on fixtures (catch rate on articles 0.981; credit charging tested). Started before the launch line and earlier exit checks (D-085) |
+| 11 to 14 | not started |
 
 ## Session log
+
+### Phase 10, 23 December 2026
+
+Started before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-085). No paid API was called; every model reply is recorded.
+
+**What now works for a real user**, on a local computer, on fixtures:
+
+- **Topics (#97):** lost questions with no page, Competitors' topic gaps and Fix first become Blog Writer topics. Each lists the competitors seen, its priority and its status. Free sees them, view only.
+- **Brief (#97):** free. It covers:
+  - why the topic matters;
+  - an existing page that already covers it (offers Improve Pages instead);
+  - up to 5 target questions;
+  - format, language (English, Roman Urdu or Urdu) and city;
+  - "Facts first", saved as the owner's evidence;
+  - the external-sources switch, off by default.
+- **Generation (#98):**
+  - It reserves the article's credits from `credit_costs` (3), writes with the configured writer, and guards every passage strictly. Unsupported numbers and quotes become placeholders; a passage that is flagged or rejected is left out.
+  - Credits are charged only in the transaction that saves the draft, and released on any failure.
+  - A daily cap counts failed paid attempts.
+- **Drafts (#99):**
+  - Write my own, free, with the same checks. The checks only flag; they never change the owner's text.
+  - Every save, restore and suggestion is a version.
+  - Discard refunds a generated draft that was never exported, at most twice in 30 days (D-087, Q-020).
+- **Suggest metadata (#100):** 1 credit. Every field goes through the fact guard. It is charged only when the title and description pass.
+- **Output (#101):**
+  - copy;
+  - Markdown, HTML, text and Word files with the metadata block and a placement hint;
+  - a Pro pull request that adds only the article file on a `kyro/` branch, never overwriting a file.
+  - Every export is recorded under the draft's lock.
+- **Detection and verification (#102):**
+  - After every crawl, the article is looked for on the brand's own pages. A pasted address is the fallback: on the brand's site, with robots.txt checked on every hop.
+  - The owner confirms, and the topic is Done.
+  - The weekly job compares the target questions in the 4 full weeks before and after, on engines measured on both sides, with 95% bands. Higher with bands apart sets Verified; only the system sets it.
+- **The screen (#103):**
+  - topics table, brief, job status;
+  - the Markdown editor with Preview (built from data, never HTML) and autosave;
+  - side panel: SEO, Evidence, Schema, Links, Checks, Versions;
+  - Use it, with a discard confirmation;
+  - "After you publish".
+  - Both themes and 360 px, in the e2e test.
+
+**Exit check: "catch rate on articles; credit charging correct".**
+- **Catch rate:** evaluation 3 on articles (#104, D-088) catches 0.981 of 105 planted articles (target at least 0.95). These are assembled from the passage cases plus 10 hand-written article cases.
+  - The 2 misses are claims without a number.
+  - False alarms are 2 of 13 clean articles (0.154, above the 0.1 target). Both are labels the passage evaluation also counts as false alarms.
+  - Passages: unchanged, 1.000 caught and 0.095 false alarms.
+  - Not run: real model articles, which need `ANTHROPIC_API_KEY` (Q-021).
+- **Credit charging:** reserve, charge on delivery, release on every failure, an idempotent retry and the discard refund are covered by `test_blog_generation.py`, `test_blog_metadata.py` and `test_blog_drafts.py`, all passing.
+
+**Tests:**
+- FT-19, FT-39, FT-64 to FT-67, FT-85 and FT-86 now pass.
+- New suites: `test_blog_topics`, `test_blog_generation`, `test_blog_drafts`, `test_blog_metadata`, `test_blog_output` and `test_blog_live` (DB); `test_blog_review`, `test_blog_output` and `test_blog_metadata` (API); `blog.test.tsx` (web); the Blog Writer step of `e2e/first-value.spec.ts`.
+
+**Independent reviews,** by subagents that did not write the code:
+- **#98:** blocking: flagged passages were kept. Fixed with the strict guard.
+- **#99:** the refund cap (D-087), foreign question ids, a repeated discard, and the export race.
+- **#100:** the true cost bound, room for thinking tokens, a discard during the call, and format characters.
+- **#102:** blocking: verification only ran for brands with an Improve change, and lists and tables were not detected. Fixed; the re-review was OK.
+
+**Decisions:** D-085 to D-088. SRS changes SC-45 to SC-47.
+
+**Measured costs:** none. The cost bounds held by the spend guard:
+- article: as in #98;
+- Suggest metadata: about $0.14 at most, about $0.02 typical.
+
+**Known gaps** (in `BACKLOG.md`):
+- real model articles (Q-021);
+- the pull request against a real repository (GitHub App, Q-006);
+- the Wilson bands' independence assumption;
+- claims without a number;
+- Urdu's zero-width non-joiner in `Input.storable`;
+- the analytics events.
+
+**The launch line is not met** (see Phase 9).
+
+**Next task:** Phase 11, Off-Site, in a new session, starting from this file: citation gaps and the listing workspace first (CLAUDE.md Section 5).
 
 ### Phase 9, 23 December 2026
 

@@ -234,7 +234,7 @@ Shown = Literal[
 ]
 
 
-class Group(BaseModel):
+class ChangeGroup(BaseModel):
     questions: int
     before_named: int
     before_total: int
@@ -257,8 +257,8 @@ class TrackedChange(BaseModel):
     snapshots: int
     tests: int
     level: float | None
-    changed: Group | None
-    held: Group | None
+    changed: ChangeGroup | None
+    held: ChangeGroup | None
     net: float | None  # Rate units: 0.1 is 10 percentage points.
     low: float | None
     high: float | None
@@ -266,7 +266,7 @@ class TrackedChange(BaseModel):
     computed_at: datetime | None
 
 
-class Results(BaseModel):
+class ChangeResults(BaseModel):
     changes: list[TrackedChange]
     counts: dict[str, int]
     test_weeks: int
@@ -292,14 +292,14 @@ limit 50
 """
 
 
-def _group(values: tuple[Any, ...]) -> Group | None:
+def _group(values: tuple[Any, ...]) -> ChangeGroup | None:
     if values[0] is None:
         return None
-    return Group(questions=values[0], before_named=values[1], before_total=values[2],
+    return ChangeGroup(questions=values[0], before_named=values[1], before_total=values[2],
                  after_named=values[3], after_total=values[4])  # fmt: skip
 
 
-def results(connection: Connection, brand_id: UUID) -> Results:
+def results(connection: Connection, brand_id: UUID) -> ChangeResults:
     this_week = current_week(connection, brand_id)
     zone = _timezone(connection, brand_id)
     changes = []
@@ -322,12 +322,14 @@ def results(connection: Connection, brand_id: UUID) -> Results:
     counts_by: dict[str, int] = defaultdict(int)
     for change in changes:
         counts_by[change.verdict] += 1
-    return Results(changes=changes, counts=dict(counts_by), test_weeks=TEST_WEEKS,
+    return ChangeResults(changes=changes, counts=dict(counts_by), test_weeks=TEST_WEEKS,
                    method=METHOD_VERSION)  # fmt: skip
 
 
-@router.get("/change-results", operation_id="getChangeResults", responses=responses(401, 402, 403, 404))
-def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> Results:
+@router.get(
+    "/change-results", operation_id="getChangeResults", responses=responses(401, 402, 403, 404)
+)
+def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> ChangeResults:
     """FR-8.8 and the dashboard's "Did the changes work?" (FR-8.1): each exported change with
     its latest weekly verdict. Locked on Free (402)."""
     limits(connection, user).require(FEATURE)

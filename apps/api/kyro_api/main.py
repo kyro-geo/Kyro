@@ -25,6 +25,7 @@ from kyro_api.billing import routes as billing
 from kyro_api.billing import webhooks as billing_webhooks
 from kyro_api.blog import drafts as blog_drafts
 from kyro_api.blog import generation as blog_generation
+from kyro_api.blog import live as blog_live
 from kyro_api.blog import metadata as blog_metadata
 from kyro_api.blog import output as blog_output
 from kyro_api.blog import topics as blog_topics
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(blog_drafts.router)
     app.include_router(blog_metadata.router)
     app.include_router(blog_output.router)
+    app.include_router(blog_live.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)

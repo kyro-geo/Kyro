@@ -56,6 +56,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-39 | BR-48, FR-10.15 | Replace "New accounts get one 14-day Starter trial without a card." with "A new account gets one 14-day Starter trial without a card, starting when its first brand is added. A website domain gets at most one trial." | D-076 |
 | SC-40 | FR-10.19 | Add: "Deleting the account stops any paid plan at the payment provider first; if that fails, nothing is deleted." | D-078 |
 | SC-41 | FR-10.18 | Add: "The renewal reminder is sent 7 days before a yearly plan renews or a prepaid PKR period ends." | D-079 |
+| SC-42 | FR-9.1 | Replace "a live demo clearly labelled “sample data”" with "a walk-through of the four steps, labelled sample, that shows no invented score or count". | D-082 |
 
 ## SC-09: corrected test references
 

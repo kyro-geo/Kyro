@@ -9,8 +9,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Kyro",
   description: "See how often AI assistants name your business, and improve it safely.",
-  // Nothing here is ready for customers or search engines yet. Remove this in Phase 9.
-  robots: { index: false, follow: false },
+  // Search engines index the site only once the launch checklist allows it (D-082).
+  robots:
+    process.env.PUBLIC_INDEXING === "true"
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

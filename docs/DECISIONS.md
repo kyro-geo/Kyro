@@ -1147,3 +1147,28 @@ Customer effect: no switch on screen that does nothing.
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes.
+
+## D-081: Phase 9 starts before the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 23 December 2026 the exit checks of Phase 1 (`OPENAI_API_KEY` and three agreed sites), Phase 3 (four engine keys and labelled data), Phase 4 (a Google OAuth client and a test property, Q-015), Phase 5 (one real week of engine answers) and Phase 6 (a pull request on a real repository through the GitHub App, Q-006) are still open. Phase 9 (public site, weekly email, legal pages, notification preferences) reads the plans configuration and stored results, and sends email through the Resend integration of Phase 8, so it can be built and tested with fixtures and recorded provider replies.
+Options: A) wait for the keys, labels, sites, Google client and GitHub App; B) start Phase 9 and keep the five exit checks open, as D-053, D-057, D-069 and D-073 did.
+Decision: B, decided by the team on 23 December 2026. `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` stay untagged until their checks pass. Phase 9's exit check is "launch line met: ready for first paying customers". It cannot pass while those checks, the providers (Q-004, Q-016, Q-017), the legal review (Q-010) and the email domain (Q-019) are open. `v0.9.0` may be tagged only when the Phase 9 deliverables themselves are complete and tested, and its release notes must say that the launch line is not met and list what blocks it. `docs/LAUNCH_CHECKLIST.md` tracks each item's real status.
+Customer effect: none yet.
+Cost effect: none (no paid API; Resend sends nothing until Q-019 is answered).
+SRS replacement text: none.
+Reversible: yes
+
+## D-082: What the public site may show before launch
+Affects: FR-9.1, FR-9.2, FR-9.5, FR-9.7, BR-27, BR-42, NFR-13
+Problem and evidence: FR-9.1 asks for "a live demo clearly labelled sample data". The prototype's demo shows invented scores ("47", "ChatGPT 52", "9 of 30 answers") for an invented company, and its blog articles carry dates from July to November 2026, before any of them was published. Its Documentation and FAQ write prices and limits into the text. CLAUDE.md Section 1 forbids shipping the prototype's numbers and names, and BR-42 forbids placeholder numbers. The site also holds legal drafts that the team has not reviewed (Q-010), and sign-up has no bot protection yet.
+Options: A) copy the prototype; B) keep the prototype's layout, wording and steps, but show no invented number anywhere; C) leave the demo out.
+Decision: B.
+- The demo walks through the four steps (crawl, score, rewrite, track) with the shape of each result and a "Sample: no real data" label. It shows no score, count or percentage. The rewrite example uses the fact guard's own placeholder (`[ADD VERIFIED PRICE]`), which is what Kyro really produces.
+- Every price, limit, credit cost, trial length and CVI weight on the public site is read from the plans configuration and the score settings at request time. If the API does not answer, the pricing section says so and shows no number.
+- Articles are dated on the day they are published on the site, not on the prototype's dates.
+- Features that are not built yet (Blog Writer, Page Builder, Off-Site drafts, keyword tables, PDF reports, the assistant) are named in Documentation with "Not available yet", never described as working.
+- The site is not indexed by search engines until `PUBLIC_INDEXING=true` is set, which the launch checklist allows only after the legal review and the launch line.
+Customer effect: a visitor sees how Kyro works and what it costs, and no number that was not measured.
+Cost effect: none.
+SRS replacement text: In FR-9.1 replace "a live demo clearly labelled “sample data”" with "a walk-through of the four steps, labelled sample, that shows no invented score or count".
+Reversible: yes (`PUBLIC_INDEXING`).

@@ -133,6 +133,14 @@ Agency brands, white-label, PDF reports, keyword tables, new competitor pages an
 ### Q-010: Legal pages and data protection
 Who will review the Terms, Privacy, Refund and Cookie pages? Who will confirm the current status of Pakistan's data protection law?
 - **Default:** plain drafts marked "to be reviewed by the team".
+- **Drafts on the site since Phase 9 (D-082):** `/terms`, `/privacy`, `/refunds` and `/cookies` (source in `apps/web/app/(public)/`). Each says "Draft: to be reviewed by the team". The team must supply or decide, by name:
+  - `[COMPANY LEGAL NAME]` and `[REGISTERED ADDRESS]` (Q-004), and `[CONTACT EMAIL]`;
+  - `[TAX TREATMENT TO BE CONFIRMED BY THE TEAM]` (Stripe is not a merchant of record);
+  - `[LIMITATION OF LIABILITY TO BE WRITTEN WITH THE LEGAL REVIEW]`;
+  - `[GOVERNING LAW AND COURTS TO BE CONFIRMED BY THE TEAM]`;
+  - `[STATUS OF PAKISTAN'S DATA PROTECTION LAW TO BE CONFIRMED BY THE TEAM]`, `[TRANSFER SAFEGUARDS AND DATA REGIONS]` and `[HOSTING PROVIDERS]`;
+  - how long invoices are kept after an account is deleted (`[RETENTION PERIOD TO BE CONFIRMED]`);
+  - the refund rule for a partly used period. The draft's default: no refund of the unused part, because access continues to the end of the period; a double or wrong charge is refunded in full.
 - Also for the review: Kyro keeps a SHA-256 hash of each address and domain that had a trial, after the account is deleted, so that the trial is not repeated (D-076). The Privacy Policy must say so.
 
 ### Q-011: How should repeat trials be limited?

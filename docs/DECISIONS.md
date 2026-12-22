@@ -1045,3 +1045,53 @@ Known limits, accepted and stated here:
 - With several change sets on one task, the newest one processed sets the task's status.
 - The `counts` in the API cover the 50 changes it returns.
 - Weeks use the owner's current time zone. Changing it can shift one week by one.
+
+## D-073: Phase 8 starts before the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 22 December 2026 the exit checks of Phase 1 (`OPENAI_API_KEY` and three agreed sites), Phase 3 (four engine keys and labelled data), Phase 4 (a Google OAuth client and a test property, Q-015), Phase 5 (one real week of engine answers) and Phase 6 (a pull request on a real repository through the GitHub App, Q-006) are still open. Phase 8 (billing and account) works on the plans configuration, the entitlement service and the credit ledger of Phase 2, and on the payment providers' test modes, so it can be built and tested with recorded provider replies.
+Options: A) wait for the keys, labels, sites, Google client and GitHub App; B) start Phase 8 and keep the five exit checks open, as D-051, D-053, D-057 and D-069 did.
+Decision: B, decided by the team on 22 December 2026. `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` stay untagged until their checks pass. Phase 8's own exit check ("webhook replay and double-delivery tests pass, and prorations are correct") needs no engine key, so `v0.8.0` may be tagged when it passes, with the notes that the earlier checks are still open and that billing runs in test mode only.
+Customer effect: none yet.
+Cost effect: none (no paid API; Stripe test mode and the Safepay sandbox are free).
+SRS replacement text: none.
+Reversible: yes
+
+## D-074: One billing interface; Stripe in test mode; the plan changes only on a signed webhook
+Affects: FR-10.5, FR-10.6, FR-10.10, FR-10.15, FR-10.16, BR-18, BR-52, BR-53, API-20, API-21, API-42 to API-47, Algorithm 15
+Problem and evidence: The SRS asks for Stripe (USD) and Safepay (PKR) behind one billing interface, a plan change only after a signed webhook, and no double charge. Stripe's current documentation (read 22 December 2026, API version `2026-12-16.endive`) gives: signatures in `Stripe-Signature` as `t=` and one or more `v1=` HMAC-SHA256 values of `t.body`; Checkout Sessions in `subscription` and `payment` mode; subscription updates with `proration_behavior=always_invoice` and `payment_behavior=pending_if_incomplete`, which charge the prorated amount at once and apply the new price only if the payment succeeds; `cancel_at_period_end`; the Customer Portal; and, in this API version, the period dates on each subscription item rather than on the subscription. Stripe does not accept a company registered in Pakistan (Q-004).
+Options: A) Stripe's SDK; B) plain HTTPS calls through one adapter with a recorded fake, like the other providers; C) a merchant of record. 
+Decision: B.
+- **Test mode only.** The API refuses to start billing with a `sk_live_` or `rk_live_` key unless `BILLING_LIVE_MODE=true`, which stays off, and refuses any event whose `livemode` differs from the configured mode. The screen labels test mode.
+- **Prices** come only from the `prices` table. Stripe Price IDs are configuration (`STRIPE_PRICE_IDS`, one per plan, currency and period, and per add-on); `scripts/check_stripe_prices.py` compares their amounts with the table in test mode, run by the team, never in CI. A checkout for a price without an ID is refused.
+- **Webhooks** are verified (5-minute tolerance, every `v1` value tried, constant-time compare), stored once in `webhook_events` keyed by provider and event ID, then applied and marked processed in one transaction under a row lock. A replay or a second delivery of a processed event changes nothing and answers 200. A failed event stays `failed` and is applied again on the provider's retry. Events may arrive in any order: the handler reads the subscription object in the event and never moves a subscription back to an older state.
+- **Upgrade** (Algorithm 15, step 1): Kyro asks Stripe to change the price with `always_invoice` and `pending_if_incomplete`. The plan and its credits change only when `customer.subscription.updated` shows the new price. A failed payment leaves the plan unchanged.
+- **Downgrade at the next billing date:** Kyro sets `scheduled_plan_id` and asks Stripe to change the price with `proration_behavior=none`, so the paid period is untouched and the next invoice has the new price. Kyro keeps the current plan until the period ends, then applies the downgrade on the renewal event. Undo sets the old price back the same way. "Switch now, no refund" applies the lower plan at once with no proration.
+- **Monthly to yearly** is an upgrade (Stripe prorates it and resets the billing date). Yearly to monthly is not offered in this version: the customer cancels and chooses monthly when the year ends.
+- **Cancel** sets `cancel_at_period_end`; access lasts to the end of the paid period, then Free (BR-52).
+- **Failed payment:** `invoice.payment_failed` sets `past_due` and `past_due_since` and sends the grace email; the entitlement service keeps the plan for 7 days (BR-52). Stripe's own retries are configured by the team to end within 7 days (runbook).
+- **Top-ups** are Checkout payments; the credits are granted through the ledger on the paid event, with the event's session ID as the idempotency key, and revoked on a refund or dispute. **Extra questions** are a second subscription item.
+- **Tax:** Stripe Tax is not switched on until the team has a legal entity and registrations (Q-004); the Checkout call has a flag for it.
+Customer effect: the customer pays through Stripe's own pages; Kyro never sees a card number.
+Cost effect: Stripe fees only in live mode (about 5.1% + $0.30 per international card payment, plus 0.5% for Stripe Tax).
+SRS replacement text: In FR-10.6 add: "A downgrade at the next billing date is set as the price of the next invoice; the current plan stays until the period ends. Changing from yearly to monthly billing is done by cancelling and choosing monthly at the end of the year."
+Reversible: yes (`BILLING_LIVE_MODE`, `STRIPE_TAX_ENABLED`)
+
+## D-075: Safepay takes prepaid periods, behind a flag, labelled unverified
+Affects: FR-10.5, BR-18, API-47, CON-3, D-10
+Problem and evidence: Safepay's documentation (safepay-docs.netlify.app, read 22 December 2026; docs.getsafepay.com did not resolve) confirms the sandbox at `https://sandbox.api.getsafepay.com`, a payment session from `POST /order/payments/v3/` with the amount in paisa and the merchant secret in `X-SFPY-MERCHANT-SECRET`, webhooks signed with HMAC-SHA512 in `X-SFPY-SIGNATURE` and identified by an `evt_` token, and a payment status read from `/reporter/api/v1/payments/{tracker}`. It does not settle three points: whether the signature covers the raw body (the SDK) or a re-serialised body (the docs sample), the exact hosted checkout URL, and how subscriptions are created. Recurring charges need a Safepay account and a saved card, so JazzCash, Easypaisa and Raast cannot renew on their own.
+Options: A) Safepay subscriptions; B) prepaid periods: each month or year is a one-off payment that Kyro asks for, with reminders; C) wait for the sandbox.
+Decision: B, behind `SAFEPAY_ENABLED` (off), labelled "Unverified" on screen and in the code until a sandbox payment has been checked (Q-017). The webhook is accepted only if its signature matches the raw body, and a payment counts only after Kyro reads its state from the reporter endpoint. Each payment covers one period from the later of now and the current period's end. Upgrades charge the prorated difference, computed by Kyro: (new price − old price) × seconds left ÷ seconds in the period, rounded up to the next whole rupee, never below zero. Downgrades and cancellations take effect at the period's end, because the next payment is simply at the lower price or not asked for. A period that is not renewed gets the 7-day grace of BR-52 and then Free, as the entitlement service already does.
+Customer effect: PKR customers pay each period with a card, JazzCash, Easypaisa or Raast, after a reminder 7 days and 1 day before the end. Nothing renews by surprise.
+Cost effect: Safepay's fee of about 2.5% per payment, in live mode only.
+SRS replacement text: In FR-10.5 add: "PKR plans are paid per period through Safepay. Kyro sends a reminder before each period ends; a period that is not paid gets the 7-day grace period and then moves to Free."
+Reversible: yes (`SAFEPAY_ENABLED`)
+
+## D-076: When the trial starts, and one trial per address and per domain
+Affects: FR-10.15, BR-48, Q-011
+Problem and evidence: BR-48 gives every new account one 14-day Starter trial without a card, and refuses a second trial only for the same email. A new address costs nothing, so the trial could be repeated for one site without limit (Q-011).
+Options: A) start the trial at sign-up; B) start it when the verified account adds its first brand, and refuse a trial for a domain that had one.
+Decision: B, the Q-011 default. The trial starts when the account's first brand is created after the email is verified, unless the account or the brand's domain had a trial before; then the account stays on Free and the screen says why. Trial domains are kept in `trial_domains` (the domain and the date only), also after the account is deleted, so that deleting and signing up again gives no second trial. The 14 days come from `plans.trial_days`.
+Customer effect: the 14 days start when there is something to measure, not at sign-up.
+Cost effect: bounds trial cost to one per site.
+SRS replacement text: In BR-48 replace "New accounts get one 14-day Starter trial without a card." with "A new account gets one 14-day Starter trial without a card, starting when its first brand is added. A website domain gets at most one trial."
+Reversible: yes

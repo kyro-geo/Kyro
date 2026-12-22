@@ -53,7 +53,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 3 | Google AI Studio (Gemini API, paid tier, with a spending limit). Grounding with Google Search has no free tier on Gemini 3 and newer (D-041) | `GEMINI_API_KEY` |
 | Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
 | Phase 6 | GitHub App for pull requests (D-065). Permissions: contents and pull requests, read and write, nothing else. Setup URL `<SITE_URL>/settings/github/callback`, with "Request user authorization (OAuth) during installation" on. Until then, export is text or a file | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` |
-| Phase 8 | Stripe test mode; Safepay sandbox | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
+| Phase 8 | Stripe test mode; Safepay sandbox (Q-016, Q-017). `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SAFEPAY_API_KEY` reported present on 22 December 2026 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_IDS`, `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
 | Phase 12 | DataForSEO | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
 
 The nightly live smoke test (`.github/workflows/nightly.yml`) stays off until the engine keys are added as GitHub Actions secrets with the names above. After Phase 1, switch it on with a repository variable named `LIVE_SMOKE_ENABLED` set to `true`.
@@ -80,6 +80,19 @@ Phase 4's exit check compares Kyro's Google cards with Google's own screens on a
 
 While the app is in "Testing" status, Google ends its refresh tokens after 7 days, so customers would see "Reconnect" every week. Before the first paying customer the consent screen must pass Google's verification for these scopes (Q-006, Phase 4 row), which needs the live privacy policy and domain.
 - **Default:** everything is built and tested on recorded Google replies; the Connect button stays hidden until the three variables exist.
+
+### Q-016: Stripe test-mode setup for Phase 8
+The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.env`. Kyro never creates or changes anything in the Stripe dashboard. Please do these steps in **test mode** and confirm here by name only; `docs/runbooks/billing-setup.md` gives the exact clicks and amounts:
+1. Create one Product per plan (Starter, Pro, Agency) with a monthly and a yearly Price, plus a "10 credits" one-time Price and a "25 extra questions" monthly Price, in USD, with the amounts of the `prices` table. Store the IDs as `STRIPE_PRICE_IDS` (format in the runbook).
+2. Create a webhook endpoint for `<API_URL>/api/webhooks/stripe` with the events listed in the runbook, on API version `2026-12-16.endive`, and store its signing secret as `STRIPE_WEBHOOK_SECRET`. For local tests, `stripe listen --forward-to localhost:8000/api/webhooks/stripe` prints a separate secret.
+3. Configure the Customer Portal (payment methods and invoices only; plan changes off, because Kyro makes them).
+4. Set Smart Retries so that the last retry is within 7 days, then "cancel the subscription" (BR-52).
+5. Add `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_IDS` to the secret store for staging. Leave `BILLING_LIVE_MODE` unset.
+- **Default:** without `STRIPE_PRICE_IDS`, checkout answers "Payments are not set up yet" and nothing is charged. CI never calls Stripe.
+
+### Q-017: Safepay sandbox for Phase 8
+`SAFEPAY_API_KEY` is reported in `.env`. Still needed, by name: `SAFEPAY_SECRET_KEY` (the merchant secret for server calls, if it differs from the API key) and `SAFEPAY_WEBHOOK_SECRET` (Developers > Endpoints > shared secret, for the endpoint `<API_URL>/api/webhooks/safepay`). Then one sandbox payment must be made by hand to confirm three points the documentation leaves open (D-075): what the signature covers, the hosted checkout address, and the event fields. Until then the adapter is labelled "Unverified" and stays behind `SAFEPAY_ENABLED`, which is off.
+- **Default:** PKR prices are shown, and PKR checkout says "PKR payments are not open yet".
 
 ## Needed before launch
 

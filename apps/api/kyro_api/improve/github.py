@@ -223,23 +223,7 @@ class GitHubApp:
             raise GitHubError("github_bad_target", status=422)
         token = self.token(installation_id, repository)
         repo = f"/repos/{repository}"
-        default = self._json(self._send("GET", repo, token)).get("default_branch")
-        if not isinstance(default, str) or not default:
-            raise GitHubError("github_bad_answer")
-        branch = f"{BRANCH_PREFIX}change-{change_id}"
-        if branch == default:  # A repository whose default branch is ours: never write to it.
-            raise GitHubError("github_default_branch", status=409)
-
-        head = self._json(self._send("GET", f"{repo}/git/ref/heads/{quote(default)}", token))
-        sha = head.get("object", {}).get("sha") if isinstance(head, dict) else None
-        if not isinstance(sha, str):
-            raise GitHubError("github_bad_answer")
-        made = self._send("POST", f"{repo}/git/refs", token,
-                          json={"ref": f"refs/heads/{branch}", "sha": sha})  # fmt: skip
-        if made.status_code == 422:  # The branch may exist from an earlier try: make sure.
-            self._json(self._send("GET", f"{repo}/git/ref/heads/{quote(branch)}", token))
-        elif made.status_code != 201:
-            self._json(made, 201)
+        branch, default = self._branch(repo, token, f"{BRANCH_PREFIX}change-{change_id}")
 
         where = f"{repo}/contents/{quote(path)}"
         found = self._json(self._send("GET", where, token, params={"ref": branch}))
@@ -261,7 +245,67 @@ class GitHubApp:
             except ValueError:
                 raise GitHubError("github_text_not_found", status=409) from None
             self._write(where, token, branch, default, changed, found["sha"], title)
+        return self._pull(repo, repository, token, branch, default, title, body)
 
+    def add_file(
+        self,
+        installation_id: int,
+        repository: str,
+        path: str,
+        text: str,
+        *,
+        change_id: str,
+        title: str,
+        body: str,
+    ) -> PullRequest:
+        """Adds one new file on a new `kyro/` branch and opens a pull request to the default
+        branch (FR-5.4: the pull request holds only the article). A file already at that path is
+        never overwritten. Repeating it with the same change finds the same branch and pull
+        request."""
+        if not valid_repository(repository) or not valid_path(path):
+            raise GitHubError("github_bad_target", status=422)
+        if not re.fullmatch(r"[0-9a-f]{8,32}", change_id):
+            raise GitHubError("github_bad_target", status=422)
+        if len(text.encode("utf-8")) > MAX_FILE_BYTES:
+            raise GitHubError("github_file_too_large", status=409)
+        token = self.token(installation_id, repository)
+        repo = f"/repos/{repository}"
+        branch, default = self._branch(repo, token, f"{BRANCH_PREFIX}article-{change_id}")
+        where = f"{repo}/contents/{quote(path)}"
+        found = self._send("GET", where, token, params={"ref": branch})
+        if found.status_code == 404:
+            self._write(where, token, branch, default, text, None, title)
+        else:
+            self._json(found)  # Any other failure is GitHub's.
+            compared = self._json(self._send(
+                "GET", f"{repo}/compare/{quote(default)}...{quote(branch)}", token))  # fmt: skip
+            if not (isinstance(compared, dict) and int(compared.get("ahead_by", 0)) > 0):
+                raise GitHubError("github_file_exists", status=409)
+        return self._pull(repo, repository, token, branch, default, title, body)
+
+    def _branch(self, repo: str, token: str, branch: str) -> tuple[str, str]:
+        """Makes (or finds) Kyro's branch from the default branch's head."""
+        default = self._json(self._send("GET", repo, token)).get("default_branch")
+        if not isinstance(default, str) or not default:
+            raise GitHubError("github_bad_answer")
+        if branch == default:  # A repository whose default branch is ours: never write to it.
+            raise GitHubError("github_default_branch", status=409)
+        head = self._json(self._send("GET", f"{repo}/git/ref/heads/{quote(default)}", token))
+        sha = head.get("object", {}).get("sha") if isinstance(head, dict) else None
+        if not isinstance(sha, str):
+            raise GitHubError("github_bad_answer")
+        made = self._send("POST", f"{repo}/git/refs", token,
+                          json={"ref": f"refs/heads/{branch}", "sha": sha})  # fmt: skip
+        if made.status_code == 422:  # The branch may exist from an earlier try: make sure.
+            self._json(self._send("GET", f"{repo}/git/ref/heads/{quote(branch)}", token))
+        elif made.status_code != 201:
+            self._json(made, 201)
+        return branch, default
+
+    def _pull(
+        self, repo: str, repository: str, token: str, branch: str, default: str, title: str,
+        body: str,
+    ) -> PullRequest:  # fmt: skip
         owner = repository.split("/")[0]
         pulls = self._json(self._send("GET", f"{repo}/pulls", token, params={
             "head": f"{owner}:{branch}", "base": default, "state": "open"}))  # fmt: skip
@@ -273,13 +317,20 @@ class GitHubApp:
         return PullRequest(opened["html_url"], opened["number"], branch, default, True)
 
     def _write(
-        self, where: str, token: str, branch: str, default: str, text: str, sha: str, title: str
+        self,
+        where: str,
+        token: str,
+        branch: str,
+        default: str,
+        text: str,
+        sha: str | None,
+        title: str,
     ) -> None:
+        """Writes one file on Kyro's branch only; without `sha` it creates the file."""
         if branch == default or not branch.startswith(BRANCH_PREFIX):
             raise GitHubError("github_default_branch", status=409)
-        self._json(
-            self._send("PUT", where, token, json={
-                "message": title, "branch": branch, "sha": sha,
-                "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}),
-            200, 201,
-        )  # fmt: skip
+        payload = {"message": title, "branch": branch,
+                   "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}  # fmt: skip
+        if sha is not None:
+            payload["sha"] = sha
+        self._json(self._send("PUT", where, token, json=payload), 200, 201)

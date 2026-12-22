@@ -1071,6 +1071,14 @@ Decision: B.
 - **Failed payment:** `invoice.payment_failed` sets `past_due` and `past_due_since` and sends the grace email; the entitlement service keeps the plan for 7 days (BR-52). Stripe's own retries are configured by the team to end within 7 days (runbook).
 - **Top-ups** are Checkout payments; the credits are granted through the ledger on the paid event, with the event's session ID as the idempotency key, and revoked on a refund or dispute. **Extra questions** are a second subscription item.
 - **Tax:** Stripe Tax is not switched on until the team has a legal entity and registrations (Q-004); the Checkout call has a flag for it.
+Amended after the independent review of the event handlers and routes (22 December 2026):
+- A scheduled downgrade travels in the Stripe change itself, as subscription metadata `kyro_scheduled_plan` (a plan id, or `none` for a change now). The handler reads it from the event before the database copy, so no other event in between can turn a scheduled downgrade into a switch now. When Stripe's answer is unknown (timeout, unreadable answer), the route keeps what it recorded; only a refusal clears it.
+- An upgrade while a downgrade is scheduled first puts the paid price back with no proration, then upgrades, so Stripe credits what was really paid.
+- Plan-change requests use a new idempotency key each time: they set a price, so a repeat charges nothing more, and a reused key would replay a cached decline for 24 hours. Adding extra questions uses one key per subscription and minute, so a double click adds once.
+- Extra questions added again in the same period move the still-current row to the new Stripe item. They count through the same 7-day grace as the plan after their period ends, so a late renewal event never pauses paid questions; a removed add-on therefore lasts up to 7 days longer, in the customer's favour.
+- A deletion seen before the subscription's start is stored as ended; a later or same-second non-final event never revives it (Stripe's cancellation is final).
+- `checkout.session.async_payment_succeeded` grants a delayed top-up payment once, with the same ledger key. A partial refund (`refunded` false) leaves the credits; the team settles it by hand. A full refund or a dispute revokes the unspent credits.
+- A late failed-payment event never rewrites a paid invoice's amount.
 Customer effect: the customer pays through Stripe's own pages; Kyro never sees a card number.
 Cost effect: Stripe fees only in live mode (about 5.1% + $0.30 per international card payment, plus 0.5% for Stripe Tax).
 SRS replacement text: In FR-10.6 add: "A downgrade at the next billing date is set as the price of the next invoice; the current plan stays until the period ends. Changing from yearly to monthly billing is done by cancelling and choosing monthly at the end of the year."

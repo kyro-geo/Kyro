@@ -36,7 +36,7 @@ uv run python scripts/check_stripe_prices.py
 Developers > Webhooks > Add endpoint:
 - URL: `<API_URL>/api/webhooks/stripe`
 - API version: `2026-12-16.endive` (the version in `STRIPE_API_VERSION`)
-- Events: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`
+- Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`
 
 Reveal the signing secret (`whsec_...`) and store it as `STRIPE_WEBHOOK_SECRET`.
 
@@ -65,3 +65,4 @@ The adapter is behind `SAFEPAY_ENABLED=false` and labelled "Unverified" (D-075).
    - the plan changed only after the webhook;
    - the stored event has the `evt_` token and the tracker.
 4. Record the result in Q-017. If the signature fails, keep the flag off and record the raw header and the body length (never the body) for the fix.
+- Partial refunds (`charge.refunded` with `refunded` false) leave the top-up credits in place and are logged as `stripe_partial_refund`: decide by hand whether to adjust credits in the admin console.

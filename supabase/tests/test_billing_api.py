@@ -5,7 +5,7 @@ FR-10.16, FT-49, IT-07, D-074). The routes only ask Stripe; the plan changes on 
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx2
 import psycopg
@@ -164,11 +164,13 @@ def test_an_upgrade_is_prorated_and_charged_at_once(billing_api: TestClient, db:
     assert form["proration_behavior"] == ["always_invoice"]
     assert form["payment_behavior"] == ["pending_if_incomplete"]
     assert scheduled(db, user_of(headers)) == ("starter", None)  # Changes on Stripe's event.
-    key = next(k for m, _, _, k in fake.calls if m == "POST")
+    assert form["metadata[kyro_scheduled_plan]"] == ["none"]
+    # A retry (after a declined card, say) is a new request, not Stripe's cached answer; it sets
+    # the same price, so Stripe charges nothing more.
     again = billing_api.post("/api/billing/change-plan", json=body, headers=headers)
     assert again.status_code == 200
-    # The same request again sends the same idempotency key: Stripe charges once.
-    assert [k for m, _, _, k in fake.calls if m == "POST"] == [key, key]
+    keys = [k for m, _, _, k in fake.calls if m == "POST"]
+    assert len(keys) == 2 and keys[0] != keys[1]
 
 
 def test_a_failed_upgrade_payment_leaves_the_plan_unchanged(
@@ -195,6 +197,7 @@ def test_a_downgrade_is_scheduled_without_proration_and_can_be_undone(
     assert response.json() == {"status": "scheduled"}
     form = fake.posts(f"/v1/subscriptions/sub_{user.hex[:10]}")[0]
     assert form["proration_behavior"] == ["none"]
+    assert form["metadata[kyro_scheduled_plan]"] == ["starter"]  # Read by the handler (D-074).
     assert "payment_behavior" not in form
     assert scheduled(db, user) == ("pro", "starter")
     assert billing_api.delete("/api/billing/scheduled-change", headers=headers).status_code == 204
@@ -337,7 +340,8 @@ def test_the_billing_state_lists_invoices_from_stored_rows(
     headers = login(db)
     user = user_of(headers)
     subscribe(db, user)
-    insert(db, "invoices", user_id=user, provider="stripe", provider_invoice_id="in_a",
+    number = f"in_{uuid4().hex[:10]}"
+    insert(db, "invoices", user_id=user, provider="stripe", provider_invoice_id=number,
            livemode=False, currency="USD", amount_minor=1900, status="paid", issued_at=NOW,
            number="K-1", pdf_url="https://pay.stripe.com/x")  # fmt: skip
     state = billing_api.get("/api/billing", headers=headers).json()
@@ -345,3 +349,62 @@ def test_the_billing_state_lists_invoices_from_stored_rows(
     assert state["invoices"][0]["number"] == "K-1"
     assert state["invoices"][0]["amount_minor"] == 1900
     assert state["usd_open"] is True and state["pkr_open"] is False
+
+
+def test_an_upgrade_over_a_scheduled_downgrade_first_restores_the_paid_price(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "pro")
+    db.execute("update subscriptions set scheduled_plan_id = 'starter' where user_id = %s", (user,))
+    fake.items = [{"id": "si_plan", "price": {"id": "price_starter_m"}}]  # The scheduled price.
+    body = {"plan": "agency", "period": "month"}
+    assert billing_api.post("/api/billing/change-plan", json=body, headers=headers).json() == {
+        "status": "pending"
+    }
+    restore, upgrade = fake.posts(f"/v1/subscriptions/sub_{user.hex[:10]}")
+    # Pro, the price paid, goes back with no proration; then Stripe credits Pro, not Starter.
+    assert restore["items[0][price]"] == ["price_pro_m"]
+    assert restore["proration_behavior"] == ["none"]
+    assert upgrade["items[0][price]"] == ["price_agency_m"]
+    assert upgrade["proration_behavior"] == ["always_invoice"]
+    assert scheduled(db, user) == ("pro", None)
+
+
+def test_an_unknown_outcome_keeps_the_scheduled_downgrade(
+    billing_api: TestClient, db: Connection, fake: FakeStripe, settings: Settings
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "pro")
+    fake.items = [{"id": "si_plan", "price": {"id": "price_pro_m"}}]
+    real = fake.__call__
+
+    def timeout(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST":
+            raise httpx2.ReadTimeout("slow", request=request)
+        return real(request)
+
+    slow = StripeClient(settings, transport=httpx2.MockTransport(timeout))
+    billing_api.app.dependency_overrides[routes.get_stripe] = lambda: slow  # type: ignore[attr-defined]
+    body = {"plan": "starter", "period": "month", "when": "period_end"}
+    response = billing_api.post("/api/billing/change-plan", json=body, headers=headers)
+    assert response.status_code == 502
+    # Stripe may have applied it: the record stays, so its event is read as scheduled.
+    assert scheduled(db, user) == ("pro", "starter")
+
+
+def test_a_refused_change_leaves_nothing_recorded(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "pro")
+    fake.items = [{"id": "si_plan", "price": {"id": "price_pro_m"}}]
+    fake.decline = True
+    body = {"plan": "starter", "period": "month", "when": "period_end"}
+    assert (
+        billing_api.post("/api/billing/change-plan", json=body, headers=headers).status_code == 402
+    )
+    assert scheduled(db, user) == ("pro", None)

@@ -3,8 +3,10 @@
 begin;
 select b.id as brand, b.user_id as owner from brands b join auth.users u on u.id = b.user_id
   where u.email = :'email' \gset
-insert into subscriptions (user_id, plan_id, status, trial_end, current_period_start, current_period_end)
-  values (:'owner', 'starter', 'trialing', now() + interval '14 days', now(), now() + interval '30 days');
+-- Back on the Starter trial that results.sql ended: Google data needs Starter (one trial per account).
+update subscriptions set status = 'trialing', trial_end = now() + interval '14 days',
+    current_period_start = now(), current_period_end = now() + interval '14 days'
+  where user_id = :'owner' and trial_end is not null;
 insert into google_connections (brand_id, provider, google_email, property, property_name, status,
                                 imported_through, last_import_at)
   values (:'brand', 'ga4', 'owner@example.test', 'properties/1', 'Example Dental website', 'active',

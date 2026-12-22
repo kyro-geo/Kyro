@@ -276,6 +276,25 @@ export const DOCS: Doc[] = [
       "n:Numbers from these connections are tagged “Your accounts”, so they are never mixed up with measured or estimated figures.",
     ],
   },
+  {
+    slug: "weekly-email",
+    group: "Account",
+    title: "Weekly email",
+    body: ({ catalog }) => {
+      const on = catalog?.plans.filter((p) => p.features.weekly_email) ?? [];
+      return [
+        "p:Every Monday after 08:00 in your time zone, Kyro emails a short summary of the week that ended, one per brand.",
+        "l:The Measured Score per engine with its 95% band. It says “up” or “down” only when the bands do not overlap; otherwise “within noise”.",
+        "l:Engines with no complete weekly run are marked “not updated”. The others are still reported.",
+        "l:Your top three fixes, competitor share of voice, sources cited for the first time or no longer cited, and the results of your changes.",
+        "l:When nothing moved beyond the noise, it says “No visible change yet”. A week with no measurement sends no email.",
+        on.length
+          ? `p:Included on ${on.map((p) => p.name).join(", ")}. Turn it off in Settings, Notifications, or with the one-click unsubscribe link in every email.`
+          : "p:Turn it off in Settings, Notifications, or with the one-click unsubscribe link in every email.",
+        "n:If an email to your address bounces or is marked as spam, Kyro stops sending it (billing emails excepted) until you change your email address.",
+      ];
+    },
+  },
   { slug: "plans-and-credits", group: "Account", title: "Plans and credits", body: plans },
   { slug: "credits-and-limits", group: "Account", title: "Credits and limits", body: credits },
   {

@@ -1978,6 +1978,8 @@ export interface components {
             credit_costs: {
                 [key: string]: number;
             };
+            /** Test Mode */
+            test_mode: boolean;
         };
         /** ChangeAccepted */
         ChangeAccepted: {

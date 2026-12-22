@@ -9264,13 +9264,18 @@
             },
             "type": "object",
             "title": "Credit Costs"
+          },
+          "test_mode": {
+            "type": "boolean",
+            "title": "Test Mode"
           }
         },
         "type": "object",
         "required": [
           "plans",
           "add_ons",
-          "credit_costs"
+          "credit_costs",
+          "test_mode"
         ],
         "title": "Catalog"
       },

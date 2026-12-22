@@ -136,6 +136,8 @@ describe("Improve Pages", () => {
         data_as_of: null,
       },
       note: "Observed after you published.",
+      verdict: "unclear",
+      verdict_week: "2026-12-14",
     };
     const change = {
       id: "c",
@@ -157,6 +159,9 @@ describe("Improve Pages", () => {
     const tab = screen.getByRole("region", { name: "Measure" });
     expect(within(tab).getByText(/not proof of cause/)).toBeTruthy();
     expect(within(tab).getByText(/Connect Search Console/)).toBeTruthy();
+    // FR-8.4: the held-out verdict from Results sits beside the before-and-after figures.
+    expect(within(tab).getByText(/Results, week of 2026-12-14/)).toBeTruthy();
+    expect(within(tab).getByText("Unclear")).toBeTruthy();
     expect(tab.textContent).not.toMatch(/caused|will increase|projected/i);
     expect(rate(r)).toBe("8 of 8 (100%, 95% band 68% to 100%)");
     expect(rate({ ...r, rate: null, low: null, high: null })).toBe("Not measured yet");

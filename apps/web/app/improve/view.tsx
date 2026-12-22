@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api";
 import { decidable, FIX_ORDER, MEASURE, rate, VERDICT } from "@/lib/improve";
 import type { Lock } from "@/lib/locks";
+import { VERDICT_LABELS, type Verdict } from "@/lib/results";
 import { dateTime } from "@/lib/words";
 
 import { ConfirmApplied, Copied, Decide, MakeChangeSet, PullRequest, Rewrite } from "./forms";
@@ -360,6 +361,12 @@ function Measure({
         <p className="muted">
           <a href="/settings?tab=connections">Connect Search Console</a> to see this page’s clicks
           and impressions before and after.
+        </p>
+      )}
+      {measure.verdict && (
+        <p>
+          Results, week of {measure.verdict_week}:{" "}
+          <strong>{VERDICT_LABELS[measure.verdict as Verdict] ?? measure.verdict}</strong>
         </p>
       )}
       <p className="muted">

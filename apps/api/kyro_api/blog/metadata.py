@@ -12,6 +12,8 @@ The call is short, so the API makes it and answers when it is done. The spend gu
 `llm_calls` with the exact model ID.
 """
 
+import re
+from decimal import Decimal
 from importlib.resources import files
 from typing import Annotated, Any
 from uuid import UUID
@@ -25,11 +27,12 @@ from kyro_api.auth import CurrentUser
 from kyro_api.blog import pack as packs
 from kyro_api.blog.drafts import Draft, Seo, Text, _external, _version, load_draft
 from kyro_api.blog.generation import _names
+from kyro_api.blog.review import _PLACEHOLDER as _PLACEHOLDERS
 from kyro_api.blog.review import guard_seo
 from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
-from kyro_api.improve.pack import Evidence, _attr, _data
+from kyro_api.improve.pack import MAX_EVIDENCE, Evidence, _attr, _data
 from kyro_api.improve.writer import PRICES, Writer, schema
 from kyro_api.measure.provider import MILLION, ProviderError, Usage, price_in
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
@@ -40,9 +43,14 @@ Connection = psycopg.Connection[Any]
 ACTION = "suggest_metadata"
 PROMPT_VERSION = "metadata.v1"
 PROMPT = files(__package__).joinpath("prompts", f"{PROMPT_VERSION}.txt").read_text("utf-8")
-MAX_OUTPUT_TOKENS = 2_000
-MAX_INPUT_TOKENS = 20_000  # The longest draft (60,000 characters), its facts and the brief.
-MAX_ARTICLE_CHARS = 60_000
+MAX_OUTPUT_TOKENS = 8_000  # Thinking counts as output, as for rewrites.
+# The start of the article is enough for its metadata, and keeps the call small.
+MAX_ARTICLE_CHARS = 12_000
+# The upper bound the spend guard holds: the article part, every fact (MAX_EVIDENCE of at most
+# 500 characters), the title and the tags, at a conservative 1.5 characters a token (Urdu
+# script takes more tokens than English).
+MAX_INPUT_TOKENS = int((MAX_ARTICLE_CHARS + MAX_EVIDENCE * 520 + 3_000) / 1.5)
+_FORMAT = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 
 
 class Proposal(BaseModel):
@@ -76,7 +84,7 @@ def suggest(writer: Writer, content: str) -> tuple[Proposal, Usage]:
         raise ProviderError("rewrite_invalid", usage=usage) from None
 
 
-def highest_cost(writer: Writer) -> Any:
+def highest_cost(writer: Writer) -> Decimal:
     price = price_in(PRICES, writer.model)
     return (MAX_INPUT_TOKENS * price.input + MAX_OUTPUT_TOKENS * price.output) / MILLION
 
@@ -99,7 +107,9 @@ class SuggestMetadata(Input):
 class Suggested(BaseModel):
     draft: Draft
     charged: bool  # False when this key was already charged: nothing more was taken.
-    left_out: list[str]  # Fields the fact guard kept back, with the old text kept in their place.
+    # Fields the fact guard kept back, with the old text kept in their place. None on a retry
+    # of a charged key: the first answer had them.
+    left_out: list[str] | None
 
 
 @router.post(
@@ -145,8 +155,11 @@ def suggest_metadata(
 
     def save(transaction: psycopg.Connection[Any], result: tuple[dict[str, str], list[str]]) -> int:
         seo, left_out = result
-        if "meta_title" in left_out or "meta_description" in left_out:
-            return 0  # Not delivered: the credit is released.
+        # Not delivered, so the credit is released: the title or description was kept back, or
+        # is nothing but a placeholder.
+        if any(k in left_out or len(_PLACEHOLDERS.sub("", seo[k]).strip()) < 3
+               for k in ("meta_title", "meta_description")):  # fmt: skip
+            return 0
         # The text as it is now, not as it was read: an autosave meanwhile is kept.
         row = transaction.execute(
             "select title, body, seo from article_drafts where id = %s and discarded_at is null "
@@ -154,8 +167,11 @@ def suggest_metadata(
             (draft_id,),
         ).fetchone()
         if row is None:
+            found["gone"] = True
             return 0
-        merged = {**row[2], **{k: v for k, v in seo.items() if k not in left_out and v}}
+        # Format characters (zero-width joiners, direction marks) are not storable text.
+        kept = {k: _FORMAT.sub("", v) for k, v in seo.items() if k not in left_out and v}
+        merged = {**row[2], **kept}
         fields = {k: str(merged.get(k) or "") for k in Seo.model_fields}
         text = Text.model_construct(title=row[0], body=row[1],
                                     seo=Seo.model_construct(None, **fields))  # fmt: skip
@@ -172,10 +188,12 @@ def suggest_metadata(
         if settled.reservation.state != "charged":
             raise problem(409, "not_delivered", "This suggestion was not delivered.") from None
         return Suggested(draft=load_draft(connection, brand.id, draft_id), charged=False,
-                         left_out=[])  # fmt: skip
+                         left_out=None)  # fmt: skip
     except credits.GenerationInProgressError:
         raise problem(409, "generation_in_progress", "Kyro is already writing this.") from None
     except credits.NothingDeliveredError:
+        if found.get("gone"):
+            raise problem(404, "draft_not_found", "We can't find this draft.") from None
         raise problem(
             422, "metadata_not_delivered",
             "Kyro could not suggest a title and description your evidence supports. Nothing "

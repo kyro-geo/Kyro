@@ -36,24 +36,33 @@ def forget_metadata_calls(db: Connection) -> Iterator[None]:
 
 
 def replying(
-    api: TestClient, db: Connection, reply: dict[str, str] | None, status: int = 200
+    api: TestClient,
+    db: Connection,
+    reply: dict[str, str] | None,
+    status: int = 200,
+    *,
+    stop: str = "end_turn",
+    cap: Decimal = Decimal(100),
+    before_save: Any = None,
 ) -> list[int]:
     calls: list[int] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
         calls.append(1)
+        if before_save is not None:
+            before_save()
         if status != 200:
             return httpx2.Response(status, json={"type": "error", "error": {"type": "api_error"}})
         return httpx2.Response(200, json={
             "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
-            "stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(reply)}],
+            "stop_reason": stop, "content": [{"type": "text", "text": json.dumps(reply)}],
             "usage": {"input_tokens": 2_000, "output_tokens": 300},
         })  # fmt: skip
 
     found = Writer("not-a-real-key", "claude-sonnet-5-5", transport=httpx2.MockTransport(answer))
     overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
     overrides[get_writer] = lambda: found
-    overrides[get_spend_guard] = lambda: SpendGuard(db, Decimal(100), Decimal(100))
+    overrides[get_spend_guard] = lambda: SpendGuard(db, cap, cap)
     return calls
 
 
@@ -107,6 +116,7 @@ def test_an_unsupported_slug_is_rebuilt_and_kept_fields_merge(
     assert seo["slug"] == "annual-return-fees"
     assert "1234567" not in json.dumps(seo)
     assert found["left_out"] == ["og_description"]
+    assert seo["og_description"] == "What it costs."  # The article's own text is kept.
 
 
 def test_a_provider_failure_charges_nothing(api: TestClient, db: Connection) -> None:
@@ -123,4 +133,48 @@ def test_without_the_writer_nothing_is_reserved(api: TestClient, db: Connection)
     api.app.dependency_overrides[get_writer] = lambda: None  # type: ignore[attr-defined]
     before = left(db, user)
     assert code(suggest(api, path, draft, headers, "meta-0005")) == (503, "writer_unavailable")
+    assert left(db, user) == before
+
+
+def test_free_is_refused(api: TestClient, db: Connection) -> None:
+    path, headers, _, user, draft = generated(api, db)
+    replying(api, db, GOOD)
+    db.execute("delete from subscriptions where user_id = %s", (user,))
+    assert code(suggest(api, path, draft, headers, "meta-0006")) == (402, "plan_required")
+
+
+def test_the_spend_cap_and_a_cut_off_reply_charge_nothing(api: TestClient, db: Connection) -> None:
+    path, headers, _, user, draft = generated(api, db)
+    before = left(db, user)
+    calls = replying(api, db, GOOD, cap=Decimal(0))
+    assert code(suggest(api, path, draft, headers, "meta-0007")) == (429, "spend_cap_reached")
+    assert calls == [] and left(db, user) == before
+    replying(api, db, GOOD, stop="max_tokens")
+    assert code(suggest(api, path, draft, headers, "meta-0008")) == (503, "rewrite_cut_short")
+    assert left(db, user) == before
+    paid = db.execute("select count(*) from llm_calls where purpose = 'suggest_metadata'")
+    assert paid.fetchone() == (1,)  # The cut-off call was paid, logged and not charged.
+    again = suggest(api, path, draft, headers, "meta-0008")
+    assert code(again) == (409, "not_delivered")
+
+
+def test_a_draft_discarded_meanwhile_is_not_found(api: TestClient, db: Connection) -> None:
+    path, headers, _, user, draft = generated(api, db)
+    before = left(db, user)
+
+    def discard() -> None:
+        db.execute("update article_drafts set discarded_at = now() where id = %s", (draft,))
+
+    replying(api, db, GOOD, before_save=discard)
+    assert code(suggest(api, path, draft, headers, "meta-0009")) == (404, "draft_not_found")
+    assert left(db, user) == before
+
+
+def test_a_placeholder_alone_is_not_a_title(api: TestClient, db: Connection) -> None:
+    path, headers, _, user, draft = generated(api, db)
+    replying(api, db, GOOD | {"meta_title": "[ADD VERIFIED STAT]"})
+    before = left(db, user)
+    assert code(suggest(api, path, draft, headers, "meta-0010")) == (
+        422, "metadata_not_delivered",
+    )  # fmt: skip
     assert left(db, user) == before

@@ -4098,7 +4098,7 @@ export interface components {
             /** Charged */
             charged: boolean;
             /** Left Out */
-            left_out: string[];
+            left_out: string[] | null;
         };
         /**
          * Suggestion

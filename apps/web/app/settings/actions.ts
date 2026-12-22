@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { logOut } from "@/app/(auth)/actions";
-import { api, type AccountProfile } from "@/lib/api";
+import { api, type AccountProfile, type Notifications } from "@/lib/api";
 import { sessionClient } from "@/lib/session";
 
 export type SettingsState = { error?: string; done?: string };
@@ -224,4 +224,14 @@ export async function deleteAccount(_: SettingsState, form: FormData): Promise<S
   const client = await sessionClient();
   await client.auth.signOut({ scope: "local" });
   redirect("/login?notice=deleted");
+}
+
+/** API-52: the weekly email switch (FR-10.18). The server refuses it on a plan without it. */
+export async function saveNotifications(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const reply = await api<Notifications>("PUT", "/account/notifications", {
+    weekly_email: form.get("weekly_email") === "on",
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/settings");
+  return { done: "Saved." };
 }

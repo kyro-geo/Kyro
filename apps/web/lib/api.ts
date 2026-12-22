@@ -8,6 +8,7 @@ import { accessToken } from "@/lib/session";
 type Schemas = components["schemas"];
 export type AccountActivity = Schemas["AccountActivity"];
 export type AccountProfile = Schemas["AccountProfile"];
+export type Notifications = Schemas["Notifications"];
 export type AccountRights = Schemas["AccountRights"];
 export type AccountSecurity = Schemas["AccountSecurity"];
 export type AccountSession = Schemas["AccountSession"];
@@ -121,6 +122,30 @@ export const publicCatalog = () => publicGet<Catalog>("/plans");
 
 /** The scoring method's weights and limits, for Documentation (FR-9.5). */
 export const publicMethod = () => publicGet<Method>("/method");
+
+export type UnsubscribeResult = "weekly_email" | "all" | "invalid" | "failed";
+
+/**
+ * One-click unsubscribe (FR-8.2, RFC 8058, D-083). The signed token is the only proof needed: no
+ * sign-in, so the link works from any mail app. Never logs the token.
+ */
+export async function unsubscribe(token: string): Promise<UnsubscribeResult> {
+  try {
+    const response = await fetch(`${base()}/api/email/unsubscribe`, {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.status === 400 || response.status === 422) return "invalid";
+    if (!response.ok) return "failed";
+    const { scope } = (await response.json()) as { scope: "weekly_email" | "all" };
+    return scope;
+  } catch {
+    return "failed";
+  }
+}
 
 /**
  * A file from the API (an export), passed through with its own headers. The browser cannot send the

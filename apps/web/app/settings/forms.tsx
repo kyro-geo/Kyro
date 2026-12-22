@@ -9,6 +9,7 @@ import {
   changeEmail,
   changePassword,
   deleteAccount,
+  saveNotifications,
   saveProfile,
   type SettingsState,
 } from "./actions";
@@ -203,6 +204,23 @@ export function DeleteAccountForm({ hint }: { hint: string }) {
       <button className="button" type="submit" disabled={pending}>
         {pending ? "Deleting…" : "Delete my account for good"}
       </button>
+    </form>
+  );
+}
+
+/** The weekly email switch (FR-10.18, FT-118). */
+export function WeeklyEmailForm({ on }: { on: boolean }) {
+  const [state, action, pending] = useActionState(saveNotifications, {});
+  return (
+    <form action={action} className={styles.fields}>
+      <label>
+        <input type="checkbox" name="weekly_email" defaultChecked={on} />
+        Send me the weekly email
+      </label>
+      <button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <Outcome state={state} />
     </form>
   );
 }

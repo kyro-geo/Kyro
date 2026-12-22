@@ -14,6 +14,7 @@ import {
   type GitHubStatus,
   type GoogleChoices,
   type GoogleStatus,
+  type Notifications,
   type Usage,
 } from "@/lib/api";
 import { lockFor, type Lock } from "@/lib/locks";
@@ -32,7 +33,7 @@ import {
   startGoogle,
 } from "./actions";
 import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billing";
-import { DeleteAccountForm, EmailForm, PasswordForm, ProfileForm } from "./forms";
+import { DeleteAccountForm, EmailForm, PasswordForm, ProfileForm, WeeklyEmailForm } from "./forms";
 import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
@@ -186,15 +187,6 @@ function Line({
       </div>
       {children}
     </div>
-  );
-}
-
-/** A part that exists in the design but is not built yet: said plainly, with no sample data. */
-function Later({ title, phase }: { title: string; phase: string }) {
-  return (
-    <Card title={title}>
-      <p className="muted">Not available yet. It arrives with {phase}.</p>
-    </Card>
   );
 }
 
@@ -558,29 +550,71 @@ async function GoogleBrand({
   );
 }
 
-function NotificationsTab({ lock }: { lock: (feature: string) => Lock | null }) {
-  const weekly = lock("weekly_email");
-  const pdf = lock("pdf_report");
+const ALERT_NAMES: Record<string, string> = {
+  pdf_report: "PDF report",
+  alert_real_change: "A real change in a score",
+  alert_fix_verified: "A fix verified",
+  alert_new_competitor_page: "A new competitor page",
+  alert_broken_connection: "A broken connection",
+  alert_usage_limit: "Usage near a limit (80%)",
+};
+
+/** FR-10.18, API-52: only built emails get a switch (D-080); billing emails are always on. */
+async function NotificationsTab({ lock }: { lock: (feature: string) => Lock | null }) {
+  const reply = await api<Notifications>("GET", "/account/notifications");
+  if (!reply.ok) return <Failed message={reply.problem.message} />;
+  const { preferences, billing_always_on, undeliverable } = reply.data;
+  const weekly = preferences.find((p) => p.id === "weekly_email");
+  const weeklyLock =
+    lock("weekly_email") ??
+    (weekly?.required_plan ? { id: weekly.required_plan, name: weekly.required_plan } : null);
   return (
     <>
-      {weekly ? (
-        <LockedCard title="Weekly email" lock={weekly}>
-          Score, changes and top fixes every week. Says “No visible change yet” when nothing moved.
+      {undeliverable && (
+        <p className="note error" role="alert">
+          {undeliverable === "bounced"
+            ? "Emails to your address bounced, so Kyro stopped sending them (billing emails excepted). Change your email address in Profile to start again."
+            : "Your address marked a Kyro email as spam, so Kyro stopped sending them (billing emails excepted). Change your email address in Profile to start again."}
+        </p>
+      )}
+      {weeklyLock ? (
+        <LockedCard title="Weekly email" lock={weeklyLock}>
+          Score change, top fixes, competitors, cited sources and new verdicts, every week. Says “No
+          visible change yet” when nothing moved.
         </LockedCard>
       ) : (
-        <Later title="Weekly email" phase="the weekly email (Phase 9)" />
+        <Card title="Weekly email">
+          <p className="muted">
+            Every Monday: the score change per engine (or “within noise”), the top three fixes,
+            competitor changes, new and lost cited sources, and new verdicts. Each email has a
+            one-click unsubscribe link.
+          </p>
+          <WeeklyEmailForm on={weekly?.on ?? true} />
+        </Card>
       )}
-      {pdf ? (
-        <LockedCard title="PDF report" lock={pdf}>
-          A monthly PDF of your results.
-        </LockedCard>
-      ) : (
-        <Later title="PDF report" phase="PDF reports" />
-      )}
+      <Card title="Alerts and reports">
+        {preferences
+          .filter((p) => p.id !== "weekly_email")
+          .map((p) => (
+            <Line
+              key={p.id}
+              title={ALERT_NAMES[p.id] ?? p.id}
+              detail={
+                p.required_plan
+                  ? `Not available yet. It will need the ${p.required_plan} plan.`
+                  : "Not available yet."
+              }
+            />
+          ))}
+      </Card>
       <Card title="Billing emails">
         <Line
           title="Payment succeeded, payment failed, renewal reminder"
-          detail="Payment receipts and failed-payment warnings. They arrive with payments (Phase 8)."
+          detail={
+            billing_always_on
+              ? "Always sent on a paid plan, so you never miss a payment problem."
+              : "Sent when you are on a paid plan."
+          }
         >
           <span className="tag">Cannot be turned off</span>
         </Line>

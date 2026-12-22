@@ -41,8 +41,9 @@ create table public.verdicts (
   verdict text not null check (verdict in (
     'too_early', 'helped', 'unclear', 'lower', 'no_visible_change', 'higher_after',
     'lower_after')),
+  -- ended_early: a later exported change on the same page ended the test before 3 snapshots.
   reason text check (reason in ('few_snapshots', 'few_questions', 'no_spread',
-    'own_rate_opposite')),
+    'own_rate_opposite', 'ended_early')),
   changed_questions integer not null check (changed_questions >= 0),
   changed_before_k integer not null,
   changed_before_n integer not null,

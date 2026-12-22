@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import jobs
 from kyro_api.auth import CurrentUser
+from kyro_api.billing.plans import start_trial
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
@@ -180,6 +181,9 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
     with connection.transaction():
         # One change at a time for each account, so two clicks cannot pass the limit together.
         connection.execute("select private.lock_account(%s)", (user,))
+        # BR-48, D-076: the first brand starts the trial, so it is set up with Starter's limits.
+        if start_trial(connection, user, domain, now=datetime.now(UTC)):
+            plan = limits(connection, user)
         live = connection.execute(
             "select id, domain, status from brands where user_id = %s and archived_at is null",
             (user,),

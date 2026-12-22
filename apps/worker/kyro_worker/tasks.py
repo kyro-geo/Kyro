@@ -10,6 +10,7 @@ from uuid import UUID
 import psycopg
 import structlog
 from kyro_api import credits, jobs, outcomes, pipeline
+from kyro_api.billing import plans as billing_plans
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
@@ -278,3 +279,11 @@ def plan_google_imports() -> int:
     if brands:
         log.info("google_imports_planned", count=len(brands))
     return len(brands)
+
+
+@app.task(name=jobs.SWEEP_SUBSCRIPTIONS, time_limit=600)  # type: ignore[untyped-decorator]
+def sweep_subscriptions() -> int:
+    """Ends trials, cancelled periods and grace periods that are over, and pauses what the account's
+    new plan does not include (BR-48, BR-52, Algorithm 15). Idempotent; no paid call."""
+    with database() as connection:
+        return billing_plans.sweep(connection)

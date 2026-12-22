@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 import psycopg
 import structlog
 
+from kyro_api import entitlements
 from kyro_api.billing import plans
 from kyro_api.billing.events import Handler, Incoming
 from kyro_api.billing.safepay import SafepayClient
@@ -24,15 +25,14 @@ TOP_UP_MONTHS = 12
 _MONTHS = {"month": 1, "year": 12}
 
 
-def upgrade_charge(old_minor: int, new_minor: int, start: datetime, end: datetime,
+def upgrade_charge(old_minor: int, new_minor: int, period_length: Any, end: datetime,
                    now: datetime) -> int:  # fmt: skip
-    """D-075: (new price - old price) x time left / length of the period, rounded up to the next
-    whole rupee (100 paisa), never below zero. Exact integer arithmetic on microseconds."""
+    """D-075: (new price - old price) x time left until the paid end / length of one period of the
+    plan, rounded up to the next whole rupee (100 paisa), never below zero. After an early renewal
+    the time left can be more than one period; it is charged in full. Exact integer arithmetic."""
     if new_minor <= old_minor or now >= end:
         return 0
-    period = _micros(end - start)
-    left = _micros(end - max(now, start))
-    owed = -(-(new_minor - old_minor) * left // period)  # Ceiling division.
+    owed = -(-(new_minor - old_minor) * _micros(end - now) // _micros(period_length))  # Ceiling.
     return -(-owed // 100) * 100
 
 
@@ -54,32 +54,39 @@ def _price(connection: Connection, plan: str | None, add_on: str | None, period:
 def create_order(connection: Connection, client: SafepayClient, user: UUID, *,
                  plan: str | None, period: str, now: datetime | None = None) -> str:  # fmt: skip
     """Prices the order from `prices` (never from the request) and opens a Safepay payment for it.
-    `plan` None means a top-up. Returns the tracker."""
+    `plan` None means a top-up. Returns the tracker. Raises ValueError with a code when the order
+    is not offered."""
     now = now or datetime.now(UTC)
+    from_plan = for_end = None
     if plan is None:
+        rights = entitlements.load(connection, user, now=now)
+        if rights.plan.rank == 0 or rights.source != "subscription":
+            raise ValueError("plan_required")  # As for Stripe: add-ons start on a paid plan.
         kind, change, amount = "top_up", None, _price(connection, None, "credits_10", "once")
     else:
         kind = "plan"
         current = connection.execute(
-            "select plan_id, period, provider, current_period_start, current_period_end, "
+            "select plan_id, period, provider, current_period_end, "
+            "current_period_end - (current_period_end - make_interval(months => "
+            "case period when 'year' then 12 else 1 end)), "
             "(select rank from plans where id = s.plan_id) from subscriptions s "
             "where user_id = %s and status <> 'ended' and trial_end is null",
             (user,),
         ).fetchone()
         target_rank = connection.execute("select rank from plans where id = %s", (plan,)).fetchone()
-        if target_rank is None:
+        if target_rank is None or target_rank[0] == 0:
             raise LookupError("unknown plan")
-        if current is None or current[2] != "safepay" or current[4] <= now:
-            if current is not None and current[2] != "safepay":
-                raise ValueError("already_subscribed")
+        if current is not None and current[2] != "safepay":
+            raise ValueError("already_subscribed")
+        if current is None or current[3] <= now:
             change, amount = "new", _price(connection, plan, None, period)
         elif (plan, period) == (current[0], current[1]):
             change, amount = "renew", _price(connection, plan, None, period)
         elif target_rank[0] > current[5] and period == current[1]:
-            change = "upgrade"
+            change, from_plan, for_end = "upgrade", current[0], current[3]
             amount = upgrade_charge(_price(connection, current[0], None, period),
                                     _price(connection, plan, None, period),
-                                    current[3], current[4], now)  # fmt: skip
+                                    current[4], current[3], now)  # fmt: skip
         else:
             raise ValueError("change_at_renewal")  # Downgrades: pay the lower plan when it ends.
         if amount == 0:
@@ -88,54 +95,69 @@ def create_order(connection: Connection, client: SafepayClient, user: UUID, *,
     tracker = client.create_tracker(amount, order)
     connection.execute(
         "insert into payment_orders (id, user_id, provider, tracker, kind, change, plan_id, "
-        "period, currency, amount_minor) values (%s, %s, 'safepay', %s, %s, %s, %s, %s, 'PKR', %s)",
-        (order, user, tracker, kind, change, plan, "once" if plan is None else period, amount),
-    )
+        "period, currency, amount_minor, from_plan_id, for_period_end) "
+        "values (%s, %s, 'safepay', %s, %s, %s, %s, %s, 'PKR', %s, %s, %s)",
+        (order, user, tracker, kind, change, plan, "once" if plan is None else period, amount,
+         from_plan, for_end),
+    )  # fmt: skip
     return tracker
 
 
 def handler(client: SafepayClient) -> Handler:
     def handle(connection: Connection, event: Incoming) -> bool:
-        return apply(connection, client, str(event.payload["tracker"]))
+        paid = event.type == "payment.succeeded"
+        return apply(connection, client, str(event.payload["tracker"]), paid_event=paid)
 
     return handle
 
 
-def apply(connection: Connection, client: SafepayClient, tracker: str,
-          now: datetime | None = None) -> bool:  # fmt: skip
+def apply(connection: Connection, client: SafepayClient, tracker: str, *,
+          now: datetime | None = None, paid_event: bool = False) -> bool:  # fmt: skip
     """Brings the order in line with Safepay's report. Runs in billing.events.receive's transaction,
-    so a replay finds the order already applied and changes nothing."""
+    so a replay finds the order already applied and changes nothing. `paid_event`: the event said
+    the payment succeeded, so a report that is still open is retried, not ignored."""
     now = now or datetime.now(UTC)
     order = connection.execute(
-        "select id, user_id, kind, change, plan_id, period, amount_minor, status "
-        "from payment_orders where tracker = %s for update",
+        "select id, user_id, kind, change, plan_id, period, amount_minor, status, from_plan_id, "
+        "for_period_end from payment_orders where tracker = %s for update",
         (tracker,),
     ).fetchone()
     if order is None:
         return False  # Not a Kyro order.
-    order_id, user, kind, change, plan, period, amount, status = order
+    order_id, user, kind, change, plan, period, amount, status, from_plan, for_end = order
     state, paid_minor, currency = client.state(tracker)
     if state == "paid" and status == "open":
         if (paid_minor, currency) != (amount, "PKR"):
-            raise ValueError("paid amount differs from the order")  # Retried, then seen failed.
-        connection.execute("select private.lock_account(%s)", (user,))
+            log.error("safepay_amount_differs")  # Retried; the team checks it (runbook).
+            raise ValueError("paid amount differs from the order")
+        # No account lock here: grant_credits and reconcile take theirs, in the same order as the
+        # Stripe handlers and the sweep (subscription row, questions lock, account).
         if kind == "top_up":
             _grant_top_up(connection, user, tracker, now)
+            done = "paid"
         else:
-            _extend(connection, user, tracker, change, plan, period, now)
+            done = _extend(connection, user, tracker, change, plan, period, from_plan, for_end, now)
         connection.execute(
-            "update payment_orders set status = 'paid', paid_at = %s where id = %s", (now, order_id)
+            "update payment_orders set status = %s, paid_at = %s where id = %s",
+            (done, now, order_id),
         )
         _invoice(connection, user, tracker, amount, "paid", now, kind)
+        if done == "stale":
+            log.error("safepay_order_stale", change=change)  # Paid for nothing: team refunds.
     elif state == "reversed" and status == "paid":
-        _reverse(connection, user, tracker, kind, now)
+        _reverse(connection, user, tracker, kind, change, plan, period, from_plan, now)
         connection.execute("update payment_orders set status = 'reversed' where id = %s",
                            (order_id,))  # fmt: skip
         connection.execute("update invoices set status = 'refunded' where provider = 'safepay' "
                            "and provider_invoice_id = %s", (tracker,))  # fmt: skip
+    elif state == "partial" and status == "paid":
+        log.warning("safepay_partial_refund")  # The team decides by hand; nothing changes here.
+        return False
     elif state == "failed" and status == "open":
         connection.execute("update payment_orders set status = 'failed' where id = %s",
                            (order_id,))  # fmt: skip
+    elif state == "open" and status == "open" and paid_event:
+        raise ValueError("Safepay reports the payment open after a success event")  # Retried.
     else:
         return False  # Nothing new: still open, or already applied.
     log.info("safepay_order_applied", kind=kind, change=change, state=state)
@@ -145,33 +167,40 @@ def apply(connection: Connection, client: SafepayClient, tracker: str,
 
 
 def _extend(connection: Connection, user: UUID, tracker: str, change: str, plan: str,
-            period: str, now: datetime) -> None:  # fmt: skip
+            period: str, from_plan: str | None, for_end: datetime | None,
+            now: datetime) -> str:  # fmt: skip
+    """Returns "paid", or "stale" when the order no longer fits the account and buys nothing."""
     months = _MONTHS[period]
     current = connection.execute(
         "select id, plan_id, provider, current_period_end from subscriptions "
         "where user_id = %s and status <> 'ended' for update",
         (user,),
     ).fetchone()
-    same = current is not None and current[2] == "safepay"
-    if same and current is not None and change == "upgrade" and current[3] > now:
+    if current is not None and current[2] not in (None, "safepay"):
+        return "stale"  # Paid in PKR while subscribed in USD.
+    running = current is not None and current[2] == "safepay" and current[3] > now
+    if change == "upgrade":
+        # Priced for one plan and one paid end: anything else would sell a period for a fraction.
+        if not (
+            running and current is not None and (current[1], current[3]) == (from_plan, for_end)
+        ):
+            return "stale"
         connection.execute("update subscriptions set plan_id = %s, scheduled_plan_id = null "
                            "where id = %s", (plan, current[0]))  # fmt: skip
-        return
-    if same and current is not None and change == "renew" and current[1] == plan:
-        # The next period starts when the paid one ends, or now if it has run out.
+        return "paid"
+    if change == "renew" and running and current is not None and current[1] == plan:
+        # The next period is added to the paid end. The start stays, so the monthly cycle (credits,
+        # monthly limits) keeps its dates.
         connection.execute(
             "update subscriptions set status = 'active', past_due_since = null, "
-            "current_period_start = greatest(current_period_end, %s), "
-            "current_period_end = greatest(current_period_end, %s) + make_interval(months => %s) "
+            "current_period_end = current_period_end + make_interval(months => %s) "
             "where id = %s",
-            (now, now, months, current[0]),
+            (months, current[0]),
         )
-        return
-    # A first period, or an order that no longer fits the account (it changed while the customer
-    # paid): the payment buys one full period of the plan from now.
+        return "paid"
+    # A first period, a renewal after the paid time ran out, or a renewal of a plan that changed
+    # meanwhile (both priced at a full period): one full period of the plan from now.
     if current is not None:
-        if current[2] not in (None, "safepay"):
-            raise ValueError("paid in PKR while subscribed in USD")  # Seen failed; team refunds.
         connection.execute("update subscriptions set status = 'ended' where id = %s", (current[0],))
     connection.execute(
         "insert into subscriptions (user_id, plan_id, provider, provider_subscription_id, "
@@ -179,6 +208,7 @@ def _extend(connection: Connection, user: UUID, tracker: str, change: str, plan:
         "values (%s, %s, 'safepay', %s, 'PKR', %s, 'active', %s, %s + make_interval(months => %s))",
         (user, plan, tracker, period, now, now, months),
     )
+    return "paid"
 
 
 def _grant_top_up(connection: Connection, user: UUID, tracker: str, now: datetime) -> None:
@@ -191,9 +221,11 @@ def _grant_top_up(connection: Connection, user: UUID, tracker: str, now: datetim
     )
 
 
-def _reverse(connection: Connection, user: UUID, tracker: str, kind: str, now: datetime) -> None:
-    """A refunded or disputed payment: a top-up's unspent credits go (D-026); a plan period's paid
-    time ends now, and the account falls back to Free after the grace rules."""
+def _reverse(connection: Connection, user: UUID, tracker: str, kind: str, change: str | None,
+             plan: str | None, period: str, from_plan: str | None,
+             now: datetime) -> None:  # fmt: skip
+    """A refunded or disputed payment takes back only what it bought (D-026 for credits: those
+    already spent stay spent)."""
     if kind == "top_up":
         grant = connection.execute(
             "select id from credit_grants where kind = 'top_up' and idempotency_key = %s",
@@ -202,10 +234,32 @@ def _reverse(connection: Connection, user: UUID, tracker: str, kind: str, now: d
         if grant is not None:
             connection.execute("select from private.revoke_grant(%s)", (grant[0],))
         return
+    if change == "upgrade":
+        connection.execute(
+            "update subscriptions set plan_id = %s where user_id = %s and provider = 'safepay' "
+            "and status <> 'ended' and plan_id = %s",
+            (from_plan, user, plan),
+        )
+        return
+    if change == "renew":
+        # The months it added come off the paid end; if that is now past, the period has ended.
+        connection.execute(
+            "update subscriptions set current_period_end = greatest(current_period_start "
+            "+ interval '1 second', current_period_end - make_interval(months => %s)) "
+            "where user_id = %s and provider = 'safepay' and status <> 'ended'",
+            (_MONTHS[period], user),
+        )
+        connection.execute(
+            "update subscriptions set status = 'ended' where user_id = %s and provider = 'safepay' "
+            "and status <> 'ended' and current_period_end <= %s",
+            (user, now),
+        )
+        return
+    # The order that started the subscription: it ends now.
     connection.execute(
-        "update subscriptions set status = 'ended' where user_id = %s and provider = 'safepay' "
-        "and status <> 'ended'",
-        (user,),
+        "update subscriptions set status = 'ended' where provider = 'safepay' "
+        "and provider_subscription_id = %s and status <> 'ended'",
+        (tracker,),
     )
 
 

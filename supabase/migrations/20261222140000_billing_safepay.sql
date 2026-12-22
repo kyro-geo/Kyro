@@ -14,12 +14,18 @@ create table public.payment_orders (
   period text not null check (period in ('once', 'month', 'year')),
   currency text not null check (currency = 'PKR'),
   amount_minor integer not null check (amount_minor > 0),
-  status text not null default 'open' check (status in ('open', 'paid', 'failed', 'reversed')),
+  -- An upgrade is priced for one period of one plan: it applies only while both still hold.
+  from_plan_id text references public.plans (id),
+  for_period_end timestamptz,
+  -- stale: paid, but the account changed meanwhile, so it bought nothing; the team refunds it.
+  status text not null default 'open'
+    check (status in ('open', 'paid', 'failed', 'reversed', 'stale')),
   created_at timestamptz not null default now(),
   paid_at timestamptz,
   check ((kind = 'plan') = (plan_id is not null and change is not null and period <> 'once')),
   check (kind <> 'top_up' or period = 'once'),
-  check ((status in ('paid', 'reversed')) = (paid_at is not null))
+  check ((status in ('paid', 'reversed', 'stale')) = (paid_at is not null)),
+  check ((change = 'upgrade') = (from_plan_id is not null and for_period_end is not null))
 );
 comment on table public.payment_orders is
   'What a Safepay payment buys. Applied only when Kyro reads the paid state from Safepay.';

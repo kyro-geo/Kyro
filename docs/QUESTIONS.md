@@ -93,7 +93,7 @@ The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.e
 ### Q-017: Safepay sandbox for Phase 8
 `SAFEPAY_API_KEY` is reported in `.env`. Still needed, by name: `SAFEPAY_SECRET_KEY` (the merchant secret for server calls, if it differs from the API key) and `SAFEPAY_WEBHOOK_SECRET` (Developers > Endpoints > shared secret, for the endpoint `<API_URL>/api/webhooks/safepay`). Then one sandbox payment must be made by hand to confirm three points the documentation leaves open (D-075): what the signature covers, the hosted checkout address, and the event fields. Until then the adapter is labelled "Unverified" and stays behind `SAFEPAY_ENABLED`, which is off.
 - **Default:** PKR prices are shown, and PKR checkout says "PKR payments are not open yet".
-- **Also to confirm in the sandbox** (the adapter assumes them, `billing/safepay.py`): where the `sec_` API key goes in `POST /order/payments/v3/`; the path that reports a payment's state (assumed `/reporter/api/v1/payments/{tracker}`); and whether checkout needs a TBT token or a `cks_` checkout secret. The orders, proration and webhook are built and tested on recorded shapes.
+- **Also to confirm in the sandbox** (the adapter assumes them, `billing/safepay.py`): where the `sec_` API key goes in `POST /order/payments/v3/`; the path that reports a payment's state (assumed `/reporter/api/v1/payments/{tracker}`); that `amount` is in paisa (Rs 3,999 sent as 399900), since a rupee amount would charge 100 times the price; and whether checkout needs a TBT token or a `cks_` checkout secret. The orders, proration and webhook are built and tested on recorded shapes.
 
 ## Needed before launch
 

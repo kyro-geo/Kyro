@@ -39,8 +39,8 @@ SECRET = "whsec_safepay_test"  # noqa: S105 - not a real secret
         (399900, 999900, START + 21 * DAY, 193600),
         # Pro to Agency, half of the period left: 1,100,000 / 2 = 550,000 exactly: Rs 5,500.
         (999900, 2099900, START + timedelta(days=15, hours=12), 550000),
-        # Before the period starts: the whole difference.
-        (399900, 999900, START - DAY, 600000),
+        # After an early renewal, 41 days are paid: 600,000 x 41/31 = 793,548.39: Rs 7,936.
+        (399900, 999900, START - 10 * DAY, 793600),
         # One second left: 600,000 / 2,678,400 = 0.22 paisa, never rounded down to nothing.
         (399900, 999900, START + 31 * DAY - timedelta(seconds=1), 100),
         # Nothing left, or a lower plan: no charge.
@@ -49,7 +49,7 @@ SECRET = "whsec_safepay_test"  # noqa: S105 - not a real secret
     ],
 )
 def test_upgrade_charge(old: int, new: int, now: datetime, expected: int) -> None:
-    assert pkr.upgrade_charge(old, new, START, START + 31 * DAY, now) == expected
+    assert pkr.upgrade_charge(old, new, 31 * DAY, START + 31 * DAY, now) == expected
 
 
 # Adapter contract -------------------------------------------------------------------------
@@ -157,8 +157,8 @@ def client(fake: FakeSafepay) -> safepay_api.SafepayClient:
 
 
 def deliver(db: Connection, client: safepay_api.SafepayClient, tracker: str,
-            token: str | None = None) -> str:  # fmt: skip
-    incoming = Incoming("safepay", token or f"evt_{uuid4().hex}", "payment.succeeded", False,
+            token: str | None = None, kind: str = "payment.updated") -> str:  # fmt: skip
+    incoming = Incoming("safepay", token or f"evt_{uuid4().hex}", kind, False,
                         {"tracker": tracker})  # fmt: skip
     return receive(db, incoming, pkr.handler(client))
 
@@ -195,7 +195,7 @@ def test_a_paid_first_month_starts_the_plan_once(
     ).fetchone() == (399900, "paid")
 
 
-def test_a_renewal_paid_early_starts_when_the_paid_period_ends(
+def test_a_renewal_paid_early_adds_a_period_to_the_paid_end(
     db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
 ) -> None:
     user = create_user(db)
@@ -206,8 +206,10 @@ def test_a_renewal_paid_early_starts_when_the_paid_period_ends(
     fake.pay(second)
     pkr.apply(db, client, second, now=START + 25 * DAY)
     _, _, _, begins, ends = current(db, user)
-    assert begins == datetime(2027, 1, 1, tzinfo=UTC)
+    # The start stays, so the monthly cycle (credits, monthly limits) keeps its dates.
+    assert begins == START
     assert ends == datetime(2027, 2, 1, tzinfo=UTC)
+    assert entitlements.load(db, user, now=START + 26 * DAY).cycle.start == START
 
 
 def test_an_upgrade_charges_the_prorated_difference_and_keeps_the_date(
@@ -251,9 +253,9 @@ def test_a_paid_amount_that_differs_from_the_order_is_never_applied(
 def test_a_top_up_grants_10_credits_once_and_a_refund_takes_them_back(
     db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
 ) -> None:
-    user = create_user(db)
+    user = paid_plan(db, fake, client, "starter")  # Top-ups start on a paid plan.
     tracker = pkr.create_order(db, client, user, plan=None, period="once")
-    assert json.loads(fake.requests[0].content)["amount"] == 140000  # Rs 1,400.
+    assert json.loads(fake.requests[-1].content)["amount"] == 140000  # Rs 1,400.
     fake.pay(tracker)
     deliver(db, client, tracker)
     deliver(db, client, tracker)
@@ -313,3 +315,124 @@ def test_the_webhook_checks_the_signature_then_reads_safepay(
                      headers={"x-sfpy-signature": sign(body)})  # fmt: skip
     assert again.json()["outcome"] == "duplicate"
     assert entitlements.load(db, user).plan.id == "starter"
+
+
+def paid_plan(db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient, plan: str,
+              now: datetime = START) -> UUID:  # fmt: skip
+    user = create_user(db)
+    tracker = pkr.create_order(db, client, user, plan=plan, period="month", now=now)
+    fake.pay(tracker)
+    pkr.apply(db, client, tracker, now=now)
+    return user
+
+
+def order_status(db: Connection, tracker: str) -> str:
+    row = db.execute("select status from payment_orders where tracker = %s", (tracker,)).fetchone()
+    assert row is not None
+    return str(row[0])
+
+
+def test_an_upgrade_paid_after_its_period_ended_buys_nothing(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    upgrade = pkr.create_order(db, client, user, plan="pro", period="month", now=START + 30 * DAY)
+    assert json.loads(fake.requests[-1].content)["amount"] == 19400  # One day: Rs 194.
+    fake.pay(upgrade)
+    pkr.apply(db, client, upgrade, now=START + 32 * DAY)
+    assert order_status(db, upgrade) == "stale"  # Paid, but bought nothing: the team refunds.
+    assert db.execute(
+        "select plan_id from subscriptions where user_id = %s", (user,)
+    ).fetchone() == ("starter",)
+
+
+def test_an_upgrade_priced_before_a_renewal_buys_nothing(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    upgrade = pkr.create_order(db, client, user, plan="pro", period="month", now=START + 30 * DAY)
+    renew = pkr.create_order(db, client, user, plan="starter", period="month", now=START + 30 * DAY)
+    fake.pay(renew)
+    pkr.apply(db, client, renew, now=START + 30 * DAY)
+    fake.pay(upgrade)
+    pkr.apply(db, client, upgrade, now=START + 30 * DAY)
+    assert order_status(db, upgrade) == "stale"
+    assert current(db, user)[0] == "starter"
+
+
+def test_a_refunded_upgrade_puts_the_old_plan_back(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    upgrade = pkr.create_order(db, client, user, plan="pro", period="month", now=START + DAY)
+    fake.pay(upgrade)
+    pkr.apply(db, client, upgrade, now=START + DAY)
+    fake.pay(upgrade, "TRACKER_REFUNDED")
+    pkr.apply(db, client, upgrade, now=START + 2 * DAY)
+    plan, _, status, _, ends = current(db, user)
+    assert (plan, status, ends) == ("starter", "active", START + 31 * DAY)  # The month stays.
+
+
+def test_a_refunded_renewal_takes_back_only_its_month(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    renew = pkr.create_order(db, client, user, plan="starter", period="month", now=START + 20 * DAY)
+    fake.pay(renew)
+    pkr.apply(db, client, renew, now=START + 20 * DAY)
+    fake.pay(renew, "TRACKER_DISPUTED")
+    pkr.apply(db, client, renew, now=START + 21 * DAY)
+    assert current(db, user)[4] == START + 31 * DAY
+
+
+def test_a_refunded_first_month_ends_the_plan(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = create_user(db)
+    tracker = pkr.create_order(db, client, user, plan="starter", period="month", now=START)
+    fake.pay(tracker)
+    pkr.apply(db, client, tracker, now=START)
+    fake.pay(tracker, "TRACKER_REFUNDED")
+    pkr.apply(db, client, tracker, now=START + DAY)
+    assert entitlements.load(db, user, now=START + DAY).plan.id == "free"
+
+
+def test_a_partial_refund_changes_nothing(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    tracker = db.execute(
+        "select tracker from payment_orders where user_id = %s", (user,)
+    ).fetchone()
+    assert tracker is not None
+    fake.pay(tracker[0], "TRACKER_PARTIAL_REFUND")
+    assert pkr.apply(db, client, tracker[0], now=START + DAY) is False
+    assert order_status(db, tracker[0]) == "paid"
+    assert current(db, user)[0] == "starter"
+
+
+def test_a_success_event_while_safepay_still_reports_open_is_retried(
+    db: Connection, client: safepay_api.SafepayClient
+) -> None:
+    user = create_user(db)
+    tracker = pkr.create_order(db, client, user, plan="starter", period="month")
+    with pytest.raises(HandlerFailedError):
+        deliver(db, client, tracker, kind="payment.succeeded")
+
+
+def test_top_ups_and_pkr_plans_need_the_right_account(
+    db: Connection, client: safepay_api.SafepayClient
+) -> None:
+    user = create_user(db)
+    with pytest.raises(ValueError, match="plan_required"):
+        pkr.create_order(db, client, user, plan=None, period="once")
+    usd = create_user(db)
+    db.execute(
+        "insert into subscriptions (user_id, plan_id, provider, provider_subscription_id, "
+        "currency, period, status, current_period_start, current_period_end) values "
+        "(%s, 'starter', 'stripe', %s, 'USD', 'month', 'active', now(), "
+        "now() + interval '30 days')",
+        (usd, f"sub_{uuid4().hex[:10]}"),
+    )
+    with pytest.raises(ValueError, match="already_subscribed"):
+        pkr.create_order(db, client, usd, plan="pro", period="month")

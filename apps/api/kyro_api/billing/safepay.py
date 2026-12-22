@@ -34,7 +34,7 @@ MAX_BODY_BYTES = 256 * 1024
 _HEX = re.compile(r"[0-9a-f]{128}")
 _TOKEN = re.compile(r"(evt|track)_[A-Za-z0-9_-]{1,100}")
 
-State = Literal["open", "paid", "failed", "reversed"]
+State = Literal["open", "paid", "failed", "reversed", "partial"]
 # https://safepay-docs.netlify.app/concepts/tracker-states
 _STATES: dict[str, State] = {
     "TRACKER_ENDED": "paid",
@@ -42,7 +42,7 @@ _STATES: dict[str, State] = {
     "TRACKER_EXPIRED": "failed",
     "TRACKER_VOIDED": "failed",
     "TRACKER_REFUNDED": "reversed",
-    "TRACKER_PARTIAL_REFUND": "reversed",
+    "TRACKER_PARTIAL_REFUND": "partial",  # The team decides what it changes (runbook).
     "TRACKER_DISPUTED": "reversed",
     "TRACKER_REVERSED": "reversed",
 }
@@ -128,7 +128,8 @@ class SafepayClient:
         return inner if isinstance(inner, dict) else answer
 
     def create_tracker(self, amount_minor: int, order_id: str) -> str:
-        """A payment session for `amount_minor` paisa. Returns its `track_` token."""
+        """A payment session for `amount_minor` paisa ("the lowest denomination", per the Python
+        SDK; to confirm in the sandbox, Q-017). Returns its `track_` token."""
         answer = self._call("POST", "/order/payments/v3/", {
             "amount": amount_minor, "currency": "PKR", "intent": "CYBERSOURCE",
             "mode": "payment", "metadata": {"order_id": order_id},
@@ -149,6 +150,6 @@ class SafepayClient:
         raw = found.get("state")
         amount = found.get("amount")
         currency = found.get("currency")
-        if not isinstance(raw, str) or not isinstance(amount, int) or not isinstance(currency, str):
+        if not isinstance(raw, str) or type(amount) is not int or not isinstance(currency, str):
             raise SafepayError("safepay_bad_answer")
         return _STATES.get(raw, "open"), amount, currency.upper()

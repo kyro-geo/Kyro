@@ -15,7 +15,7 @@ D-086).
 """
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -30,7 +30,7 @@ from kyro_api.blog.drafts import load_draft
 from kyro_api.blog.review import blocks_of
 from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.crawler.extract import extract
-from kyro_api.crawler.network import Fetcher, FetchError
+from kyro_api.crawler.network import Fetcher, FetchError, Page, public_url
 from kyro_api.crawler.robots import Robots
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
@@ -49,35 +49,55 @@ log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
 FEATURE = "blog_writer"
 SHARE_OF_PARAGRAPHS = 0.6  # Owners edit before publishing; most of it must still be there.
+MIN_MATCHED = 2  # The summary alone is on listing pages and in excerpts: it is not enough.
 MAX_PAGES = 2_000
-_MARKS = re.compile(r"[*_`>]+|!?\[([^\]]*)\]\([^)]*\)")
+WEEKS_OBSERVED_AFTER = 4  # Mirrors the 4 weeks before; the result is then fixed.
+_PREFIX = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+|>+\s*)")
+_MARKS = re.compile(r"[*_`>]+|!\[[^\]]*\]\([^)]*\)|\[([^\]]*)\]\([^)]*\)")
+_TABLE = re.compile(r"^\|.*\|$|^[|:\- ]+$")
 
 
 def _passage(text: str) -> str:
-    """The words a reader sees: no Markdown marks, links as their text."""
-    return _normal(_MARKS.sub(lambda m: m.group(1) or " ", text))
+    """The words a reader sees: no list or quote prefix, no Markdown marks, links as their text,
+    images left out (their alt text is not page text)."""
+    return _normal(_MARKS.sub(lambda m: m.group(1) or " ", _PREFIX.sub("", text)))
+
+
+def _paragraphs(body: str) -> list[str]:
+    """The article's passages a page must show. Table rows are left out (a page shows their
+    cells apart), and so are passages that still hold a placeholder: the owner replaces them."""
+    found = [
+        _passage(text)
+        for kind, _, text in blocks_of(body)
+        if kind == "paragraph"
+        and not _TABLE.match(text)
+        and not any(p in text for p in PLACEHOLDERS)
+    ]
+    return [p for p in found if len(p.split()) >= 4]
+
+
+def coverage(page_text: str, paragraphs: list[str]) -> float:
+    """0 when the page is not the article; otherwise the share of the page's words that are the
+    article's, so the article's own page beats a listing or index that also holds it."""
+    if len(paragraphs) < MIN_MATCHED:
+        return 0.0
+    page = _normal(page_text)
+    if paragraphs[0] not in page:
+        return 0.0
+    matched = [p for p in paragraphs if p in page]
+    if len(matched) < max(MIN_MATCHED, SHARE_OF_PARAGRAPHS * len(paragraphs)):
+        return 0.0
+    return min(1.0, sum(len(p.split()) for p in matched) / max(1, len(page.split())))
 
 
 def is_published(page_text: str, body: str) -> bool:
-    """The summary (the first paragraph) and most paragraphs are on the page. Passages that
-    still hold a placeholder are skipped: the owner is expected to replace them."""
-    paragraphs = [
-        _passage(text)
-        for kind, _, text in blocks_of(body)
-        if kind == "paragraph" and not any(p in text for p in PLACEHOLDERS)
-    ]
-    paragraphs = [p for p in paragraphs if len(p.split()) >= 4]
-    if not paragraphs:
-        return False
-    page = _normal(page_text)
-    if paragraphs[0] not in page:
-        return False
-    found = sum(p in page for p in paragraphs)
-    return found >= SHARE_OF_PARAGRAPHS * len(paragraphs)
+    """The summary (the first paragraph) and most paragraphs, at least two, are on the page."""
+    return coverage(page_text, _paragraphs(body)) > 0
 
 
 def detect(connection: Connection, brand_id: UUID) -> int:
-    """After a crawl: marks the brand's exported articles now on one of its pages."""
+    """After a crawl: marks the brand's exported articles now on one of its pages. When several
+    pages hold one, the page that is most nearly only the article wins."""
     drafts = connection.execute(
         "select id, body from article_drafts where brand_id = %s and exported_at is not null "
         "and detected_at is null and discarded_at is null",
@@ -92,7 +112,10 @@ def detect(connection: Connection, brand_id: UUID) -> int:
     ).fetchall()
     found = 0
     for draft_id, body in drafts:
-        page = next((p for p in pages if is_published(p[2], body)), None)
+        paragraphs = _paragraphs(body)
+        scored = [(coverage(p[2], paragraphs), p) for p in pages]
+        best = max(scored, key=lambda pair: pair[0], default=(0.0, None))
+        page = best[1] if best[0] > 0 else None
         if page is not None:
             found += connection.execute(
                 "update article_drafts set detected_at = now(), live_page_id = %s, "
@@ -126,6 +149,14 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
     if row is None:
         raise problem(404, "draft_not_found", "We can't find this draft.")
     detected, prompt_ids = row
+    # Only engines measured before it went live count after it too: a plan change that adds an
+    # engine must not read as a change in mentions.
+    engines = [e for (e,) in connection.execute(
+        "select distinct engine from probe_runs where brand_id = %s and prompt_id = any(%s) "
+        "and spot_check_id is null and run_no = 1 and status = 'succeeded' "
+        "and week < date_trunc('week', coalesce(%s, now()))::date",
+        (brand_id, prompt_ids, detected),
+    )]  # fmt: skip
     questions = [q for (q,) in connection.execute(
         "select text from prompts where brand_id = %s and id = any(%s) order by text",
         (brand_id, prompt_ids),
@@ -136,9 +167,9 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
             "select r.week, count(*), count(*) filter (where exists (select from mentions m "
             "where m.run_id = r.id and m.is_own)) from probe_runs r where r.brand_id = %s "
             "and r.prompt_id = any(%s) and r.spot_check_id is null and r.run_no = 1 "
-            "and r.status = 'succeeded' and r.parsed_at is not null group by r.week "
-            "order by r.week",
-            (brand_id, prompt_ids),
+            "and r.status = 'succeeded' and r.parsed_at is not null and r.engine = any(%s) "
+            "group by r.week order by r.week",
+            (brand_id, prompt_ids, engines),
         )
     ]
     if detected is None:
@@ -148,7 +179,10 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
         return Observation(draft_id=draft_id, detected_at=None, questions=questions,
                            state=state, weeks_after=0, before=before, after=after,
                            weekly=weekly, note=note)  # fmt: skip
-    state, note, before, after, weeks = observe(weekly, detected)
+    this_week = datetime.now(UTC).date() - timedelta(days=datetime.now(UTC).weekday())
+    state, note, before, after, weeks = observe(
+        weekly, detected, until=this_week, max_after=WEEKS_OBSERVED_AFTER
+    )
     if state in ("higher_after", "lower_after"):
         note = (f"Observed after you published: the target questions mention you "
                 f"{'more' if state == 'higher_after' else 'less'} often than before. This is "
@@ -159,6 +193,14 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
     return Observation(draft_id=draft_id, detected_at=detected, questions=questions,
                        state=state, weeks_after=weeks, before=before, after=after,
                        weekly=weekly, note=note)  # fmt: skip
+
+
+def to_verify(connection: Connection) -> list[UUID]:
+    """Brands with a confirmed article whose topic is Done: the weekly job checks them."""
+    return [b for (b,) in connection.execute(
+        "select distinct d.brand_id from article_drafts d join tasks t on t.id = d.task_id "
+        "where d.confirmed_at is not null and d.discarded_at is null and t.status = 'done'"
+    )]  # fmt: skip
 
 
 def verify(connection: Connection, brand_id: UUID) -> int:
@@ -224,12 +266,39 @@ def _live(connection: Connection, brand_id: UUID, draft_id: UUID) -> Live:
 
 
 def _own_site(url: str, domain: str) -> bool:
-    host = (urlsplit(url).hostname or "").casefold().removeprefix("www.")
-    return host == domain.casefold().removeprefix("www.")
+    """The brand's own host, with or without www. Subdomains such as blog.<domain> are refused:
+    the crawl reads only the brand's host, so detection there could never agree."""
+    try:
+        host = urlsplit(public_url(url)).hostname or ""
+    except FetchError:
+        return False
+    return host.casefold().removeprefix("www.") == domain.casefold().removeprefix("www.")
+
+
+def _read_own_page(fetcher: Fetcher, url: str, domain: str) -> Page:
+    robots = Robots(fetcher)
+
+    def allowed(address: str) -> bool:
+        # Every hop, redirects too: our own site, and robots.txt read and allowing it. When the
+        # file cannot be read, the crawler reads only the home page; so does this check.
+        if not _own_site(address, domain):
+            return False
+        rules = robots.rules(address)
+        return rules.reachable and rules.allows(address)
+
+    try:
+        if not allowed(url):
+            raise problem(422, "robots_blocked", "Your robots.txt does not let Kyro read it.")
+        page = fetcher.get(url, allow=allowed, accept="text/html")
+    except FetchError:
+        raise problem(422, "url_unreachable", "We could not open that address.") from None
+    if page.status != 200:
+        raise problem(422, "url_unreachable", "We could not open that address.")
+    return page
 
 
 @router.post("/drafts/{draft_id}/live-url", operation_id="setArticleLiveUrl",
-             responses=responses(401, 402, 403, 404, 409, 422))  # fmt: skip
+             responses=responses(401, 402, 403, 404, 409, 422, 429))  # fmt: skip
 def set_live_url(
     draft_id: DraftId,
     body: LiveUrl,
@@ -245,23 +314,27 @@ def set_live_url(
     domain = connection.execute("select domain from brands where id = %s", (brand.id,)).fetchone()
     if domain is None or not _own_site(body.url, str(domain[0])):
         raise problem(422, "not_your_site", "Paste an address on your own website.")
+    # One check at a time for a brand: each holds a connection while it reads the page. The
+    # connection autocommits, so this is a session lock, released below whatever happens.
+    key = (f"article-live:{brand.id}",)
+    taken = connection.execute(
+        "select pg_try_advisory_lock(hashtextextended(%s, 0))", key
+    ).fetchone()
+    if not taken or not taken[0]:
+        raise problem(429, "check_in_progress", "Another check is running. Try again shortly.")
     try:
-        if not Robots(fetcher).rules(body.url).allows(body.url):
-            raise problem(422, "robots_blocked", "Your robots.txt does not let Kyro read it.")
-        page = fetcher.get(body.url, allow=lambda url: _own_site(url, str(domain[0])),
-                           accept="text/html")  # fmt: skip
-    except FetchError:
-        raise problem(422, "url_unreachable", "We could not open that address.") from None
-    if page.status != 200:
-        raise problem(422, "url_unreachable", "We could not open that address.")
+        page = _read_own_page(fetcher, body.url, str(domain[0]))
+    finally:
+        connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
     text = extract(page.url, page.body, page.headers.get("content-type", "")).text
     if not is_published(text, draft.body):
         raise problem(409, "article_not_on_page", "We could not find the article on that page.")
     connection.execute(
         "update article_drafts set detected_at = coalesce(detected_at, now()), live_url = %s, "
-        "export_kind = coalesce(export_kind, 'copy'), "
+        "live_page_id = (select id from pages where brand_id = %s and competitor_id is null "
+        "and url = %s limit 1), export_kind = coalesce(export_kind, 'copy'), "
         "exported_at = coalesce(exported_at, now()) where id = %s and discarded_at is null",
-        (page.url, draft_id),
+        (page.url, brand.id, page.url, draft_id),
     )
     return _live(connection, brand.id, draft_id)
 

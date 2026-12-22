@@ -7,7 +7,8 @@ from typing import Any
 
 import psycopg
 from fastapi.testclient import TestClient
-from kyro_api.blog.live import detect, get_fetcher, is_published, verify
+from kyro_api.blog.live import detect, get_fetcher, is_published, to_verify, verify
+from kyro_api.crawler.extract import extract
 from kyro_api.crawler.network import FetchError, Page
 from seed import insert
 from test_blog_generation import (  # noqa: F401 - fixtures
@@ -121,10 +122,20 @@ def test_overlapping_bands_stay_done(api: TestClient, db: Connection) -> None:
 
 
 class FakeFetcher:
-    def __init__(self, pages: dict[str, bytes | Exception]) -> None:
-        self.pages = pages
+    """Pages by address; `redirects` sends one address to another, through `allow` as the real
+    fetcher does on every hop."""
 
-    def get(self, url: str, **_: Any) -> Page:
+    def __init__(
+        self, pages: dict[str, bytes | Exception], redirects: dict[str, str] | None = None
+    ) -> None:
+        self.pages = pages
+        self.redirects = redirects or {}
+
+    def get(self, url: str, allow: Any = None, **_: Any) -> Page:
+        if url in self.redirects:
+            url = self.redirects[url]
+            if allow is not None and not allow(url):
+                raise FetchError("redirect_refused")
         found = self.pages.get(url)
         if isinstance(found, Exception):
             raise found
@@ -172,3 +183,125 @@ def test_confirm_needs_the_page(api: TestClient, db: Connection) -> None:
     path, headers, _, _, draft = published(api, db)
     found = api.post(f"{path}/blog/drafts/{draft}/confirm-published", headers=headers)
     assert code(found) == (409, "not_live_yet")
+
+
+LISTS = """Kyro Accountants files annual returns for small shops in Lahore every year.
+
+## What you need
+
+- Your bank statements for the whole tax year
+- Receipts for every business expense you claim
+1. Send them to us before the end of August
+
+| Item | Fee |
+|---|---|
+| Return | Rs 5,000 |
+
+![A desk with papers](https://shop.example/desk.png)
+
+We check every figure before the return is filed with the tax office."""
+
+
+def test_lists_and_tables_published_as_html_are_found() -> None:
+    html = (
+        "<html><body><article><h1>Annual returns</h1><p>Kyro Accountants files annual returns "
+        "for small shops in Lahore every year.</p><h2>What you need</h2><ul><li>Your bank "
+        "statements for the whole tax year</li><li>Receipts for every business expense you "
+        "claim</li></ul><ol><li>Send them to us before the end of August</li></ol><table><tr>"
+        "<th>Item</th><th>Fee</th></tr><tr><td>Return</td><td>Rs 5,000</td></tr></table>"
+        "<img alt='A desk with papers' src='/desk.png'><p>We check every figure before the "
+        "return is filed with the tax office.</p></article></body></html>"
+    )
+    text = extract("https://shop.example/blog/returns", html.encode(), "text/html").text
+    assert is_published(text, LISTS)
+
+
+def test_the_summary_alone_is_not_the_article() -> None:
+    """A listing page holds the summary as an excerpt; one short paragraph is never enough."""
+    excerpt = "Latest posts. " + LISTS.split("\n")[0] + " Read more."
+    assert not is_published(excerpt, LISTS)
+    assert not is_published(FACT, FACT)
+
+
+def test_the_articles_own_page_wins_and_others_brands_pages_do_not_count(
+    api: TestClient, db: Connection
+) -> None:
+    _, _, brand, _, draft = published(api, db)
+    body = db.execute("select body from article_drafts where id = %s", (draft,)).fetchone()
+    assert body is not None
+    rival = db.execute(
+        "select id from competitors where brand_id = %s limit 1", (brand,)
+    ).fetchone()
+    assert rival is not None, "the fixture brand tracks a competitor"
+    rival = rival[0]
+    insert(db, "pages", brand_id=brand, competitor_id=rival, url="https://rival.example/copy",
+           text=body[0])  # fmt: skip
+    insert(db, "pages", brand_id=brand, url="https://shop.example/old", text=body[0],
+           gone_at=datetime.now(UTC))  # fmt: skip
+    assert detect(db, brand) == 0
+    index = "Blog. " + body[0] + " " + " ".join(["Another post about payroll."] * 60)
+    insert(db, "pages", brand_id=brand, url="https://shop.example/blog", text=index)
+    insert(db, "pages", brand_id=brand, url="https://shop.example/blog/fees", text=body[0])
+    assert detect(db, brand) == 1
+    found = db.execute("select live_url from article_drafts where id = %s", (draft,)).fetchone()
+    assert found == ("https://shop.example/blog/fees",)
+    assert detect(db, brand) == 0  # Once found, it is not looked for again.
+
+
+def test_no_targets_and_lower_after_never_verify(api: TestClient, db: Connection) -> None:
+    path, headers, brand, task, draft = published(api, db)
+    db.execute("update article_drafts set detected_at = %s where id = %s",
+               (datetime.now(UTC) - timedelta(days=21), draft))  # fmt: skip
+    api.post(f"{path}/blog/drafts/{draft}/confirm-published", headers=headers)
+    assert [str(b) for b in to_verify(db)] == [brand]
+    for weeks_ago, mentioned in ((5, 14), (4, 15), (2, 1), (1, 0)):
+        weekly(db, brand, monday(7 * weeks_ago), mentioned=mentioned)
+    found = api.get(f"{path}/blog/drafts/{draft}/measure", headers=headers).json()
+    assert found["state"] == "lower_after"
+    assert verify(db, brand) == 0
+    db.execute("update article_drafts set prompt_ids = '{}' where id = %s", (draft,))
+    found = api.get(f"{path}/blog/drafts/{draft}/measure", headers=headers).json()
+    assert found["state"] == "waiting" and "no target questions" in found["note"]
+    assert db.execute("select status from tasks where id = %s", (task,)).fetchone() == ("done",)
+
+
+def test_an_engine_added_after_publishing_does_not_count(api: TestClient, db: Connection) -> None:
+    """A plan upgrade adds Claude after the article: its answers are left out on both sides."""
+    path, headers, brand, _, draft = published(api, db)
+    db.execute("update article_drafts set detected_at = %s where id = %s",
+               (datetime.now(UTC) - timedelta(days=21), draft))  # fmt: skip
+    for weeks_ago, mentioned in ((5, 1), (4, 1), (2, 1), (1, 1)):
+        weekly(db, brand, monday(7 * weeks_ago), mentioned=mentioned)
+    db.execute("delete from probe_runs where brand_id = %s and engine = 'claude' and week < %s",
+               (brand, monday(21)))  # fmt: skip
+    found = api.get(f"{path}/blog/drafts/{draft}/measure", headers=headers).json()
+    assert found["after"]["answers"] == found["before"]["answers"]
+
+
+def test_redirects_off_site_and_robots_are_refused(api: TestClient, db: Connection) -> None:
+    path, headers, brand, _, draft = published(api, db)
+    domain = db.execute("select domain from brands where id = %s", (brand,)).fetchone()
+    assert domain is not None
+    site = f"https://{domain[0]}"
+    fake = FakeFetcher(
+        {f"{site}/robots.txt": b"User-agent: *\nDisallow: /private\n",
+         "https://elsewhere.example/fees": b"<p>x</p>"},
+        redirects={f"{site}/moved": "https://elsewhere.example/fees",
+                   f"{site}/hop": f"{site}/private/fees"},
+    )  # fmt: skip
+    api.app.dependency_overrides[get_fetcher] = lambda: fake  # type: ignore[attr-defined]
+    url = f"{path}/blog/drafts/{draft}/live-url"
+
+    def post(address: str) -> tuple[int, str]:
+        return code(api.post(url, json={"url": address}, headers=headers))
+
+    assert post(f"{site}/private/fees") == (422, "robots_blocked")
+    assert post(f"{site}/moved") == (422, "url_unreachable")
+    assert post(f"{site}/hop") == (422, "url_unreachable")
+    assert post(f"https://user@{domain[0]}/fees") == (422, "not_your_site")
+    assert post(f"https://{domain[0]}:8443/fees") == (422, "not_your_site")
+    assert post(f"https://blog.{domain[0]}/fees") == (422, "not_your_site")
+    assert post(f"https://{domain[0]}.evil.example/fees") == (422, "not_your_site")
+    fake.pages[f"{site}/robots.txt"] = FetchError("unreachable")
+    fake.pages[f"{site}/fees"] = b"<p>x</p>"
+    assert post(f"{site}/fees") == (422, "robots_blocked")  # Unreadable robots.txt: no.

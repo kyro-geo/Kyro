@@ -223,8 +223,10 @@ def compute_verdicts() -> int:
                 written += outcomes.compute_week(connection, brand, week)
             except Exception:
                 log.exception("verdicts_failed", brand_id=str(brand), week=week.isoformat())
+        # Published articles, observed with their target questions (FR-5.6). Their own list: a
+        # brand may publish articles and have no Improve change in a test window.
+        for brand in blog_live.to_verify(connection):
             try:
-                # Published articles observed with their target questions (FR-5.6).
                 blog_live.verify(connection, brand)
             except Exception:
                 log.exception("article_verify_failed", brand_id=str(brand))

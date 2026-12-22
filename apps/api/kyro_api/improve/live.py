@@ -142,12 +142,21 @@ def _week_of(moment: datetime) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def observe(weekly: list[WeekPoint], live: datetime) -> tuple[State, str, Rate, Rate, int]:
+def observe(
+    weekly: list[WeekPoint],
+    live: datetime,
+    *,
+    until: date | None = None,
+    max_after: int | None = None,
+) -> tuple[State, str, Rate, Rate, int]:
     """Before and after the live week, with 95% Wilson bands: the state, its plain note, the two
-    rates and how many full weeks there are after. Never a cause (BR-27)."""
+    rates and how many full weeks there are after. Never a cause (BR-27). `until` leaves out
+    that week and later ones (the week not ended yet); `max_after` fixes the after window, so a
+    result that sets a status is not tested again every week until noise crosses the bands."""
     live_week = _week_of(live)
     before = _rate([p for p in weekly if p.week < live_week][-WEEKS_BEFORE:])
-    after_points = [p for p in weekly if p.week > live_week]
+    after_points = [p for p in weekly if p.week > live_week and (until is None or p.week < until)]
+    after_points = after_points[:max_after] if max_after is not None else after_points
     after = _rate(after_points)
     if len(after_points) < WEEKS_AFTER or after.rate is None or before.rate is None:
         state: State = "waiting"

@@ -65,6 +65,23 @@ class Settings(BaseSettings):
         "bard.google.com", "claude.ai", "copilot.microsoft.com", "deepseek.com", "grok.com",
         "x.ai", "meta.ai", "you.com", "phind.com", "poe.com", "mistral.ai",
     )  # fmt: skip
+    # D-074: Stripe for USD. Test mode only: a live key is refused unless BILLING_LIVE_MODE is
+    # true, and that needs a legal entity first (Q-004). STRIPE_PRICE_IDS maps "starter:month",
+    # "credits_10:once" and so on to Stripe Price IDs (docs/runbooks/billing-setup.md); amounts
+    # come only from the prices table.
+    billing_live_mode: bool = False
+    stripe_secret_key: SecretStr = SecretStr("")
+    stripe_webhook_secret: SecretStr = SecretStr("")
+    stripe_price_ids: dict[str, str] = {}
+    stripe_api_version: str = "2026-12-16.endive"
+    stripe_tax_enabled: bool = False
+    # D-075: Safepay for PKR, unverified until a sandbox payment is checked (Q-017).
+    safepay_enabled: bool = False
+    safepay_api_key: SecretStr = SecretStr("")
+    safepay_secret_key: SecretStr = SecretStr("")
+    safepay_webhook_secret: SecretStr = SecretStr("")
+    # The API's public address, which the payment providers return to and call.
+    api_url: str = "http://localhost:8000"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

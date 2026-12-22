@@ -10,7 +10,7 @@ The steps (D-070):
 2. Fewer than 2 counted questions in a group: Unclear (before and after only: No visible change yet).
 3. Net change = mean `d` of the changed questions - mean `d` of the held-out questions.
 4. Spread variance = `s²_c / q_c + s²_h / q_h` (q = questions in the group). If it is 0 (every question moved by exactly the same amount): Unclear, no band.
-5. Floor variance (Algorithm 10, line 4) = the sum of `p (1 - p) / n` over the four pooled rates. A pooled count of 0 or n is counted as `(k + 1) / (n + 2)` with `n + 2` runs (Agresti-Caffo), so that a few answers never look certain. None of the fixtures below has such a count.
+5. Floor variance (Algorithm 10, line 4) = the sum of `p (1 - p) / n` over the four pooled rates. A pooled count of 0 or n is counted as `(k + 1) / (n + 2)` with `n + 2` runs (Agresti-Caffo), so that a few answers never look certain. Only fixture 6 has such a count.
 6. Two half-widths: Welch = t(1 - α/2, Welch df) × sqrt(spread); pooled = z(1 - α/2) × sqrt(floor). The band is net ± the wider one.
 7. α = 0.05 / T for T changes under test at once. Helped if the band is above 0 and the changed questions' own mean change is above 0; Lower if the band is below 0 and their own change is below 0; otherwise Unclear.
 
@@ -80,6 +80,16 @@ Fixture 1's changed questions alone. Spread = 0.010031, df = 2, t = 4.303, Welch
 
 A page that answers one tracked question cannot show the spread of its questions' changes: **Unclear**, with the reason "too few questions", and no band.
 
-## Fixture 6: the page's own rate fell
+## Fixture 6: the page's own rate fell, the unchanged pages fell further
 
-Changed: 3/4 → 3/3, 2/4 → 0/3, 1/4 → 1/3, 2/4 → 1/3 (own mean change -0.0625). Held out: 4/4 → 0/3, 4/4 → 1/3 (mean -0.8333). Net = +0.771 and the band is above zero, but the changed questions' own rate fell: **Unclear**, with the reason "own rate opposite". Kyro does not call a change Helped because the unchanged pages fell further.
+One engine, 4 weeks before and 3 after.
+
+| Group | Before | After | d |
+|---|---|---|---|
+| Changed | 4/4, 4/4, 4/4 | 3/3, 3/3, 2/3 | 0, 0, -0.3333 |
+| Held out | 4/4, 4/4, 4/4 | 0/3, 0/3, 1/3 | -1, -1, -0.6667 |
+
+- Mean d: changed -0.11111 (the page's own rate fell), held out -0.88889. Net = **0.77778**.
+- s²: changed 0.037037, over 3 = 0.012346; held out 0.037037, over 3 = 0.012346. Spread = 0.024691, SE = 0.15713, Welch df = 0.024691² / (2 × 0.012346² / 2) = 4, t = 2.776, Welch half-width = 0.43627.
+- Floor: both before counts are 12/12, so each is counted as 13/14 over 14 runs (Agresti-Caffo): 0.92857 × 0.07143 / 14 = 0.004738. Changed after 8/9: 0.010974; held out after 1/9: 0.010974. Floor = 0.031423, pooled half-width = 1.95996 × 0.17727 = 0.34744. Welch is wider.
+- Band = 0.77778 ± 0.43627 = **0.34150 to 1.21405**: above zero. But the page's own rate fell, so the verdict is **Unclear**, with the reason "own rate opposite". Kyro does not call a change Helped because the unchanged pages fell further.

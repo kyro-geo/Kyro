@@ -123,11 +123,12 @@ def test_fixture_6_helped_needs_the_page_own_rate_to_rise() -> None:
     held = [Q(4, 4, 0, 3), Q(4, 4, 1, 3)]
     r = decide(changed, held, snapshots=3)
     assert r.low is not None and r.low < 0.001  # Welch, the wider band, nearly crosses zero.
-    assert r.verdict == "unclear"
+    assert r.verdict == "unclear" and r.reason is None  # The band crosses zero.
     fell_less = [Q(4, 4, 3, 3), Q(4, 4, 3, 3), Q(4, 4, 2, 3)]
     fell_more = [Q(4, 4, 0, 3), Q(4, 4, 0, 3), Q(4, 4, 1, 3)]
-    r = decide(fell_less, fell_more, snapshots=3)
-    assert r.low is not None and r.low > 0
+    r = decide(fell_less, fell_more, snapshots=3)  # Fixture 6 of the hand calculation.
+    assert close(r.net, 0.77778) and close(r.se, 0.15713) and r.df == 4
+    assert close(r.low, 0.34150) and close(r.high, 1.21405)
     assert r.verdict == "unclear" and r.reason == "own_rate_opposite"
     r = decide(fell_more, fell_less, snapshots=3)
     assert r.high is not None and r.high < 0 and r.verdict == "lower"

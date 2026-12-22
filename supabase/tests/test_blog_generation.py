@@ -14,7 +14,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from kyro_api import jobs
-from kyro_api.blog.generation import run
+from kyro_api.blog.generation import _names, run
 from kyro_api.improve.writer import Writer
 from kyro_api.measure.spend import SpendGuard
 from kyro_api.settings import Settings
@@ -256,3 +256,70 @@ def test_unknown_questions_and_topics_are_refused(api: TestClient, db: Connectio
     )  # fmt: skip
     assert code(generate(api, path, unknown, headers)) == (404, "topic_not_found")
     assert left(db, user) == before
+
+
+def paid_calls(db: Connection) -> int:
+    row = db.execute(
+        "select count(*) from llm_calls where purpose in ('article', 'article_refresh')"
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def test_a_discard_during_a_refresh_charges_nothing_and_says_so(
+    api: TestClient, db: Connection
+) -> None:
+    """The owner discards the draft while its refresh waits: no paid call, nothing charged, and
+    the error says what happened (it does not count as a failed attempt)."""
+    path, headers, _, task, user = ready(api, db)
+    work(db, generate(api, path, task, headers).json()["id"], writer())
+    refreshed = generate(api, path, task, headers, idempotency_key="key-0003", refresh=True)
+    before, calls = left(db, user), paid_calls(db)
+    db.execute("update article_drafts set discarded_at = now() where task_id = %s", (task,))
+    assert work(db, refreshed.json()["id"], writer()) == "failed"
+    state = api.get(f"{path}/blog/jobs/{refreshed.json()['id']}", headers=headers).json()
+    assert (state["error_code"], state["credit_state"]) == ("draft_discarded", "released")
+    assert left(db, user) == before + 3 and paid_calls(db) == calls
+
+
+def test_an_own_draft_started_meanwhile_wins(api: TestClient, db: Connection) -> None:
+    """Write my own while an article is queued: the job stops before the paid call."""
+    path, headers, brand, task, user = ready(api, db)
+    before = left(db, user)
+    job = generate(api, path, task, headers).json()
+    db.execute(
+        "insert into article_drafts (brand_id, task_id, mode, language, topic, format) "
+        "values (%s, %s, 'own', 'en', 'Own', 'guide')",
+        (brand, task),
+    )
+    assert work(db, job["id"], writer()) == "failed"
+    state = api.get(f"{path}/blog/jobs/{job['id']}", headers=headers).json()
+    assert (state["error_code"], state["credit_state"]) == ("draft_exists", "released")
+    assert left(db, user) == before and paid_calls(db) == 0
+
+
+def test_a_failed_first_article_reopens_the_topic(api: TestClient, db: Connection) -> None:
+    path, headers, _, task, _ = ready(api, db)
+    job = generate(api, path, task, headers).json()
+    status = db.execute("select status from tasks where id = %s", (task,)).fetchone()
+    assert status == ("in_progress",)
+    work(db, job["id"], writer(status=500))
+    status = db.execute("select status from tasks where id = %s", (task,)).fetchone()
+    assert status == ("open",)
+    actor = db.execute(
+        "select actor from task_events where task_id = %s and to_status = 'open'", (task,)
+    ).fetchone()
+    assert actor == ("system",)
+
+
+def test_a_competitor_in_a_question_is_not_an_allowed_name(api: TestClient, db: Connection) -> None:
+    """The prompt names no other business; the guard must not accept one because a tracked
+    question had it."""
+    _, _, brand, _, _ = ready(api, db)
+    db.execute(
+        "insert into competitors (brand_id, domain, name) values (%s, 'taxwise.example', "
+        "'Taxwise Partners')",
+        (brand,),
+    )
+    found = _names(db, UUID(brand), [], ["Is Taxwise Partners better for FBR returns?"])
+    assert not any("Taxwise" in name for name in found)
+    assert any("FBR" in name for name in found)

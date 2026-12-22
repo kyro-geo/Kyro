@@ -156,7 +156,13 @@ class Writer:
         return highest_cost(self.model)
 
     def structured(
-        self, system: str, content: str, schema: dict[str, Any], *, max_tokens: int
+        self,
+        system: str,
+        content: str,
+        schema: dict[str, Any],
+        *,
+        max_tokens: int,
+        timeout: float | None = None,
     ) -> tuple[Any, Usage]:
         """One call with a strict JSON schema. Returns the parsed JSON and the usage; a refusal,
         a cut-off or invalid JSON is a ProviderError that still carries the usage, so the spend
@@ -171,7 +177,8 @@ class Writer:
                 },
                 "system": system,
                 "messages": [{"role": "user", "content": content}],
-            }
+            },
+            timeout=timeout,
         )
         usage = usage_of(self.model, raw)
         reason = raw.get("stop_reason")

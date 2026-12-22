@@ -59,7 +59,7 @@ def test_a_clean_article_is_delivered_answer_first() -> None:
 def test_invented_numbers_and_quotations_become_placeholders() -> None:
     """BR-25: every number or quotation must be in the evidence store."""
     sections = [
-        {"heading": "Facts", "paragraphs": [
+        {"heading": "What we know", "paragraphs": [
             {"text": "98% of our clients get a refund within 7 days.", "evidence": []},
             {"text": 'A client said "they saved me a fortune".', "evidence": []},
             {"text": "Annual returns cost Rs 15,000 for salaried people.",
@@ -129,6 +129,82 @@ def test_model_markup_cannot_change_the_structure() -> None:
     assert plain("- a list item") == "a list item"
     assert plain("1. first\nsecond") == "first second"
     assert slug("  Annual Return & Fees!  ") == "annual-return-fees"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[Read more](javascript:alert(name)) about tax returns",
+        "![x](https://a.example/x.png) about tax returns",
+        "<img src=x onerror=alert(name) about tax returns in Lahore",
+        "<!-- tax returns in Lahore",
+        "Tax returns <https://a.example/> in Lahore",
+    ],
+)
+def test_model_text_cannot_become_a_link_a_tag_or_an_image(text: str) -> None:
+    """Exported Markdown goes to the owner's site, where many renderers pass raw HTML."""
+    cleaned = plain(text)
+    assert not set("<>[]") & set(cleaned)
+    assert "](" not in cleaned
+
+
+def test_a_placeholder_is_kept_but_cannot_start_a_link() -> None:
+    cleaned = plain("Fees are [ADD VERIFIED STAT](javascript:alert(1)) a year.")
+    assert "[ADD VERIFIED STAT]" in cleaned
+    assert "](" not in cleaned
+
+
+PASSAGE = "Ask Ahmed Khan of Taxwise Partners about tax returns in Lahore."
+
+
+@pytest.mark.parametrize("kind", ["title", "heading", "paragraph", "faq", "seo"])
+def test_a_flagged_passage_never_reaches_the_article(kind: str) -> None:
+    """BR-25: a name no evidence supports is left out of model text, wherever it is. Nobody
+    confirms model text, so a flag is a rejection."""
+    changes: dict[str, Any] = {}
+    base = proposal()
+    if kind == "title":
+        changes["title"] = PASSAGE
+    elif kind == "heading":
+        sections = base.model_dump()["sections"]
+        sections[0]["heading"] = PASSAGE
+        changes["sections"] = sections
+    elif kind == "paragraph":
+        sections = base.model_dump()["sections"]
+        sections[0]["paragraphs"].append({"text": PASSAGE, "evidence": []})
+        changes["sections"] = sections
+    elif kind == "faq":
+        changes["faqs"] = [{"question": "Who can help?", "answer": PASSAGE, "evidence": []}]
+    else:
+        changes["seo"] = base.model_dump()["seo"] | {"meta_description": PASSAGE}
+    article = review(proposal(**changes), EVIDENCE, names=NAMES, topic="Annual return fees")
+    stored = " ".join([article.title, article.body, *article.seo.values()])
+    assert "Ahmed Khan" not in stored and "Taxwise" not in stored
+    left_out = [p for p in article.passages if "Taxwise" in p.text]
+    assert left_out and all(p.verdict == "rejected" and p.reasons for p in left_out)
+    if kind == "title":
+        assert article.title == "Annual return fees"
+
+
+def test_the_slug_carries_no_unsupported_number() -> None:
+    seo = proposal().model_dump()["seo"] | {"slug": "call-0300-1234567-rs-5000"}
+    article = review(proposal(seo=seo), EVIDENCE, names=NAMES)
+    assert not any(ch.isdigit() for ch in article.seo["slug"])
+    assert article.seo["slug"] == "annual-return-fees"
+
+
+def test_a_placeholder_never_becomes_the_slug() -> None:
+    seo = proposal().model_dump()["seo"] | {"slug": "", "focus_keyword": "", "meta_title": ""}
+    article = review(proposal(title="98% of filers save Rs 9,000", seo=seo), EVIDENCE,
+                     names=NAMES)  # fmt: skip
+    assert "add-verified" not in article.seo["slug"]
+
+
+def test_a_heading_passage_is_stored_guarded() -> None:
+    sections = proposal().model_dump()["sections"]
+    sections[0]["heading"] = "Save 40% on fees"
+    article = review(proposal(sections=sections), EVIDENCE, names=NAMES)
+    assert all("40%" not in p.where and "40%" not in p.text for p in article.passages)
 
 
 def test_write_my_own_is_flagged_never_changed() -> None:

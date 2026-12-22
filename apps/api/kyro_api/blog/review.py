@@ -3,8 +3,11 @@
 Every passage the model wrote is new text: the title, the answer-first summary, each heading and
 paragraph, each FAQ question and answer, and the SEO text. Each passes the fact guard (Algorithm
 6) against the brand's live evidence only, with the brand's own names, its city and the target
-questions as allowed names. Unsupported numbers and quotations become placeholders; a rejected
-passage is left out of the article and kept, with its reason, for the Checks tab.
+questions as allowed names. Unsupported numbers and quotations become placeholders. A passage
+the guard rejects, or flags (a name or a changed condition that no evidence supports), is left
+out of the article and kept, with its reason, for the Checks tab: model-written text gets no
+"confirm anyway" (BR-25). Model text is plain text: tags, angle brackets and link or image
+syntax are removed before the guard, so nothing it writes becomes markup on the owner's site.
 
 The article counts as delivered, and is charged, only when its summary survives and at least
 `MIN_KEPT_PARAGRAPHS` paragraphs and half of all paragraphs do. Otherwise nothing is saved and the
@@ -30,6 +33,10 @@ _TAGS = re.compile(r"<[^>]*>")
 # Markdown that would change the article's structure if it started a model's line.
 _LEADING = re.compile(r"^\s*(?:#{1,6}\s|[-*+>]\s|\d+[.)]\s|```|\|)")
 _SLUG = re.compile(r"[^a-z0-9]+")
+# Link and image syntax, angle brackets (tags, comments, autolinks) and stray brackets. The
+# placeholders are kept whole; a bracket after one cannot start a link either.
+_MARKUP = re.compile(r"[<>\[\]]")
+_PLACEHOLDER = re.compile("(" + "|".join(re.escape(p) for p in PLACEHOLDERS) + ")")
 _ORDER = {"accepted": 0, "placeholder": 1, "flagged": 2, "rejected": 3}
 
 
@@ -44,7 +51,7 @@ class Passage:
 
     @property
     def kept(self) -> bool:
-        return self.verdict != "rejected"
+        return self.verdict in ("accepted", "placeholder")
 
     def stored(self) -> dict[str, Any]:
         return {"kind": self.kind, "where": self.where, "text": self.text,
@@ -69,15 +76,20 @@ class Article:
 
 
 def plain(text: str) -> str:
-    """One line of plain text: no tags, no Markdown that starts a block, single spaces."""
-    line = " ".join(_TAGS.sub("", text).split())
+    """One line of plain text: no tags, no link or image syntax, no Markdown that starts a
+    block, single spaces. The placeholders stay as they are."""
+    parts = _PLACEHOLDER.split(_TAGS.sub("", text))
+    line = "".join(part if part in PLACEHOLDERS else _MARKUP.sub(" ", part) for part in parts)
+    line = " ".join(line.replace("](", "] (").split())
     while _LEADING.match(line):
         line = _LEADING.sub("", line, count=1).strip()
     return line
 
 
 def slug(text: str) -> str:
-    return _SLUG.sub("-", text.casefold()).strip("-")[:80]
+    """From guarded text only, without its placeholders: the model's own slug could carry a
+    number or a phone that no evidence supports."""
+    return _SLUG.sub("-", _PLACEHOLDER.sub(" ", text).casefold()).strip("-")[:80]
 
 
 def _ids(values: Iterable[str]) -> list[UUID] | None:
@@ -88,9 +100,12 @@ def _ids(values: Iterable[str]) -> list[UUID] | None:
 
 
 class _Guard:
-    def __init__(self, evidence: Sequence[Evidence], names: Iterable[str]) -> None:
+    """`strict` for model text: a flagged passage is rejected, since nobody confirms it."""
+
+    def __init__(self, evidence: Sequence[Evidence], names: Iterable[str], *, strict: bool) -> None:
         self.sources = [Source(e.text, e.id) for e in evidence]
         self.names = [n for n in names if n]
+        self.strict = strict
 
     def __call__(self, kind: Kind, where: str, text: str, refs: Iterable[str] = ()) -> Passage:
         cleaned = plain(text)
@@ -100,13 +115,21 @@ class _Guard:
             reason = "It cites evidence that is not in your evidence list."
             return Passage(kind, where, masked, "rejected", [reason], [])
         result: Result = validate(Edit("", cleaned, ids), self.sources, names=self.names)
+        if self.strict and result.verdict == "flagged":
+            reasons = [*result.reasons, "Left out: no evidence supports it."]
+            return Passage(kind, where, result.text, "rejected", reasons, ids)
         return Passage(kind, where, result.text, result.verdict, result.reasons, ids)
 
 
 def review(
-    proposal: ArticleProposal, evidence: Sequence[Evidence], *, names: Iterable[str]
+    proposal: ArticleProposal,
+    evidence: Sequence[Evidence],
+    *,
+    names: Iterable[str],
+    topic: str = "",
 ) -> Article:
-    guard = _Guard(evidence, names)
+    """`topic` is the title when the model's own title does not pass the guard."""
+    guard = _Guard(evidence, names, strict=True)
     out: list[Passage] = []
     title = guard("title", "Title", proposal.title)
     out.append(title)
@@ -114,7 +137,9 @@ def review(
     out.append(summary)
     blocks: list[str] = [summary.text] if summary.kept else []
     for section in proposal.sections:
-        heading = guard("heading", section.heading, section.heading)
+        heading = guard("heading", "Heading", section.heading)
+        heading = Passage(heading.kind, heading.text, heading.text, heading.verdict,
+                          heading.reasons, heading.evidence_refs)  # fmt: skip
         paragraphs = [guard("paragraph", heading.text, p.text, p.evidence)
                       for p in section.paragraphs]  # fmt: skip
         out.append(heading)
@@ -130,7 +155,7 @@ def review(
         question = guard("faq_question", "FAQs", faq.question)
         answer = guard("faq_answer", question.text, faq.answer, faq.evidence)
         worse = max(question, answer, key=lambda p: _ORDER[p.verdict])
-        if worse.verdict == "rejected":
+        if not worse.kept:
             question, answer = _left_out(question), _left_out(answer)
         out += [question, answer]
         if question.kept and answer.kept:
@@ -142,15 +167,25 @@ def review(
         found = guard("seo", name, getattr(proposal.seo, name))
         out.append(found)
         seo[name] = found.text if found.kept else ""
-    seo["slug"] = slug(proposal.seo.slug) or slug(title.text)
-    return Article(title.text if title.kept else "", "\n\n".join(blocks), seo, out)
+    fallback = plain(topic)
+    heading_text = title.text if title.kept else fallback
+    # The model's slug only when each of its words is in guarded text: otherwise a number or a
+    # phone that no evidence supports could reach the URL.
+    allowed = set(
+        slug(" ".join([heading_text, seo["meta_title"], seo["focus_keyword"]])).split("-")
+    )
+    proposed = slug(proposal.seo.slug)
+    seo["slug"] = (proposed if proposed and set(proposed.split("-")) <= allowed
+                   else slug(seo["focus_keyword"]) or slug(heading_text) or "article")  # fmt: skip
+    return Article(heading_text, "\n\n".join(blocks), seo, out)
 
 
 def _left_out(passage: Passage) -> Passage:
-    if not passage.kept:
+    if passage.verdict == "rejected":
         return passage
     return Passage(passage.kind, passage.where, passage.text, "rejected",
-                   [*passage.reasons, "Left out with the rest of its block."],
+                   [*passage.reasons, "Left out with the rest of its block."] if passage.kept
+                   else passage.reasons,
                    passage.evidence_refs)  # fmt: skip
 
 
@@ -181,7 +216,7 @@ def blocks_of(body: str) -> list[tuple[Kind, str, str]]:
 def check(body: str, evidence: Sequence[Evidence], *, names: Iterable[str]) -> list[Passage]:
     """FR-5.5: what the guard would say about each passage. The verdicts are for the owner to
     read; the text returned is the owner's own, unchanged."""
-    guard = _Guard(evidence, names)
+    guard = _Guard(evidence, names, strict=False)
     found = []
     for kind, where, text in blocks_of(body):
         result = guard(kind, where, text)

@@ -13,6 +13,7 @@ Money follows Improve Pages' rewrites (`kyro_api.improve.generation`) and `kyro_
 Kyro never publishes the article (BR-19): the owner copies, downloads or opens a pull request.
 """
 
+import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -54,6 +55,9 @@ ARTICLE = "article"
 REFRESH = "article_refresh"
 MAX_FACTS_FIRST = 5
 NOT_DELIVERED = "article_not_delivered"  # Too much of it failed the fact guard.
+# Failures the provider may still have billed: they count toward the daily attempt cap.
+_COUNTED = (*_PAID_FAILURES, NOT_DELIVERED, "provider_timeout", "provider_connection",
+            "provider_bad_answer")  # fmt: skip
 
 
 class Brief(Input):
@@ -131,7 +135,7 @@ def start(
     rejected = connection.execute(
         "select count(*) from opt_jobs where task_id = %s and error_code = any(%s) "
         "and finished_at > now() - interval '1 day'",
-        (task_id, [*_PAID_FAILURES, NOT_DELIVERED]),
+        (task_id, list(_COUNTED)),
     ).fetchone()
     if rejected and rejected[0] >= MAX_REJECTED_ATTEMPTS:
         raise problem(
@@ -143,6 +147,9 @@ def start(
         "select 1 from opt_jobs where task_id = %s and status in ('queued', 'running')", (task_id,)
     ).fetchone():
         raise problem(409, "generation_in_progress", "Kyro is already writing this article.")
+    # The owner's facts first: if this fails, nothing is reserved.
+    with connection.transaction():
+        _add_facts(connection, brand_id, brief.facts_first)
     action = REFRESH if refresh else ARTICLE
     reservation = credits.reserve(
         connection, rights, brand_id=brand_id, action=action, quantity=1, key=_key(task_id, key)
@@ -170,7 +177,6 @@ def start(
         if row is None:  # The key was used for something else of this account.
             raise problem(409, "key_reused", "This request was already used for something else.")
     with connection.transaction():
-        _add_facts(connection, brand_id, brief.facts_first)
         moved = connection.execute(
             "update tasks set status = 'in_progress' where id = %s and status = 'open' "
             "returning id",
@@ -185,14 +191,56 @@ def start(
     return UUID(str(row[0]))
 
 
-def _names(connection: Connection, brand_id: UUID, extra: list[str]) -> list[str]:
+def _names(
+    connection: Connection, brand_id: UUID, extra: list[str], questions: list[str]
+) -> list[str]:
+    """Names the article may use: the brand's own, its city and category, and the words of the
+    target questions without any competitor's name in them (the prompt names no other
+    business, and the guard must not let one through because a question had it)."""
     row = connection.execute(
         "select coalesce(name, ''), aliases, coalesce(city, ''), coalesce(category, '') "
         "from brands where id = %s",
         (brand_id,),
     ).fetchone()
     found = [row[0], *row[1], row[2], row[3]] if row else []
-    return [n for n in [*found, *extra] if n]
+    rivals = [
+        name
+        for competitor in connection.execute(
+            "select coalesce(name, ''), aliases, split_part(domain, '.', 1) from competitors "
+            "where brand_id = %s",
+            (brand_id,),
+        )
+        for name in [competitor[0], *competitor[1], competitor[2]]
+        if len(name) >= 3
+    ]
+    cleaned = []
+    for question in questions:
+        for rival in rivals:
+            question = re.sub(re.escape(rival), " ", question, flags=re.IGNORECASE)
+        cleaned.append(question)
+    return [n for n in [*found, *extra, *cleaned] if n.strip()]
+
+
+class DraftGoneError(credits.NothingDeliveredError):
+    """The topic's draft changed while the article was being written: the draft was discarded
+    (refresh) or the owner started their own (new article). Nothing is saved or charged."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _draft_state(connection: Connection, job: dict[str, Any]) -> None:
+    """Checked before the paid call, so a draft that changed costs nothing to find out."""
+    brief = job["brief"]
+    draft = connection.execute(
+        "select id from article_drafts where task_id = %s and discarded_at is null",
+        (job["task_id"],),
+    ).fetchone()
+    if brief["refresh"] and (draft is None or str(draft[0]) != brief["draft_id"]):
+        raise DraftGoneError("draft_discarded")
+    if not brief["refresh"] and draft is not None:
+        raise DraftGoneError("draft_exists")
 
 
 def _save(connection: Connection, job: dict[str, Any], article: Article, digest: str) -> UUID:
@@ -217,20 +265,14 @@ def _save(connection: Connection, job: dict[str, Any], article: Article, digest:
             values | {"draft": brief["draft_id"]},
         ).fetchone()
         if row is None:  # Discarded while it was being written: keep nothing, charge nothing.
-            raise credits.NothingDeliveredError("the draft is gone")
+            raise DraftGoneError("draft_discarded")
         label = "refreshed"
     else:
-        row = connection.execute(
-            """
-            insert into article_drafts (brand_id, task_id, job_id, mode, language, title, body,
-              seo, topic, format, city, prompt_ids, evidence_hash, passages, guard_version)
-            values (%(brand)s, %(task)s, %(job)s, 'generated', %(language)s, %(title)s,
-              %(body)s, %(seo)s, %(topic)s, %(format)s, %(city)s, %(prompts)s, %(digest)s,
-              %(passages)s, %(guard)s)
-            returning id, version
-            """,
-            values,
-        ).fetchone()
+        try:
+            with connection.transaction():
+                row = _insert(connection, values)
+        except psycopg.errors.UniqueViolation:  # The owner started their own draft meanwhile.
+            raise DraftGoneError("draft_exists") from None
         label = "generated"
     assert row is not None  # noqa: S101
     connection.execute(
@@ -239,6 +281,20 @@ def _save(connection: Connection, job: dict[str, Any], article: Article, digest:
         (job["brand_id"], row[0], row[1], label, article.title, article.body, Jsonb(article.seo)),
     )
     return UUID(str(row[0]))
+
+
+def _insert(connection: Connection, values: dict[str, Any]) -> Any:
+    return connection.execute(
+        """
+            insert into article_drafts (brand_id, task_id, job_id, mode, language, title, body,
+              seo, topic, format, city, prompt_ids, evidence_hash, passages, guard_version)
+            values (%(brand)s, %(task)s, %(job)s, 'generated', %(language)s, %(title)s,
+              %(body)s, %(seo)s, %(topic)s, %(format)s, %(city)s, %(prompts)s, %(digest)s,
+              %(passages)s, %(guard)s)
+            returning id, version
+            """,
+        values,
+    ).fetchone()
 
 
 def run(connection: Connection, job_id: UUID, *, writer: Writer, guard: SpendGuard) -> str:
@@ -272,6 +328,7 @@ def run(connection: Connection, job_id: UUID, *, writer: Writer, guard: SpendGua
         if not found:
             raise LookupError("topic gone")
         job["topic"] = found[0].topic
+        _draft_state(connection, job)
         pack = packs.build(
             connection, job["brand_id"], topic=found[0].topic, format=brief["format"],
             language=brief["language"], city=brief["city"],
@@ -287,9 +344,11 @@ def run(connection: Connection, job_id: UUID, *, writer: Writer, guard: SpendGua
             model=writer.model,
             highest_cost=highest_cost(writer),
         )
-        names = _names(connection, job["brand_id"], [brief["city"] or "", *pack.prompts])
+        names = _names(connection, job["brand_id"], [brief["city"] or ""], list(pack.prompts))
         written["digest"] = packs.digest(pack.evidence)
-        written["article"] = article = review(proposal, pack.evidence, names=names)
+        written["article"] = article = review(
+            proposal, pack.evidence, names=names, topic=found[0].topic
+        )
         return article
 
     def save(transaction: Connection, article: Article) -> int:
@@ -312,8 +371,10 @@ def run(connection: Connection, job_id: UUID, *, writer: Writer, guard: SpendGua
         return "running"
     except credits.ReservationSettledError as settled:
         error = None if settled.reservation.state == "charged" else "not_delivered"
+    except DraftGoneError as gone:
+        error = gone.code
     except credits.NothingDeliveredError:
-        error = NOT_DELIVERED if "article" in written else "draft_discarded"
+        error = NOT_DELIVERED
     except SpendCapReachedError:
         error = "spend_cap_reached"
     except ProviderError as failure:
@@ -328,8 +389,29 @@ def run(connection: Connection, job_id: UUID, *, writer: Writer, guard: SpendGua
         _finish(connection, job_id, "unexpected_error")
         raise
     _finish(connection, job_id, error)
+    if error:
+        _reopen(connection, job)
     log.info("article_finished", job_id=str(job_id), error=error)
     return "failed" if error else "succeeded"
+
+
+def _reopen(connection: Connection, job: dict[str, Any]) -> None:
+    """A failed first article leaves the topic as it was: back to open when no draft is in use
+    and nothing else is writing it."""
+    with connection.transaction():
+        moved = connection.execute(
+            "update tasks t set status = 'open' where t.id = %s and t.status = 'in_progress' "
+            "and not exists (select 1 from article_drafts d where d.task_id = t.id "
+            "and d.discarded_at is null) and not exists (select 1 from opt_jobs j "
+            "where j.task_id = t.id and j.status in ('queued', 'running')) returning t.id",
+            (job["task_id"],),
+        ).fetchone()
+        if moved:
+            connection.execute(
+                "insert into task_events (brand_id, task_id, from_status, to_status, actor) "
+                "values (%s, %s, 'in_progress', 'open', 'system')",
+                (job["brand_id"], job["task_id"]),
+            )
 
 
 # The API -------------------------------------------------------------------------------------

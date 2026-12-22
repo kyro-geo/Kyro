@@ -14,6 +14,8 @@ from kyro_api.measure.provider import MILLION, ProviderError, Usage, price_in
 ARTICLE_VERSION = "article.v1"
 ARTICLE = files(__package__).joinpath("prompts", f"{ARTICLE_VERSION}.txt").read_text("utf-8")
 MAX_OUTPUT_TOKENS = 16_000  # An article of about 1,500 words, plus thinking, which is output.
+# A whole article can take minutes; under the worker's 900 s time limit.
+TIMEOUT_SECONDS = 600
 ASSUMED_MAX_INPUT_TOKENS = 12_000  # 60 facts of at most 500 characters, and the brief.
 MAX_SECTIONS = 6
 MAX_PARAGRAPHS = 4
@@ -71,7 +73,11 @@ def highest_cost(writer: Writer) -> Decimal:
 
 def write_article(writer: Writer, pack: ArticlePack) -> tuple[ArticleProposal, Usage]:
     found, usage = writer.structured(
-        ARTICLE, pack.render(), schema(ArticleProposal), max_tokens=MAX_OUTPUT_TOKENS
+        ARTICLE,
+        pack.render(),
+        schema(ArticleProposal),
+        max_tokens=MAX_OUTPUT_TOKENS,
+        timeout=TIMEOUT_SECONDS,
     )
     try:
         return ArticleProposal.model_validate(found), usage

@@ -13,7 +13,7 @@ Rules you must keep:
 - Never name another business, and never copy anyone's text.
 - Write in the language given in the brief: English, Roman Urdu (Urdu in Latin letters) or Urdu (Urdu script).
 - Follow the format given in the brief: a how-to guide, a list, a comparison or a general guide.
-- Plain text in every field: no HTML, no Markdown, no code. Headings are short plain lines.
+- Plain text in every field: no HTML, no Markdown, no code. Headings are short plain lines. Write the title and headings in sentence case: capitalise only the first word and names from the evidence. Name no person, business, law or organisation that the evidence does not name: such a passage is left out.
 
 Return:
 - title: the article's title, under 70 characters.

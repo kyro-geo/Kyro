@@ -9,7 +9,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, pipeline
+from kyro_api import credits, jobs, outcomes, pipeline
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
@@ -191,6 +191,14 @@ def catch_up_share_of_voice() -> int:
         return sum(
             snapshot_week(connection, brand, week) for brand, week in unsnapshotted(connection)
         )
+
+
+@app.task(name=jobs.COMPUTE_VERDICTS, time_limit=600)  # type: ignore[untyped-decorator]
+def compute_verdicts() -> int:
+    """The held-out verdicts of each brand's last ended week, once it has ended (FR-8.8)."""
+    with database() as connection:
+        return sum(outcomes.compute_week(connection, brand, week)
+                   for brand, week in outcomes.due(connection))  # fmt: skip
 
 
 @app.task(name=jobs.CHECK_ACCURACY, time_limit=600)  # type: ignore[untyped-decorator]

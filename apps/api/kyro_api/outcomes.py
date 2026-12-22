@@ -31,7 +31,7 @@ from kyro_api.brands import OwnBrand, limits
 from kyro_api.db import Database
 from kyro_api.errors import responses
 from kyro_api.measure.run import current_week, week_of
-from kyro_api.verdict import MIN_SNAPSHOTS, Question, Result, decide
+from kyro_api.verdict import METHOD_VERSION, MIN_SNAPSHOTS, Question, Result, decide
 
 Connection = psycopg.Connection[Any]
 TEST_WEEKS = 8  # Weeks after the live week in which the verdict is still updated.
@@ -119,7 +119,13 @@ def _measure(
 
 def compute_week(connection: Connection, brand_id: UUID, week: date) -> int:
     """Stores the verdict of every change under test in `week`. Safe to run again: the row of
-    a change and week is replaced. Returns the number of verdicts written."""
+    a change and week is replaced, and all of a brand's changes are written in one transaction,
+    so T is always the T of the rows stored together. Returns the number of verdicts written."""
+    with connection.transaction():
+        return _compute_week(connection, brand_id, week)
+
+
+def _compute_week(connection: Connection, brand_id: UUID, week: date) -> int:
     zone = _timezone(connection, brand_id)
     changes = connection.execute(
         "select id, page_id, detected_live_at, created_at from change_sets "
@@ -134,14 +140,13 @@ def compute_week(connection: Connection, brand_id: UUID, week: date) -> int:
     tests = max(1, sum(1 for m in measured.values() if m[2] >= MIN_SNAPSHOTS))
     latest = week == current_week(connection, brand_id) - timedelta(weeks=1)
     for change_id, (changed, held, snapshots, engines, start, end) in measured.items():
+        # A held-out group whose pages were all changed later leaves before and after only.
         result = decide(changed, held or [], snapshots=snapshots, tests=tests)
-        if held is not None and result.evidence == "before_after":
-            result = decide(changed, held, snapshots=snapshots, tests=tests)
         model_changed = bool(connection.execute(
             "select exists (select from model_markers where engine = any(%s) "
             "and changed_on between %s and %s)", (engines, start, end + timedelta(days=6)),
         ).fetchone()[0])  # type: ignore[index]  # fmt: skip
-        _store(connection, brand_id, change_id, week, result, engines, model_changed, held)
+        _store(connection, brand_id, change_id, week, result, engines, model_changed)
         if latest:
             _set_status(connection, brand_id, change_id, result.verdict == "helped")
     return len(measured)
@@ -149,9 +154,9 @@ def compute_week(connection: Connection, brand_id: UUID, week: date) -> int:
 
 def _store(
     connection: Connection, brand_id: UUID, change_id: UUID, week: date, r: Result,
-    engines: list[str], model_changed: bool, held: list[Question] | None,
+    engines: list[str], model_changed: bool,
 ) -> None:  # fmt: skip
-    h = r.held if held is not None else None
+    h = r.held
     connection.execute(
         """
         insert into verdicts (brand_id, change_set_id, week, snapshots, tests, evidence, verdict,
@@ -211,3 +216,119 @@ def due(connection: Connection, now: datetime | None = None) -> list[tuple[UUID,
         if missing and missing[0]:
             found.append((brand_id, week))
     return found
+
+
+# The API --------------------------------------------------------------------------------------
+
+router = APIRouter(prefix="/api/brands/{brand_id}", tags=["results"])
+
+Shown = Literal[
+    "not_live",
+    "too_early",
+    "helped",
+    "unclear",
+    "lower",
+    "no_visible_change",
+    "higher_after",
+    "lower_after",
+]
+
+
+class Group(BaseModel):
+    questions: int
+    before_named: int
+    before_total: int
+    after_named: int
+    after_total: int
+
+
+class TrackedChange(BaseModel):
+    change_set_id: UUID
+    title: str
+    url: str
+    exported_at: datetime | None
+    detected_live_at: datetime | None
+    weeks_since_live: int | None
+    verdict: Shown
+    reason: str | None
+    evidence: Literal["held_out", "before_after"]
+    held_out_pages: list[str]
+    week: date | None  # The last ended week counted.
+    snapshots: int
+    tests: int
+    level: float | None
+    changed: Group | None
+    held: Group | None
+    net: float | None  # Rate units: 0.1 is 10 percentage points.
+    low: float | None
+    high: float | None
+    model_changed: bool
+    computed_at: datetime | None
+
+
+class Results(BaseModel):
+    changes: list[TrackedChange]
+    counts: dict[str, int]
+    test_weeks: int
+    method: str
+
+
+_CHANGES = """
+select c.id, coalesce(p.title, ''), coalesce(p.url, ''), c.exported_at, c.detected_live_at,
+       v.week, v.snapshots, v.tests, v.level, v.evidence, v.verdict, v.reason,
+       v.changed_questions, v.changed_before_k, v.changed_before_n, v.changed_after_k,
+       v.changed_after_n, v.held_questions, v.held_before_k, v.held_before_n, v.held_after_k,
+       v.held_after_n, v.net, v.ci_low, v.ci_high, v.model_changed, v.computed_at,
+       coalesce((select array_agg(coalesce(hp.title, hp.url) order by g.similarity desc nulls last)
+                 from holdout_groups g join pages hp on hp.id = g.page_id
+                 where g.change_set_id = c.id and g.role = 'held_out'), '{}')
+from change_sets c
+left join pages p on p.id = c.page_id
+left join lateral (select * from verdicts v where v.change_set_id = c.id
+                   order by v.week desc limit 1) v on true
+where c.brand_id = %s and c.exported_at is not null
+order by coalesce(c.detected_live_at, c.exported_at) desc
+limit 50
+"""
+
+
+def _group(values: tuple[Any, ...]) -> Group | None:
+    if values[0] is None:
+        return None
+    return Group(questions=values[0], before_named=values[1], before_total=values[2],
+                 after_named=values[3], after_total=values[4])  # fmt: skip
+
+
+def results(connection: Connection, brand_id: UUID) -> Results:
+    this_week = current_week(connection, brand_id)
+    zone = _timezone(connection, brand_id)
+    changes = []
+    for row in connection.execute(_CHANGES, (brand_id,)).fetchall():
+        (change_id, title, url, exported, live, week, snapshots, tests, level, evidence,
+         verdict, reason, *counts) = row[:22]  # fmt: skip
+        net, low, high, model_changed, computed, held_pages = row[22:]
+        since = None if live is None else (this_week - week_of(live, zone)).days // 7
+        shown: Shown = "not_live" if live is None else (verdict or "too_early")
+        changes.append(TrackedChange(
+            change_set_id=change_id, title=title, url=url, exported_at=exported,
+            detected_live_at=live, weeks_since_live=since, verdict=shown,
+            reason=reason if live is not None else None,
+            evidence=evidence or ("held_out" if held_pages else "before_after"),
+            held_out_pages=list(held_pages), week=week, snapshots=snapshots or 0,
+            tests=tests or 1, level=level, changed=_group(tuple(counts[:5])),
+            held=_group(tuple(counts[5:])), net=net, low=low, high=high,
+            model_changed=bool(model_changed), computed_at=computed,
+        ))  # fmt: skip
+    counts_by: dict[str, int] = defaultdict(int)
+    for change in changes:
+        counts_by[change.verdict] += 1
+    return Results(changes=changes, counts=dict(counts_by), test_weeks=TEST_WEEKS,
+                   method=METHOD_VERSION)  # fmt: skip
+
+
+@router.get("/change-results", operation_id="getChangeResults", responses=responses(401, 402, 403, 404))
+def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> Results:
+    """FR-8.8 and the dashboard's "Did the changes work?" (FR-8.1): each exported change with
+    its latest weekly verdict. Locked on Free (402)."""
+    limits(connection, user).require(FEATURE)
+    return results(connection, brand.id)

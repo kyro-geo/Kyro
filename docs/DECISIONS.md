@@ -1022,3 +1022,13 @@ Customer effect: every change made in Improve Pages has a comparison group from 
 Cost effect: none.
 SRS replacement text: FR-8.8: "...When a change set is made, its page's tracked questions form the changed group and the questions of up to three most similar unchanged pages form the held-out group; both are frozen."
 Reversible: yes (`MAX_PAGES`, `QUIET_WEEKS` in `kyro_api/held_out.py`).
+
+## D-072: How the weekly verdict job picks weeks, engines and the end of a test
+Affects: FR-8.8, BR-34, BR-36, Algorithm 10, API-37, verdicts
+Problem and evidence: Algorithm 10 takes counts as given. Real weeks have gaps: an engine is down or its circuit is open, a question is added late, the owner changes the same page again, or changes a held-out page. Counting those weeks would compare different engines and weeks on the two sides, and an engine outage would read as a fall.
+Options: A) count every stored first run; B) count only the engine and week cells answered in both groups, and end or narrow the test when either group stops being what it was.
+Decision: B (`kyro_api/outcomes.py`). Before = the 4 weeks before the live week; after = each full week after it, up to 8 weeks, after which the last verdict stays. The live week is never counted. Only engine and week cells with answers in both groups count, and only engines answered both before and after. A snapshot is an after-week with such cells. A later change set on the same page ends the test before the week it was made. A held-out page that gets its own change set is left out; with none left, the result is before and after only. T is the number of the brand's changes with at least 3 snapshots that week, and all of a brand's rows for a week are written in one transaction. A model marker on a counted engine inside the windows is stored with the row and shown. The job runs hourly and writes the last ended week in the owner's time zone once; a rerun replaces the row. A Helped verdict in the latest week sets the change's task from Done to Verified (BR-34); a later verdict that is not Helped sets it back to Done. The API is `GET /api/brands/{id}/change-results` (402 on Free), because `/results` already serves the measured answers (API-6).
+Customer effect: verdicts that compare like with like, and a Verified status that means the latest held-out comparison is above zero.
+Cost effect: none (stored answers only).
+SRS replacement text: FR-8.8: "...Only weeks and engines answered in both groups count; a later change to the same page ends the test; a held-out page that is changed later is left out. A task is Verified while its change's latest verdict is Helped."
+Reversible: yes (`TEST_WEEKS`, `WEEKS_BEFORE` in `kyro_api/outcomes.py`).

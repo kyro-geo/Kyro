@@ -15,7 +15,7 @@ Last updated: 23 December 2026 (Phase 9).
 | Legal pages live | Built, not verified | Terms, Privacy, Refund and Cookie pages are on the site, marked "Draft: to be reviewed by the team". They need the team's legal review and the company's legal name (Q-010, Q-004). |
 | Payment providers approved | Blocked | Stripe runs in test mode only and live mode needs a company in a supported country (Q-004). The Stripe test-mode products and webhook are not set up (Q-016). Safepay is off and unverified (Q-017). |
 | Backups tested | Not started | Supabase backups and point-in-time recovery need the hosted project (Q-006). No restore has been tested. |
-| Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2). They are not yet emailed to the team: that needs the sending domain (Q-019). |
+| Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2), including `weekly_email_failed`. They are not yet emailed to the team: that needs the sending domain (Q-019) and is in the backlog. |
 | Spend caps set | Built, not verified | Daily global and per-user caps exist (`SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`, BR-30) with development values ($1 and $0.50). Production values need the team's budget (Q-006). |
 | SSRF tests passing | Done | `apps/api/tests/test_network.py` and the crawler tests pass in CI on every pull request (Phase 1, reviewed in three rounds). |
 | Evaluation targets met | Blocked | Evaluations 3 (fact guard) and 6 (JSON-LD) meet their targets. Evaluations 1, 2, 7, 8 and 12 need engine keys, labelled data and real sign-ups (Q-006, Q-009). |
@@ -35,10 +35,10 @@ Last updated: 23 December 2026 (Phase 9).
 | Competitors | Blocked | Needs one real week of answers (Phase 5 exit check). |
 | Improve Pages | Built, not verified | The pull request on a real repository needs the GitHub App (Q-006). |
 | Results with held-out verdicts | Done (fixtures) | Phase 7 hand calculation. No real answers yet. |
-| Weekly email | In progress | Phase 9. Sends nothing until Q-019 is answered. |
+| Weekly email | Built, not verified | Phase 9 (#95, D-084): composed from stored measurements with bands and "not updated" engines, queued after Monday 08:00 local time, checked again at send time (`supabase/tests/test_weekly_email.py`). Sends nothing until Q-019 is answered; never run against Resend. |
 | Billing (Stripe, Safepay, trial, plan changes, top-ups) | Built, not verified | Phase 8 on recorded fixtures (Q-016, Q-017). |
-| Settings, all tabs | In progress | Notifications tab in Phase 9 (D-080). |
-| Public site: landing, pricing, Documentation, legal pages | In progress | Phase 9. Not indexed until `PUBLIC_INDEXING=true` (D-082). |
+| Settings, all tabs | Done (fixtures) | All seven tabs. Notifications in Phase 9 (#94, D-080, D-083): only the weekly email has a working switch; the others say "Not available yet". |
+| Public site: landing, pricing, Documentation, legal pages | Built, not verified | Phase 9 (#91 to #93): landing, pricing from the plans configuration (FT-45, FT-105), 20 Documentation pages, 9 articles, the four legal drafts. Not indexed until `PUBLIC_INDEXING=true` (D-082), which waits for the legal review (Q-010) and the launch line. |
 | Internal admin console | Done (fixtures) | Phase 2. |
 
 ## Email deliverability (Section 8)
@@ -46,8 +46,8 @@ Last updated: 23 December 2026 (Phase 9).
 | Item | Status | Evidence or blocker |
 |---|---|---|
 | SPF, DKIM and DMARC on the sending domain | Blocked | Steps in `docs/runbooks/email-domain.md`. Needs the domain and the Resend account (Q-019). |
-| Unsubscribe on every non-billing email | In progress | Phase 9. |
-| Bounce handling | In progress | Phase 9. |
+| Unsubscribe on every non-billing email | Done (fixtures) | The weekly email, the only non-billing email, carries RFC 8058 headers and a signed one-click link; the link page asks before changing anything (#94, #95, D-083). |
+| Bounce handling | Built, not verified | Signed Resend webhook: a permanent bounce or a complaint stops non-billing mail until the address changes (#95, `test_email_events.py`). The webhook must be created in Resend (Q-019, runbook step 4). |
 
 ## What blocks the launch
 
@@ -58,5 +58,5 @@ By question, so the team can unblock them by name:
 - Q-010: the legal review of the four legal pages.
 - Q-015: the Google OAuth client and a test property.
 - Q-016 and Q-017: Stripe test-mode setup and a Safepay sandbox payment.
-- Q-019: `RESEND_API_KEY`, `EMAIL_FROM` and the sending domain.
+- Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` and the sending domain.
 - Password reset and Turnstile on sign-up and the free scan (backlog).

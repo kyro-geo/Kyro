@@ -57,7 +57,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Run evaluations 1, 2, 7 and 8 and record cost per probe (Phase 3 exit check; needs the four API keys and labelled answers)
 - [ ] Enrol the pilot sites (Q-009)
 - [ ] Show the rolling score and the CVI on the dashboard (computed and tested in `measure/stats.py`, not shown yet; CVI needs Google presence from Phase 4)
-- [ ] Score-change alert email (UC-24), with the weekly email in Phase 9 (D-047)
+- [ ] Score-change alert email (UC-24, IT-08). The weekly email reports changes beyond noise (D-084); the separate alert is not built (D-047)
 - [ ] Website Scan checks not run yet: XML sitemap, HTTPS, canonical tags; Google indexing with Phase 4 (D-049)
 - [ ] Accuracy Check: store the answer's quotation for each claim; owner-provided facts; the dashboard line; a separate worker queue for checks; negative tests for gone and competitor passages (D-050 review)
 - [ ] AI Queries: "Test new query", and routing a lost question to Improve Pages or Blog Writer (Phase 6, 10)
@@ -131,11 +131,19 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] A refund of a PKR upgrade after a later renewal at the higher plan should move only the upgraded part (D-075)
 - [ ] `scripts/check_stripe_prices.py`: compare the Stripe Price amounts with the prices table
 
-## Phase 9: public site, email, legal, assistant
-- [ ] Landing, pricing, Documentation, blog, free audit (D-016)
-- [ ] Legal pages (Q-010), weekly email, tickets, assistant
-- [ ] Notifications: preferences API (API-52), toggles and one-click unsubscribe with the weekly email (D-080, FT-118)
-- [ ] Alerts, runbooks, restore test, launch checklist
+## Phase 9: public site, email, legal, assistant (built; the launch line waits for the team)
+- [x] Public site frame, legal drafts, 404, no indexing before launch, launch checklist (#91, D-081, D-082)
+- [x] Landing and pricing from the plans configuration, Analyze my website into sign-up (#92, FT-45, FT-105)
+- [x] Documentation (scoring weights from `GET /api/method`) and the Learn GEO blog (#93, BR-T10)
+- [x] Notifications tab, preferences API (API-52) and signed one-click unsubscribe (#94, D-083, FT-118)
+- [x] Weekly email, Resend bounce and complaint webhook, email domain runbook (#95, D-084)
+- [ ] Legal review of the four drafts and the placeholders (Q-010, Q-004)
+- [ ] Free audit for visitors (D-016): needs Turnstile and the per-domain limit (BR-51) first
+- [ ] The in-app assistant and its support tickets (FR-8.5 to FR-8.7, FT-23): not built
+- [ ] Email the team's alerts (Section 8) once the sending domain exists (Q-019)
+- [ ] Sources section of the weekly email: a fixture with citations in two weeks
+- [ ] Password reset, and Turnstile on sign-up (launch line)
+- [ ] Restore test of the backups (needs the hosted project, Q-006)
 
 ## After launch
 - [ ] Phase 10: Blog Writer

@@ -4,13 +4,36 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 8 (Billing and account) is done** (#84 to #89, `v0.8.0`). Its exit check passes on recorded fixtures (see below). Billing runs in **Stripe test mode only**; a live key is refused unless `BILLING_LIVE_MODE` is set, and it is not. PKR payments (Safepay) are built behind `SAFEPAY_ENABLED`, off and labelled unverified (D-075). Phase 8 was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-073). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
+**Phase 9 (public site, email, legal) is built** (#91 to #95, `v0.9.0`). Its exit check, "Launch line met", is **NOT met**; the item-by-item status is below and in `docs/LAUNCH_CHECKLIST.md`. Phase 9 was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-081). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 9 (public site, email, legal, assistant)**, in a new session, starting with "Landing, pricing, Documentation, blog, free audit (D-016)" in `BACKLOG.md`. The notification preferences (API-52, FR-10.18 toggles) move there with the weekly email (D-080). This holds only if the team again decides to go on before the open exit checks pass (D-053, D-057, D-069, D-073). Before Phase 9, or alongside it, the team can unblock these by name:
-- Q-016: the Stripe test-mode products, prices, webhook endpoint and Customer Portal; then run `docs/runbooks/billing-setup.md`, "6. Check".
-- Q-017: a Safepay sandbox payment, to verify the adapter.
+The exact next task: **Phase 10 (Blog Writer)**, in a new session, starting with "Phase 10: Blog Writer" in `BACKLOG.md`. This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081). Otherwise the next work is unblocking the launch line, by name:
+- Q-004: the legal entity that takes payments.
+- Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
+- Q-009: pilot businesses and labellers.
+- Q-010: the legal review of the four drafts, and the placeholders `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]` and `[CONTACT EMAIL]`.
+- Q-015: the Google OAuth client and a test property.
+- Q-016 and Q-017: Stripe test-mode setup and a Safepay sandbox payment.
 - Q-018: whether the retention job may delete (`RETENTION_DELETE_ENABLED`).
-- Q-019: `RESEND_API_KEY` and `EMAIL_FROM` on a verified sending domain.
+- Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY` and `RESEND_WEBHOOK_SECRET`, on a sending domain set up with `docs/runbooks/email-domain.md`.
+- Not a question but still blocking: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`, Phase 9).
+
+### The Phase 9 exit check
+
+"Launch line met: ready for first paying customers." Status: **NOT met.**
+
+The Phase 9 deliverables are built and tested on fixtures:
+- **Public pages:** landing, pricing, Documentation, blog, and the Terms, Privacy, Refund and Cookie drafts.
+- **Email:** the weekly email, with one-click unsubscribe and bounce handling.
+- **Settings:** the Notifications tab.
+
+The launch line is still not met, for these reasons:
+- **Legal pages:** drafts only (Q-010, Q-004).
+- **Payments:** test mode only (Q-004, Q-016, Q-017).
+- **Measurement:** no engine has been called with a real key, so probing, AI Queries, the Accuracy Check and competitors are blocked (Q-006).
+- **Google data:** blocked (Q-015).
+- **Email:** nothing is sent until Q-019.
+- **Backups, the pilot and the evaluations:** not done (Q-006, Q-009).
+- **Accounts:** password reset and Turnstile are missing.
 
 ### The Phase 8 exit check
 
@@ -134,8 +157,8 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M5 Blog Writer | not started | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
 | M7 Off-Site | not started | 11 | 11 |
-| M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email, PDF and assistant not started | 1 | 14 |
-| M9 Public site | not started | 9 | 9 |
+| M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF and assistant not started | 1 | 14 |
+| M9 Public site | demo-ready: landing, pricing from the plans configuration, 20 Documentation pages, 9 Learn GEO articles, four legal drafts (to be reviewed, Q-010), friendly 404; not indexed until `PUBLIC_INDEXING=true` | 9 | 9 |
 | M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, the 14-day trial, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay built but off and unverified; Google and GitHub sign-in built but off | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
@@ -154,9 +177,77 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App missing, Q-006) |
 | 7 Results | done on 22 December 2026 (#76 to #80), `v0.7.0`; exit check passes on fixtures. Started before the earlier exit checks passed (D-069) |
 | 8 Billing and account | done on 22 December 2026 (#84 to #89), `v0.8.0`; exit check passes on recorded fixtures; test mode only. Started before the earlier exit checks passed (D-073) |
-| 9 to 14 | not started |
+| 9 Public site, email, legal | built on 23 December 2026 (#91 to #95), `v0.9.0`; the exit check "Launch line met" is NOT met (see above). Started before the earlier exit checks passed (D-081) |
+| 10 to 14 | not started |
 
 ## Session log
+
+### Phase 9, 23 December 2026
+
+Started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-081). Nothing was sent and no paid API was called.
+
+**What now works for a real user**, on a local computer, on fixtures:
+
+- **Public site (#91, D-082):**
+  - a header with Features, Pricing, Resources and About, plus a 360 px menu;
+  - a footer with the test-mode and no-guarantee lines, and a friendly 404 page;
+  - Terms, Privacy, Refund and Cookie pages that match the code, marked "Draft: to be reviewed by the team", with `[COMPANY LEGAL NAME]` placeholders (Q-010);
+  - search engines are kept out until `PUBLIC_INDEXING=true`.
+- **Landing and pricing (#92):**
+  - the value proposition and a four-step walk-through labelled as a sample, with no invented numbers;
+  - every price, limit, trial length and credit cost read from `GET /api/plans`;
+  - USD/PKR and Monthly/Yearly toggles;
+  - "How credits work", add-ons and the compare-all table;
+  - "Analyze my website" carries the address through sign-up and email confirmation into setup (FR-9.3).
+- **Documentation and blog (#93):**
+  - 19 Documentation pages, with the CVI weights and the re-run band read from the new public `GET /api/method` and labelled "not yet validated";
+  - 9 Learn GEO articles, dated when published;
+  - features not built yet say "Not available yet".
+- **Notifications (#94, D-083):**
+  - Settings > Notifications shows the weekly email switch, or its lock on Free;
+  - the other alerts are listed as "Not available yet", and billing emails are always on;
+  - a notice appears when the address bounced or complained;
+  - signed one-click unsubscribe: the link page asks before it changes anything, and the RFC 8058 POST works without signing in.
+- **Weekly email (#95, D-084):**
+  - sent once per brand after Monday 08:00 in the owner's time zone;
+  - the Measured Score per engine with its 95% band, "within noise" unless the bands separate, and "not updated" for an engine with no score;
+  - Fix first, Share of Voice, new and lost cited sources, and new verdicts;
+  - "No visible change yet" when nothing moved;
+  - the plan, the switch and bounces are checked again at send time;
+  - permanent bounces and complaints arrive through a signed Resend webhook and stop non-billing mail;
+  - the runbook `docs/runbooks/email-domain.md` covers SPF, DKIM, DMARC and the webhook.
+- **Launch checklist:** `docs/LAUNCH_CHECKLIST.md` gives the status of every item, with its evidence or its blocker.
+
+**Tests:**
+- FT-22 (email part), FT-45, FT-105, FT-118 and BR-T10 now pass. IT-08 is still not written: real delivery needs Q-019, and the score-change alert is not built.
+- New suites: `test_notifications.py` (13 tests), `test_weekly_email.py` (19), `test_email_events.py` (11), the export coverage test in `test_account_data.py`, and the web tests `legal`, `landing`, `pricing`, `docs` and `unsubscribe`.
+- `e2e/public.spec.ts` has 12 browser tests, with screenshots in light, dark and 360 px.
+- The DB suite has 785 tests and the API and worker suite 743, all passing when run alone (two runs at once on the shared test database interfere); vitest has 108.
+
+**Independent reviews,** by subagents that did not write the code:
+- **#94 (unsubscribe):**
+  - Blocking: the switch was offered before any sender existed. Fixed.
+  - Also fixed: a non-ASCII token gave a 500; the export missed the preferences table; a missing key called valid links broken.
+- **#95 (sending and the webhook):** nothing blocking. Fixed:
+  - a comparison with an old week;
+  - a lost email while runs were unfinished;
+  - billing emails waiting behind a weekly batch;
+  - a late bounce marking a new address (new migration `address_changed_at`).
+
+**Decisions:** D-081 to D-084. SRS changes SC-42 to SC-44.
+
+**Measured costs:** none. CI never calls Resend, Stripe or an engine.
+
+**Known gaps** (in `BACKLOG.md`):
+- the legal review (Q-010);
+- the free audit for visitors (D-016);
+- the assistant and its support tickets (FR-8.5 to FR-8.7);
+- alert emails to the team;
+- a test fixture for the weekly email's sources section;
+- password reset and Turnstile;
+- the restore test.
+
+**Pull requests:** #91, #92, #93, #94, #95 and this documents pull request. CI was green on each before its squash merge.
 
 ### Phase 8, 22 December 2026
 

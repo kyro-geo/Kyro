@@ -9,10 +9,12 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 44 | 0 | 75 |
-| Business rules | 12 | 5 | 0 | 7 |
+| Functional | 120 | 55 | 0 | 64 |
+| Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
-| Non-functional | 20 | 3 | 0 | 17 |
+| Non-functional | 20 | 4 | 0 | 16 |
+
+Counted from the rows on 23 December 2026. "Passing" includes rows passing with a stated limit (for example "on made-up answers"); FT-76 is written but not run (Q-006).
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 
@@ -69,7 +71,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-19 | Article generation | 10 | Not written |  |
 | FT-20 | Programmatic batch | 13 | Not written | Similarity threshold is 0.85, not 0.9 |
 | FT-21 | Off-page targets | 11 | Not written |  |
-| FT-22 | Dashboard and weekly email | 9 | Not written | Dashboard part from Phase 3 |
+| FT-22 | Dashboard and weekly email | 9 | Passing | Dashboard part from Phase 3; email content in `supabase/tests/test_weekly_email.py` (bands, within noise, not updated engines, fixes, Share of Voice, verdicts), on fixtures (D-084) |
 | FT-23 | Assistant | 9 | Not written |  |
 | FT-24 | Plan limits and upgrade | 2 | Passing | `supabase/tests/test_credits.py`: no credits gives 402 with the offer; a provider failure charges nothing. The upgrade prompt on screen comes with the first paid action (Phase 6) |
 | FT-25 | Page diagnosis | 6 | Passing | `apps/api/tests/test_diagnose.py` (JavaScript-only page with a robots block raises blocking flags), `supabase/tests/test_improve_diagnosis.py` (zero credits) |
@@ -92,7 +94,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Not written |  |
 | FT-43 | Reddit monitor flag (FR-7.6) | 11 | Not written | Reduced to "no Reddit call is made" (D-012) |
 | FT-44 | PDF report and white label (FR-8.3) | 12 | Not written | White-label on Agency only; gated request returns 402 |
-| FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Not written |  |
+| FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Passing | `apps/web/tests/landing.test.tsx`, `e2e/public.spec.ts` (logged out, title and meta, pricing, friendly 404, articles). The "sample score" is a labelled walk-through with no invented number (D-082, SC-42) |
 | FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
 | FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |
 | FT-48 | Registration, login, logout (FR-10.1) | 1 | Not written |  |
@@ -152,7 +154,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-102 | Share of Voice trend | 5 | Passing on made-up answers | `apps/api/tests/test_sov.py`, `supabase/tests/test_share_of_voice.py`, `apps/web/tests/competitors.test.tsx`; shown as "+8 pts, within noise" (D-055, SC-32). Not yet run on real engine answers |
 | FT-103 | Page Builder credits | 13 | Not written |  |
 | FT-104 | Draft caps | 11 | Not written |  |
-| FT-105 | Pricing toggles | 9 | Not written |  |
+| FT-105 | Pricing toggles | 9 | Passing | `apps/web/tests/pricing.test.tsx` and `e2e/public.spec.ts`: every price equals the plans configuration in USD/PKR and Monthly/Yearly |
 | FT-106 | Email verification | 1 | Not written |  |
 | FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |
 | FT-108 | Usage ledger | 2 | Passing | `supabase/tests/test_account_api.py`, `supabase/tests/test_credits.py` (cycles, no rollover). Agency pooling: one pool per account |
@@ -165,7 +167,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-115 | Trial | 8 | Passing | `supabase/tests/test_plan_limits.py` (14-day Starter trial on the first brand, no second trial per account, address or domain, Free on day 15 with every row kept) |
 | FT-116 | Top-ups | 8 | Passing | `supabase/tests/test_billing_api.py` (a paid plan needed, one-off checkout), `test_stripe_events.py` (credits granted once on the event), `test_safepay.py` (PKR, unverified) |
 | FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
-| FT-118 | Notifications | 8 | Not written |  |
+| FT-118 | Notifications | 9 | Passing | `supabase/tests/test_notifications.py` and `test_weekly_email.py`: switching off or one-click unsubscribing stops the weekly email, also at send time; billing emails have no switch (D-080, D-083) |
 | FT-119 | Security | 8 | Not written |  |
 | FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
 
@@ -182,7 +184,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | BR-T07 | Brand never mentioned | 1 | Passing | `apps/api/tests/test_score.py` |
 | BR-T08 | Prompt mention rate 0.5, 0.1 | 3 | Passing | `apps/api/tests/test_stats.py` (re-run rule) |
 | BR-T09 | Generated number or new entity absent from the evidence store, protected element changed | 6 | Not written |  |
-| BR-T10 | Dashboard and methodology page | 9 | Not written | Documentation page replaces the methodology page |
+| BR-T10 | Dashboard and methodology page | 9 | Passing | Documentation page replaces the methodology page: `apps/web/tests/docs.test.tsx` checks the no-guarantee statement on every page; weights come from `GET /api/method` (D-082) |
 | BR-T11 | Diagnosis and routing run, then a generation task where every edit is rejected | 6 | Not written |  |
 | BR-T12 | Same user submits a sixth crawl job on one day | 2 | Not written | The daily limit is per brand, not per user (C-06) |
 
@@ -197,7 +199,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | IT-05 | Run Accuracy Check | 3 | Not written |  |
 | IT-06 | Rewrite with insufficient then enough credits | 6 | Not written |  |
 | IT-07 | Upgrade plan | 8 | Not written |  |
-| IT-08 | Weekly email and alert | 9 | Not written |  |
+| IT-08 | Weekly email and alert | 9 | Not written | The beat task, outbox and send run on fixtures with a mocked Resend (`test_weekly_email.py`). Real delivery needs Q-019; the score-change alert email (UC-24) is in the backlog (D-047) |
 | IT-09 | Diagnose, route, pack, generate, validate, export, and measure on a fixture site | 6 | Not written |  |
 | IT-10 | Google connection end to end | 4 | Not written | Named by FR-8.9 but missing from the SRS test tables. The Phase 4 exit check; waits for the Google client and test property (Q-015) |
 

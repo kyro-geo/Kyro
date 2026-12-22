@@ -30,7 +30,7 @@ def test_fixture_1_small_page_floor_applies() -> None:
     assert r.verdict == "helped" and r.evidence == "held_out"
     assert close(r.net, 0.82639) and close(r.se, 0.19605)
     assert close(r.low, 0.44214) and close(r.high, 1.21064)
-    assert r.df is None  # Algorithm 10's normal band, because the floor is wider.
+    assert r.df is None  # Algorithm 10's normal band, because it is the wider.
     assert (r.changed.before_named, r.changed.before_total) == (1, 12)
     assert r.held is not None and (r.held.after_named, r.held.after_total) == (2, 12)
 
@@ -72,8 +72,8 @@ def test_fixture_3_disagreeing_questions_use_the_spread() -> None:
 def test_fixture_4_before_after_only_is_never_helped() -> None:
     r = decide(SMALL_CHANGED, [], snapshots=3)
     assert r.evidence == "before_after" and r.held is None
-    assert r.verdict == "higher_after"
-    assert close(r.low, 0.54747) and close(r.high, 1.06365)
+    assert r.verdict == "higher_after" and r.df is not None  # Welch band is the wider here.
+    assert close(r.low, 0.37463) and close(r.high, 1.23648)
 
 
 def test_fixture_5_one_question_is_unclear_without_a_band() -> None:
@@ -118,6 +118,32 @@ def test_bad_input_is_refused() -> None:
         decide(SMALL_CHANGED, SMALL_HELD, snapshots=3, tests=0)
 
 
+def test_fixture_6_helped_needs_the_page_own_rate_to_rise() -> None:
+    changed = [Q(3, 4, 3, 3), Q(2, 4, 0, 3), Q(1, 4, 1, 3), Q(2, 4, 1, 3)]
+    held = [Q(4, 4, 0, 3), Q(4, 4, 1, 3)]
+    r = decide(changed, held, snapshots=3)
+    assert r.low is not None and r.low < 0.001  # Welch, the wider band, nearly crosses zero.
+    assert r.verdict == "unclear"
+    fell_less = [Q(4, 4, 3, 3), Q(4, 4, 3, 3), Q(4, 4, 2, 3)]
+    fell_more = [Q(4, 4, 0, 3), Q(4, 4, 0, 3), Q(4, 4, 1, 3)]
+    r = decide(fell_less, fell_more, snapshots=3)
+    assert r.low is not None and r.low > 0
+    assert r.verdict == "unclear" and r.reason == "own_rate_opposite"
+    r = decide(fell_more, fell_less, snapshots=3)
+    assert r.high is not None and r.high < 0 and r.verdict == "lower"
+
+
+def test_a_few_certain_looking_answers_are_not_helped() -> None:
+    """A pooled count of 0 or all is counted as (k + 1) / (n + 2) in the floor."""
+    cases = [
+        ([Q(0, 3, 2, 9), Q(0, 3, 3, 9)], [Q(0, 3, 0, 9)] * 2),
+        ([Q(0, 1, 1, 1)] * 3, [Q(1, 30, 1, 30)] * 3),
+        ([Q(0, 1, 1, 1)] * 2, [Q(0, 1, 0, 1), Q(1, 1, 1, 1)]),
+    ]
+    for changed, held in cases:
+        assert decide(changed, held, snapshots=3).verdict == "unclear"
+
+
 @pytest.mark.parametrize(
     ("p", "df", "expected"),
     [(0.975, 1, 12.706), (0.975, 2, 4.303), (0.975, 5, 2.571), (0.975, 30, 2.042),
@@ -127,8 +153,9 @@ def test_t_quantile_matches_the_printed_table(p: float, df: float, expected: flo
     assert abs(t_quantile(p, df) - expected) < 1e-3
 
 
-def test_the_band_never_says_more_than_algorithm_10() -> None:
-    """The floor: on random panels the band is never narrower than Algorithm 10's."""
+def test_the_band_is_the_wider_of_welch_and_algorithm_10() -> None:
+    """On random panels the band is never narrower than Algorithm 10's, nor than the Welch band
+    of the questions' changes."""
     rng = random.Random(7)  # noqa: S311 - a repeatable test, not a secret
     for _ in range(300):
 
@@ -146,3 +173,10 @@ def test_the_band_never_says_more_than_algorithm_10() -> None:
             h.before_named, h.before_total, h.after_named, h.after_total,
         )  # fmt: skip
         assert r.high - r.low >= high - low - 1e-9
+        dc = [q.change for q in changed if q.counted]
+        dh = [q.change for q in held if q.counted]
+        vc = sum((x - sum(dc) / len(dc)) ** 2 for x in dc) / (len(dc) - 1) / len(dc)
+        vh = sum((x - sum(dh) / len(dh)) ** 2 for x in dh) / (len(dh) - 1) / len(dh)
+        parts = [(v, len(d)) for v, d in ((vc, dc), (vh, dh)) if v > 0]
+        df = (vc + vh) ** 2 / sum(v**2 / (n - 1) for v, n in parts)
+        assert (r.high - r.low) / 2 >= t_quantile(0.975, df) * (vc + vh) ** 0.5 - 1e-9

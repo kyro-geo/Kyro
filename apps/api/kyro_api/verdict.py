@@ -12,12 +12,15 @@ Algorithm 10, BR-27, BR-36, FR-8.8, D-070. The method was chosen on simulations 
    cancels out (the week fixed effects of a regression, on a balanced panel).
 3. Its standard error comes from the spread of the questions' changes (Welch), so a question
    that moved on its own, for example after an engine changed model, widens the band instead of
-   being read as an effect (Student t band). It is never smaller than Algorithm 10's
-   pooled-probe error: when that floor is larger, the band is Algorithm 10's normal band.
+   being read as an effect (Student t band). The band shown is the wider of that band and
+   Algorithm 10's pooled-probe normal band, in which a pooled count of 0 or all is counted as
+   (k + 1) / (n + 2) so that a few answers never look certain (Agresti-Caffo).
 4. The band is at 95%, widened to 1 - 0.05 / T when T changes of the brand are under test in
    the same week (Bonferroni), so the verdict can always be read off the band.
 5. Helped only when the whole band is above zero, Lower only when it is below zero, otherwise
-   Unclear. Under three weekly snapshots after the change, Too early. Without held-out pages the
+   Unclear. Helped also needs the changed questions' own rate to have risen (and Lower to have
+   fallen): otherwise Unclear. With no spread at all, Unclear without a band. Under three weekly
+   snapshots after the change, Too early. Without held-out pages the
    result is a before and after observation only and is never called Helped or Lower (BR-36).
 
 Nothing here projects a future value or claims a cause: a verdict says what was observed after
@@ -38,7 +41,7 @@ MIN_QUESTIONS = 2  # Questions per group needed to measure the spread of their c
 Verdict = Literal[
     "too_early", "helped", "unclear", "lower", "no_visible_change", "higher_after", "lower_after"
 ]
-Reason = Literal["few_snapshots", "few_questions", "no_spread"]
+Reason = Literal["few_snapshots", "few_questions", "no_spread", "own_rate_opposite"]
 
 
 @dataclass(frozen=True)
@@ -140,6 +143,8 @@ def t_quantile(p: float, df: float) -> float:
     if not 0.5 <= p < 1 or df <= 0:
         raise ValueError("need 0.5 <= p < 1 and df > 0")
     low, high = 0.0, 1e7
+    if t_cdf(high, df) < p:
+        raise ValueError("quantile beyond the search range")
     for _ in range(200):
         middle = (low + high) / 2
         if t_cdf(middle, df) < p:
@@ -162,11 +167,20 @@ def _pool(questions: Sequence[Question]) -> Counts:
     )
 
 
+def _cell_variance(named: int, total: int) -> float:
+    """p(1 - p) / n. A cell at 0 or n has no variance by that formula, so a handful of answers
+    would look certain: such a cell is counted as (k + 1) / (n + 2) (Agresti-Caffo)."""
+    if named in (0, total):
+        named, total = named + 1, total + 2
+    p = named / total
+    return p * (1 - p) / total
+
+
 def _binomial_variance(group: Counts) -> float:
     """Algorithm 10, line 4, for one group: every probe treated as independent."""
-    p1 = group.before_named / group.before_total
-    p2 = group.after_named / group.after_total
-    return p1 * (1 - p1) / group.before_total + p2 * (1 - p2) / group.after_total
+    return _cell_variance(group.before_named, group.before_total) + _cell_variance(
+        group.after_named, group.after_total
+    )
 
 
 def _spread(changes: Sequence[float]) -> float:
@@ -183,7 +197,8 @@ def decide(
     tests: int = 1,
 ) -> Result:
     """The verdict of one change. `snapshots`: weekly snapshots after the live week in which
-    both groups were measured. `tests`: the brand's changes under test in the same week."""
+    both groups were measured. `tests`: the brand's changes under test in the same week. The
+    caller keeps the groups disjoint: a question is in one group only."""
     if tests < 1 or snapshots < 0:
         raise ValueError("tests must be at least 1 and snapshots not negative")
     level = 1 - ALPHA / tests
@@ -212,24 +227,31 @@ def decide(
         spread_h = _spread(dh)
         floor += _binomial_variance(pooled_h)
     spread = spread_c + spread_h
-    df: float | None
-    if spread >= floor and spread > 0:
-        se = sqrt(spread)
-        parts = [(spread_c, len(c))] + ([(spread_h, len(h))] if pooled_h is not None else [])
-        df = spread**2 / sum(v**2 / (n - 1) for v, n in parts)  # Welch-Satterthwaite
-        quantile = t_quantile(1 - (1 - level) / 2, df)
-    else:
-        se, df = sqrt(floor), None  # Algorithm 10's normal band.
-        quantile = NormalDist().inv_cdf(1 - (1 - level) / 2)
-    if se == 0:
+    if spread == 0:
         return without_band(neutral, "no_spread", net)
-    half = quantile * se
+    # The wider of the two bands: the questions' spread with Welch's t, and Algorithm 10's
+    # pooled-probe band (normal).
+    parts = [(spread_c, len(c))] + ([(spread_h, len(h))] if pooled_h is not None else [])
+    welch_df = spread**2 / sum(v**2 / (n - 1) for v, n in parts if v > 0)
+    welch = t_quantile(1 - (1 - level) / 2, welch_df) * sqrt(spread)
+    pooled = NormalDist().inv_cdf(1 - (1 - level) / 2) * sqrt(floor)
+    df: float | None
+    if welch >= pooled:
+        half, se, df = welch, sqrt(spread), welch_df
+    else:
+        half, se, df = pooled, sqrt(floor), None
     low, high = net - half, net + half
+    own = sum(dc) / len(dc)  # The changed questions' own change, before the comparison.
+    reason: Reason | None = None
     if pooled_h is not None:
         verdict: Verdict = "helped" if low > 0 else "lower" if high < 0 else "unclear"
+        # "Helped" while the page's own rate fell (the unchanged pages fell further) would
+        # mislead: such a result is Unclear, and so is "Lower" while the page's own rate rose.
+        if (verdict == "helped" and own <= 0) or (verdict == "lower" and own >= 0):
+            verdict, reason = "unclear", "own_rate_opposite"
     else:
         verdict = "higher_after" if low > 0 else "lower_after" if high < 0 else "no_visible_change"
-    return Result(verdict, evidence, None, snapshots, tests, level, pooled_c, pooled_h,
+    return Result(verdict, evidence, reason, snapshots, tests, level, pooled_c, pooled_h,
                   net, low, high, se, df)  # fmt: skip
 
 

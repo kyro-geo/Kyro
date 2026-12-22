@@ -99,7 +99,7 @@ Add to FR-4.4: "Suggestions are built without a model from the brand profile, th
 
 ## SC-40 (D-070): Algorithm 10 counts questions, with Algorithm 10's error as a floor
 
-Replace Algorithm 10, lines 2 to 6, with: "for each question q of each group: d_q ← (named after / runs after) − (named before / runs before), over the first runs of every engine of the plan; Δ ← mean d_q (changed) − mean d_q (held out); V_q ← s²_changed / q_changed + s²_held / q_held; V_p ← Σ p(1−p)/n over the four pooled proportions; if V_q ≥ V_p then band ← Δ ± t(1 − α/2T, Welch df) · √V_q, else band ← Δ ± z(1 − α/2T) · √V_p. A group with fewer than two questions gives Unclear."
+Replace Algorithm 10, lines 2 to 7, with: "for each question q of each group: d_q ← (named after / runs after) − (named before / runs before), over the first runs of every engine of the plan; Δ ← mean d_q (changed) − mean d_q (held out); V_q ← s²_changed / q_changed + s²_held / q_held; V_p ← Σ p(1−p)/n over the four pooled proportions, a proportion of 0 or 1 taken as (k+1)/(n+2) over n+2; half ← max(t(1 − α/2T, Welch df) · √V_q, z(1 − α/2T) · √V_p); band ← Δ ± half; Helped if band low > 0 and the changed questions' own mean change > 0; Lower if band high < 0 and their own mean change < 0; otherwise Unclear. A group with fewer than two questions, or V_q = 0, gives Unclear without a band."
 
 In BR-36, replace "correction when many changes are tested at once" with "a Bonferroni correction over the brand's changes under test in the same week".
 

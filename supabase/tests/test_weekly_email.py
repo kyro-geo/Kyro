@@ -198,3 +198,80 @@ def test_competitors_and_verdicts_come_from_the_stored_rows(
     assert "- You: 30% share of voice, within noise of the previous week." in text
     assert "- Rival: 75% share of voice, up 70 points, beyond the noise." in text
     assert "- A change you published: Too early to tell." in text
+
+
+def test_a_dst_week_and_a_score_weeks_old_are_handled_honestly(
+    db: Connection, database_url: str, settings: Settings, mailer: tuple[FakeResend, mail.Resend]
+) -> None:
+    # London moves to summer time on Sunday 28 March 2027: 08:00 on Monday is 07:00 UTC.
+    assert weekly.due_week(datetime(2027, 3, 29, 6, 59, tzinfo=UTC), "Europe/London") is None
+    assert weekly.due_week(datetime(2027, 3, 29, 7, 0, tzinfo=UTC), "Europe/London") == date(
+        2027, 3, 22
+    )
+    fake, sender = mailer
+    _, email, brand = owner(db)
+    score(db, brand, "chatgpt", date(2026, 11, 9), 10, 5, 15)  # Five weeks earlier: not compared.
+    score(db, brand, "chatgpt", WEEK, 60, 50, 70)
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    deliver(database_url, sender, settings)
+    [sent] = [m for m in fake.sent if m["to"] == [email]]
+    assert (
+        "ChatGPT: 60% (95% band 50% to 70%). No score the week before to compare with."
+        in sent["text"]
+    )
+    assert "Up from" not in sent["text"] and "No visible change yet" not in sent["text"]
+
+
+def test_unfinished_runs_wait_then_the_email_goes_with_not_updated(
+    db: Connection, database_url: str, settings: Settings, mailer: tuple[FakeResend, mail.Resend]
+) -> None:
+    fake, sender = mailer
+    user, email, brand = owner(db)
+    score(db, brand, "chatgpt", WEEK, 40, 30, 50)
+    prompt = insert(db, "prompts", brand_id=brand, text="best shop", normalized_text="best shop",
+                    is_branded=False, source="user", status="active",
+                    activated_at=MONDAY)  # fmt: skip
+    insert(db, "probe_runs", brand_id=brand, prompt_id=prompt, engine="gemini", week=WEEK,
+           status="queued")  # fmt: skip
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    deliver(database_url, sender, settings)
+    assert [m for m in fake.sent if m["to"] == [email]] == []
+    assert queued(db, user) == [(f"{brand}:{WEEK.isoformat()}", "queued")]  # Waits (NotYet).
+    db.execute("update email_log set created_at = now() - interval '25 hours', "
+               "next_attempt_at = now() where user_id = %s", (user,))  # fmt: skip
+    deliver(database_url, sender, settings)
+    [sent] = [m for m in fake.sent if m["to"] == [email]]
+    assert "Gemini: not updated this week" in sent["text"]
+
+
+@pytest.mark.parametrize("case", ["archived", "no_key"])
+def test_an_archived_brand_or_a_missing_key_sends_nothing(
+    db: Connection, database_url: str, settings: Settings,
+    mailer: tuple[FakeResend, mail.Resend], case: str,
+) -> None:  # fmt: skip
+    fake, sender = mailer
+    user, email, brand = owner(db)
+    score(db, brand, "chatgpt", WEEK, 40, 30, 50)
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    if case == "archived":
+        db.execute(
+            "update brands set status = 'archived', archived_at = now() where id = %s", (brand,)
+        )
+    else:
+        settings.email_token_key = SecretStr("")
+    deliver(database_url, sender, settings)
+    assert [m for m in fake.sent if m["to"] == [email]] == []
+    assert queued(db, user) == [(f"{brand}:{WEEK.isoformat()}", "suppressed")]
+
+
+def test_a_brand_name_cannot_break_the_subject(
+    db: Connection, database_url: str, settings: Settings, mailer: tuple[FakeResend, mail.Resend]
+) -> None:
+    fake, sender = mailer
+    _, email, brand = owner(db)
+    db.execute("update brands set name = %s where id = %s", ("Zed\r\nBcc: x\tShop", brand))
+    score(db, brand, "chatgpt", WEEK, 40, 30, 50)
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    deliver(database_url, sender, settings)
+    [sent] = [m for m in fake.sent if m["to"] == [email]]
+    assert sent["subject"] == "Kyro weekly: Zed Bcc: x Shop, week of 14 December 2026"

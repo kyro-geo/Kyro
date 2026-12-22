@@ -88,7 +88,8 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
     if kind == "weekly":
         from kyro_api import weekly  # Here: weekly imports the account modules, which use mail.
 
-        made = weekly.compose(connection, row["user_id"], ref, settings)
+        made = weekly.compose(connection, row["user_id"], ref, settings,
+                              queued_at=row["created_at"])  # fmt: skip
         if made is None:
             return None
         subject, text, headers = made
@@ -192,7 +193,7 @@ class Resend:
             transport=transport,
             headers={
                 "Authorization": f"Bearer {settings.resend_api_key.get_secret_value()}",
-                "User-Agent": "kyro-billing/1",  # Resend refuses a request without one.
+                "User-Agent": "kyro-email/1",  # Resend refuses a request without one.
             },
         )
 
@@ -259,7 +260,8 @@ def deliver(connection: Connection, sender: Resend | None, settings: Settings, *
             found = connection.execute(
                 "select id, user_id, kind, ref, attempts, created_at from email_log "
                 "where status = 'queued' and kind = any(%s) and next_attempt_at <= %s "
-                "order by next_attempt_at for update skip locked limit 1",
+                # Billing first: a Monday batch of weekly emails never delays a payment email.
+                "order by kind = 'weekly', next_attempt_at for update skip locked limit 1",
                 (list(KINDS), now),
             ).fetchone()
             if found is None:

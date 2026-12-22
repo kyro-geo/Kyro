@@ -26,6 +26,7 @@ import psycopg
 import structlog
 
 from kyro_api.entitlements import load
+from kyro_api.mail import NotYet
 from kyro_api.measure.sov import Share, trend
 from kyro_api.measure.stats import Band, overlaps
 from kyro_api.notifications import unsubscribe_token
@@ -91,9 +92,19 @@ def queue_weekly(connection: Connection, settings: Settings, *, now: datetime | 
     queued = 0
     for brand, user, zone in rows:
         week = due_week(now, zone)
-        if week is None or not eligible(connection, user):
+        if week is None:
             continue
         ref = f"{brand}:{week.isoformat()}"
+        exists = connection.execute(
+            "select 1 from email_log where user_id = %s and idempotency_key = %s",
+            (user, f"weekly:{ref}"),
+        ).fetchone()
+        try:
+            if exists or not eligible(connection, user):
+                continue
+        except psycopg.Error:  # One account's problem never stops the others.
+            log.exception("weekly_email_queue_failed")
+            continue
         done = connection.execute(
             "insert into email_log (user_id, kind, idempotency_key, ref) "
             "values (%s, 'weekly', %s, %s) on conflict (user_id, idempotency_key) do nothing",
@@ -116,7 +127,7 @@ class EngineLine:
         now = self.measured
         line = f"- {self.name}: {_pct(now.value)} (95% band {_pct(now.low)} to {_pct(now.high)})."
         if self.previous is None:
-            line += " First scored week."
+            line += " No score the week before to compare with."
         elif overlaps(self.previous, now):
             line += f" Within noise of the previous week ({_pct(self.previous.value)})."
         else:
@@ -143,8 +154,8 @@ def _engines(
              and s.measured is not null) as now,
           (select jsonb_build_object('m', o.measured, 'l', o.ci_low, 'h', o.ci_high,
                                      'model', o.model_id)
-           from scores o where o.brand_id = %(brand)s and o.engine = e.id and o.week < %(week)s
-             and o.measured is not null order by o.week desc limit 1) as before
+           from scores o where o.brand_id = %(brand)s and o.engine = e.id
+             and o.week = %(week)s::date - 7 and o.measured is not null) as before
         from engines e where e.id = any(%(plan)s) order by array_position(%(plan)s, e.id)
         """,
         {"brand": brand, "week": week, "plan": list(plan)},
@@ -244,10 +255,27 @@ def _verdicts(connection: Connection, brand: UUID, week: date) -> list[str]:
     return [f"- {url or 'A change you published'}: {VERDICTS.get(v, v)}." for v, url in rows]
 
 
+def _unfinished(connection: Connection, brand: UUID, week: date, plan: tuple[str, ...]) -> bool:
+    """Weekly first runs still waiting or retrying: the score may come in a little later."""
+    return connection.execute(
+        "select exists (select 1 from probe_runs where brand_id = %s and week = %s and run_no = 1 "
+        "and spot_check_id is null and engine = any(%s) and status in ('queued', 'running'))",
+        (brand, week, list(plan)),
+    ).fetchone() == (True,)
+
+
+def _plain(text: str) -> str:
+    """A customer-written name, on one line and without control characters."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())[:120]
+
+
 def compose(
-    connection: Connection, user: UUID, ref: str, settings: Settings
-) -> tuple[str, str, dict[str, str]] | None:
-    """Subject, text and headers, or None when it must not be sent (any condition failed)."""
+    connection: Connection, user: UUID, ref: str, settings: Settings,
+    *, queued_at: datetime | None = None, now: datetime | None = None,
+) -> tuple[str, str, dict[str, str]] | None:  # fmt: skip
+    """Subject, text and headers, or None when it must not be sent (any condition failed).
+    Raises mail.NotYet while the week's runs are unfinished, for up to WINDOW after queueing;
+    after that the email goes out with those engines marked "not updated"."""
     key = settings.email_token_key.get_secret_value()
     brand_text, _, week_text = ref.partition(":")
     found = connection.execute(
@@ -260,10 +288,15 @@ def compose(
     name, domain, _ = found
     brand, week = UUID(brand_text), date.fromisoformat(week_text)
     plan = load(connection, user).engines
+    now = now or datetime.now(UTC)
+    if _unfinished(connection, brand, week, plan) and (
+        queued_at is None or now - queued_at < WINDOW
+    ):
+        raise NotYet
     engines = _engines(connection, brand, week, plan)
     if all(line.measured is None for line in engines):
         return None  # Nothing was measured that week: an email of blanks helps no one.
-    title = name or domain
+    title = _plain(name or "") or domain
     shown = week.strftime("%d %B %Y").lstrip("0")
     site = settings.site_url
     link = unsubscribe_token(key, user, "weekly_email")

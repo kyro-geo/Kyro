@@ -10,6 +10,7 @@ import {
   type AccountSecurity,
   type Brand,
   type Catalog,
+  type GitHubStatus,
   type GoogleChoices,
   type GoogleStatus,
 } from "@/lib/api";
@@ -19,10 +20,13 @@ import { enabledProviders } from "@/lib/sign-in-options";
 import { countries, date, dateTime } from "@/lib/words";
 
 import {
+  chooseGitHub,
   chooseGoogle,
+  disconnectGitHub,
   disconnectGoogle,
   endOtherSessions,
   endSession,
+  startGitHub,
   startGoogle,
 } from "./actions";
 import { EmailForm, PasswordForm, ProfileForm } from "./forms";
@@ -59,6 +63,16 @@ const NOTICES: Record<string, string> = {
   "google-disconnected-here":
     "Google is disconnected here. The same Google account is still used by another brand, so remove Kyro at myaccount.google.com/permissions once no brand needs it.",
   "google-failed": "That did not work. Try again in a moment.",
+  "github-connected": "GitHub is connected. Choose the repository that holds your site.",
+  "github-chosen": "Saved. Improve Pages can now open pull requests there.",
+  "github-expired": "That GitHub window expired. Connect again.",
+  "github-not-yours":
+    "That GitHub installation is not one your GitHub account can use, so nothing was connected.",
+  "github-plan": "GitHub pull requests start on Starter.",
+  "github-busy": "Finish the GitHub window you opened first, or wait ten minutes.",
+  "github-disconnected":
+    "GitHub is disconnected here. To remove Kyro's access fully, uninstall the Kyro app in your GitHub settings.",
+  "github-failed": "That did not work. Try again in a moment.",
 };
 const FAILURES = new Set([
   "failed",
@@ -66,6 +80,9 @@ const FAILURES = new Set([
   "google-expired",
   "google-denied",
   "google-no-access",
+  "github-failed",
+  "github-expired",
+  "github-not-yours",
 ]);
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
@@ -282,9 +299,10 @@ async function ConnectionsTab({
   const github = lock("improve_fixes");
   const google = lock("google_data");
   const list = brands.ok ? brands.data : [];
-  const statuses = await Promise.all(
-    list.map((b) => api<GoogleStatus>("GET", `/brands/${b.id}/google`)),
-  );
+  const [statuses, gitStatuses] = await Promise.all([
+    Promise.all(list.map((b) => api<GoogleStatus>("GET", `/brands/${b.id}/google`))),
+    Promise.all(list.map((b) => api<GitHubStatus>("GET", `/brands/${b.id}/github`))),
+  ]);
   return (
     <>
       <Card title="Connections">
@@ -309,18 +327,98 @@ async function ConnectionsTab({
               choose={choose === brand.id}
             />
           ))}
-        <Line
-          title="GitHub"
-          detail="Open pull requests with fixes. Pull requests only, never merges."
-        >
-          {github ? (
+        {github ? (
+          <Line
+            title="GitHub"
+            detail="Open pull requests with fixes. Pull requests only, never merges."
+          >
             <LockedButton lock={github}>Connect GitHub</LockedButton>
-          ) : (
-            <span className="tag">Not available yet</span>
-          )}
-        </Line>
-        <p className="muted">GitHub arrives with Improve Pages (Phase 6).</p>
+          </Line>
+        ) : (
+          list.map((brand, index) => (
+            <GitHubBrand
+              key={brand.id}
+              brand={brand}
+              status={gitStatuses[index]}
+              titled={list.length > 1}
+            />
+          ))
+        )}
       </Card>
+    </>
+  );
+}
+
+/**
+ * GitHub for one brand (D-065): connect through the Kyro GitHub App, then choose one repository
+ * the customer's own GitHub account can push to.
+ */
+async function GitHubBrand({
+  brand,
+  status,
+  titled,
+}: {
+  brand: Brand;
+  status: Reply<GitHubStatus> | undefined;
+  titled: boolean;
+}) {
+  const title = titled ? `GitHub · ${brand.name ?? brand.domain}` : "GitHub";
+  const about = "Open pull requests with fixes. Pull requests only, never merges.";
+  if (!status?.ok) return <Failed message="Your GitHub connection could not be loaded." />;
+  const { available, connected, repository } = status.data;
+  const hidden = <input type="hidden" name="brand" value={brand.id} />;
+  if (!available)
+    return (
+      <Line title={title} detail={`${about} Not set up on this Kyro server yet.`}>
+        <span className="tag">Not available yet</span>
+      </Line>
+    );
+  if (!connected)
+    return (
+      <Line title={title} detail={about}>
+        <form action={startGitHub}>
+          {hidden}
+          <button className="button">Connect GitHub</button>
+        </form>
+      </Line>
+    );
+  const repositories = repository
+    ? null
+    : await api<string[]>("GET", `/brands/${brand.id}/github/repositories`);
+  return (
+    <>
+      <Line
+        title={title}
+        detail={
+          repository ? `Pull requests go to ${repository}.` : "Choose the repository of your site."
+        }
+      >
+        <form action={disconnectGitHub}>
+          {hidden}
+          <button className="button">Disconnect GitHub</button>
+        </form>
+      </Line>
+      {repositories &&
+        (repositories.ok && repositories.data.length > 0 ? (
+          <form action={chooseGitHub} className="row">
+            {hidden}
+            <label htmlFor={`repo-${brand.id}`}>Repository</label>
+            <select id={`repo-${brand.id}`} name="repository" required>
+              {repositories.data.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <button className="button">Save</button>
+          </form>
+        ) : (
+          <p className="muted">
+            {repositories.ok
+              ? "Your GitHub account cannot push to any repository of this installation."
+              : "The repositories could not be loaded."}
+          </p>
+        ))}
     </>
   );
 }

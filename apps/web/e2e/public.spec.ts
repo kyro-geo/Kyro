@@ -4,6 +4,14 @@ import { expect, test } from "@playwright/test";
 const PAGES = [
   { path: "/", heading: "Get your business named in AI answers", draft: false },
   { path: "/pricing", heading: "Plans you can read in one minute", draft: false },
+  { path: "/docs", heading: "How Kyro works, and how to get the most from it", draft: false },
+  { path: "/docs/cvi", heading: "Visibility score (CVI)", draft: false },
+  { path: "/blog", heading: "Learn how AI search picks its answers", draft: false },
+  {
+    path: "/blog/how-to-read-an-ai-visibility-score-with",
+    heading: "How to read an AI visibility score with confidence bands",
+    draft: false,
+  },
   { path: "/terms", heading: "Terms of Service" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/refunds", heading: "Refund Policy" },
@@ -34,6 +42,10 @@ for (const { name, colorScheme, width } of [
     await page.screenshot({ path: testInfo.outputPath(`legal-${name}.png`), fullPage: true });
     await page.goto("/");
     await page.screenshot({ path: testInfo.outputPath(`landing-${name}.png`), fullPage: true });
+    await page.goto("/docs/cvi");
+    await page.screenshot({ path: testInfo.outputPath(`docs-${name}.png`), fullPage: true });
+    await page.goto("/blog");
+    await page.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
     await context.close();
   });
 }
@@ -43,6 +55,20 @@ test("an unknown public route shows the friendly 404 page", async ({ page }) => 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+});
+
+test("an unknown article or documentation page is the 404 page", async ({ page }) => {
+  for (const path of ["/blog/no-such-article", "/docs/no-such-page"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  }
+});
+
+test("documentation reads the weights from the API (FR-9.5)", async ({ page }) => {
+  await page.goto("/docs/cvi");
+  await expect(page.getByText(/% Measured: how often engines name you/)).toBeVisible();
+  await expect(page.getByText("Kyro cannot guarantee rankings").first()).toBeVisible();
 });
 
 test("the site is not indexed before launch (D-082)", async ({ page }) => {

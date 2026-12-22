@@ -3,9 +3,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { publicCatalog } from "@/lib/api";
+import { ARTICLES } from "@/lib/articles";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import { currencyOf, periodOf, trialPlan } from "@/lib/pricing";
 
+import { ArticleCards } from "./blog/cards";
 import { faqs } from "./faq";
 import styles from "./landing.module.css";
 import { PricingSection } from "./pricing-section";
@@ -81,6 +83,19 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         <h2 id="start-title">The next buyer is asking an AI right now</h2>
         <p className={styles.lead}>Find out whether it names you, and fix it if it does not.</p>
         <Analyze id="start-url" />
+      </section>
+
+      <section className={styles.section} aria-labelledby="learn-title">
+        <p className={styles.eyebrow}>Learn GEO</p>
+        <h2 id="learn-title">Learn how AI search picks its answers</h2>
+        <p className={styles.lead}>
+          Plain-language guides on generative engine optimization, structured data and measuring AI
+          visibility.
+        </p>
+        <ArticleCards articles={ARTICLES.slice(0, 3)} />
+        <p className={styles.center}>
+          <Link href="/blog">View all articles →</Link>
+        </p>
       </section>
 
       <section id="faq" className={styles.section} aria-labelledby="faq-title">

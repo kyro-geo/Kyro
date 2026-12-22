@@ -1,0 +1,125 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import ArticlePage from "@/app/(public)/blog/[slug]/page";
+import BlogPage from "@/app/(public)/blog/page";
+import DocPage from "@/app/(public)/docs/[slug]/page";
+import type { Method } from "@/lib/api";
+import { ARTICLES } from "@/lib/articles";
+import { DOCS, NO_GUARANTEE } from "@/lib/docs";
+
+import { CATALOG } from "./catalog";
+
+const METHOD: Method = {
+  version: "test",
+  confidence: 0.95,
+  cvi_weights: { measured: 0.5, readiness: 0.35, google: 0.15 },
+  rerun_low: 0.2,
+  rerun_high: 0.8,
+  forecast_after_weeks: 6,
+  validated: false,
+};
+const api = vi.hoisted(() => ({ catalog: null as unknown, method: null as unknown }));
+vi.mock("@/lib/api", () => ({
+  publicCatalog: async () => api.catalog,
+  publicMethod: async () => api.method,
+}));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+
+afterEach(cleanup);
+
+const doc = async (slug: string) =>
+  render(await DocPage({ params: Promise.resolve({ slug }) } as never));
+
+// FR-9.5 and BR-T10: every section is reachable and carries the no-guarantee statement.
+test.each(DOCS.map((d) => d.slug))(
+  "documentation page %s has the BR-27 statement",
+  async (slug) => {
+    api.catalog = CATALOG;
+    api.method = METHOD;
+    await doc(slug);
+    expect(document.body.textContent).toContain(NO_GUARANTEE);
+    expect(screen.getByRole("navigation", { name: "Documentation" })).toBeTruthy();
+  },
+);
+
+test("the five SRS sections are all there", () => {
+  expect([...new Set(DOCS.map((d) => d.group))]).toEqual([
+    "Getting started",
+    "Measure",
+    "Improve",
+    "Account",
+    "Guides",
+  ]);
+});
+
+test("plans, credits and weights come from the configuration (D-082)", async () => {
+  api.catalog = CATALOG;
+  api.method = METHOD;
+  await doc("plans-and-credits");
+  expect(document.body.textContent).toContain("Starter ($19 or Rs 3,999 a month)");
+  expect(document.body.textContent).toContain("14-day Starter trial");
+  cleanup();
+  await doc("credits-and-limits");
+  expect(document.body.textContent).toContain("Rewrite a section: 2 credits.");
+  expect(document.body.textContent).toContain("10 credits for $5 or Rs 1,400, valid for 12 months");
+  expect(document.body.textContent).toContain("between 20% and 80%");
+  cleanup();
+  await doc("cvi");
+  expect(document.body.textContent).toContain("50% Measured");
+  expect(document.body.textContent).toContain("design defaults");
+});
+
+test("without the API, no number is invented", async () => {
+  api.catalog = null;
+  api.method = null;
+  for (const slug of ["plans-and-credits", "credits-and-limits", "cvi"]) {
+    await doc(slug);
+    expect(document.body.textContent).toContain("could not be loaded");
+    expect(document.body.textContent).not.toMatch(/\$\d|Rs \d|\d+%(?! Wilson)/);
+    cleanup();
+  }
+});
+
+test("features that are not built say so", async () => {
+  for (const slug of ["blog-writer", "page-builder", "off-site"]) {
+    await doc(slug);
+    expect(document.body.textContent).toContain("Not available yet");
+    cleanup();
+  }
+});
+
+test("an unknown documentation page is the 404 page", async () => {
+  await expect(doc("nope")).rejects.toThrow("NEXT_NOT_FOUND");
+});
+
+test("articles have their own route, date and reading time (FR-9.7)", async () => {
+  expect(new Set(ARTICLES.map((a) => a.slug)).size).toBe(ARTICLES.length);
+  for (const a of ARTICLES) expect(a.published).toBe("2026-12-23"); // D-082: not the prototype's dates.
+  render(await BlogPage({ searchParams: Promise.resolve({}) } as never));
+  expect(screen.getAllByRole("link", { name: /min read/ })).toHaveLength(ARTICLES.length);
+  cleanup();
+  render(await BlogPage({ searchParams: Promise.resolve({ category: "Guides" }) } as never));
+  const guides = ARTICLES.filter((a) => a.category === "Guides").length;
+  expect(screen.getAllByRole("link", { name: /min read/ })).toHaveLength(guides);
+  cleanup();
+  const first = ARTICLES[0]!;
+  render(await ArticlePage({ params: Promise.resolve({ slug: first.slug }) } as never));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(first.title);
+  expect(document.body.textContent).toContain("23 Dec 2026");
+  await expect(ArticlePage({ params: Promise.resolve({ slug: "nope" }) } as never)).rejects.toThrow(
+    "NEXT_NOT_FOUND",
+  );
+});
+
+test("no prototype sample business appears on the public site", () => {
+  const text = JSON.stringify([
+    ARTICLES,
+    DOCS.map((d) => d.body({ catalog: CATALOG, method: METHOD })),
+  ]);
+  expect(text).not.toMatch(/Zafar|Northwind/i);
+});

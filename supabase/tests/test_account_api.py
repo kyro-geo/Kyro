@@ -54,6 +54,8 @@ def test_the_browser_cannot_choose_its_plan(api: TestClient, db: Connection, que
     """Whatever the request says, the server reads the plan from the database."""
     headers = login(db) | {"X-Plan": "agency", "Cookie": "plan=agency"}
     path = prepare(api, headers)
+    # The first brand started the trial; this test is about Free.
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user_of(headers),))
     many = {"questions": [f"Question number {n} about dentists" for n in range(11)], "plan": "pro"}
     response = api.put(f"{path}/prompts", json=many, headers=headers)
     # The body is refused for its extra field before any limit; without it, the limit refuses.

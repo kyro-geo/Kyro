@@ -230,6 +230,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
       await view.goto(`/settings/google/callback?state=${"x".repeat(43)}&code=4%2Fmade-up`);
       await expect(view).toHaveURL(/\/settings\?tab=connections&notice=google-expired$/);
       await expect(view.getByText("That Google window expired. Connect again.")).toBeVisible();
+      // GitHub: the App is not registered in CI, so it says so; a forged callback connects nothing.
+      await expect(view.getByText("Not available yet")).toBeVisible();
+      await view.goto(
+        `/settings/github/callback?state=${"x".repeat(43)}&installation_id=7&code=made-up`,
+      );
+      await expect(view).toHaveURL(/\/settings\?tab=connections&notice=github-expired$/);
+      await expect(view.getByText("That GitHub window expired. Connect again.")).toBeVisible();
     }
     await context.close();
   }

@@ -5,7 +5,8 @@
    GitHub's one-time user code to POST /api/github/callback with the customer's own session. The
    state must be theirs and unused, and the code must show that their GitHub user can reach the
    installation.
-3. GET .../github/repositories lists what the installation reaches; PUT .../github chooses one.
+3. GET .../github/repositories lists the repositories saved at the callback, those the customer's
+   own GitHub user can push to; PUT .../github chooses one of them.
 4. POST .../change-sets/{id}/pull-request opens the pull request. Kyro never merges it.
 """
 

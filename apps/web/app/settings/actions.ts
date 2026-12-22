@@ -115,3 +115,31 @@ export async function disconnectGoogle(form: FormData): Promise<void> {
       : "google-disconnected-here";
   redirect(`${CONNECTIONS}&notice=${notice}`);
 }
+
+// GitHub pull requests (FR-4.6, D-065). Kyro opens pull requests only and never merges them.
+const githubPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, "brand"))}/github`;
+
+export async function startGitHub(form: FormData): Promise<void> {
+  const reply = await api<{ url: string }>("POST", `${githubPath(form)}/connect`);
+  if (reply.ok && reply.data.url.startsWith("https://github.com/apps/")) redirect(reply.data.url);
+  const notice = reply.ok
+    ? "github-failed"
+    : reply.status === 429
+      ? "github-busy"
+      : reply.status === 402
+        ? "github-plan"
+        : "github-failed";
+  redirect(`${CONNECTIONS}&notice=${notice}`);
+}
+
+export async function chooseGitHub(form: FormData): Promise<void> {
+  const reply = await api("PUT", githubPath(form), { repository: text(form, "repository") });
+  revalidatePath("/settings");
+  redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-chosen" : "github-failed"}`);
+}
+
+export async function disconnectGitHub(form: FormData): Promise<void> {
+  const reply = await api("DELETE", githubPath(form));
+  revalidatePath("/settings");
+  redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-disconnected" : "github-failed"}`);
+}

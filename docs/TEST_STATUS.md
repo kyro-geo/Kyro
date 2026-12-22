@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 15 | 0 | 105 |
+| Functional | 120 | 42 | 0 | 77 |
 | Business rules | 12 | 5 | 0 | 7 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 3 | 0 | 17 |
@@ -138,8 +138,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-88 | Reddit panel | 11 | Not written |  |
 | FT-89 | Reply workspace | 11 | Not written |  |
 | FT-90 | Weekly changes | 11 | Not written |  |
-| FT-91 | Results verdict | 7 | Not written | "Helped" holds only when this is the single change under test (W-01) |
-| FT-92 | Results too early | 7 | Not written |  |
+| FT-91 | Results verdict | 7 | Passing | `apps/api/tests/test_verdict.py`: the SRS fixture is Helped with the hand-computed band +3.0 to +57.0 points, and Unclear with two changes under test at once (D-070, `docs/results_hand_calculation.md`) |
+| FT-92 | Results too early | 7 | Passing | `apps/api/tests/test_verdict.py`: 0, 1 and 2 snapshots give Too early with no band |
 | FT-93 | Google connection | 4 | Passing | On recorded replies: `supabase/tests/test_google_api.py` (consent, choose, revoke shows Reconnect, history kept, disconnect), `supabase/tests/test_google_import.py`, `apps/api/tests/test_google_oauth.py`. The Measure tab part waits for Phase 6 |
 | FT-94 | Outcome check | 14 | Not written |  |
 | FT-95 | Account | 8 | Not written |  |

@@ -96,3 +96,11 @@ Add to FR-4.9: "The Measure tab pools the first weekly runs of the change's ques
 Add to FR-4.3: "FAQ pairs are proposed with the passage rewrite, up to three per generation, each labelled with the lost question it answers, and checked by the fact guard like any edit."
 
 Add to FR-4.4: "Suggestions are built without a model from the brand profile, the page's crawled headings and its open lost questions; a missing fact is a typed placeholder."
+
+## SC-40 (D-070): Algorithm 10 counts questions, with Algorithm 10's error as a floor
+
+Replace Algorithm 10, lines 2 to 6, with: "for each question q of each group: d_q ← (named after / runs after) − (named before / runs before), over the first runs of every engine of the plan; Δ ← mean d_q (changed) − mean d_q (held out); V_q ← s²_changed / q_changed + s²_held / q_held; V_p ← Σ p(1−p)/n over the four pooled proportions; if V_q ≥ V_p then band ← Δ ± t(1 − α/2T, Welch df) · √V_q, else band ← Δ ± z(1 − α/2T) · √V_p. A group with fewer than two questions gives Unclear."
+
+In BR-36, replace "correction when many changes are tested at once" with "a Bonferroni correction over the brand's changes under test in the same week".
+
+In FR-8.8, add: "Without held-out pages the row says Higher after you published, Lower after you published or No visible change yet, and is never called Helped or Lower."

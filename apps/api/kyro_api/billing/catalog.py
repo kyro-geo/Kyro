@@ -13,6 +13,10 @@ PLANS = ("starter", "pro", "agency")
 PERIODS = ("month", "year")
 TOP_UP = "credits_10"
 EXTRA_QUESTIONS = "questions_25"
+# Subscription metadata that carries a scheduled downgrade with the change itself (D-074): a plan
+# id, or NOT_SCHEDULED. Read by the subscription handler from the event that Stripe sends.
+SCHEDULE_KEY = "kyro_scheduled_plan"
+NOT_SCHEDULED = "none"
 
 
 @dataclass(frozen=True)

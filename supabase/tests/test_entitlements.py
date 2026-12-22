@@ -229,13 +229,14 @@ def test_extra_questions_add_to_a_paid_plan(db: Connection) -> None:
     subscribe(db, user, "starter")
     insert(
         db, "subscription_add_ons", user_id=user, add_on_id="questions_25", quantity=2,
-        status="active", current_period_end=NOW + timedelta(days=20),
+        status="active", current_period_end=NOW + timedelta(days=10),
     )  # fmt: skip
     rights = plan_of(db, user)
     assert rights.limit("questions") == 15 + 50
     rights.require_room("questions", 64)
-    # Ended or expired add-ons do not count.
-    assert plan_of(db, user, NOW + timedelta(days=21)).limit("questions") == 15
+    # Counted through the 7-day grace after its period (BR-52), then no more.
+    assert plan_of(db, user, NOW + timedelta(days=16)).limit("questions") == 15 + 50
+    assert plan_of(db, user, NOW + timedelta(days=18)).limit("questions") == 15
 
 
 def test_extra_questions_do_nothing_on_free(db: Connection) -> None:

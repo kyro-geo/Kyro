@@ -258,10 +258,11 @@ def test_extra_questions_raise_the_limit_while_paid(stripe: Stripe, db: Connecti
     stripe.send("customer.subscription.created", stripe.subscription(extra=extra))
     rights = entitlements.load(db, user, now=START + timedelta(days=2))
     assert rights.limit("questions") == 15 + 25
-    # After the period the plan is in grace (not renewed), and the add-on ended with its period.
-    assert (
-        entitlements.load(db, user, now=START + MONTH + timedelta(days=1)).limit("questions") == 15
-    )
+    # Not renewed: the add-on counts through the same 7-day grace as the plan, then ends.
+    late = START + MONTH + timedelta(days=1)
+    assert entitlements.load(db, user, now=late).limit("questions") == 15 + 25
+    after = START + MONTH + timedelta(days=7, minutes=1)
+    assert entitlements.load(db, user, now=after).limit("questions") == 0 + 10  # Free.
 
 
 # Top-ups -----------------------------------------------------------------------------------
@@ -309,7 +310,8 @@ def test_a_refunded_or_disputed_top_up_can_no_longer_be_spent(
     stripe: Stripe, db: Connection, user: UUID, kind: str
 ) -> None:
     stripe.send("checkout.session.completed", top_up(stripe, "pi_3"))
-    assert stripe.send(kind, {"id": "ch_1", "payment_intent": "pi_3"}) == "processed"
+    refund = {"id": "ch_1", "payment_intent": "pi_3", "refunded": True}
+    assert stripe.send(kind, refund) == "processed"
     assert left(db, user) == 0
     assert db.execute(
         "select status from invoices where provider_invoice_id = 'pi_3'"
@@ -347,8 +349,98 @@ def test_removed_extra_questions_end_with_their_period_and_the_sweep_pauses_the_
     assert plans.sweep(db, now=START + MONTH - timedelta(minutes=1)) == 0
     renewed = stripe.subscription(start=START + MONTH)
     stripe.send("customer.subscription.updated", renewed)
-    assert plans.sweep(db, now=START + MONTH + timedelta(minutes=1)) == 1
+    # A renewal event that comes late never pauses paid questions: the add-on keeps the grace.
+    assert plans.sweep(db, now=START + MONTH + timedelta(minutes=1)) == 0
+    assert plans.sweep(db, now=START + MONTH + timedelta(days=7, minutes=1)) == 1
     paused = db.execute(
         "select count(*) from prompts where brand_id = %s and pause_reason = 'plan_limit'", (shop,)
     ).fetchone()
     assert paused == (15,)  # 30 questions, Starter's 15 without the add-on.
+
+
+def test_extra_questions_added_again_in_the_same_period_keep_events_working(
+    stripe: Stripe, db: Connection, user: UUID
+) -> None:
+    first = [{"id": f"si_a_{uuid4().hex[:6]}", "price": {"id": "price_questions"}, "quantity": 1}]
+    stripe.send("customer.subscription.created", stripe.subscription(extra=first))
+    stripe.send("customer.subscription.updated", stripe.subscription())  # Removed.
+    again = [{"id": f"si_b_{uuid4().hex[:6]}", "price": {"id": "price_questions"}, "quantity": 1}]
+    assert stripe.send("customer.subscription.updated", stripe.subscription(extra=again)) == (
+        "processed"
+    )
+    rows = db.execute(
+        "select provider_item_id from subscription_add_ons where user_id = %s "
+        "and status <> 'ended'",
+        (user,),
+    ).fetchall()
+    assert rows == [(again[0]["id"],)]
+    # Later events for the subscription still apply (an upgrade here).
+    assert stripe.send("customer.subscription.updated",
+                       stripe.subscription("price_pro_m", extra=again)) == "processed"  # fmt: skip
+    assert row(db, user)[0] == "pro"
+
+
+def test_the_schedule_marker_in_the_event_survives_an_older_event_in_between(
+    stripe: Stripe, db: Connection, user: UUID
+) -> None:
+    stripe.send("customer.subscription.created", stripe.subscription("price_pro_m"))
+    # The route records the downgrade, then an unrelated update (sent before the change) clears it.
+    db.execute("update subscriptions set scheduled_plan_id = 'starter' where user_id = %s", (user,))
+    stripe.send("customer.subscription.updated", stripe.subscription("price_pro_m"))
+    assert row(db, user)[2] is None
+    lower = stripe.subscription("price_starter_m")
+    lower["metadata"] |= {"kyro_scheduled_plan": "starter"}
+    stripe.send("customer.subscription.updated", lower)
+    assert row(db, user)[:3] == ("pro", "active", "starter")  # Still waits for the renewal.
+    renewed = stripe.subscription("price_starter_m", start=START + MONTH)
+    renewed["metadata"] |= {"kyro_scheduled_plan": "starter"}
+    stripe.send("customer.subscription.updated", renewed)
+    assert row(db, user)[:3] == ("starter", "active", None)
+
+
+def test_a_switch_now_marker_applies_the_lower_plan_at_once(
+    stripe: Stripe, db: Connection, user: UUID
+) -> None:
+    stripe.send("customer.subscription.created", stripe.subscription("price_pro_m"))
+    db.execute("update subscriptions set scheduled_plan_id = 'starter' where user_id = %s", (user,))
+    lower = stripe.subscription("price_starter_m")
+    lower["metadata"] |= {"kyro_scheduled_plan": "none"}
+    stripe.send("customer.subscription.updated", lower)
+    assert row(db, user)[:3] == ("starter", "active", None)
+
+
+def test_a_deletion_seen_first_is_never_revived_by_a_late_active_event(
+    stripe: Stripe, db: Connection, user: UUID
+) -> None:
+    active = stripe.subscription("price_pro_m")
+    created = stripe.clock + 1
+    stripe.clock += 5
+    gone = stripe.subscription("price_pro_m", status="canceled")
+    assert stripe.send("customer.subscription.deleted", gone) == "processed"
+    deleted_at = stripe.clock
+    stripe.send("customer.subscription.created", active, created=created)
+    assert plan(db, user) == ("free", "free")
+    # The same second as the deletion is not enough either: cancellation is final.
+    stripe.send("customer.subscription.updated", active, created=deleted_at)
+    assert plan(db, user) == ("free", "free")
+
+
+def test_a_delayed_top_up_payment_grants_once(stripe: Stripe, db: Connection,
+                                              user: UUID) -> None:  # fmt: skip
+    intent7 = f"pi_{uuid4().hex[:10]}"
+    assert stripe.send("checkout.session.completed", top_up(stripe, intent7, "unpaid")) == "ignored"
+    paid = top_up(stripe, intent7)
+    assert stripe.send("checkout.session.async_payment_succeeded", paid) == "processed"
+    assert stripe.send("checkout.session.async_payment_succeeded", paid) == "processed"
+    assert left(db, user) == 10
+
+
+def test_a_partial_refund_keeps_the_credits(stripe: Stripe, db: Connection, user: UUID) -> None:
+    intent8 = f"pi_{uuid4().hex[:10]}"
+    stripe.send("checkout.session.completed", top_up(stripe, intent8))
+    partial = {"id": "ch_x", "payment_intent": intent8, "refunded": False, "amount_refunded": 100}
+    assert stripe.send("charge.refunded", partial) == "ignored"
+    assert left(db, user) == 10
+    full = {"id": "ch_x", "payment_intent": intent8, "refunded": True, "amount_refunded": 500}
+    assert stripe.send("charge.refunded", full) == "processed"
+    assert left(db, user) == 0

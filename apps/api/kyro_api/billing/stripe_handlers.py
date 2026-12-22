@@ -19,6 +19,7 @@ import psycopg
 import structlog
 
 from kyro_api.billing import catalog, plans
+from kyro_api.billing.catalog import NOT_SCHEDULED, SCHEDULE_KEY
 from kyro_api.billing.events import Incoming
 from kyro_api.billing.handlers import STRIPE
 from kyro_api.settings import Settings
@@ -107,6 +108,16 @@ def _sync_add_ons(connection: Connection, user: UUID, obj: dict[str, Any],
         if not (found and found.id == catalog.EXTRA_QUESTIONS and period):
             continue
         state = status if status in ("active", "past_due") else "ended"
+        if state != "ended":
+            # Added again after a removal in the same period: the removed item's row is still
+            # current (it was paid to the end of the period), so it moves to the new item instead
+            # of breaking the one-current rule.
+            connection.execute(
+                "update subscription_add_ons set provider_item_id = %s where user_id = %s "
+                "and add_on_id = %s and status <> 'ended' and provider_item_id is distinct from %s "
+                "and not exists (select 1 from subscription_add_ons where provider_item_id = %s)",
+                (item.get("id"), user, found.id, item.get("id"), item.get("id")),
+            )
         connection.execute(
             "insert into subscription_add_ons (user_id, add_on_id, quantity, status, "
             "provider_item_id, current_period_end) values (%s, %s, %s, %s, %s, %s) "
@@ -142,7 +153,17 @@ def subscription_changed(connection: Connection, event: Incoming, settings: Sett
         "where provider = 'stripe' and provider_subscription_id = %s for update",
         (obj.get("id"),),
     ).fetchone()
-    if row and row[5] is not None and event.created and event.created < row[5]:
+    if (
+        row
+        and row[5] is not None
+        and event.created
+        and (
+            event.created < row[5]
+            or (event.created == row[5] and row[8] == "ended" and status != "ended")
+        )
+    ):
+        # Older than the stored state; or, in the same second, a non-final status after the end
+        # (Stripe's cancellation is final).
         log.info("stripe_event_older_than_state")
         return True  # Applied, as a no-op: a newer event already set the row.
     plan, period_name, scheduled = found.id, found.period, None
@@ -161,6 +182,10 @@ def subscription_changed(connection: Connection, event: Incoming, settings: Sett
             # late payment must not replace it. The team refunds it (runbook).
             log.error("stripe_payment_on_ended_subscription")
             return True
+        marker = (obj.get("metadata") or {}).get(SCHEDULE_KEY)
+        if isinstance(marker, str):
+            # Sent by Kyro with the change itself, so no other event can lose it (D-074).
+            scheduled_plan = None if marker == NOT_SCHEDULED else marker
         renewed = period[0] > started
         lower = _rank(connection, found.id) < _rank(connection, current)
         if found.id == scheduled_plan and lower and not renewed:
@@ -198,7 +223,17 @@ def subscription_changed(connection: Connection, event: Incoming, settings: Sett
             values,
         )
     else:
-        return True  # Ended before Kyro saw it start: nothing to record.
+        # Ended before Kyro saw it start: recorded as ended, so a late "active" event for it is
+        # older and changes nothing.
+        connection.execute(
+            "insert into subscriptions (user_id, plan_id, provider, provider_customer_id, "
+            "provider_subscription_id, livemode, currency, period, status, current_period_start, "
+            "current_period_end, cancel_at_period_end, provider_event_at) values "
+            "(%(user)s, %(plan)s, 'stripe', %(customer)s, %(sub)s, %(live)s, 'USD', %(period)s, "
+            "'ended', %(start)s, %(end)s, %(cancel)s, %(at)s)",
+            values,
+        )
+        return True
     _sync_add_ons(connection, user, obj, settings, status)
     plans.reconcile(connection, user, keep_brand=keep)
     log.info("subscription_applied", plan=plan, status=status, scheduled=scheduled)
@@ -236,8 +271,11 @@ def invoice_changed(connection: Connection, event: Incoming, settings: Settings)
         "values (%s, 'stripe', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
         "on conflict (provider, provider_invoice_id) do update set status = case "
         "when invoices.status in ('paid', 'refunded') then invoices.status "
-        "else excluded.status end, amount_minor = excluded.amount_minor, "
-        "tax_minor = excluded.tax_minor, number = excluded.number, "
+        "else excluded.status end, amount_minor = case "
+        "when invoices.status in ('paid', 'refunded') then invoices.amount_minor "
+        "else excluded.amount_minor end, tax_minor = case "
+        "when invoices.status in ('paid', 'refunded') then invoices.tax_minor "
+        "else excluded.tax_minor end, number = excluded.number, "
         "hosted_url = excluded.hosted_url, pdf_url = excluded.pdf_url",
         (user, obj["id"], event.livemode, currency, amount, _taxes(obj),
          "paid" if paid else "failed", _when(obj.get("created")) or datetime.now(UTC),
@@ -300,6 +338,10 @@ def payment_reversed(connection: Connection, event: Incoming, settings: Settings
     intent = event.payload.get("payment_intent")
     if not isinstance(intent, str):
         return False
+    if event.type == "charge.refunded" and not event.payload.get("refunded"):
+        # A partial refund: the team decided an amount by hand; the credits stay (runbook).
+        log.warning("stripe_partial_refund")
+        return False
     grant = connection.execute(
         "select id from credit_grants where kind = 'top_up' and idempotency_key = %s",
         (f"top_up:stripe:{intent}",),
@@ -324,6 +366,8 @@ STRIPE.update(
         "invoice.paid": invoice_changed,
         "invoice.payment_failed": invoice_changed,
         "checkout.session.completed": checkout_completed,
+        # A delayed payment method: the same grant key, so it is granted once.
+        "checkout.session.async_payment_succeeded": checkout_completed,
         "charge.refunded": payment_reversed,
         "charge.dispute.created": payment_reversed,
     }

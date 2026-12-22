@@ -1172,3 +1172,18 @@ Customer effect: a visitor sees how Kyro works and what it costs, and no number 
 Cost effect: none.
 SRS replacement text: In FR-9.1 replace "a live demo clearly labelled “sample data”" with "a walk-through of the four steps, labelled sample, that shows no invented score or count".
 Reversible: yes (`PUBLIC_INDEXING`).
+
+## D-083: Notification switches, signed one-click unsubscribe and bounce suppression
+Affects: FR-10.18, FR-8.2, API-52, BR-46, FT-118, Section 8 (deliverability), D-080
+Problem and evidence: FR-10.18 lists seven email switches, but only the weekly email exists in this version; showing working switches for alerts that are never sent would mislead. Section 8 requires an unsubscribe on every non-billing email and bounce handling. Mail apps (Gmail and Yahoo bulk-sender rules) expect RFC 8058 one-click unsubscribe, which arrives as a cookie-less POST, and mail scanners open links on their own, so a plain GET link that unsubscribes would fire by accident.
+Options: A) a sign-in-required unsubscribe page (fails RFC 8058, and many users are signed out); B) an unsigned link with the user id (anyone could unsubscribe anyone); C) an HMAC-signed token per user and scope, a confirm page for people and a one-click POST endpoint for mail apps.
+Decision: C.
+- `notification_preferences` stores one row per user with the seven switches (default on). Only built emails get a working switch; the others say "Not available yet". A switch whose feature is locked on the plan returns 402 from the entitlement service when it is turned on.
+- Billing emails cannot be turned off on a paid plan.
+- Unsubscribe tokens are `u1.<user>.<scope>.<HMAC-SHA256>` with key `EMAIL_TOKEN_KEY`; scope is `weekly_email` or `all`. They never expire (RFC 8058 links must keep working); rotating the key voids every old link. The token carries no address or name.
+- `/unsubscribe?token=` changes nothing until the person presses the button. `/unsubscribe/one-click?token=` accepts the RFC 8058 POST. The page sends no referrer and is not indexed.
+- Permanent bounces and spam complaints reported by Resend (signed webhook, `RESEND_WEBHOOK_SECRET`) set `undeliverable`; the customer cannot clear it themselves (column grants), and changing the email address clears it. Transient bounces do not suppress.
+Customer effect: one click stops the weekly email from any mail app; Settings shows which emails exist, which are locked, and why mail stopped after a bounce.
+Cost effect: none (no new provider; fewer sends to dead addresses).
+SRS replacement text: In FR-10.18 add: "Only notifications that Kyro sends in this version have a working switch; the others are shown as not available yet. Every non-billing email carries a signed one-click unsubscribe link (RFC 8058) that works without signing in. A permanent bounce or a spam complaint stops non-billing email to that address until the address changes."
+Reversible: yes (the unsubscribe key and webhook secret are configuration; the table is additive).

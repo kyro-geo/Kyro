@@ -57,6 +57,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-40 | FR-10.19 | Add: "Deleting the account stops any paid plan at the payment provider first; if that fails, nothing is deleted." | D-078 |
 | SC-41 | FR-10.18 | Add: "The renewal reminder is sent 7 days before a yearly plan renews or a prepaid PKR period ends." | D-079 |
 | SC-42 | FR-9.1 | Replace "a live demo clearly labelled “sample data”" with "a walk-through of the four steps, labelled sample, that shows no invented score or count". | D-082 |
+| SC-43 | FR-10.18 | Add: "Only notifications that Kyro sends in this version have a working switch; the others are shown as not available yet. Every non-billing email carries a signed one-click unsubscribe link (RFC 8058) that works without signing in. A permanent bounce or a spam complaint stops non-billing email to that address until the address changes." | D-083 |
 
 ## SC-09: corrected test references
 

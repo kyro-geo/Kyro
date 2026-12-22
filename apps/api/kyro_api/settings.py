@@ -82,6 +82,10 @@ class Settings(BaseSettings):
     safepay_api_key: SecretStr = SecretStr("")
     safepay_secret_key: SecretStr = SecretStr("")
     safepay_webhook_secret: SecretStr = SecretStr("")
+    # D-079: billing emails through Resend. With no key, emails stay queued and nothing is sent.
+    # EMAIL_FROM must be an address on the team's verified sending domain (Q-019).
+    resend_api_key: SecretStr = SecretStr("")
+    email_from: str = ""
     # The API's public address, which the payment providers return to and call.
     api_url: str = "http://localhost:8000"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.

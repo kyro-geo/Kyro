@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 import psycopg
 import structlog
 
-from kyro_api import entitlements
+from kyro_api import entitlements, mail
 from kyro_api.billing import plans
 from kyro_api.billing.events import Handler, Incoming
 from kyro_api.billing.safepay import SafepayClient
@@ -274,3 +274,5 @@ def _invoice(connection: Connection, user: UUID, tracker: str, amount: int, stat
         "on conflict (provider, provider_invoice_id) do nothing",
         (user, tracker, amount, status, now, kind),
     )
+    if status == "paid":
+        mail.queue(connection, user, "receipt", tracker)

@@ -9,7 +9,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, outcomes, pipeline, retention
+from kyro_api import credits, jobs, mail, outcomes, pipeline, retention
 from kyro_api.billing import plans as billing_plans
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
@@ -287,6 +287,23 @@ def sweep_subscriptions() -> int:
     new plan does not include (BR-48, BR-52, Algorithm 15). Idempotent; no paid call."""
     with database() as connection:
         return billing_plans.sweep(connection)
+
+
+@app.task(name=jobs.SEND_EMAILS, time_limit=300)  # type: ignore[untyped-decorator]
+def send_emails() -> int:
+    """D-079: sends queued billing emails through Resend. Without RESEND_API_KEY and EMAIL_FROM
+    nothing is sent; rows older than 3 days are then dropped as suppressed."""
+    settings = get_settings()
+    sender = mail.Resend(settings) if mail.configured(settings) else None
+    with database() as connection:
+        return mail.deliver(connection, sender, settings)
+
+
+@app.task(name=jobs.QUEUE_RENEWAL_REMINDERS, time_limit=300)  # type: ignore[untyped-decorator]
+def queue_renewal_reminders() -> int:
+    """FR-10.18: yearly Stripe plans and prepaid PKR periods, 7 days before they end."""
+    with database() as connection:
+        return mail.queue_renewal_reminders(connection)
 
 
 @app.task(name=jobs.APPLY_RETENTION, time_limit=1800)  # type: ignore[untyped-decorator]

@@ -99,6 +99,11 @@ The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.e
 BR-49 keeps history 30 days on Free, 6 months on Starter and in full on Pro and Agency; the plans configuration says the same (`history_days`, `history_months`). The daily retention job is built and tested, but it deletes nothing until `RETENTION_DELETE_ENABLED=true`, because it removes customer data for good; until then it only counts and logs what it would remove.
 - **Needed:** may the job delete on staging and production (`RETENTION_DELETE_ENABLED=true`)?
 - **Default:** the job only counts.
+### Q-019: Sending billing emails (D-079)
+Billing emails are built and tested but send nothing until the team sets them up. Needed by name:
+- `RESEND_API_KEY`: a Resend API key with sending access only, in the server environment (and staging).
+- `EMAIL_FROM`: an address on a sending domain verified in Resend, with SPF, DKIM and DMARC records (Section 8), for example `Kyro <billing@<domain>>`.
+- **Default:** no emails are sent; queued ones are dropped after 3 days.
 
 ## Needed before launch
 

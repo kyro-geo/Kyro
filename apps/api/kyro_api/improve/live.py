@@ -142,6 +142,30 @@ def _week_of(moment: datetime) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def observe(weekly: list[WeekPoint], live: datetime) -> tuple[State, str, Rate, Rate, int]:
+    """Before and after the live week, with 95% Wilson bands: the state, its plain note, the two
+    rates and how many full weeks there are after. Never a cause (BR-27)."""
+    live_week = _week_of(live)
+    before = _rate([p for p in weekly if p.week < live_week][-WEEKS_BEFORE:])
+    after_points = [p for p in weekly if p.week > live_week]
+    after = _rate(after_points)
+    if len(after_points) < WEEKS_AFTER or after.rate is None or before.rate is None:
+        state: State = "waiting"
+        note = "Waiting for enough weekly snapshots: two full weeks after the change went live."
+    else:
+        then = Band(before.rate, before.low or 0, before.high or 0)
+        now = Band(after.rate, after.low or 0, after.high or 0)
+        if overlaps(then, now):
+            state, note = "no_visible_change", "No visible change yet: the bands overlap."
+        else:
+            higher = now.value > then.value
+            state = "higher_after" if higher else "lower_after"
+            note = (f"Observed after you published: mentioned {'more' if higher else 'less'} "
+                    "often than before. This is an observation, not proof of cause; Results "
+                    "compares it with pages you left unchanged.")  # fmt: skip
+    return state, note, before, after, len(after_points)
+
+
 def measure(connection: Connection, brand_id: UUID, change_set_id: UUID) -> Measure:
     row = connection.execute(
         "select c.detected_live_at, c.prompt_panel, p.url from change_sets c "
@@ -170,30 +194,13 @@ def measure(connection: Connection, brand_id: UUID, change_set_id: UUID) -> Meas
                        state="not_live", weeks_after=0, before=_rate(weekly[-WEEKS_BEFORE:]),
                        after=empty, weekly=weekly, search_console=gsc,
                        note="Not live yet. We check your page after every crawl.")  # fmt: skip
-    live_week = _week_of(live)
-    before = _rate([p for p in weekly if p.week < live_week][-WEEKS_BEFORE:])
-    after_points = [p for p in weekly if p.week > live_week]
-    after = _rate(after_points)
-    if len(after_points) < WEEKS_AFTER or after.rate is None or before.rate is None:
-        state: State = "waiting"
-        note = "Waiting for enough weekly snapshots: two full weeks after the change went live."
-    else:
-        then = Band(before.rate, before.low or 0, before.high or 0)
-        now = Band(after.rate, after.low or 0, after.high or 0)
-        if overlaps(then, now):
-            state, note = "no_visible_change", "No visible change yet: the bands overlap."
-        else:
-            higher = now.value > then.value
-            state = "higher_after" if higher else "lower_after"
-            note = (f"Observed after you published: mentioned {'more' if higher else 'less'} "
-                    "often than before. This is an observation, not proof of cause; Results "
-                    "compares it with pages you left unchanged.")  # fmt: skip
+    state, note, before, after, weeks_after = observe(weekly, live)
     stored = connection.execute(
         "select verdict, week from verdicts where change_set_id = %s order by week desc limit 1",
         (change_set_id,),
     ).fetchone()
     return Measure(change_set_id=change_set_id, detected_live_at=live, questions=questions,
-                   state=state, weeks_after=len(after_points), before=before, after=after,
+                   state=state, weeks_after=weeks_after, before=before, after=after,
                    weekly=weekly, search_console=gsc, note=note,
                    verdict=stored[0] if stored else None,
                    verdict_week=stored[1] if stored else None)  # fmt: skip

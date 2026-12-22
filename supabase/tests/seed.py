@@ -1,7 +1,7 @@
 """Made-up rows for two accounts: at least one row in every table that customers can reach."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -308,6 +308,13 @@ def seed_content(
         url="https://shop.example/",
     )
     change_set = insert(connection, "change_sets", brand_id=brand, page_id=page)
+    insert(connection, "holdout_groups", brand_id=brand, change_set_id=change_set, page_id=page,
+           role="changed", prompt_ids=[])  # fmt: skip
+    insert(connection, "verdicts", brand_id=brand, change_set_id=change_set, week=date(2026, 12, 7),
+           snapshots=1, tests=1, evidence="before_after", verdict="too_early",
+           reason="few_snapshots", changed_questions=0, changed_before_k=0, changed_before_n=0,
+           changed_after_k=0, changed_after_n=0, level=0.95, engines=[], model_changed=False,
+           method="test")  # fmt: skip
     reservation = connection.execute(
         "select id from credit_reservations where brand_id = %s", (brand,)
     ).fetchone()

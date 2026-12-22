@@ -6443,6 +6443,95 @@
         }
       }
     },
+    "/api/brands/{brand_id}/change-results": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Get Results",
+        "description": "FR-8.8 and the dashboard's \"Did the changes work?\" (FR-8.1): each exported change with\nits latest weekly verdict. Locked on Free (402).",
+        "operationId": "getChangeResults",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeResults"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/me": {
       "get": {
         "tags": [
@@ -8215,6 +8304,73 @@
           "credit_costs"
         ],
         "title": "Catalog"
+      },
+      "ChangeGroup": {
+        "properties": {
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "before_named": {
+            "type": "integer",
+            "title": "Before Named"
+          },
+          "before_total": {
+            "type": "integer",
+            "title": "Before Total"
+          },
+          "after_named": {
+            "type": "integer",
+            "title": "After Named"
+          },
+          "after_total": {
+            "type": "integer",
+            "title": "After Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions",
+          "before_named",
+          "before_total",
+          "after_named",
+          "after_total"
+        ],
+        "title": "ChangeGroup"
+      },
+      "ChangeResults": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TrackedChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "test_weeks": {
+            "type": "integer",
+            "title": "Test Weeks"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes",
+          "counts",
+          "test_weeks",
+          "method"
+        ],
+        "title": "ChangeResults"
       },
       "ChangeSet": {
         "properties": {
@@ -12245,6 +12401,223 @@
           "data_as_of"
         ],
         "title": "TopicGaps"
+      },
+      "TrackedChange": {
+        "properties": {
+          "change_set_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Change Set Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "exported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exported At"
+          },
+          "detected_live_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Live At"
+          },
+          "weeks_since_live": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weeks Since Live"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "not_live",
+              "too_early",
+              "helped",
+              "unclear",
+              "lower",
+              "no_visible_change",
+              "higher_after",
+              "lower_after"
+            ],
+            "title": "Verdict"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "evidence": {
+            "type": "string",
+            "enum": [
+              "held_out",
+              "before_after"
+            ],
+            "title": "Evidence"
+          },
+          "held_out_pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Held Out Pages"
+          },
+          "week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "snapshots": {
+            "type": "integer",
+            "title": "Snapshots"
+          },
+          "tests": {
+            "type": "integer",
+            "title": "Tests"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "model_changed": {
+            "type": "boolean",
+            "title": "Model Changed"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change_set_id",
+          "title",
+          "url",
+          "exported_at",
+          "detected_live_at",
+          "weeks_since_live",
+          "verdict",
+          "reason",
+          "evidence",
+          "held_out_pages",
+          "week",
+          "snapshots",
+          "tests",
+          "level",
+          "changed",
+          "held",
+          "net",
+          "low",
+          "high",
+          "model_changed",
+          "computed_at"
+        ],
+        "title": "TrackedChange"
       },
       "Usage": {
         "properties": {

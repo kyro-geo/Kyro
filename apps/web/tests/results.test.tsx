@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ChangesSummary, ResultsView } from "@/app/results/view";
+import { ChangesSummary, ResultsView, scaleOf } from "@/app/results/view";
 import type { ChangeResults, TrackedChange } from "@/lib/api";
 import { points, reasonText, shownBand } from "@/lib/results";
 
@@ -112,5 +112,7 @@ describe("Results", () => {
     expect(shownBand(-2.5, 2.5, true)).toEqual([-2, 2]);
     expect(reasonText("ended_early", 1)).toMatch(/ended without a verdict/);
     expect(reasonText(null, 3)).toBeNull();
+    expect(scaleOf([helped])).toBe(150); // Band up to +121 points: the axis reaches ±150.
+    expect(scaleOf([early])).toBe(100);
   });
 });

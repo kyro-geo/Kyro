@@ -166,9 +166,11 @@ function Row({ change: c }: { change: TrackedChange }) {
       <td>
         <b>{c.title || c.url}</b>
         <div className="muted">
-          {heldOut
-            ? `Compared with ${c.held_out_pages.join(", ")}`
-            : "Before and after only: weaker evidence"}
+          {!heldOut
+            ? "Before and after only: weaker evidence"
+            : c.held_out_pages.length
+              ? `Compared with ${c.held_out_pages.join(", ")}`
+              : "Compared with similar pages you left unchanged"}
         </div>
       </td>
       <td>
@@ -215,19 +217,32 @@ function Row({ change: c }: { change: TrackedChange }) {
   );
 }
 
-const LOW = -100;
-const HIGH = 100;
 const WIDTH = 360;
-const x = (pts: number) =>
-  (((Math.max(LOW, Math.min(HIGH, pts)) - LOW) / (HIGH - LOW)) * WIDTH).toFixed(1);
+const PAD = 12;
+
+/** The axis reaches the widest band shown: ±100 points, up to ±200 for a held-out difference. */
+export function scaleOf(changes: TrackedChange[]): number {
+  const widest = changes.reduce((most, c) => {
+    if (c.low == null || c.high == null) return most;
+    const [low, high] = shownBand(c.low, c.high, c.evidence === "held_out");
+    return Math.max(most, Math.abs(low) * 100, Math.abs(high) * 100);
+  }, 0);
+  return Math.min(200, Math.max(100, Math.ceil(widest / 50) * 50));
+}
 
 function Bands({ changes }: { changes: TrackedChange[] }) {
+  const scale = scaleOf(changes);
+  const x = (pts: number) =>
+    (
+      PAD +
+      ((Math.max(-scale, Math.min(scale, pts)) + scale) / (2 * scale)) * (WIDTH - 2 * PAD)
+    ).toFixed(1);
   return (
     <section className="card" aria-labelledby="bands">
       <h2 id="bands">Net change and its band</h2>
       <p className="muted">
-        Percentage points against unchanged pages, from −100 to +100. A band that crosses the dashed
-        zero line means the result could be noise.
+        Percentage points against unchanged pages, from −{scale} to +{scale}. A band that crosses
+        the dashed zero line means the result could be noise.
       </p>
       <ul className={styles.bands}>
         {changes.map((c) => {
@@ -245,7 +260,7 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
             <li key={c.change_set_id}>
               <b>{name}</b>
               <svg
-                viewBox={`0 0 ${WIDTH} 34`}
+                viewBox={`0 0 ${WIDTH} 48`}
                 width="100%"
                 role="img"
                 aria-label={`${name}: net change ${points(c.net)} points, band ${points(low)} to ${points(high)}, ${VERDICT_LABELS[c.verdict as Verdict]}`}
@@ -268,6 +283,19 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
                   stroke={tone}
                 />
                 <circle cx={x(c.net * 100)} cy="17" r="6" fill={tone} />
+                {[-scale, 0, scale].map((tick) => (
+                  <text
+                    key={tick}
+                    x={x(tick)}
+                    y="45"
+                    fontSize="11"
+                    textAnchor={tick < 0 ? "start" : tick > 0 ? "end" : "middle"}
+                    fill="var(--color-muted)"
+                    aria-hidden="true"
+                  >
+                    {tick > 0 ? `+${tick}` : tick < 0 ? `−${-tick}` : "0"}
+                  </text>
+                ))}
               </svg>
             </li>
           );

@@ -973,3 +973,13 @@ Customer effect: FAQ pairs labelled with the lost question they answer, at no ex
 Cost effect: a little more output per rewrite (up to 3 short pairs, within the existing 8,000-token limit); headings cost nothing.
 SRS replacement text: FR-4.3: "...FAQ pairs are proposed with the passage rewrite, up to three per generation, and checked by the fact guard like any edit." FR-4.4: "...suggestions are built from the brand profile, the page's crawled headings and its open lost questions, without a model."
 Reversible: yes (`MAX_FAQS` in `improve/writer.py`; prompt `rewrite_section.v1` is kept).
+
+## D-068: Ignore Pillow advisory GHSA-rr9w-vmjp-9cg9 until a fix ships, at most until 21 January 2027
+Affects: CI dependency audit (CLAUDE.md Section 13)
+Problem and evidence: GHSA-rr9w-vmjp-9cg9, published 22 December 2026, rated medium: in Pillow's ImageMath, integer division and modulo can trigger a hardware exception. Every version up to and including 13.0.0 is affected, and no fixed release exists yet, so no upgrade can clear it. The audit fails on every branch, `main` included. Kyro never imports PIL or ImageMath (no match under `apps/`, `eval/`, `scripts/` or `supabase/`). Pillow comes in only through `fastembed`, which is used for embeddings and never evaluates ImageMath expressions on customer input.
+Options: A) keep CI red until Pillow ships a fix, which blocks every merge; B) ignore the ID permanently; C) ignore only this ID, only while no fix exists, with an expiry date.
+Decision: C, approved by the team ("Ignore it, time-boxed"). The audit runs with `--ignore-until-fixed GHSA-rr9w-vmjp-9cg9`, so the ignore stops applying as soon as a fixed release is published, and the audit then fails until Pillow is upgraded. The step also fails after 21 January 2027, so the ignore is reviewed, not forgotten.
+Customer effect: none.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (remove the flag and the date check in `.github/workflows/ci.yml`).

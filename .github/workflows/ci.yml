@@ -190,7 +190,15 @@ jobs:
         with:
           enable-cache: true
       - name: Python packages
-        run: uv audit --locked --preview-features audit-command
+        # D-068: GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath integer division and modulo, medium) has no
+        # fixed release yet; Kyro never imports PIL. The ignore lapses by itself once a fix ships,
+        # and this step fails after the expiry date so the ignore is reviewed, never forgotten.
+        run: |
+          if [ "$(date -u +%F)" \> "2027-01-21" ]; then
+            echo "::error::The ignore of GHSA-rr9w-vmjp-9cg9 expired on 2027-01-21 (D-068). Remove or renew it."
+            exit 1
+          fi
+          uv audit --locked --preview-features audit-command --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

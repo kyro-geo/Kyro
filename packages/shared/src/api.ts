@@ -1398,9 +1398,10 @@ export interface paths {
         put?: never;
         /**
          * Discard
-         * @description The owner rejects the draft. Its text is cleared; a generated one is refunded while it
-         *     was never exported (BR-12, D-086). Safe to repeat. Allowed on any plan, so a downgraded
-         *     account can still clear its drafts.
+         * @description The owner rejects the draft. Its text and history are cleared, which cannot be undone; a
+         *     generated one is refunded while it was never exported (BR-12, D-086), up to
+         *     `DISCARD_REFUNDS_PER_30_DAYS` (D-087). Repeating it returns the same answer. Allowed on any
+         *     plan, so a downgraded account can still clear its drafts.
          */
         post: operations["discardArticleDraft"];
         delete?: never;

@@ -162,22 +162,32 @@ def review(
             faqs += [f"### {question.text}", answer.text]
     if faqs:
         blocks += ["## FAQs", *faqs]
-    seo = {}
-    for name in ("meta_title", "meta_description", "focus_keyword", "og_title", "og_description"):
-        found = guard("seo", name, getattr(proposal.seo, name))
-        out.append(found)
-        seo[name] = found.text if found.kept else ""
-    fallback = plain(topic)
-    heading_text = title.text if title.kept else fallback
-    # The model's slug only when each of its words is in guarded text: otherwise a number or a
-    # phone that no evidence supports could reach the URL.
-    allowed = set(
-        slug(" ".join([heading_text, seo["meta_title"], seo["focus_keyword"]])).split("-")
-    )
-    proposed = slug(proposal.seo.slug)
-    seo["slug"] = (proposed if proposed and set(proposed.split("-")) <= allowed
-                   else slug(seo["focus_keyword"]) or slug(heading_text) or "article")  # fmt: skip
+    heading_text = title.text if title.kept else plain(topic)
+    seo, passages = _seo(guard, proposal.seo, heading_text)
+    out += passages
     return Article(heading_text, "\n\n".join(blocks), seo, out)
+
+
+SEO_FIELDS = ("meta_title", "meta_description", "focus_keyword", "og_title", "og_description")
+
+
+def _seo(guard: _Guard, proposed: Any, title: str) -> tuple[dict[str, str], list[Passage]]:
+    passages = [guard("seo", name, getattr(proposed, name)) for name in SEO_FIELDS]
+    seo = {p.where: p.text if p.kept else "" for p in passages}
+    # The model's slug only when each of its words is in guarded text (or the title): otherwise
+    # a number or a phone that no evidence supports could reach the URL.
+    allowed = set(slug(" ".join([title, seo["meta_title"], seo["focus_keyword"]])).split("-"))
+    found = slug(proposed.slug)
+    seo["slug"] = (found if found and set(found.split("-")) <= allowed
+                   else slug(seo["focus_keyword"]) or slug(title) or "article")  # fmt: skip
+    return seo, passages
+
+
+def guard_seo(
+    proposed: Any, evidence: Sequence[Evidence], *, names: Iterable[str], title: str
+) -> tuple[dict[str, str], list[Passage]]:
+    """Suggest metadata: the same guard as an article's SEO text. A field left out is ""."""
+    return _seo(_Guard(evidence, names, strict=True), proposed, title)
 
 
 def _left_out(passage: Passage) -> Passage:

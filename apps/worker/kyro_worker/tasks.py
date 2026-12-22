@@ -9,7 +9,7 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, outcomes, pipeline
+from kyro_api import credits, jobs, outcomes, pipeline, retention
 from kyro_api.billing import plans as billing_plans
 from kyro_api.crawler.embed import local_embedder
 from kyro_api.google import store as google_store
@@ -287,3 +287,12 @@ def sweep_subscriptions() -> int:
     new plan does not include (BR-48, BR-52, Algorithm 15). Idempotent; no paid call."""
     with database() as connection:
         return billing_plans.sweep(connection)
+
+
+@app.task(name=jobs.APPLY_RETENTION, time_limit=1800)  # type: ignore[untyped-decorator]
+def apply_retention() -> int:
+    """FR-10.20, BR-49: daily. Deletes measurement history past the plan's limit only when
+    RETENTION_DELETE_ENABLED is on (Q-018); otherwise counts and logs. No paid call."""
+    with database() as connection:
+        swept = retention.run(connection, delete=get_settings().retention_delete_enabled)
+        return sum(swept.rows.values())

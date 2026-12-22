@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     # "credits_10:once" and so on to Stripe Price IDs (docs/runbooks/billing-setup.md); amounts
     # come only from the prices table.
     billing_live_mode: bool = False
+    # FR-10.20: off until the team confirms deleting old history (Q-018); the job then only counts.
+    retention_delete_enabled: bool = False
     stripe_secret_key: SecretStr = SecretStr("")
     stripe_webhook_secret: SecretStr = SecretStr("")
     stripe_price_ids: dict[str, str] = {}

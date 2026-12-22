@@ -28,6 +28,7 @@ DIAGNOSE = "kyro.diagnose"
 DIAGNOSE_MEASURED = "kyro.diagnose_measured"
 GENERATE = "kyro.generate_edits"
 SWEEP_SUBSCRIPTIONS = "kyro.sweep_subscriptions"
+APPLY_RETENTION = "kyro.apply_retention"
 
 
 class QueueUnavailableError(Exception):

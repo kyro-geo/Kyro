@@ -5915,6 +5915,105 @@
         }
       }
     },
+    "/api/brands/{brand_id}/pages/{page_id}/structure": {
+      "get": {
+        "tags": [
+          "improve"
+        ],
+        "summary": "Get Structure",
+        "description": "FR-4.4: suggested headings and an entity description for one of the brand's pages.",
+        "operationId": "getPageStructure",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Page Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/evidence": {
       "get": {
         "tags": [
@@ -8870,6 +8969,37 @@
             "type": "boolean",
             "title": "Stale",
             "default": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "passage",
+              "faq"
+            ],
+            "title": "Kind",
+            "default": "passage"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "answers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answers"
           }
         },
         "type": "object",
@@ -9655,6 +9785,33 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HeadingOut": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Level"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "text",
+          "reason"
+        ],
+        "title": "HeadingOut"
       },
       "Health": {
         "properties": {
@@ -11656,6 +11813,59 @@
           "idempotency_key"
         ],
         "title": "SpotCheckRequest"
+      },
+      "StructureOut": {
+        "properties": {
+          "page_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Page Id"
+          },
+          "entity": {
+            "type": "string",
+            "title": "Entity"
+          },
+          "outline": {
+            "items": {
+              "$ref": "#/components/schemas/HeadingOut"
+            },
+            "type": "array",
+            "title": "Outline"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "current": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_id",
+          "entity",
+          "outline",
+          "notes",
+          "current"
+        ],
+        "title": "StructureOut"
       },
       "Suggestion": {
         "properties": {

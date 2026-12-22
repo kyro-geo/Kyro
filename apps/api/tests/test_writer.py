@@ -10,7 +10,7 @@ import pytest
 from kyro_api.improve.factguard import STAT
 from kyro_api.improve.pack import ContextPack, Evidence, PassageText
 from kyro_api.improve.rewrite import review
-from kyro_api.improve.writer import URL, Proposal, ProposedEdit, Writer, schema
+from kyro_api.improve.writer import URL, Proposal, ProposedEdit, ProposedFaq, Writer, schema
 from kyro_api.measure.provider import ProviderError
 
 TARGET = PassageText(
@@ -161,3 +161,41 @@ def test_a_dropped_price_is_rejected_and_not_delivered() -> None:
 def test_the_note_to_the_owner_is_plain_text() -> None:
     (result,) = review(PACK, Proposal(edits=[edit(why="<script>x</script>Clearer")])).edits
     assert "<" not in result.why
+
+
+def faq(**changes: Any) -> ProposedFaq:
+    return ProposedFaq.model_validate({
+        "question_number": 1, "question": "How much does a tax return cost?",
+        "answer": "A return costs from Rs 5,000 and is filed within 3 days.", "evidence": [],
+        "why": "Answers a question the page does not answer yet.",
+    } | changes)  # fmt: skip
+
+
+def test_an_faq_from_page_facts_is_accepted_and_labelled() -> None:  # FR-4.3, FT-36
+    (result,) = review(PACK, Proposal(edits=[], faqs=[faq()])).edits
+    assert result.result.verdict == "accepted", result.result.reasons
+    assert result.question == "How much does a tax return cost?"
+    assert result.answers == PACK.prompts[0] and result.original == ""
+
+
+def test_an_faq_without_evidence_gets_a_placeholder() -> None:  # FR-4.3 failure case
+    (result,) = review(PACK, Proposal(edits=[], faqs=[faq(
+        answer="We have filed 4,800 returns this year.")])).edits  # fmt: skip
+    assert result.result.verdict != "accepted"
+    assert "4,800" not in result.proposed and (STAT in result.proposed or result.result.verdict
+                                                 in ("flagged", "rejected"))  # fmt: skip
+
+
+def test_an_faq_question_is_guarded_too_and_must_answer_a_pack_question() -> None:
+    (asked,) = review(PACK, Proposal(edits=[], faqs=[faq(
+        question="Why do 9,000 clients choose us?")])).edits  # fmt: skip
+    assert asked.result.verdict != "accepted" and "9,000" not in (asked.question or "")
+    for bad in (faq(question_number=2), faq(question_number=0), faq(question="  ")):
+        (result,) = review(PACK, Proposal(edits=[], faqs=[bad])).edits
+        assert result.result.verdict == "rejected" and result.question
+
+
+def test_the_schema_asks_for_faqs() -> None:
+    assert "faqs" in schema()["properties"]
+    with pytest.raises(ValueError):
+        Proposal.model_validate({"edits": [], "faqs": [faq().model_dump()] * 4})

@@ -39,6 +39,7 @@ export type OptEdit = Schemas["EditOut"];
 export type ChangeSet = Schemas["ChangeSet"];
 export type ChangeMeasure = Schemas["Measure"];
 export type GitHubStatus = Schemas["GitHubStatus"];
+export type PageStructure = Schemas["StructureOut"];
 export type Admin = Schemas["Admin"];
 export type AdminUsers = Schemas["AdminUsers"];
 export type AdminSpend = Schemas["Spend"];

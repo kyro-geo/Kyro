@@ -60,10 +60,13 @@ def settings(settings: Settings) -> Settings:
     return settings.model_copy(update={"anthropic_api_key": SecretStr("not-a-real-key")})
 
 
-def writer(edits: list[dict[str, Any]], stop: str = "end_turn") -> Writer:
+def writer(
+    edits: list[dict[str, Any]], stop: str = "end_turn", faqs: list[dict[str, Any]] | None = None
+) -> Writer:
     body = {
         "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
-        "stop_reason": stop, "content": [{"type": "text", "text": json.dumps({"edits": edits})}],
+        "stop_reason": stop, "content": [{"type": "text",
+                                      "text": json.dumps({"edits": edits, "faqs": faqs or []})}],
         "usage": {"input_tokens": 3_000, "output_tokens": 1_000},
     }  # fmt: skip
     transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))

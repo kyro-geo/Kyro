@@ -14,6 +14,7 @@ import {
   type GitHubStatus,
   type OptJob,
   type OptTask,
+  type PageStructure,
 } from "@/lib/api";
 import { lockFor } from "@/lib/locks";
 
@@ -47,13 +48,14 @@ export default async function ImprovePage({
   const list = value(tasks) ?? [];
   const task =
     list.find((t) => t.id === asked) ?? (asked && UUID.test(asked) ? undefined : list[0]);
-  const [job, change, measure, github] = await Promise.all([
+  const [job, change, measure, github, structure] = await Promise.all([
     task?.job_id ? api<OptJob>("GET", `${path}/opt-jobs/${task.job_id}`) : null,
     task?.change_set_id ? api<ChangeSet>("GET", `${path}/change-sets/${task.change_set_id}`) : null,
     task?.change_set_id
       ? api<ChangeMeasure>("GET", `${path}/change-sets/${task.change_set_id}/measure`)
       : null,
     api<GitHubStatus>("GET", `${path}/github`),
+    task?.page_id ? api<PageStructure>("GET", `${path}/pages/${task.page_id}/structure`) : null,
   ]);
   const working = job?.ok && (job.data.status === "queued" || job.data.status === "running");
   return (
@@ -70,6 +72,7 @@ export default async function ImprovePage({
         github={value(github)}
         fixLock={rights.ok ? lockFor(plans, features, "improve_fixes") : null}
         exportLock={rights.ok ? lockFor(plans, features, "export") : null}
+        structure={structure ? value(structure) : null}
       />
     </Shell>
   );

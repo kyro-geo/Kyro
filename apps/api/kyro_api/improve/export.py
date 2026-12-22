@@ -188,7 +188,8 @@ def blocks(
         raise problem(404, "change_set_not_found", "We can't find this change set.")
     by_passage: dict[UUID, tuple[str, list[tuple[str, str]]]] = {}
     for passage_id, text, original, final in connection.execute(
-        "select e.passage_id, p.text, e.original, e.final_text from edits e "
+        "select e.passage_id, p.text, e.original, case when e.kind = 'faq' "
+        "then e.question || E'\\n' || e.final_text else e.final_text end from edits e "
         "join passages p on p.id = e.passage_id where e.change_set_id = %s "
         "order by e.position, e.id",
         (change_set_id,),

@@ -105,7 +105,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] JSON-LD with evaluation 6 (D-063); change sets, stale-edit check and export (D-064)
 - [x] GitHub App pull requests (D-065), with independent review; applied detection and the Measure tab (D-066); the screen
 - [ ] Exit check on a real repository once the GitHub App exists (steps in `PROGRESS.md`)
-- [ ] FAQ pairs written by the model (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37)
+- [x] FAQ pairs with the rewrite (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37), D-067
+- [ ] Store dismissed heading suggestions (FR-4.4: accept, edit, dismiss)
 - [ ] The prototype's per-page tabs (Diagnostics, FAQs, Headings, JSON-LD, Evidence) on the screen: the API exists for diagnosis, JSON-LD and evidence; the screen shows the task, edits, export and Measure
 - [ ] Connect GitHub and choose a repository in Settings > Connections (the API exists; the screen links there)
 - [ ] Re-check a saved GitHub repository list when the user reconnects, and count failed token revokes as a metric (review follow-ups, D-065)

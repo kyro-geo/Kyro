@@ -83,8 +83,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
 | FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
 | FT-35 | Competitor topic gaps (FR-3.3) | 5 | Passing | `apps/api/tests/test_gaps.py`, `supabase/tests/test_topic_gaps.py` |
-| FT-36 | FAQ generation (FR-4.3) | 6 | Not written | FAQ pairs written by the model are not built yet (BACKLOG). The FAQPage JSON-LD block takes FAQs the owner writes |
-| FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Not written | Open (BACKLOG) |
+| FT-36 | FAQ generation (FR-4.3) | 6 | Passing | On recorded model answers: `apps/api/tests/test_writer.py` (labelled with the lost question; placeholder without evidence; question guarded too), `supabase/tests/test_export.py` (stored and exported as question then answer) |
+| FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Passing | `apps/api/tests/test_structure.py` (outline for a page with no headings, placeholders, no repeats), `supabase/tests/test_improve_diagnosis.py` (on Free; another account gets 404). Accept, edit and dismiss are by copying; dismissals are not stored |
 | FT-38 | JSON-LD generation (FR-4.5) | 6 | Passing | `apps/api/tests/test_jsonld.py`, `supabase/tests/test_jsonld_api.py`; evaluation 6: 28 of 28 blocks pass the schema.org type check (`eval/reports/jsonld.md`) |
 | FT-39 | Content gap topics (FR-5.1) | 10 | Not written |  |
 | FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Not written |  |

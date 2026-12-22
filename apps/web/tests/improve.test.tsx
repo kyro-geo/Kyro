@@ -161,4 +161,40 @@ describe("Improve Pages", () => {
     expect(rate(r)).toBe("8 of 8 (100%, 95% band 68% to 100%)");
     expect(rate({ ...r, rate: null, low: null, high: null })).toBe("Not measured yet");
   });
+  it("labels an FAQ with the lost question it answers, and shows heading suggestions", () => {
+    const job = {
+      id: "j",
+      task_id: T,
+      status: "succeeded",
+      error_code: null,
+      credit_state: "charged",
+      credits: 2,
+      created_at: "2026-12-18T10:00:00Z",
+      finished_at: "2026-12-18T10:01:00Z",
+      edits: [
+        edit({
+          id: "f",
+          kind: "faq",
+          original: "",
+          question: "What does a check-up cost?",
+          answers: "dentist fees in Lahore",
+        }),
+      ],
+    } as OptJob;
+    const structure = {
+      page_id: "p",
+      entity: "Example Dental is a dentist in Lahore.",
+      outline: [{ level: 2 as const, text: "Do you open on Sunday?", reason: "A lost question." }],
+      notes: [],
+      current: [],
+    };
+    render(
+      <ImproveView {...base} task={{ ...task, job_id: "j" }} job={job} structure={structure} />,
+    );
+    expect(screen.getByText(/answers the lost question “dentist fees in Lahore”/)).toBeTruthy();
+    expect(screen.getByText("What does a check-up cost?")).toBeTruthy();
+    const headings = screen.getByRole("region", { name: "Headings" });
+    expect(within(headings).getByText("Example Dental is a dentist in Lahore.")).toBeTruthy();
+    expect(within(headings).getByText("Do you open on Sunday?")).toBeTruthy();
+  });
 });

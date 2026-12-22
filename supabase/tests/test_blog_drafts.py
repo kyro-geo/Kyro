@@ -5,6 +5,7 @@ from typing import Any
 
 import psycopg
 from fastapi.testclient import TestClient
+from kyro_api.blog.drafts import DISCARD_REFUNDS_PER_30_DAYS
 from test_blog_generation import (  # noqa: F401 - the fixtures, too
     FACT,
     draft_of,
@@ -15,7 +16,6 @@ from test_blog_generation import (  # noqa: F401 - the fixtures, too
     work,
     writer,
 )
-from kyro_api.blog.drafts import DISCARD_REFUNDS_PER_30_DAYS
 from test_blog_topics import setup
 from test_brands_api import code, login, prepare
 from test_credits import left

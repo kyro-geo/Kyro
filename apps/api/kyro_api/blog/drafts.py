@@ -12,9 +12,9 @@ the text (D-086).
 """
 
 import re
-from urllib.parse import urlsplit
 from datetime import datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import psycopg
@@ -342,8 +342,8 @@ def discard(
             raise problem(404, "draft_not_found", "We can't find this draft.")
         mode, exported, reservation, state, task_id, gone, reason, payer = row
         if gone is not None:  # Already discarded: the answer it got then.
-            return Discarded(draft_id=draft_id,
-                             refunded=state == "refunded" and reason == "article_discarded")  # fmt: skip
+            earlier = state == "refunded" and reason == "article_discarded"
+            return Discarded(draft_id=draft_id, refunded=earlier)
         connection.execute(
             "update article_drafts set discarded_at = now(), title = '', body = '', "
             "seo = '{}', passages = '[]' where id = %s",

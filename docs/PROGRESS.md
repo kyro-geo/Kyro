@@ -4,9 +4,21 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 7 (Results) is done** (#76 to #80, `v0.7.0`). Its exit check passes on fixtures (see below). It was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-069). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
+**Phase 8 (Billing and account) is done** (#84 to #89, `v0.8.0`). Its exit check passes on recorded fixtures (see below). Billing runs in **Stripe test mode only**; a live key is refused unless `BILLING_LIVE_MODE` is set, and it is not. PKR payments (Safepay) are built behind `SAFEPAY_ENABLED`, off and labelled unverified (D-075). Phase 8 was started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-073). Those checks are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 8 (billing and account)**, in a new session, starting with "Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review" in `BACKLOG.md`. This holds only if the team again decides to go on before the open exit checks pass, as it did for Phases 5, 6 and 7 (D-053, D-057, D-069). Otherwise, run the open exit checks below once the engine keys (Q-006), the Google client (Q-015) and the GitHub App (Q-006) exist.
+The exact next task: **Phase 9 (public site, email, legal, assistant)**, in a new session, starting with "Landing, pricing, Documentation, blog, free audit (D-016)" in `BACKLOG.md`. The notification preferences (API-52, FR-10.18 toggles) move there with the weekly email (D-080). This holds only if the team again decides to go on before the open exit checks pass (D-053, D-057, D-069, D-073). Before Phase 9, or alongside it, the team can unblock these by name:
+- Q-016: the Stripe test-mode products, prices, webhook endpoint and Customer Portal; then run `docs/runbooks/billing-setup.md`, "6. Check".
+- Q-017: a Safepay sandbox payment, to verify the adapter.
+- Q-018: whether the retention job may delete (`RETENTION_DELETE_ENABLED`).
+- Q-019: `RESEND_API_KEY` and `EMAIL_FROM` on a verified sending domain.
+
+### The Phase 8 exit check
+
+"Webhook replay and double-delivery tests pass; prorations are correct." Status: **passes on recorded fixtures.**
+
+- **Replay and double delivery:** `supabase/tests/test_webhooks.py` (18 tests). A replayed event changes nothing. Two deliveries at the same moment apply once. A failed event changes nothing and applies on the retry. The same id with other content is never applied. A bad signature is refused. The Stripe event handlers (`test_stripe_events.py`, 23 tests) and the Safepay handler (`test_safepay.py`) each replay their events. Billing emails are queued once per invoice or period, even on replay (`test_billing_emails.py`).
+- **Prorations, USD:** Stripe computes the amounts. Kyro's part is tested in `test_billing_api.py` (24 tests): an upgrade asks for `always_invoice` and charges at once; a declined payment leaves the plan unchanged; a downgrade asks for no proration and waits for the next period; an upgrade over a scheduled downgrade first restores the paid price. Stripe's own amounts are **not yet seen** in test mode, because the test-mode products and prices do not exist yet (Q-016).
+- **Prorations, PKR:** Kyro computes them (prepaid periods, D-075). `test_safepay.py` checks the formula against a hand-worked table: the price difference times the time left over one period's length, rounded up to whole rupees. A stale upgrade order buys nothing.
 
 ### The Phase 7 exit check
 
@@ -124,7 +136,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M7 Off-Site | not started | 11 | 11 |
 | M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email, PDF and assistant not started | 1 | 14 |
 | M9 Public site | not started | 9 | 9 |
-| M10 Accounts, plans and billing | demo-ready without payments: entitlements with 402, the credit ledger, spend caps, Settings with Connections (Google data per brand, read-only), email sign-in; Google and GitHub sign-in built but off | 1 | 12 |
+| M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, the 14-day trial, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay built but off and unverified; Google and GitHub sign-in built but off | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
 ## Status of phases
@@ -141,9 +153,33 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
 | 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App missing, Q-006) |
 | 7 Results | done on 22 December 2026 (#76 to #80), `v0.7.0`; exit check passes on fixtures. Started before the earlier exit checks passed (D-069) |
-| 8 to 14 | not started |
+| 8 Billing and account | done on 22 December 2026 (#84 to #89), `v0.8.0`; exit check passes on recorded fixtures; test mode only. Started before the earlier exit checks passed (D-073) |
+| 9 to 14 | not started |
 
 ## Session log
+
+### Phase 8, 22 December 2026
+
+Started before the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-073). Test mode only throughout.
+
+- **What now works for a real user, on a local computer, in Stripe test mode with recorded fixtures:**
+  - **Plans and the trial (#84, D-076):** the first brand starts one 14-day Starter trial with no card, once per account, address and domain. On day 15 the account drops to Free, and questions and brands above Free's limits are paused, not deleted. Downgrades pause the newest questions first and archive extra Agency brands.
+  - **Stripe (#85, D-074, D-077):** Checkout for a plan, monthly or yearly; upgrades at once with a prorated invoice; downgrades at the next billing date, which can be undone; cancel at period end; top-ups; the extra-questions add-on; the Customer Portal; invoices from stored events; the 7-day grace after a failed payment (BR-52). Every change is applied only from a signed Stripe event, exactly once.
+  - **Safepay (#86, D-075):** PKR prepaid periods, upgrades and top-ups through Safepay's v3 API, with signature checks and reversal handling. It is off and labelled unverified until a sandbox payment confirms the docs (Q-017).
+  - **Plan & billing and Usage tabs (#87):** the "Test mode: no real payments" banner; USD/PKR and Monthly/Yearly toggles; plan cards priced from the plans configuration; usage meters from the ledger. They were checked in light and dark themes and at 360 px.
+  - **Export my data and Delete account (#88, D-078):** the export is one JSON file of the account's own rows, without tokens or vectors. Deletion needs the domain (or the email) typed, cancels every Stripe subscription, and checks with Stripe that none still bills before it deletes anything.
+  - **History retention (#88, D-078):** a daily job follows `history_days` and `history_months` (30 days on Free, 6 months on Starter). It only counts until the team allows deleting (Q-018).
+  - **Billing emails (#89, D-079):** a receipt, a payment-failed email with the grace end date, and a renewal reminder (7 days before a yearly or prepaid period ends). They go from an outbox through Resend, and nothing is sent until Q-019 is answered.
+- **Tests:** FT-49, FT-96, FT-109, FT-110 (single-brand part), FT-115, FT-116, FT-120 and NF-11 now pass on fixtures. The Python suites have 1,467 tests (741 database and API, 726 API unit and worker).
+- **Independent reviews** by subagents that did not write the code, two passes each, before every merge:
+  - **#85 (Stripe):** three passes. Fixed: ended rows revived by late events; partial refunds; a failed upgrade over a scheduled downgrade; idempotency keys.
+  - **#86 (Safepay):** a stale upgrade order bought a full period; an early renewal moved the cycle start; the lock order; reversals per kind. All fixed.
+  - **#88 (account data):** blocking: a refused Stripe call (for example a revoked key) let the account be deleted while Stripe kept billing. Fixed by re-checking with Stripe before deleting.
+  - **#89 (emails):** blocking: a payment-failed email could be dropped when Stripe's events arrived out of order. Fixed by waiting for the past-due event.
+- **Decisions:** D-073 to D-079, plus D-080 (notification preferences move to Phase 9). SRS changes up to SC-41.
+- **Measured costs:** none. No paid call was made; CI never calls Stripe, Safepay or Resend.
+- **Known gaps** (in `BACKLOG.md`): Stripe test mode not yet run end to end (Q-016); Safepay unverified (Q-017); retention deletion off (Q-018); no email sent (Q-019); notification preferences (D-080); the hourly re-check of open Safepay orders; reading a subscription back after an unknown Stripe outcome.
+- **Pull requests:** #84, #85, #86, #87, #88, #89 and this documents pull request. CI was green on each before its squash merge.
 
 ### Phase 7, 22 December 2026
 

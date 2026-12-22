@@ -1137,3 +1137,13 @@ Customer effect: a receipt, a clear warning with the grace end date, and a remin
 Cost effect: Resend's free tier covers early volume; about one to three emails per paid account a month.
 SRS replacement text: In FR-10.18 add: "The renewal reminder is sent 7 days before a yearly plan renews or a prepaid PKR period ends."
 Reversible: yes (unset `RESEND_API_KEY`).
+
+## D-080: Notification preferences move to Phase 9
+Affects: FR-10.18, API-52, FT-118
+Problem and evidence: FR-10.18's toggles (weekly email, PDF report, alerts for real changes, verified fixes, new competitor pages, broken connections and usage near a limit) control emails that do not exist yet: the weekly email and the alerts arrive in Phase 9 and later. Billing emails, the only ones built (D-079), are always sent on paid plans and need no toggle.
+Options: A) build toggles now that control nothing; B) build the preferences with the first email they control.
+Decision: B. The Notifications tab keeps its lock states; API-52, the toggles and one-click unsubscribe come with the weekly email in Phase 9.
+Customer effect: no switch on screen that does nothing.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes.

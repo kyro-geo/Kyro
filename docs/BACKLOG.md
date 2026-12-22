@@ -121,13 +121,20 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Results: page through more than 50 changes; the counts cover the 50 returned (D-072)
 
 ## Phase 8: billing and account
-- [ ] Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review
-- [ ] Trial, plan changes, yearly billing, top-ups, extra questions, grace emails
-- [ ] Remaining Settings tabs, export and deletion, retention
+- [x] Stripe test mode; Safepay sandbox; webhooks with replay tests; independent review (#85, #86; Safepay off and unverified, Q-017)
+- [x] Trial, plan changes, yearly billing, top-ups, extra questions, grace emails (#84, #85, #89; emails send once Q-019 is answered)
+- [x] Plan & billing and Usage tabs, export and deletion, retention (#87, #88; retention counts only, Q-018)
+- [ ] Run Stripe test mode end to end once the products, prices and webhook exist (Q-016, runbook "6. Check")
+- [ ] Verify Safepay in its sandbox, then turn on `SAFEPAY_ENABLED` on staging (Q-017)
+- [ ] An hourly job that re-checks open Safepay orders and alerts on paid-but-unapplied or stale ones (D-075)
+- [ ] After an unknown Stripe outcome, read the subscription back; handle two live Stripe subscriptions on one account (D-074)
+- [ ] A refund of a PKR upgrade after a later renewal at the higher plan should move only the upgraded part (D-075)
+- [ ] `scripts/check_stripe_prices.py`: compare the Stripe Price amounts with the prices table
 
 ## Phase 9: public site, email, legal, assistant
 - [ ] Landing, pricing, Documentation, blog, free audit (D-016)
 - [ ] Legal pages (Q-010), weekly email, tickets, assistant
+- [ ] Notifications: preferences API (API-52), toggles and one-click unsubscribe with the weekly email (D-080, FT-118)
 - [ ] Alerts, runbooks, restore test, launch checklist
 
 ## After launch

@@ -153,3 +153,32 @@ def test_an_unknown_email_or_event_is_ignored(client: TestClient) -> None:
         client.post("/api/webhooks/resend", content=raw, headers=headers(raw)).json()["outcome"]
         == "ignored"
     )
+
+
+def test_a_late_bounce_for_an_old_address_does_not_mark_the_new_one(
+    client: TestClient, db: Connection
+) -> None:
+    user, message = sent_email(db)
+    db.execute("update email_log set sent_at = now() - interval '2 days' "
+               "where provider_message_id = %s", (message,))  # fmt: skip
+    db.execute("update auth.users set email = %s where id = %s", (f"n-{user}@example.test", user))
+    raw = event("email.complained", message)
+    assert (
+        client.post("/api/webhooks/resend", content=raw, headers=headers(raw)).json()["outcome"]
+        == "ignored"
+    )
+    assert mark(db, user) == (None,)  # The row exists (address change), with no mark.
+
+
+def test_a_broken_secret_asks_for_a_retry_and_a_bad_header_is_refused(
+    client: TestClient, settings: Settings, db: Connection
+) -> None:
+    _, message = sent_email(db)
+    raw = event("email.complained", message)
+    settings.resend_webhook_secret = SecretStr("whsec_not base64!")
+    assert client.post("/api/webhooks/resend", content=raw, headers=headers(raw)).status_code == 503
+    settings.resend_webhook_secret = SecretStr(SECRET)
+    bad = headers(raw) | {"svix-signature": "v1"}
+    assert client.post("/api/webhooks/resend", content=raw, headers=bad).status_code == 400
+    big = b"{" + b" " * (email_events.MAX_BODY_BYTES + 1) + b"}"
+    assert client.post("/api/webhooks/resend", content=big, headers=headers(big)).status_code == 400

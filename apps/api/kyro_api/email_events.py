@@ -41,18 +41,18 @@ class SignatureError(Exception):
 
 def verify(secret: str, message_id: str | None, timestamp: str | None, signature: str | None,
            body: bytes, *, now: float | None = None) -> None:  # fmt: skip
+    try:
+        key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
+    except ValueError:
+        raise SignatureError("bad_secret") from None
     if not message_id or not timestamp or not signature:
         raise SignatureError("missing_headers")
     try:
         sent = int(timestamp)
     except ValueError:
         raise SignatureError("bad_timestamp") from None
-    if abs((now or time.time()) - sent) > TOLERANCE:
+    if abs((time.time() if now is None else now) - sent) > TOLERANCE:
         raise SignatureError("too_old")
-    try:
-        key = base64.b64decode(secret.removeprefix("whsec_"), validate=True)
-    except ValueError:
-        raise SignatureError("bad_secret") from None
     signed = message_id.encode() + b"." + timestamp.encode() + b"." + body
     expected = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest())
     for part in signature.split(" "):
@@ -68,7 +68,10 @@ def apply(connection: psycopg.Connection[Any], event: events.Incoming) -> bool:
     if kind is None:
         return False
     row = connection.execute(
-        "select user_id from email_log where provider_message_id = %s",
+        "select e.user_id from email_log e left join notification_preferences n "
+        "on n.user_id = e.user_id where e.provider_message_id = %s "
+        # Mail sent to an address the account no longer uses says nothing about the new one.
+        "and (n.address_changed_at is null or e.sent_at >= n.address_changed_at)",
         (event.payload.get("email_id"),),
     ).fetchone()
     if row is None:
@@ -126,6 +129,9 @@ async def resend_webhook(
         if not isinstance(kind, str) or not isinstance(data, dict):
             raise ValueError
     except SignatureError as error:
+        if str(error) == "bad_secret":  # Our setting is broken: Resend should keep retrying.
+            log.error("webhook_not_configured", provider="resend")
+            return _answer(503, "not_configured")
         log.warning("webhook_signature_invalid", provider="resend", reason=str(error))
         return _answer(400, "invalid")
     except (ValueError, KeyError, TypeError):

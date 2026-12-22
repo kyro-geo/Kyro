@@ -35,6 +35,7 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
   await expect(
     page.getByRole("link", { name: /Connect Search Console\. Needs Starter/ }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: /Connect GitHub\. Needs Starter/ })).toBeVisible();
   await page.goto("/settings?tab=notifications");
   await expect(page.getByRole("region", { name: "Weekly email, locked" })).toContainText(
     "Needs Starter",

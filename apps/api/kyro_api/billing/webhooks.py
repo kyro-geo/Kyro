@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from kyro_api.billing import events
+from kyro_api.billing import events, stripe_handlers  # noqa: F401 - registers the handlers
 from kyro_api.billing import stripe as stripe_api
 from kyro_api.billing.handlers import stripe_handler
 from kyro_api.db import request_connection

@@ -1071,6 +1071,17 @@ Decision: B.
 - **Failed payment:** `invoice.payment_failed` sets `past_due` and `past_due_since` and sends the grace email; the entitlement service keeps the plan for 7 days (BR-52). Stripe's own retries are configured by the team to end within 7 days (runbook).
 - **Top-ups** are Checkout payments; the credits are granted through the ledger on the paid event, with the event's session ID as the idempotency key, and revoked on a refund or dispute. **Extra questions** are a second subscription item.
 - **Tax:** Stripe Tax is not switched on until the team has a legal entity and registrations (Q-004); the Checkout call has a flag for it.
+Amended after the independent review of the event handlers and routes (22 December 2026):
+- A scheduled downgrade travels in the Stripe change itself, as subscription metadata `kyro_scheduled_plan` (a plan id, or `none` for a change now). The handler reads it from the event before the database copy, so no other event in between can turn a scheduled downgrade into a switch now. When Stripe's answer is unknown (timeout, unreadable answer), the route keeps what it recorded; only a refusal clears it.
+- An upgrade while a downgrade is scheduled first puts the paid price back with no proration, then upgrades, so Stripe credits what was really paid.
+- Plan-change requests use a new idempotency key each time: they set a price, so a repeat charges nothing more, and a reused key would replay a cached decline for 24 hours. Adding extra questions uses one key per subscription and minute, so a double click adds once.
+- Extra questions added again in the same period move the still-current row to the new Stripe item. They count through the same 7-day grace as the plan after their period ends, so a late renewal event never pauses paid questions; a removed add-on therefore lasts up to 7 days longer, in the customer's favour.
+- A deletion seen before the subscription's start is stored as ended; a later or same-second non-final event never revives it (Stripe's cancellation is final).
+- `checkout.session.async_payment_succeeded` grants a delayed top-up payment once, with the same ledger key. A partial refund (`refunded` false) leaves the credits; the team settles it by hand. A full refund or a dispute revokes the unspent credits.
+- A late failed-payment event never rewrites a paid invoice's amount.
+- The restore before an upgrade is decided from the price Stripe's item holds now, so a second click restores nothing. If the upgrade is then declined or refused, the scheduled lower price and its marker go back; if even that fails, the customer is told the scheduled downgrade was cancelled.
+- Extra questions added back while a removed add-on is still paid to the end of its period are added with no proration: no second charge for days already paid.
+- Known gap (follow-up): after an unknown outcome that never reached Stripe, the screen may show a scheduled downgrade that Stripe does not hold until the next event; a later check should read the subscription back from Stripe.
 Customer effect: the customer pays through Stripe's own pages; Kyro never sees a card number.
 Cost effect: Stripe fees only in live mode (about 5.1% + $0.30 per international card payment, plus 0.5% for Stripe Tax).
 SRS replacement text: In FR-10.6 add: "A downgrade at the next billing date is set as the price of the next invoice; the current plan stays until the period ends. Changing from yearly to monthly billing is done by cancelling and choosing monthly at the end of the year."
@@ -1095,3 +1106,13 @@ Customer effect: the 14 days start when there is something to measure, not at si
 Cost effect: bounds trial cost to one per site.
 SRS replacement text: In BR-48 replace "New accounts get one 14-day Starter trial without a card." with "A new account gets one 14-day Starter trial without a card, starting when its first brand is added. A website domain gets at most one trial."
 Reversible: yes
+
+## D-077: In test mode every paid plan can be checked out; in live mode only plans on sale
+Affects: FR-10.5, FR-10.16, API-42, API-43, D-074
+Problem and evidence: every row in `plans` has `on_sale = false`, because no plan may be sold before the team's legal identity, Stripe live mode and the legal pages exist (Q-016). The checkout must still work end to end for the FYP demo and the tests, with Stripe test keys and test cards, where no money moves.
+Options: A, set `on_sale = true` in a migration (changes a plan setting the team owns, Section 3.4); B, ignore `on_sale` (would also sell in live mode); C, ignore `on_sale` only while `BILLING_LIVE_MODE` is off, and require it in live mode.
+Decision: C. `start_checkout` and upgrades in `change_plan` check `plans.on_sale` only when `billing_live_mode` is on. With the flag off (the default, and the only setting in use), a live Stripe key is refused at start (D-074), so a test-mode checkout is the only payment that can happen. The screen shows "Test mode: no real payments" while the flag is off. Price IDs come from `STRIPE_PRICE_IDS`; Kyro never sends an amount of its own to Stripe.
+Customer effect: none until launch; in the demo the paid plans can be tried with Stripe's test cards.
+Cost effect: none.
+SRS replacement text: none (test-mode behaviour only).
+Reversible: yes (`BILLING_LIVE_MODE`, `plans.on_sale`)

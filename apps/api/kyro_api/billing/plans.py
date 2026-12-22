@@ -182,8 +182,16 @@ or (cancel_at_period_end and current_period_end <= %(now)s)
 or (status = 'past_due' and past_due_since + %(grace)s <= %(now)s)
 or (status = 'active' and current_period_end + %(grace)s <= %(now)s)"""
 _CANDIDATES = (
-    "select distinct user_id from subscriptions "  # noqa: S608 - fixed text
-    "where status <> 'ended' and (" + _DUE + ")"
+    "select user_id from subscriptions "  # noqa: S608 - fixed text
+    "where status <> 'ended' and (" + _DUE + ") union "
+    "select user_id from subscription_add_ons "
+    "where status <> 'ended' and current_period_end + %(grace)s <= %(now)s"
+)
+# Extra questions that were removed, or not paid again, end with their period (FR-10.16), after
+# the same grace as a plan, so a renewal event that comes late never pauses paid questions.
+_END_ADD_ONS = (
+    "update subscription_add_ons set status = 'ended' where user_id = %(user)s "
+    "and status <> 'ended' and current_period_end + %(grace)s <= %(now)s returning id"
 )
 _END = (
     "update subscriptions set status = 'ended' "  # noqa: S608 - fixed text
@@ -207,7 +215,10 @@ def sweep(connection: Connection, *, now: datetime | None = None) -> int:
     for user_id in sorted(users):
         try:
             with connection.transaction():
-                if connection.execute(_END, values | {"user": user_id}).fetchone():
+                mine = values | {"user": user_id}
+                changed = bool(connection.execute(_END, mine).fetchall())
+                changed |= bool(connection.execute(_END_ADD_ONS, mine).fetchall())
+                if changed:
                     reconcile(connection, user_id, now=now)
                     ended += 1
         except LookupError:

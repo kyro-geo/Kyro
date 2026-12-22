@@ -213,7 +213,9 @@ def test_extra_questions_add_on_counts_until_it_ends(db: Connection) -> None:
     insert(db, "subscription_add_ons", user_id=user, add_on_id="questions_25", status="active",
            current_period_end=NOW + timedelta(days=10))  # fmt: skip
     assert plans.reconcile(db, user, now=NOW).paused == 0
-    assert plans.reconcile(db, user, now=NOW + timedelta(days=11)).paused == 25
+    # Counted through the 7-day grace after its period, then gone.
+    assert plans.reconcile(db, user, now=NOW + timedelta(days=16)).paused == 0
+    assert plans.reconcile(db, user, now=NOW + timedelta(days=18)).paused == 25
     assert statuses(db, ids).count(("active", None)) == 15
 
 

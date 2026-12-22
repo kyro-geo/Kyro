@@ -107,9 +107,14 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
             (row["user_id"],),
         ).fetchone()
         if not grace or not grace[0]:
-            # Stripe sends the subscription's past_due event separately and in any order. A first
-            # checkout that failed never gets one (the screen shows it); the row then goes stale.
-            raise NotYet
+            running = connection.execute(
+                "select 1 from subscriptions where user_id = %s and provider = 'stripe' "
+                "and status = 'active' limit 1",
+                (row["user_id"],),
+            ).fetchone()
+            if running is None:
+                return None  # No paid plan (a first checkout that failed is shown on screen).
+            raise NotYet  # Stripe sends the subscription's past_due event apart, in any order.
         until = f" until {_day(grace[0] + GRACE, zone)}"
         return Message(to, "Your Kyro payment did not go through",
                        f"We could not take {_money(amount, currency)} for {named}. Your plan "
@@ -219,8 +224,10 @@ def _give_up(connection: Connection, row: dict[str, Any], code: str) -> None:
     connection.execute(
         "update email_log set status = 'failed', error_code = %s where id = %s", (code, row["id"])
     )
-    raise_alert(connection, "billing_email_failed", f"{row['kind']}:{code}",
-                "A billing email could not be sent.", email=row["kind"], code=code)  # fmt: skip
+    with connection.transaction():  # A failed alert insert never undoes the update above.
+        raise_alert(connection, "billing_email_failed", f"{row['kind']}:{code}",
+                    "A billing email could not be sent.", email=row["kind"],
+                    code=code)  # fmt: skip
 
 
 def configured(settings: Settings) -> bool:

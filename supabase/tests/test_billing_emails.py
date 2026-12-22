@@ -251,6 +251,7 @@ def test_a_payment_failed_that_never_gets_grace_fails_visibly(
 ) -> None:
     _, sender = resend
     user, _ = account(db)
+    subscription(db, user)  # Active, but its past_due event never comes.
     mail.queue(db, user, "payment_failed", invoice(db, user, "failed"))
     deliver(database_url, sender, settings, now=datetime.now(UTC) + timedelta(days=4))
     assert statuses(db, user) == [("payment_failed", "failed")]
@@ -298,3 +299,13 @@ def test_a_reminder_is_dropped_after_the_plan_is_cancelled(
     deliver(database_url, sender, settings)
     assert statuses(db, user) == [("renewal_reminder", "suppressed")]
     assert not [m for m in fake.sent if m["to"] == [email]]
+
+
+def test_a_failed_first_checkout_sends_nothing_and_raises_no_alert(
+    db: Connection, database_url: str, settings: Settings, resend: tuple[FakeResend, mail.Resend]
+) -> None:
+    _, sender = resend
+    user, _ = account(db)
+    mail.queue(db, user, "payment_failed", invoice(db, user, "failed"))
+    deliver(database_url, sender, settings)
+    assert statuses(db, user) == [("payment_failed", "suppressed")]

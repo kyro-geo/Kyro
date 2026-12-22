@@ -175,6 +175,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // prettier-ignore
     ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "blog.sql")) },
+  );
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "verdicts.sql")) },
   );
   for (const { name, colorScheme, width } of [
@@ -232,6 +239,19 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(measure.getByRole("button", { name: "Yes, it is live" })).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`improve-${name}.png`), fullPage: true });
+    // Blog Writer: the topic, the draft in the editor with its checks, output and observation.
+    await view.goto("/blog-writer");
+    await expect(view.getByRole("heading", { name: "Blog Writer", level: 1 })).toBeVisible();
+    await view.getByRole("link", { name: "Dentist fees in Lahore" }).click();
+    await expect(view.getByRole("textbox", { name: "Article text, Markdown" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Suggest metadata · 1 credit" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Copy article" })).toBeVisible();
+    await expect(view.getByText("Not found on your site yet", { exact: true })).toBeVisible();
+    await view.getByRole("button", { name: "Preview" }).click();
+    await expect(view.getByText("[ADD VERIFIED STAT]")).toBeVisible();
+    await view.getByRole("tab", { name: "Checks" }).click();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
     // Results: the stored held-out verdict, its counts and band, and the method (FR-8.8, FT-91).
     await view.goto("/results");
     await expect(view.getByRole("heading", { name: "Results", level: 1 })).toBeVisible();

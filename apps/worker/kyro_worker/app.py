@@ -15,6 +15,7 @@ from kyro_api.jobs import (
     PLAN_MEASUREMENTS,
     RELEASE_CREDITS,
     SETTLE_CALLS,
+    SWEEP_SUBSCRIPTIONS,
 )
 from kyro_api.logs import (
     bind_correlation_id,
@@ -60,6 +61,8 @@ app.conf.update(
         "compute-verdicts": {"task": COMPUTE_VERDICTS, "schedule": 3600.0},
         # New answers can change which questions are lost (FR-4.1); no paid call.
         "diagnose-measured-brands": {"task": DIAGNOSE_MEASURED, "schedule": 3600.0},
+        # Ended trials, cancelled periods and grace periods fit the account to Free (BR-52).
+        "sweep-subscriptions": {"task": SWEEP_SUBSCRIPTIONS, "schedule": 3600.0},
     },
 )
 

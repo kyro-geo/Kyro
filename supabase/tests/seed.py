@@ -136,6 +136,13 @@ def seed_money(connection: psycopg.Connection[Any], user_id: UUID, brand: UUID) 
     )
     insert(
         connection,
+        "billing_customers",
+        user_id=user_id,
+        provider="stripe",
+        customer_id=f"cus_{user_id}",
+    )
+    insert(
+        connection,
         "invoices",
         user_id=user_id,
         provider="stripe",

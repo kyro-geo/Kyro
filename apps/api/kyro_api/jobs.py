@@ -27,6 +27,7 @@ TOPIC_GAPS = "kyro.topic_gaps"
 DIAGNOSE = "kyro.diagnose"
 DIAGNOSE_MEASURED = "kyro.diagnose_measured"
 GENERATE = "kyro.generate_edits"
+SWEEP_SUBSCRIPTIONS = "kyro.sweep_subscriptions"
 
 
 class QueueUnavailableError(Exception):

@@ -295,12 +295,13 @@ select c.id, coalesce(p.title, ''), coalesce(p.url, ''), c.exported_at, c.detect
        v.changed_questions, v.changed_before_k, v.changed_before_n, v.changed_after_k,
        v.changed_after_n, v.held_questions, v.held_before_k, v.held_before_n, v.held_after_k,
        v.held_after_n, v.net, v.ci_low, v.ci_high, v.model_changed, v.computed_at,
+       -- Held-out pages the stored verdict used: an export after its last week does not count.
        coalesce((select array_agg(coalesce(hp.title, hp.url) order by g.similarity desc nulls last)
                  from holdout_groups g join pages hp on hp.id = g.page_id
                  where g.change_set_id = c.id and g.role = 'held_out'
                    and not exists (select from change_sets s where s.brand_id = c.brand_id
                      and s.page_id = g.page_id and s.id <> c.id and s.created_at > c.created_at
-                     and s.exported_at is not null)), '{}')
+                     and s.exported_at < coalesce(v.week + 7, now()))), '{}')
 from change_sets c
 left join pages p on p.id = c.page_id
 left join lateral (select * from verdicts v where v.change_set_id = c.id

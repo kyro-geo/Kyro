@@ -130,6 +130,10 @@ def test_held_out_pages_changed_later_are_not_listed(db: Connection) -> None:
     brand, pages, made, week = fixture(db)
     listed = next(c for c in results(db, brand).changes if c.change_set_id == made)
     assert len(listed.held_out_pages) == 1
+    compute_week(db, brand, week)
+    change(db, brand, pages[1], **exported(week + timedelta(weeks=1)))
+    listed = next(c for c in results(db, brand).changes if c.change_set_id == made)
+    assert len(listed.held_out_pages) == 1  # Changed after the week its verdict counts.
     change(db, brand, pages[1], **exported(week))
     listed = next(c for c in results(db, brand).changes if c.change_set_id == made)
     assert listed.held_out_pages == []

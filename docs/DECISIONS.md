@@ -963,3 +963,13 @@ Customer effect: a live date they can confirm, a task marked Done, and an honest
 Cost effect: none (stored data only).
 SRS replacement text: FR-4.13: "...The re-crawl after each crawl of the brand's own site detects an exported change as live when every accepted final text appears on the page and every deleted text is absent, after Unicode normalisation, case folding and whitespace collapsing." FR-4.9: "...pools up to four weekly snapshots before the live week and every full week after it, with 95% Wilson bands..."
 Reversible: yes (`WEEKS_AFTER`, `WEEKS_BEFORE`, `GSC_DAYS` in `improve/live.py`).
+
+## D-068: Ignore Pillow advisory GHSA-rr9w-vmjp-9cg9 until a fix ships, at most until 21 January 2027
+Affects: CI dependency audit (CLAUDE.md Section 13)
+Problem and evidence: GHSA-rr9w-vmjp-9cg9, published 22 December 2026, rated medium: in Pillow's ImageMath, integer division and modulo can trigger a hardware exception. Every version up to and including 13.0.0 is affected, and no fixed release exists yet, so no upgrade can clear it. The audit fails on every branch, `main` included. Kyro never imports PIL or ImageMath (no match under `apps/`, `eval/`, `scripts/` or `supabase/`). Pillow comes in only through `fastembed`, which is used for embeddings and never evaluates ImageMath expressions on customer input.
+Options: A) keep CI red until Pillow ships a fix, which blocks every merge; B) ignore the ID permanently; C) ignore only this ID, only while no fix exists, with an expiry date.
+Decision: C, approved by the team ("Ignore it, time-boxed"). The audit runs with `--ignore-until-fixed GHSA-rr9w-vmjp-9cg9`, so the ignore stops applying as soon as a fixed release is published, and the audit then fails until Pillow is upgraded. The step also fails after 21 January 2027, so the ignore is reviewed, not forgotten.
+Customer effect: none.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (remove the flag and the date check in `.github/workflows/ci.yml`).

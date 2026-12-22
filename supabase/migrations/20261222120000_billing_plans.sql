@@ -1,8 +1,8 @@
 -- Phase 8: trials, plan changes and the payment providers' records (FR-10.6, FR-10.15, D-074, D-076).
 
 -- Why a brand was archived. A brand archived by a downgrade returns on re-upgrade (FR-10.13); one
--- the owner archived does not. The customer cannot change this column, and while it is set the
--- brand cannot be made live again.
+-- the owner archived does not. Customers have no update right on this column (the measurement
+-- migration grants them named columns only), and while it is set the brand cannot be made live.
 alter table public.brands add column archive_reason text
   check (archive_reason in ('user', 'plan_limit'));
 alter table public.brands add constraint brands_archive_reason_needs_archive

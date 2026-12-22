@@ -122,6 +122,7 @@ Agency brands, white-label, PDF reports, keyword tables, new competitor pages an
 ### Q-010: Legal pages and data protection
 Who will review the Terms, Privacy, Refund and Cookie pages? Who will confirm the current status of Pakistan's data protection law?
 - **Default:** plain drafts marked "to be reviewed by the team".
+- Also for the review: Kyro keeps a SHA-256 hash of each address and domain that had a trial, after the account is deleted, so that the trial is not repeated (D-076). The Privacy Policy must say so.
 
 ### Q-011: How should repeat trials be limited?
 The SRS refuses a second trial only for the same email address.

@@ -109,6 +109,12 @@ def review(
     return out
 
 
+def _masked(text: str, limit: int = 1_000) -> str:
+    """The stored question: masking can make it longer. Cut at a word, so no placeholder is
+    split; the column holds 1,000 characters."""
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0]
+
+
 _ORDER = {"accepted": 0, "placeholder": 1, "flagged": 2, "rejected": 3}
 
 
@@ -141,8 +147,9 @@ def _faq(
     worse = max(question, answer, key=lambda r: _ORDER[r.verdict])
     reasons = [*question.reasons, *(r for r in answer.reasons if r not in question.reasons)]
     result = Result(worse.verdict, answer.text, reasons, answer.key_points)
-    return Reviewed("", answer.text, refs or [], _plain(faq.why), result,
-                    question=question.text or "(no question)", answers=answers)  # fmt: skip
+    asked = _masked(question.text) or "(no question)"
+    return Reviewed("", answer.text, refs or [], _plain(faq.why), result, question=asked,
+                    answers=answers)  # fmt: skip
 
 
 _TAGS = re.compile(r"<[^>]*>")

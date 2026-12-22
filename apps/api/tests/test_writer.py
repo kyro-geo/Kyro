@@ -207,3 +207,9 @@ def test_a_long_tracked_question_fits_the_stored_label() -> None:  # Review find
     long = replace(PACK, prompts=["q" * 1_000])
     (result,) = review(long, Proposal(edits=[], faqs=[faq()])).edits
     assert result.answers is not None and len(result.answers) == 500
+
+
+def test_a_question_full_of_numbers_still_fits() -> None:  # Re-review point
+    (result,) = review(PACK, Proposal(edits=[], faqs=[faq(question=" ".join(["7"] * 150))])).edits
+    assert result.question is not None and len(result.question) <= 1_000
+    assert not result.question.endswith("[ADD") and result.result.verdict != "accepted"

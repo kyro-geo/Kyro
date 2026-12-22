@@ -28,6 +28,7 @@ const SCREENS = [
   { id: "competitors", name: "Competitors", href: "/competitors" },
   { id: "improve", name: "Improve Pages", href: "/improve" },
   { id: "results", name: "Results", href: "/results" },
+  { id: "blog", name: "Blog Writer", href: "/blog-writer" },
   { id: "settings", name: "Settings", href: "/settings" },
 ] as const;
 

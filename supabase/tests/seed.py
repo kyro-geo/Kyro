@@ -358,7 +358,11 @@ def seed_content(
         body="We are open on Sundays.",
     )
     insert(connection, "drafts", brand_id=brand, task_id=task, kind="listing", body="A small shop.")
-    insert(connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own")
+    article = insert(
+        connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own"
+    )
+    insert(connection, "article_versions", brand_id=brand, draft_id=article, version=1,
+           label="started")  # fmt: skip
     insert(connection, "github_connections", brand_id=brand, installation_id=7,
            repository="shop/site", repositories=["shop/site"])  # fmt: skip
 

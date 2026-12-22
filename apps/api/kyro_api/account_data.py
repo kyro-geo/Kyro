@@ -42,9 +42,9 @@ BY_BRAND = (
     "prompts", "probe_runs", "mentions", "citations", "claims", "scores", "sov_snapshots",
     "spot_checks", "topic_gaps", "topic_gap_counts", "prompt_coverage", "page_diagnostics",
     "diagnosis_runs", "evidence_items", "tasks", "task_events", "drafts", "edits", "change_sets",
-    "article_drafts", "generated_content", "holdout_groups", "verdicts", "opt_jobs",
-    "google_connections", "ga4_daily", "ga4_metrics", "gsc_daily", "gsc_metrics", "gsc_countries",
-    "github_connections",
+    "article_drafts", "article_versions", "generated_content", "holdout_groups", "verdicts",
+    "opt_jobs", "google_connections", "ga4_daily", "ga4_metrics", "gsc_daily", "gsc_metrics",
+    "gsc_countries", "github_connections",
 )  # fmt: skip
 _SKIPPED_TYPES = {"vector", "bytea", "tsvector"}
 _SKIPPED_NAMES = ("token", "secret", "password")

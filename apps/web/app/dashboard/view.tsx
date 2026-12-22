@@ -19,6 +19,8 @@ type Props = {
   /** The Google cards (FR-8.1: at the top) and graphs (below the measurements). */
   googleCards?: ReactNode;
   googleDetails?: ReactNode;
+  /** "Did the changes work?" (FR-8.1, FR-8.8); null on plans without Results. */
+  changes?: ReactNode;
 };
 
 type Engine = { name: string; provider: string };
@@ -34,6 +36,7 @@ export function DashboardView({
   weekly,
   googleCards,
   googleDetails,
+  changes,
 }: Props) {
   const { name, provider } = engine ?? ANY_ENGINE;
   const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
@@ -62,6 +65,7 @@ export function DashboardView({
         <NamedInstead results={results} name={name} />
         <FixFirst readiness={readiness} />
       </div>
+      {changes}
       {googleDetails}
       <Questions results={results} name={name} />
     </>

@@ -8,6 +8,7 @@ import {
   api,
   type Brand,
   type Catalog,
+  type ChangeResults,
   type EngineScore,
   type GoogleStatus,
   type GoogleSummary,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/api";
 
 import { lockFor } from "@/lib/locks";
+
+import { ChangesSummary } from "@/app/results/view";
 
 import { GoogleSection } from "./google";
 import { DashboardView } from "./view";
@@ -37,15 +40,18 @@ export default async function DashboardPage() {
   if (!brand?.name || !brand.category) redirect("/setup");
 
   const path = `/brands/${brand.id}`;
-  const [scores, results, readiness, rights, catalog, google, summary] = await Promise.all([
-    api<EngineScore[]>("GET", `${path}/scores`),
-    api<Result[]>("GET", `${path}/results`),
-    api<SiteReadiness>("GET", `${path}/readiness`),
-    api<AccountRights>("GET", "/account/entitlements"),
-    api<Catalog>("GET", "/plans"),
-    api<GoogleStatus>("GET", `${path}/google`),
-    api<GoogleSummary>("GET", `${path}/google/summary`),
-  ]);
+  const [scores, results, readiness, rights, catalog, google, summary, changes] = await Promise.all(
+    [
+      api<EngineScore[]>("GET", `${path}/scores`),
+      api<Result[]>("GET", `${path}/results`),
+      api<SiteReadiness>("GET", `${path}/readiness`),
+      api<AccountRights>("GET", "/account/entitlements"),
+      api<Catalog>("GET", "/plans"),
+      api<GoogleStatus>("GET", `${path}/google`),
+      api<GoogleSummary>("GET", `${path}/google/summary`),
+      api<ChangeResults>("GET", `${path}/change-results`),
+    ],
+  );
   // The server decides (402); the page mirrors it with the plan that unlocks Google data.
   const googleLock =
     !summary.ok && summary.status === 402 && rights.ok && catalog.ok
@@ -96,6 +102,11 @@ export default async function DashboardPage() {
         }
         googleCards={<GoogleSection part="cards" {...googleProps} />}
         googleDetails={<GoogleSection part="details" {...googleProps} />}
+        changes={
+          <ChangesSummary
+            results={changes.ok ? changes.data : changes.status === 402 ? null : "error"}
+          />
+        }
       />
     </Shell>
   );

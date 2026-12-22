@@ -14,12 +14,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import httpx2
 import psycopg
 import structlog
 
 from kyro_api.entitlements import GRACE
+from kyro_api.measure.spend import raise_alert
 from kyro_api.settings import Settings
 
 log = structlog.stdlib.get_logger(__name__)
@@ -29,6 +31,7 @@ API = "https://api.resend.com"
 TIMEOUT = httpx2.Timeout(15.0, connect=5.0)
 STALE = timedelta(days=3)
 MOST_ATTEMPTS = 8
+WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the subscription event.
 REMINDER_AHEAD = timedelta(days=7)
 KINDS = ("receipt", "payment_failed", "renewal_reminder")
 
@@ -55,18 +58,29 @@ def _money(amount_minor: int, currency: str) -> str:
     return f"${amount_minor / 100:,.2f}" if currency == "USD" else f"Rs {amount_minor / 100:,.0f}"
 
 
-def _day(value: datetime) -> str:
-    return value.astimezone(UTC).strftime("%d %B %Y")
+def _day(value: datetime, zone: str) -> str:
+    """A date in the account's time zone (Section 6)."""
+    try:
+        where = ZoneInfo(zone)
+    except (ValueError, KeyError):
+        where = ZoneInfo("UTC")
+    return value.astimezone(where).strftime("%d %B %Y")
+
+
+class NotYet(Exception):
+    """The facts the email needs have not arrived yet: try again later."""
 
 
 def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> Message | None:
     """The email for a queued row, from the stored records; None when there is nothing to say."""
     found = connection.execute(
-        "select email from auth.users where id = %s", (row["user_id"],)
+        "select u.email, p.timezone from auth.users u join profiles p on p.id = u.id "
+        "where u.id = %s",
+        (row["user_id"],),
     ).fetchone()
     if not found or not found[0]:
         return None
-    to, kind, ref = found[0], row["kind"], row["ref"]
+    to, zone, kind, ref = found[0], found[1], row["kind"], row["ref"]
     billing = f"{settings.site_url}/settings?tab=billing"
     if kind in ("receipt", "payment_failed"):
         invoice = connection.execute(
@@ -80,7 +94,7 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
         named = f"invoice {number}" if number else "your invoice"
         link = hosted or billing
         if kind == "receipt":
-            if status not in ("paid", "refunded") or amount <= 0:
+            if status != "paid" or amount <= 0:
                 return None
             return Message(to, f"Payment received: {_money(amount, currency)}",
                            f"Thank you. We received {_money(amount, currency)} for {named}.\n\n"
@@ -93,8 +107,10 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
             (row["user_id"],),
         ).fetchone()
         if not grace or not grace[0]:
-            return None  # No plan in grace (a first checkout that failed is shown on screen).
-        until = f" until {_day(grace[0] + GRACE)}"
+            # Stripe sends the subscription's past_due event separately and in any order. A first
+            # checkout that failed never gets one (the screen shows it); the row then goes stale.
+            raise NotYet
+        until = f" until {_day(grace[0] + GRACE, zone)}"
         return Message(to, "Your Kyro payment did not go through",
                        f"We could not take {_money(amount, currency)} for {named}. Your plan "
                        f"keeps working{until}. Update your card or pay the invoice to keep it.\n\n"
@@ -114,21 +130,17 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
         provider, status, cancelling, period_end, plan = current
         if status != "active" or cancelling or period_end.date().isoformat() != end:
             return None  # Cancelled, changed or already renewed since it was queued.
-        price = connection.execute(
-            "select pr.amount_minor, pr.currency from prices pr join subscriptions s "
-            "on pr.plan_id = s.plan_id and pr.currency = s.currency and pr.period = s.period "
-            "where s.id::text = %s",
-            (subscription,),
-        ).fetchone()
-        cost = f" for {_money(price[0], price[1])}" if price else ""
+        # No amount: the charge depends on the customer's own price, tax and add-ons; the
+        # invoice and Plan & billing show it exactly.
+        on = _day(period_end, zone)
         if provider == "stripe":
-            return Message(to, f"Your Kyro {plan} plan renews on {_day(period_end)}",
-                           f"Your {plan} plan renews on {_day(period_end)}{cost}. Nothing to do "
+            return Message(to, f"Your Kyro {plan} plan renews on {on}",
+                           f"Your {plan} plan renews on {on}. Nothing to do "
                            "if you want to keep it. To change or cancel it: "
                            f"{billing}\n")  # fmt: skip
-        return Message(to, f"Your Kyro {plan} plan ends on {_day(period_end)}",
-                       f"Your prepaid {plan} plan ends on {_day(period_end)}. Pay for the next "
-                       f"period{cost} to keep it: {billing}\nIf you do nothing, the account "
+        return Message(to, f"Your Kyro {plan} plan ends on {on}",
+                       f"Your prepaid {plan} plan ends on {on}. Pay for the next "
+                       f"period to keep it: {billing}\nIf you do nothing, the account "
                        "moves to Free and keeps its data.\n")  # fmt: skip
     return None
 
@@ -189,8 +201,26 @@ class Resend:
             if isinstance(sent, str) and sent:
                 return sent
             raise SendError("resend_bad_answer", retry=True)
-        retry = response.status_code in (409, 429) or response.status_code >= 500
+        try:
+            name = (response.json() or {}).get("name")
+        except ValueError:
+            name = None
+        # A 409 for a key reused with another body can never succeed; a concurrent one can.
+        retry = (
+            (response.status_code == 409 and name != "invalid_idempotent_request")
+            or response.status_code == 429
+            or response.status_code >= 500
+        )
         raise SendError(f"resend_{response.status_code}", retry=retry)
+
+
+def _give_up(connection: Connection, row: dict[str, Any], code: str) -> None:
+    """A billing email that will never be sent: failed, and an alert for the team (Section 8)."""
+    connection.execute(
+        "update email_log set status = 'failed', error_code = %s where id = %s", (code, row["id"])
+    )
+    raise_alert(connection, "billing_email_failed", f"{row['kind']}:{code}",
+                "A billing email could not be sent.", email=row["kind"], code=code)  # fmt: skip
 
 
 def configured(settings: Settings) -> bool:
@@ -198,7 +228,7 @@ def configured(settings: Settings) -> bool:
 
 
 def deliver(connection: Connection, sender: Resend | None, settings: Settings, *,
-            now: datetime | None = None, most: int = 50) -> int:  # fmt: skip
+            now: datetime | None = None, most: int = 15) -> int:  # fmt: skip
     """Sends the due rows, one transaction each. Returns how many were sent."""
     now = now or datetime.now(UTC)
     sent = 0
@@ -217,13 +247,18 @@ def deliver(connection: Connection, sender: Resend | None, settings: Settings, *
             try:
                 with connection.transaction():
                     message = compose(connection, row, settings)
+            except NotYet:
+                if now - row["created_at"] > STALE:
+                    _give_up(connection, row, "facts_never_arrived")
+                else:
+                    connection.execute(
+                        "update email_log set next_attempt_at = %s where id = %s",
+                        (now + WAIT, row["id"]),
+                    )
+                continue
             except psycopg.Error:  # One bad row never stops the others.
                 log.exception("email_compose_failed", kind=row["kind"])
-                connection.execute(
-                    "update email_log set status = 'failed', error_code = 'compose_failed' "
-                    "where id = %s",
-                    (row["id"],),
-                )
+                _give_up(connection, row, "compose_failed")
                 continue
             if message is None or now - row["created_at"] > STALE or sender is None:
                 if sender is None and message is not None and now - row["created_at"] <= STALE:
@@ -239,12 +274,12 @@ def deliver(connection: Connection, sender: Resend | None, settings: Settings, *
                 attempts = row["attempts"] + 1
                 final = not error.retry or attempts >= MOST_ATTEMPTS
                 connection.execute(
-                    "update email_log set attempts = %s, error_code = %s, status = %s, "
+                    "update email_log set attempts = %s, error_code = %s, "
                     "next_attempt_at = %s where id = %s",
-                    (attempts, error.code, "failed" if final else "queued",
-                     now + timedelta(minutes=2 ** attempts), row["id"]),
+                    (attempts, error.code, now + timedelta(minutes=2 ** attempts), row["id"]),
                 )  # fmt: skip
-                log.warning("email_failed", kind=row["kind"], code=error.code, final=final)
+                if final:
+                    _give_up(connection, row, error.code)
                 continue
             connection.execute(
                 "update email_log set status = 'sent', sent_at = %s, provider_message_id = %s, "

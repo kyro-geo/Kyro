@@ -298,3 +298,14 @@ def test_a_known_number_with_other_words_is_left_out() -> None:
     owner = _Guard([fact], [], strict=False)  # The owner's own text: shown, never removed.
     mine = owner("paragraph", "Fees", "Salaried returns cost Rs 5,000 per month.", [str(fact.id)])
     assert mine.verdict == "placeholder"
+
+
+def test_another_unit_with_the_same_value_is_not_a_restatement() -> None:
+    """D-088: "6 accountants" does not restate "6 days", so it keeps its placeholder."""
+    from kyro_api.blog.review import _Guard
+    from kyro_api.improve.pack import Evidence
+
+    fact = Evidence(uuid4(), "crawled", "We are open 6 days a week.", None)
+    passage = _Guard([fact], [], strict=True)("paragraph", "Team", "We have 6 accountants.",
+                                              [str(fact.id)])  # fmt: skip
+    assert passage.verdict == "placeholder" and passage.kept

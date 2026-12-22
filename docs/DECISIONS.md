@@ -1209,6 +1209,14 @@ Decision: B, with these rules:
 - "No visible change yet" is said when every compared score is within noise. A week with no score on any engine sends nothing.
 - No projections, and a standing note that API answers can differ from the consumer apps.
 - When it is sent, the plan, the switch, a bounce or complaint, the brand's status and the signing key are all checked again. A row that fails any check is dropped as suppressed.
+- **Comparisons:** a score is compared only with the week right before it. With no score that week, the email says so instead of comparing with an older week.
+- **Unfinished weeks:** while the week's first runs are still queued or retrying, the email waits for up to one day after it was queued. It then goes out with those engines marked "not updated".
+- **Billing first:** the outbox sends billing emails before weekly ones, so a Monday batch never delays a payment email.
+- **Late delivery events:** a bounce or complaint for mail sent before the account's last address change is ignored (`address_changed_at`).
+- **Independent review:** nothing blocking. The should-fix items above (comparison week, unfinished weeks, billing order, late bounces) and the nits are fixed, with tests:
+  - control characters are removed from brand names;
+  - a broken webhook secret answers 503;
+  - the queue skips existing rows before loading entitlements.
 Customer effect: a short Monday email with only measured numbers, their uncertainty and the next fixes.
 Cost effect: no paid API call; one Resend email per brand per week.
 SRS replacement text: In FR-8.2 add: "The weekly email is sent once per brand after Monday 08:00 in the owner's time zone, for the ISO week that ended. It reports only stored measurements with their bands, marks engines without a score as not updated, says 'No visible change yet' when nothing moved beyond noise, and is not sent for a week with no measurement."

@@ -408,3 +408,58 @@ def test_a_refused_change_leaves_nothing_recorded(
         billing_api.post("/api/billing/change-plan", json=body, headers=headers).status_code == 402
     )
     assert scheduled(db, user) == ("pro", None)
+
+
+def test_a_declined_upgrade_puts_the_scheduled_downgrade_back(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "pro")
+    db.execute("update subscriptions set scheduled_plan_id = 'starter' where user_id = %s", (user,))
+    fake.items = [{"id": "si_plan", "price": {"id": "price_starter_m"}}]
+    fake.pending = True
+    body = {"plan": "agency", "period": "month"}
+    response = billing_api.post("/api/billing/change-plan", json=body, headers=headers)
+    assert code(response) == (402, "payment_declined")
+    restore, upgrade, again = fake.posts(f"/v1/subscriptions/sub_{user.hex[:10]}")
+    assert restore["items[0][price]"] == ["price_pro_m"]
+    assert upgrade["items[0][price]"] == ["price_agency_m"]
+    # The lower price and its marker go back, so renewal bills Starter as scheduled.
+    assert again["items[0][price]"] == ["price_starter_m"]
+    assert again["proration_behavior"] == ["none"]
+    assert again["metadata[kyro_scheduled_plan]"] == ["starter"]
+    assert scheduled(db, user) == ("pro", "starter")
+
+
+def test_a_second_upgrade_click_restores_nothing(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "pro")
+    # The first click already upgraded on Stripe; its event has not arrived yet.
+    db.execute("update subscriptions set scheduled_plan_id = 'starter' where user_id = %s", (user,))
+    fake.items = [{"id": "si_plan", "price": {"id": "price_agency_m"}}]
+    body = {"plan": "agency", "period": "month"}
+    assert (
+        billing_api.post("/api/billing/change-plan", json=body, headers=headers).status_code == 200
+    )
+    (only,) = fake.posts(f"/v1/subscriptions/sub_{user.hex[:10]}")
+    assert only["items[0][price]"] == ["price_agency_m"]  # Same price: Stripe charges nothing more.
+
+
+def test_extra_questions_added_back_in_a_paid_period_are_not_charged_again(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user)
+    insert(db, "subscription_add_ons", user_id=user, add_on_id="questions_25", status="active",
+           provider_item_id=f"si_old_{uuid4().hex[:6]}",
+           current_period_end=NOW + timedelta(days=20))  # fmt: skip
+    assert billing_api.post("/api/billing/addons", json={"quantity": 1},
+                            headers=headers).status_code == 202  # fmt: skip
+    added = fake.posts("/v1/subscription_items")[0]
+    assert added["proration_behavior"] == ["none"]
+    assert "payment_behavior" not in added

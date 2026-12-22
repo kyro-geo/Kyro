@@ -327,3 +327,28 @@ def test_a_late_payment_on_an_ended_subscription_never_replaces_a_newer_plan(
     stripe.clock = newer.clock
     stripe.send("customer.subscription.updated", stripe.subscription("price_pro_m"))
     assert row(db, user)[0] == "starter"
+
+
+def test_removed_extra_questions_end_with_their_period_and_the_sweep_pauses_the_rest(
+    stripe: Stripe, db: Connection, user: UUID
+) -> None:
+    from kyro_api.billing import plans
+
+    extra = [{"id": f"si_q_{uuid4().hex[:6]}", "price": {"id": "price_questions"}, "quantity": 1}]
+    stripe.send("customer.subscription.created", stripe.subscription(extra=extra))
+    shop = insert(db, "brands", user_id=user, domain=f"q{uuid4().hex[:8]}.example", name="Q",
+                  status="active")  # fmt: skip
+    for index in range(30):
+        insert(db, "prompts", brand_id=shop, text=f"q{index}", normalized_text=f"q{index}",
+               is_branded=False, source="user", status="active",
+               activated_at=START - timedelta(days=40 - index))  # fmt: skip
+    # The owner removes the add-on: Stripe's next event no longer lists it.
+    stripe.send("customer.subscription.updated", stripe.subscription())
+    assert plans.sweep(db, now=START + MONTH - timedelta(minutes=1)) == 0
+    renewed = stripe.subscription(start=START + MONTH)
+    stripe.send("customer.subscription.updated", renewed)
+    assert plans.sweep(db, now=START + MONTH + timedelta(minutes=1)) == 1
+    paused = db.execute(
+        "select count(*) from prompts where brand_id = %s and pause_reason = 'plan_limit'", (shop,)
+    ).fetchone()
+    assert paused == (15,)  # 30 questions, Starter's 15 without the add-on.

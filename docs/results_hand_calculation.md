@@ -91,5 +91,5 @@ One engine, 4 weeks before and 3 after.
 
 - Mean d: changed -0.11111 (the page's own rate fell), held out -0.88889. Net = **0.77778**.
 - s²: changed 0.037037, over 3 = 0.012346; held out 0.037037, over 3 = 0.012346. Spread = 0.024691, SE = 0.15713, Welch df = 0.024691² / (2 × 0.012346² / 2) = 4, t = 2.776, Welch half-width = 0.43627.
-- Floor: both before counts are 12/12, so each is counted as 13/14 over 14 runs (Agresti-Caffo): 0.92857 × 0.07143 / 14 = 0.004738. Changed after 8/9: 0.010974; held out after 1/9: 0.010974. Floor = 0.031423, pooled half-width = 1.95996 × 0.17727 = 0.34744. Welch is wider.
+- Floor: both before counts are 12/12, so each is counted as 13/14 over 14 runs (Agresti-Caffo): 0.92857 × 0.07143 / 14 = 0.004738, twice. Changed after 8/9: 0.010974; held out after 1/9: 0.010974. Floor = 2 × 0.004738 + 2 × 0.010974 = 0.031423, pooled half-width = 1.95996 × 0.17727 = 0.34744. Welch is wider.
 - Band = 0.77778 ± 0.43627 = **0.34150 to 1.21405**: above zero. But the page's own rate fell, so the verdict is **Unclear**, with the reason "own rate opposite". Kyro does not call a change Helped because the unchanged pages fell further.

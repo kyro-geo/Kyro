@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isProvider } from "@/lib/providers";
 import { sessionClient } from "@/lib/session";
+import { siteHint } from "@/lib/site-hint";
 
 export type AuthState = { error?: string; sentTo?: string; resent?: boolean };
 
@@ -17,11 +18,13 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const email = text(form, "email");
   const password = String(form.get("password") ?? "");
   if (password.length < 10) return { error: "Use a password of 10 or more characters." };
+  const site = siteHint(form.get("site"));
+  const next = site ? `?site=${encodeURIComponent(site)}` : "";
   const client = await sessionClient();
   const { error } = await client.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${siteUrl()}/auth/confirm` },
+    options: { emailRedirectTo: `${siteUrl()}/auth/confirm${next}` },
   });
   if (error) {
     if (error.code === "weak_password") return { error: "Choose a stronger password." };

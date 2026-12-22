@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { sessionClient } from "@/lib/session";
+import { siteHint } from "@/lib/site-hint";
 
 /**
  * The link in the confirmation email ends here, after the sign-in service has checked it. So does
@@ -22,7 +23,14 @@ export async function GET(request: NextRequest) {
   const { error } = await client.auth.exchangeCodeForSession(code);
   // A new account goes on from /setup to the dashboard once it has a measured brand.
   if (!error && settings) return NextResponse.redirect(`${site}/settings?notice=email`);
-  if (!error) return NextResponse.redirect(`${site}/${oauth ? "dashboard" : "setup"}`);
+  if (!error && oauth) return NextResponse.redirect(`${site}/dashboard`);
+  if (!error) {
+    // The address typed on the landing page (FR-9.3), checked again before it is passed on.
+    const typed = siteHint(params.get("site"));
+    return NextResponse.redirect(
+      `${site}/setup${typed ? `?site=${encodeURIComponent(typed)}` : ""}`,
+    );
+  }
   // Opened in another browser or on a phone: the address is confirmed, but the login is not here.
   return NextResponse.redirect(`${site}/login?notice=${oauth ? "oauth" : "confirmed"}`);
 }

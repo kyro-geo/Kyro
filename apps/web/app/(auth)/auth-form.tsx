@@ -21,10 +21,12 @@ export function AuthForm({
   mode,
   notice,
   providers = [],
+  site,
 }: {
   mode: "signup" | "login";
   notice?: string;
   providers?: Provider[];
+  site?: string;
 }) {
   const up = mode === "signup";
   const [state, action, pending] = useActionState<AuthState, FormData>(up ? signUp : logIn, {});
@@ -47,7 +49,13 @@ export function AuthForm({
           {message}
         </p>
       )}
+      {up && site && (
+        <p className="muted">
+          After you confirm your email, setup starts with <strong>{site}</strong>.
+        </p>
+      )}
       <form action={action}>
+        {up && site && <input type="hidden" name="site" value={site} />}
         <label htmlFor="email">Work email</label>
         <input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
         <label htmlFor="password">Password</label>

@@ -12,7 +12,7 @@ for (const { name, colorScheme, width } of [
       viewport: { width, height: 720 },
     });
     const page = await context.newPage();
-    await page.goto("/");
+    await page.goto("/status");
 
     const services = page.getByRole("list", { name: "Service status" }).getByRole("listitem");
     await expect(services).toHaveText([

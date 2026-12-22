@@ -281,3 +281,20 @@ def test_a_placeholder_does_not_hide_an_invented_number() -> None:
     assert [p.verdict for p in found] == ["flagged"]
     kept = check("We have served clients for [ADD VERIFIED STAT] years.", EVIDENCE, names=NAMES)
     assert [p.verdict for p in kept] != ["flagged"]
+
+
+def test_a_known_number_with_other_words_is_left_out() -> None:
+    """Eval 3, articles: "Rs 5,000 per month" for "Rs 5,000 per return" would keep "per month"
+    beside a placeholder; in model text the passage is left out instead."""
+    from kyro_api.blog.review import _Guard
+    from kyro_api.improve.pack import Evidence
+
+    fact = Evidence(uuid4(), "crawled", "Salaried returns cost Rs 5,000 per return.", None)
+    guard = _Guard([fact], [], strict=True)
+    passage = guard(
+        "paragraph", "Fees", "Salaried returns cost Rs 5,000 per month.", [str(fact.id)]
+    )
+    assert passage.verdict == "rejected" and not passage.kept
+    owner = _Guard([fact], [], strict=False)  # The owner's own text: shown, never removed.
+    mine = owner("paragraph", "Fees", "Salaried returns cost Rs 5,000 per month.", [str(fact.id)])
+    assert mine.verdict == "placeholder"

@@ -114,7 +114,10 @@ class _Guard:
             masked = validate(Edit("", cleaned), self.sources).text
             reason = "It cites evidence that is not in your evidence list."
             return Passage(kind, where, masked, "rejected", [reason], [])
-        result: Result = validate(Edit("", cleaned, ids), self.sources, names=self.names)
+        # Model text is new text: a known number with other words beside it is left out, not
+        # given a placeholder that keeps the wrong words (eval 3, articles).
+        result: Result = validate(Edit("", cleaned, ids), self.sources, names=self.names,
+                                  reframed=self.strict)  # fmt: skip
         if self.strict and result.verdict == "flagged":
             reasons = [*result.reasons, "Left out: no evidence supports it."]
             return Passage(kind, where, result.text, "rejected", reasons, ids)

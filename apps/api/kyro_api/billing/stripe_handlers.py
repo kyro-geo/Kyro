@@ -18,6 +18,7 @@ from uuid import UUID
 import psycopg
 import structlog
 
+from kyro_api import mail
 from kyro_api.billing import catalog, plans
 from kyro_api.billing.catalog import NOT_SCHEDULED, SCHEDULE_KEY
 from kyro_api.billing.events import Incoming
@@ -282,6 +283,10 @@ def invoice_changed(connection: Connection, event: Incoming, settings: Settings)
          obj.get("number"), obj.get("billing_reason"), _https(obj.get("hosted_invoice_url")),
          _https(obj.get("invoice_pdf"))),
     )  # fmt: skip
+    if paid and amount > 0:
+        mail.queue(connection, user, "receipt", obj["id"])
+    elif not paid:
+        mail.queue(connection, user, "payment_failed", obj["id"])  # Once per invoice, not per try.
     subscription = _invoice_subscription(obj)
     if paid and subscription:
         # The payment arrived: grace ends (BR-52). The subscription event sets the rest.

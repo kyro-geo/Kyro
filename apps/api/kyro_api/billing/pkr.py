@@ -198,8 +198,10 @@ def _extend(connection: Connection, user: UUID, tracker: str, change: str, plan:
             (months, current[0]),
         )
         return "paid"
-    # A first period, a renewal after the paid time ran out, or a renewal of a plan that changed
-    # meanwhile (both priced at a full period): one full period of the plan from now.
+    if change == "renew" and running:
+        return "stale"  # The plan changed while the customer paid: never cut paid time short.
+    # A first period, or a renewal after the paid time ran out (both priced at a full period):
+    # one full period of the plan from now.
     if current is not None:
         connection.execute("update subscriptions set status = 'ended' where id = %s", (current[0],))
     connection.execute(

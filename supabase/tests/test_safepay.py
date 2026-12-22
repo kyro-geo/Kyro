@@ -436,3 +436,17 @@ def test_top_ups_and_pkr_plans_need_the_right_account(
     )
     with pytest.raises(ValueError, match="already_subscribed"):
         pkr.create_order(db, client, usd, plan="pro", period="month")
+
+
+def test_a_renewal_paid_after_the_plan_changed_cuts_no_paid_time(
+    db: Connection, fake: FakeSafepay, client: safepay_api.SafepayClient
+) -> None:
+    user = paid_plan(db, fake, client, "starter")
+    renew = pkr.create_order(db, client, user, plan="starter", period="month", now=START + DAY)
+    upgrade = pkr.create_order(db, client, user, plan="pro", period="month", now=START + DAY)
+    fake.pay(upgrade)
+    pkr.apply(db, client, upgrade, now=START + DAY)
+    fake.pay(renew)
+    pkr.apply(db, client, renew, now=START + 2 * DAY)
+    assert order_status(db, renew) == "stale"
+    assert current(db, user)[0] == "pro" and current(db, user)[4] == START + 31 * DAY

@@ -8,11 +8,13 @@ import {
   type AccountProfile,
   type AccountRights,
   type AccountSecurity,
+  type Billing,
   type Brand,
   type Catalog,
   type GitHubStatus,
   type GoogleChoices,
   type GoogleStatus,
+  type Usage,
 } from "@/lib/api";
 import { lockFor, type Lock } from "@/lib/locks";
 import { PROVIDER_NAMES, PROVIDERS } from "@/lib/providers";
@@ -29,6 +31,7 @@ import {
   startGitHub,
   startGoogle,
 } from "./actions";
+import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billing";
 import { EmailForm, PasswordForm, ProfileForm } from "./forms";
 import styles from "./settings.module.css";
 
@@ -86,7 +89,7 @@ const FAILURES = new Set([
 ]);
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
-  const { tab: asked, notice, choose } = await searchParams;
+  const { tab: asked, notice, choose, currency, period, downgrade, cancel } = await searchParams;
   const tab: Tab = TABS.find((t) => t.id === asked)?.id ?? "profile";
   const [brands, rights, catalog] = await Promise.all([
     api<Brand[]>("GET", "/brands"),
@@ -95,7 +98,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   ]);
   const lock = (feature: string): Lock | null =>
     rights.ok && catalog.ok ? lockFor(catalog.data.plans, rights.data.features, feature) : null;
-  const message = typeof notice === "string" ? NOTICES[notice] : undefined;
+  const message =
+    typeof notice === "string" ? (NOTICES[notice] ?? BILLING_NOTICES[notice]) : undefined;
+  const failed = FAILURES.has(String(notice)) || BILLING_FAILURES.has(String(notice));
   return (
     <Shell brand={brands.ok ? brands.data[0] : undefined} current="settings">
       <div>
@@ -116,14 +121,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         ))}
       </nav>
       {message && (
-        <p className={FAILURES.has(String(notice)) ? "note error" : "note info"} role="status">
+        <p className={failed ? "note error" : "note info"} role="status">
           {message}
         </p>
       )}
       {tab === "profile" && <ProfileTab />}
       {tab === "brands" && <BrandsTab brands={brands} rights={rights} catalog={catalog} />}
-      {tab === "billing" && <BillingTab rights={rights} />}
-      {tab === "usage" && <Later title="Plan usage" phase="the billing update (Phase 8)" />}
+      {tab === "billing" && (
+        <BillingSection
+          rights={rights}
+          catalog={catalog}
+          brands={brands}
+          currency={currency === "PKR" ? "PKR" : "USD"}
+          period={period === "year" ? "year" : "month"}
+          downgrade={typeof downgrade === "string" ? downgrade : null}
+          cancelling={cancel === "1"}
+        />
+      )}
+      {tab === "usage" && <UsageSection />}
       {tab === "connections" && (
         <ConnectionsTab
           lock={lock}
@@ -246,29 +261,39 @@ function BrandsTab({
   );
 }
 
-function BillingTab({ rights }: { rights: Awaited<ReturnType<typeof api<AccountRights>>> }) {
+async function BillingSection({
+  rights,
+  catalog,
+  brands,
+  ...choice
+}: {
+  rights: Reply<AccountRights>;
+  catalog: Reply<Catalog>;
+  brands: Reply<Brand[]>;
+  currency: "USD" | "PKR";
+  period: "month" | "year";
+  downgrade: string | null;
+  cancelling: boolean;
+}) {
+  const billing = await api<Billing>("GET", "/billing");
   if (!rights.ok) return <Failed message={rights.problem.message} />;
-  const { plan, source, trial_ends_at, cycle_end } = rights.data;
-  const status =
-    source === "trial" && trial_ends_at
-      ? `Trial until ${dateTime(trial_ends_at)}. Then Free, unless you choose a plan. Your data is kept.`
-      : source === "grace"
-        ? // 7 days: GRACE in apps/api/kyro_api/entitlements.py (BR-52).
-          "Payment is overdue. Your plan stays for 7 days while the payment is retried."
-        : plan.id === "free"
-          ? "Free forever. Your data and history are kept."
-          : `Current period ends ${dateTime(cycle_end)}.`;
+  if (!catalog.ok) return <Failed message={catalog.problem.message} />;
+  if (!billing.ok) return <Failed message={billing.problem.message} />;
   return (
-    <>
-      <Card title="Current plan">
-        <p>
-          <strong>{plan.name}</strong>
-        </p>
-        <p className="muted">{status}</p>
-      </Card>
-      <Later title="Plans, add-ons and invoices" phase="payments (Phase 8)" />
-    </>
+    <BillingTab
+      rights={rights.data}
+      billing={billing.data}
+      catalog={catalog.data}
+      brands={brands.ok ? brands.data : []}
+      {...choice}
+    />
   );
+}
+
+async function UsageSection() {
+  const usage = await api<Usage>("GET", "/account/usage");
+  if (!usage.ok) return <Failed message={usage.problem.message} />;
+  return <UsageTab usage={usage.data} />;
 }
 
 type Reply<T> = Awaited<ReturnType<typeof api<T>>>;

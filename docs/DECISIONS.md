@@ -1079,6 +1079,9 @@ Amended after the independent review of the event handlers and routes (22 Decemb
 - A deletion seen before the subscription's start is stored as ended; a later or same-second non-final event never revives it (Stripe's cancellation is final).
 - `checkout.session.async_payment_succeeded` grants a delayed top-up payment once, with the same ledger key. A partial refund (`refunded` false) leaves the credits; the team settles it by hand. A full refund or a dispute revokes the unspent credits.
 - A late failed-payment event never rewrites a paid invoice's amount.
+- The restore before an upgrade is decided from the price Stripe's item holds now, so a second click restores nothing. If the upgrade is then declined or refused, the scheduled lower price and its marker go back; if even that fails, the customer is told the scheduled downgrade was cancelled.
+- Extra questions added back while a removed add-on is still paid to the end of its period are added with no proration: no second charge for days already paid.
+- Known gap (follow-up): after an unknown outcome that never reached Stripe, the screen may show a scheduled downgrade that Stripe does not hold until the next event; a later check should read the subscription back from Stripe.
 Customer effect: the customer pays through Stripe's own pages; Kyro never sees a card number.
 Cost effect: Stripe fees only in live mode (about 5.1% + $0.30 per international card payment, plus 0.5% for Stripe Tax).
 SRS replacement text: In FR-10.6 add: "A downgrade at the next billing date is set as the price of the next invoice; the current plan stays until the period ends. Changing from yearly to monthly billing is done by cancelling and choosing monthly at the end of the year."

@@ -254,13 +254,15 @@ def _stripe_subscription(connection: Database, user: UUID) -> tuple[Any, ...]:
     return current
 
 
-def _plan_item(client: StripeClient, settings: Settings, subscription: str) -> str:
+def _plan_item(client: StripeClient, settings: Settings, subscription: str) -> tuple[str, str]:
+    """Stripe's own plan item and the price it holds now."""
     found = client.get(f"/v1/subscriptions/{subscription}")
     for item in (found.get("items") or {}).get("data") or []:
         price = item.get("price") or {}
-        kind = catalog.item_of(settings, price.get("id") if isinstance(price, dict) else price)
+        price_id = price.get("id") if isinstance(price, dict) else price
+        kind = catalog.item_of(settings, price_id)
         if kind and kind.kind == "plan":
-            return str(item["id"])
+            return str(item["id"]), str(price_id)
     raise StripeError("stripe_subscription_without_plan")
 
 
@@ -318,16 +320,40 @@ def change_plan(
         (body.plan if later else None, keep, sub_id),
     )
     marker = body.plan if later else catalog.NOT_SCHEDULED
+    lower_price = catalog.price_id(settings, scheduled, period) if scheduled else None
+    paid_price = catalog.price_id(settings, plan, period)
+    restored = False
+
+    def put(item: str, to: str | None, mark: str, key: str) -> None:
+        if to is None:
+            raise StripeError("stripe_price_missing")
+        client.post(f"/v1/subscriptions/{provider_id}", {
+            "items": [{"id": item, "price": to}], "proration_behavior": "none",
+            "metadata": {catalog.SCHEDULE_KEY: mark},
+        }, key=f"{key}:{provider_id}:{uuid4()}")  # fmt: skip
+
+    def undo_restore(item: str) -> None:
+        # The upgrade did not happen: the scheduled downgrade goes back as it was. If even that
+        # fails, the customer is told the downgrade was cancelled, never "unchanged".
+        try:
+            put(item, lower_price, str(scheduled), "reschedule")
+        except StripeError:
+            connection.execute(
+                "update subscriptions set scheduled_plan_id = null where id = %s", (sub_id,)
+            )
+            raise problem(402, "payment_declined_schedule_cancelled",
+                          "Your payment did not go through. Your plan is unchanged, but the "
+                          "scheduled downgrade was cancelled: schedule it again if you still "
+                          "want it.") from None  # fmt: skip
+
     try:
-        item = _plan_item(client, settings, provider_id)
-        if upgrade and scheduled is not None:
-            # A downgrade is scheduled, so Stripe's item holds the lower price. Put the paid price
-            # back first, with no proration, so the upgrade credits what was really paid.
-            paid_price = catalog.price_id(settings, plan, period)
-            client.post(f"/v1/subscriptions/{provider_id}", {
-                "items": [{"id": item, "price": paid_price}], "proration_behavior": "none",
-                "metadata": {catalog.SCHEDULE_KEY: catalog.NOT_SCHEDULED},
-            }, key=f"restore:{provider_id}:{scheduled}:{uuid4()}")  # fmt: skip
+        item, held = _plan_item(client, settings, provider_id)
+        if upgrade and scheduled is not None and held == lower_price:
+            # Stripe's item holds the scheduled, lower price. Put the paid price back first, with
+            # no proration, so the upgrade credits what was really paid. Decided from Stripe's own
+            # state, so a second click (the item already upgraded) restores nothing.
+            put(item, paid_price, catalog.NOT_SCHEDULED, "restore")
+            restored = True
         values: dict[str, Any] = {
             "items": [{"id": item, "price": price}],
             "metadata": {"user_id": str(user), catalog.SCHEDULE_KEY: marker},
@@ -341,6 +367,8 @@ def change_plan(
         # while a reused key would replay Stripe's earlier answer (a decline, say) for 24 hours.
         answer = client.post(f"/v1/subscriptions/{provider_id}", values, key=f"plan:{uuid4()}")
     except StripeError as error:
+        if restored and error.code not in _UNKNOWN_OUTCOME:
+            undo_restore(item)
         if error.code not in _UNKNOWN_OUTCOME:
             # Stripe refused: nothing changed there, so nothing is kept here.
             connection.execute(
@@ -350,6 +378,12 @@ def change_plan(
         raise _failed(error) from None
     if upgrade and answer.get("pending_update"):
         # pending_if_incomplete: the payment failed or needs the customer; nothing changed.
+        connection.execute(
+            "update subscriptions set scheduled_plan_id = %s, keep_brand_id = %s where id = %s",
+            (scheduled, previous[0] if previous else None, sub_id),
+        )
+        if restored:
+            undo_restore(item)
         raise problem(402, "payment_declined",
                       "Your payment did not go through. Your plan is unchanged.")  # fmt: skip
     log.info("plan_change_requested", upgrade=upgrade, when=body.when)
@@ -370,7 +404,7 @@ def undo_scheduled_change(
     if price is None:
         raise problem(503, "payments_not_set_up", "Payments are not set up yet.")
     try:
-        item = _plan_item(client, settings, provider_id)
+        item, _ = _plan_item(client, settings, provider_id)
         client.post(f"/v1/subscriptions/{provider_id}",
                     {"items": [{"id": item, "price": price}], "proration_behavior": "none",
                      "metadata": {catalog.SCHEDULE_KEY: catalog.NOT_SCHEDULED}},
@@ -500,10 +534,19 @@ def set_extra_questions(
             # One key per subscription and minute: a double click adds once, and a retry after a
             # declined card (a minute later) is a new request, not Stripe's cached decline.
             minute = int(time.time() // 60)
-            answer = client.post("/v1/subscription_items", {
-                "subscription": provider_id, "price": price, "quantity": 1,
+            paid = connection.execute(
+                "select 1 from subscription_add_ons where user_id = %s and add_on_id = %s "
+                "and status <> 'ended' and current_period_end > now()",
+                (user, catalog.EXTRA_QUESTIONS),
+            ).fetchone()
+            # Removed earlier in this period but already paid to its end: added back with no
+            # charge now; the next invoice bills it as usual.
+            charge = {"proration_behavior": "none"} if paid else {
                 "proration_behavior": "always_invoice",
                 "payment_behavior": "pending_if_incomplete",
+            }  # fmt: skip
+            answer = client.post("/v1/subscription_items", {
+                "subscription": provider_id, "price": price, "quantity": 1, **charge,
             }, key=f"addon:{provider_id}:add:{minute}")  # fmt: skip
             if answer.get("pending_update"):
                 raise StripeError("payment_declined", status=402, declined=True)

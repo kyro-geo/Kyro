@@ -25,7 +25,7 @@ Outcome = Literal["processed", "ignored", "duplicate"]
 
 @dataclass(frozen=True)
 class Incoming:
-    provider: Literal["stripe", "safepay"]
+    provider: Literal["stripe", "safepay", "resend"]  # resend: bounces (kyro_api.email_events).
     event_id: str
     type: str
     livemode: bool

@@ -296,7 +296,7 @@ async function ConnectionsTab({
   brands: Reply<Brand[]>;
   choose: string | undefined;
 }) {
-  const github = lock("improve_fixes");
+  const github = lock("export"); // The same feature the API gates GitHub on.
   const google = lock("google_data");
   const list = brands.ok ? brands.data : [];
   const [statuses, gitStatuses] = await Promise.all([

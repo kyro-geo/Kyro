@@ -122,7 +122,13 @@ const githubPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, 
 export async function startGitHub(form: FormData): Promise<void> {
   const reply = await api<{ url: string }>("POST", `${githubPath(form)}/connect`);
   if (reply.ok && reply.data.url.startsWith("https://github.com/apps/")) redirect(reply.data.url);
-  const notice = !reply.ok && reply.status === 429 ? "github-busy" : "github-failed";
+  const notice = reply.ok
+    ? "github-failed"
+    : reply.status === 429
+      ? "github-busy"
+      : reply.status === 402
+        ? "github-plan"
+        : "github-failed";
   redirect(`${CONNECTIONS}&notice=${notice}`);
 }
 

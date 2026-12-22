@@ -16,7 +16,8 @@ const NOTICES: Record<string, string> = {
 };
 
 export async function GET(request: NextRequest) {
-  const site = process.env.SITE_URL || "http://localhost:3000";
+  // The site's own origin when SITE_URL is unset, so a missing setting never sends users to localhost.
+  const site = process.env.SITE_URL || request.nextUrl.origin;
   const params = request.nextUrl.searchParams;
   const state = params.get("state") ?? "";
   const installation = Number(params.get("installation_id") ?? "");

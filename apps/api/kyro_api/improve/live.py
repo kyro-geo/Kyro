@@ -121,6 +121,9 @@ class Measure(BaseModel):
     weekly: list[WeekPoint]  # The panel's first runs, every engine, oldest first.
     search_console: SearchConsole
     note: str  # Plain words for the tab; never a cause.
+    # FR-8.4: the latest held-out verdict from Results, when the weekly job has stored one.
+    verdict: str | None = None
+    verdict_week: date | None = None
 
 
 def _rate(points: list[WeekPoint]) -> Rate:
@@ -185,9 +188,15 @@ def measure(connection: Connection, brand_id: UUID, change_set_id: UUID) -> Meas
             note = (f"Observed after you published: mentioned {'more' if higher else 'less'} "
                     "often than before. This is an observation, not proof of cause; Results "
                     "compares it with pages you left unchanged.")  # fmt: skip
+    stored = connection.execute(
+        "select verdict, week from verdicts where change_set_id = %s order by week desc limit 1",
+        (change_set_id,),
+    ).fetchone()
     return Measure(change_set_id=change_set_id, detected_live_at=live, questions=questions,
                    state=state, weeks_after=len(after_points), before=before, after=after,
-                   weekly=weekly, search_console=gsc, note=note)  # fmt: skip
+                   weekly=weekly, search_console=gsc, note=note,
+                   verdict=stored[0] if stored else None,
+                   verdict_week=stored[1] if stored else None)  # fmt: skip
 
 
 def _search_console(

@@ -73,6 +73,16 @@ def test_detected_confirmed_and_measured(api: TestClient, db: Connection) -> Non
     assert "not proof of cause" in seen["note"] and "caused" not in seen["note"]
     assert seen["before"]["answers"] == 16 and seen["after"]["mentioned"] == 8
     assert seen["search_console"]["connected"] is False
+    assert seen["verdict"] is None  # The weekly job has not stored a verdict yet.
+    ended = this_week - timedelta(weeks=1)
+    insert(db, "verdicts", brand_id=brand, change_set_id=change["id"], week=ended,
+           snapshots=2, tests=1, evidence="before_after", verdict="too_early",
+           reason="few_snapshots", changed_questions=1, changed_before_k=4, changed_before_n=16,
+           changed_after_k=8, changed_after_n=8, level=0.95, engines=["chatgpt"],
+           model_changed=False, method="t")  # fmt: skip
+    stored = api.get(f"{path}/change-sets/{change['id']}/measure", headers=headers).json()
+    assert stored["verdict"] == "too_early"
+    assert stored["verdict_week"] == str(ended)
 
     db.execute("delete from mentions where run_id in (select id from probe_runs where brand_id = "
                "%s and week > %s)", (brand, live_week))  # fmt: skip

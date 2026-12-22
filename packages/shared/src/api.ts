@@ -2463,6 +2463,10 @@ export interface components {
             search_console: components["schemas"]["SearchConsole"];
             /** Note */
             note: string;
+            /** Verdict */
+            verdict?: string | null;
+            /** Verdict Week */
+            verdict_week?: string | null;
         };
         /** Meter */
         Meter: {

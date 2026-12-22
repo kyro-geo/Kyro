@@ -260,7 +260,7 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
             <li key={c.change_set_id}>
               <b>{name}</b>
               <svg
-                viewBox={`0 0 ${WIDTH} 48`}
+                viewBox={`0 0 ${WIDTH} 34`}
                 width="100%"
                 role="img"
                 aria-label={`${name}: net change ${points(c.net)} points, band ${points(low)} to ${points(high)}, ${VERDICT_LABELS[c.verdict as Verdict]}`}
@@ -283,20 +283,12 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
                   stroke={tone}
                 />
                 <circle cx={x(c.net * 100)} cy="17" r="6" fill={tone} />
-                {[-scale, 0, scale].map((tick) => (
-                  <text
-                    key={tick}
-                    x={x(tick)}
-                    y="45"
-                    fontSize="11"
-                    textAnchor={tick < 0 ? "start" : tick > 0 ? "end" : "middle"}
-                    fill="var(--color-muted)"
-                    aria-hidden="true"
-                  >
-                    {tick > 0 ? `+${tick}` : tick < 0 ? `−${-tick}` : "0"}
-                  </text>
-                ))}
               </svg>
+              <div className={`muted ${styles.ticks}`} aria-hidden="true">
+                <span>−{scale}</span>
+                <span>0</span>
+                <span>+{scale}</span>
+              </div>
             </li>
           );
         })}

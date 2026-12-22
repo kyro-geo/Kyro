@@ -73,3 +73,9 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}

@@ -65,6 +65,12 @@ test("RFC 8058 one-click POST unsubscribes with the token from the address", asy
 
 test("one-click refuses a missing or forged token, and says so when the API is down", async () => {
   expect((await oneClick("")).status).toBe(400);
+  const noBody = await POST(
+    new Request("http://localhost:3000/unsubscribe/one-click?token=u1.abc.all.sig", {
+      method: "POST",
+    }),
+  );
+  expect(noBody.status).toBe(400);
   expect(calls.tokens).toEqual([]);
   calls.result = "invalid";
   expect((await oneClick("?token=forged")).status).toBe(400);

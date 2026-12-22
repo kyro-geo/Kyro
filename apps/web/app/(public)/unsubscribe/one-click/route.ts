@@ -7,7 +7,10 @@ import { unsubscribe } from "@/lib/api";
  */
 export async function POST(request: Request): Promise<Response> {
   const token = new URL(request.url).searchParams.get("token");
-  const result = token ? await unsubscribe(token) : "invalid";
+  // RFC 8058: the mail app sends exactly this field; anything else is not a one-click request.
+  const body = new URLSearchParams(await request.text().catch(() => ""));
+  const oneClick = body.get("List-Unsubscribe") === "One-Click";
+  const result = token && oneClick ? await unsubscribe(token) : "invalid";
   const headers = { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" };
   if (result === "invalid")
     return new Response("This unsubscribe link is not valid.", { status: 400, headers });

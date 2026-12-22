@@ -20,7 +20,7 @@ const RESULTS: Record<"weekly_email" | "all" | "invalid" | "failed", Shown> = {
   },
   all: {
     title: "You are unsubscribed from Kyro emails",
-    text: "Kyro will not send you the weekly email or alerts again. Billing emails about payments still arrive while you are on a paid plan. You can turn emails back on in Settings, Notifications.",
+    text: "Kyro will not send you the weekly email, PDF reports or alerts again. Billing emails about payments still arrive while you are on a paid plan. You can turn emails back on in Settings, Notifications.",
   },
   invalid: {
     title: "This unsubscribe link is not valid",

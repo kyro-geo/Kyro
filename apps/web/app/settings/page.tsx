@@ -99,6 +99,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   ]);
   const lock = (feature: string): Lock | null =>
     rights.ok && catalog.ok ? lockFor(catalog.data.plans, rights.data.features, feature) : null;
+  const planName = (id: string): string =>
+    (catalog.ok ? catalog.data.plans.find((p) => p.id === id)?.name : undefined) ?? id;
   const message =
     typeof notice === "string" ? (NOTICES[notice] ?? BILLING_NOTICES[notice]) : undefined;
   const failed = FAILURES.has(String(notice)) || BILLING_FAILURES.has(String(notice));
@@ -147,7 +149,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           choose={typeof choose === "string" ? choose : undefined}
         />
       )}
-      {tab === "notifications" && <NotificationsTab lock={lock} />}
+      {tab === "notifications" && <NotificationsTab lock={lock} planName={planName} />}
       {tab === "security" && <SecurityTab brands={brands} />}
     </Shell>
   );
@@ -560,14 +562,22 @@ const ALERT_NAMES: Record<string, string> = {
 };
 
 /** FR-10.18, API-52: only built emails get a switch (D-080); billing emails are always on. */
-async function NotificationsTab({ lock }: { lock: (feature: string) => Lock | null }) {
+async function NotificationsTab({
+  lock,
+  planName,
+}: {
+  lock: (feature: string) => Lock | null;
+  planName: (id: string) => string;
+}) {
   const reply = await api<Notifications>("GET", "/account/notifications");
   if (!reply.ok) return <Failed message={reply.problem.message} />;
   const { preferences, billing_always_on, undeliverable } = reply.data;
   const weekly = preferences.find((p) => p.id === "weekly_email");
   const weeklyLock =
     lock("weekly_email") ??
-    (weekly?.required_plan ? { id: weekly.required_plan, name: weekly.required_plan } : null);
+    (weekly?.required_plan
+      ? { id: weekly.required_plan, name: planName(weekly.required_plan) }
+      : null);
   return (
     <>
       {undeliverable && (
@@ -582,6 +592,13 @@ async function NotificationsTab({ lock }: { lock: (feature: string) => Lock | nu
           Score change, top fixes, competitors, cited sources and new verdicts, every week. Says “No
           visible change yet” when nothing moved.
         </LockedCard>
+      ) : !weekly?.available ? (
+        <Card title="Weekly email">
+          <p className="muted">
+            Not available yet. When it starts, it is on by default and every email has a one-click
+            unsubscribe link.
+          </p>
+        </Card>
       ) : (
         <Card title="Weekly email">
           <p className="muted">
@@ -589,7 +606,7 @@ async function NotificationsTab({ lock }: { lock: (feature: string) => Lock | nu
             competitor changes, new and lost cited sources, and new verdicts. Each email has a
             one-click unsubscribe link.
           </p>
-          <WeeklyEmailForm on={weekly?.on ?? true} />
+          <WeeklyEmailForm on={weekly.on} />
         </Card>
       )}
       <Card title="Alerts and reports">
@@ -601,7 +618,7 @@ async function NotificationsTab({ lock }: { lock: (feature: string) => Lock | nu
               title={ALERT_NAMES[p.id] ?? p.id}
               detail={
                 p.required_plan
-                  ? `Not available yet. It will need the ${p.required_plan} plan.`
+                  ? `Not available yet. It will need the ${planName(p.required_plan)} plan.`
                   : "Not available yet."
               }
             />

@@ -41,7 +41,8 @@ MIN_QUESTIONS = 2  # Questions per group needed to measure the spread of their c
 Verdict = Literal[
     "too_early", "helped", "unclear", "lower", "no_visible_change", "higher_after", "lower_after"
 ]
-Reason = Literal["few_snapshots", "few_questions", "no_spread", "own_rate_opposite"]
+# ended_early is set by the weekly job (kyro_api.outcomes), never by `decide`.
+Reason = Literal["few_snapshots", "few_questions", "no_spread", "own_rate_opposite", "ended_early"]
 
 
 @dataclass(frozen=True)

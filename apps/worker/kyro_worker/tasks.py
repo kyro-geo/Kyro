@@ -196,9 +196,15 @@ def catch_up_share_of_voice() -> int:
 @app.task(name=jobs.COMPUTE_VERDICTS, time_limit=600)  # type: ignore[untyped-decorator]
 def compute_verdicts() -> int:
     """The held-out verdicts of each brand's last ended week, once it has ended (FR-8.8)."""
+    written = 0
     with database() as connection:
-        return sum(outcomes.compute_week(connection, brand, week)
-                   for brand, week in outcomes.due(connection))  # fmt: skip
+        for brand, week in outcomes.due(connection):
+            # One brand that fails must not hold back every other brand's verdicts.
+            try:
+                written += outcomes.compute_week(connection, brand, week)
+            except Exception:
+                log.exception("verdicts_failed", brand_id=str(brand), week=week.isoformat())
+    return written
 
 
 @app.task(name=jobs.CHECK_ACCURACY, time_limit=600)  # type: ignore[untyped-decorator]

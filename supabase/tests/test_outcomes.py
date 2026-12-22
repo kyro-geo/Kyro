@@ -11,7 +11,7 @@ import psycopg
 from fastapi.testclient import TestClient
 from kyro_api.held_out import assign
 from kyro_api.measure.run import current_week
-from kyro_api.outcomes import _set_status, compute_week, due
+from kyro_api.outcomes import _set_status, compute_week, due, results
 from seed import insert
 from test_export import accepted_job
 from test_generation import forget_calls, settings  # noqa: F401  (fixtures)
@@ -102,12 +102,37 @@ def test_a_model_change_is_marked(db: Connection) -> None:
                    "and to_model = %s", (marker[0], marker[2]))  # fmt: skip
 
 
+def exported(week: date) -> dict[str, object]:
+    return {"export_kind": "copy", "exported_at": datetime.combine(week, datetime.min.time(), UTC)}
+
+
 def test_a_held_out_page_changed_later_stops_counting(db: Connection) -> None:
+    """Its only held-out page changed: before and after only, still measured (not Too early)."""
+    brand, pages, made, week = fixture(db)
+    change(db, brand, pages[1], **exported(week))
+    compute_week(db, brand, week)
+    row = stored(db, made)
+    assert row["evidence"] == "before_after" and row["snapshots"] == 3
+    assert row["verdict"] in ("higher_after", "lower_after", "no_visible_change")
+    assert row["held_questions"] is None
+
+
+def test_a_draft_on_a_held_out_page_changes_nothing(db: Connection) -> None:
+    """Only an exported change makes a page "changed"; a draft never left Kyro."""
     brand, pages, made, week = fixture(db)
     change(db, brand, pages[1])
     compute_week(db, brand, week)
-    row = stored(db, made)
-    assert row["evidence"] == "before_after" and row["verdict"] != "helped"
+    assert stored(db, made)["verdict"] == "helped"
+
+
+def test_held_out_pages_changed_later_are_not_listed(db: Connection) -> None:
+    """The screen names only the unchanged pages the verdict really compares with."""
+    brand, pages, made, week = fixture(db)
+    listed = next(c for c in results(db, brand).changes if c.change_set_id == made)
+    assert len(listed.held_out_pages) == 1
+    change(db, brand, pages[1], **exported(week))
+    listed = next(c for c in results(db, brand).changes if c.change_set_id == made)
+    assert listed.held_out_pages == []
 
 
 def test_a_later_change_to_the_same_page_ends_the_test(db: Connection) -> None:
@@ -117,6 +142,41 @@ def test_a_later_change_to_the_same_page_ends_the_test(db: Connection) -> None:
     assert later
     compute_week(db, brand, week)
     assert stored(db, made)["snapshots"] == 2  # The week of the new change is not counted.
+
+
+def test_a_later_change_before_three_snapshots_ends_the_test_early(db: Connection) -> None:
+    brand, pages, made, week = fixture(db)
+    change(db, brand, pages[0], **exported(week - timedelta(weeks=1)))
+    compute_week(db, brand, week)
+    row = stored(db, made)
+    assert row["verdict"] == "too_early" and row["reason"] == "ended_early"
+    assert row["snapshots"] == 1
+
+
+def test_a_later_draft_does_not_end_the_test(db: Connection) -> None:
+    brand, pages, made, week = fixture(db)
+    change(db, brand, pages[0])
+    compute_week(db, brand, week)
+    assert stored(db, made)["snapshots"] == 3
+
+
+def test_before_weeks_end_at_the_export(db: Connection) -> None:
+    """Exported a week before Kyro saw it live: that week may already show the change."""
+    brand, _, made, week = fixture(db)
+    db.execute("update change_sets set exported_at = exported_at - interval '7 days' "
+               "where id = %s", (made,))  # fmt: skip
+    compute_week(db, brand, week)
+    row = stored(db, made)
+    assert (row["changed_before_k"], row["changed_before_n"]) == (1, 9)
+
+
+def test_due_skips_weeks_outside_the_test(db: Connection) -> None:
+    """Live in the last ended week, or more than 8 weeks ago: no row is due, so no hourly loop."""
+    brand, _, made, week = fixture(db, weeks_after=0)
+    assert (brand, week) not in due(db)
+    db.execute("update change_sets set detected_live_at = detected_live_at - interval '9 weeks' "
+               "where id = %s", (made,))  # fmt: skip
+    assert (brand, week) not in due(db)
 
 
 def test_due_lists_the_last_ended_week_once(db: Connection) -> None:

@@ -4,6 +4,9 @@ begin;
 select b.id as brand from brands b join auth.users u on u.id = b.user_id where u.email = :'email' \gset
 update prompts set status = 'active', activated_at = now() where brand_id = :'brand' and status = 'suggested';
 update brands set status = 'active' where id = :'brand';
+-- The 14-day trial that the first brand started is over: this account is on Free (BR-48).
+update subscriptions set status = 'ended' where status = 'trialing'
+  and user_id = (select user_id from brands where id = :'brand');
 insert into crawls (brand_id, trigger, status, page_limit, started_at, finished_at, robots_reachable)
   values (:'brand', 'manual', 'succeeded', 10, now(), now(), true) returning id as crawl \gset
 insert into readiness_reports (brand_id, crawl_id, score, band, rubric_version, checks) values

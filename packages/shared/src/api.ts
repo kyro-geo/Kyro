@@ -102,6 +102,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Method */
+        get: operations["getMethod"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/profile": {
         parameters: {
             query?: never;
@@ -2221,6 +2238,15 @@ export interface components {
             /** Left */
             left: number;
         };
+        /** CviWeights */
+        CviWeights: {
+            /** Measured */
+            measured: number;
+            /** Readiness */
+            readiness: number;
+            /** Google */
+            google: number;
+        };
         /** Day */
         Day: {
             /**
@@ -2771,6 +2797,22 @@ export interface components {
             used: number;
             /** Limit */
             limit: number | null;
+        };
+        /** Method */
+        Method: {
+            /** Version */
+            version: string;
+            /** Confidence */
+            confidence: number;
+            cvi_weights: components["schemas"]["CviWeights"];
+            /** Rerun Low */
+            rerun_low: number;
+            /** Rerun High */
+            rerun_high: number;
+            /** Forecast After Weeks */
+            forecast_after_weeks: number;
+            /** Validated */
+            validated: boolean;
         };
         /** Named */
         Named: {
@@ -3853,6 +3895,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Method"];
                 };
             };
         };

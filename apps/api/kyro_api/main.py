@@ -11,6 +11,7 @@ from kyro_api import (
     brands,
     competitors,
     health,
+    method,
     outcomes,
     profile,
     results,
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.add_middleware(CorrelationMiddleware)
     app.include_router(health.router)
     app.include_router(account.router)
+    app.include_router(method.router)
     app.include_router(profile.router)
     app.include_router(brands.router)
     app.include_router(results.router)

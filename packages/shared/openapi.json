@@ -174,6 +174,27 @@
         ]
       }
     },
+    "/api/method": {
+      "get": {
+        "tags": [
+          "method"
+        ],
+        "summary": "Get Method",
+        "operationId": "getMethod",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Method"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/profile": {
       "get": {
         "tags": [
@@ -9923,6 +9944,29 @@
         ],
         "title": "CreditUsage"
       },
+      "CviWeights": {
+        "properties": {
+          "measured": {
+            "type": "number",
+            "title": "Measured"
+          },
+          "readiness": {
+            "type": "number",
+            "title": "Readiness"
+          },
+          "google": {
+            "type": "number",
+            "title": "Google"
+          }
+        },
+        "type": "object",
+        "required": [
+          "measured",
+          "readiness",
+          "google"
+        ],
+        "title": "CviWeights"
+      },
       "Day": {
         "properties": {
           "date": {
@@ -11528,6 +11572,48 @@
           "limit"
         ],
         "title": "Meter"
+      },
+      "Method": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "cvi_weights": {
+            "$ref": "#/components/schemas/CviWeights"
+          },
+          "rerun_low": {
+            "type": "number",
+            "title": "Rerun Low"
+          },
+          "rerun_high": {
+            "type": "number",
+            "title": "Rerun High"
+          },
+          "forecast_after_weeks": {
+            "type": "integer",
+            "title": "Forecast After Weeks"
+          },
+          "validated": {
+            "type": "boolean",
+            "title": "Validated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "confidence",
+          "cvi_weights",
+          "rerun_low",
+          "rerun_high",
+          "forecast_after_weeks",
+          "validated"
+        ],
+        "title": "Method"
       },
       "Named": {
         "properties": {

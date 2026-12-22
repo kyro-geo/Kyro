@@ -24,6 +24,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from kyro_api import held_out
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import OwnBrand, limits
 from kyro_api.db import Database
@@ -172,6 +173,8 @@ def create(connection: Connection, brand_id: UUID, job_id: UUID) -> UUID:
             "update edits set change_set_id = %s where job_id = %s and decision = 'accepted'",
             (row[0], job_id),
         )
+        # The questions that will judge this change, and the pages left unchanged (FR-8.8).
+        held_out.assign(connection, brand_id, UUID(str(row[0])))
     return UUID(str(row[0]))
 
 

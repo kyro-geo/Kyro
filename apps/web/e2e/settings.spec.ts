@@ -135,7 +135,7 @@ test("security & data: export my data, then delete the account", async ({ page }
   await page.goto("/settings?tab=security");
   await page.getByLabel(/Type your email address to confirm/).fill("someone@else.example");
   await page.getByRole("button", { name: "Delete my account for good" }).click();
-  await expect(page.getByRole("alert")).toContainText("That does not match.");
+  await expect(page.getByText("That does not match. Type it exactly as shown.")).toBeVisible();
   await page.getByLabel(/Type your email address to confirm/).fill(email);
   await page.getByRole("button", { name: "Delete my account for good" }).click();
   await expect(page).toHaveURL(/\/login\?notice=deleted$/);

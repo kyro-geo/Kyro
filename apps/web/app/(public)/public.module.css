@@ -1,0 +1,282 @@
+/* The public site (S-1, S-2): layout from inputs/Kyro_product.html, theme tokens from tokens.css. */
+
+.site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip:focus {
+  left: 16px;
+  top: 8px;
+  z-index: 30;
+  padding: 8px 12px;
+  background: var(--color-surface);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.brand span span {
+  color: var(--color-accent);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.links a,
+.links summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.links a:hover,
+.links summary:hover {
+  background: var(--color-accent-soft);
+}
+
+.links details {
+  position: relative;
+}
+
+.links details ul {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  min-width: 180px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.links details a {
+  display: flex;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions > button {
+  min-width: 40px;
+  padding: 0;
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.menu {
+  display: none;
+  margin-left: auto;
+}
+
+.menu summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.menu ul {
+  position: absolute;
+  right: 12px;
+  left: 12px;
+  margin: 8px 0 0;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.menu li a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+@media (max-width: 880px) {
+  .links,
+  .actions .wide {
+    display: none;
+  }
+
+  .menu {
+    display: block;
+  }
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+}
+
+.footer {
+  margin-top: 64px;
+  padding: 40px 16px 32px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.columns h2 {
+  margin-bottom: 8px;
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.columns ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.columns li a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  color: var(--color-muted);
+}
+
+.fine {
+  max-width: 1120px;
+  margin: 24px auto 0;
+}
+
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Text pages: legal, documentation, articles. */
+
+.page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 40px 16px;
+  overflow-wrap: anywhere;
+}
+
+.page h1 {
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.2;
+}
+
+.page h2 {
+  margin-top: 32px;
+  font-size: 21px;
+}
+
+.page h3 {
+  margin-top: 20px;
+  font-size: 17px;
+}
+
+.page p,
+.page li {
+  color: var(--color-text);
+}
+
+.meta {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.draft {
+  margin: 16px 0 24px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-warning);
+  border-radius: 10px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.draft p {
+  margin: 0;
+  color: inherit;
+}
+
+.page table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.page caption {
+  padding-bottom: 6px;
+  color: var(--color-muted);
+  text-align: left;
+}
+
+.page th,
+.page td {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}

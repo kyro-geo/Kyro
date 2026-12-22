@@ -119,6 +119,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notifications
+         * @description API-52.
+         */
+        get: operations["getNotifications"];
+        /**
+         * Set Notifications
+         * @description API-52: saves only what was sent. Turning a switch off is always allowed; turning on one
+         *     that the plan does not include is refused with 402 and the plan that has it (BR-46).
+         */
+        put: operations["setNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/email/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unsubscribe
+         * @description Public: the signed token is the authority. Idempotent; billing emails are not affected.
+         */
+        post: operations["unsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/profile": {
         parameters: {
             query?: never;
@@ -1998,6 +2043,23 @@ export interface components {
             /** Test Mode */
             test_mode: boolean;
         };
+        /** Change */
+        Change: {
+            /** Weekly Email */
+            weekly_email?: boolean | null;
+            /** Pdf Report */
+            pdf_report?: boolean | null;
+            /** Alert Real Change */
+            alert_real_change?: boolean | null;
+            /** Alert Fix Verified */
+            alert_fix_verified?: boolean | null;
+            /** Alert New Competitor Page */
+            alert_new_competitor_page?: boolean | null;
+            /** Alert Broken Connection */
+            alert_broken_connection?: boolean | null;
+            /** Alert Usage Limit */
+            alert_usage_limit?: boolean | null;
+        };
         /** ChangeAccepted */
         ChangeAccepted: {
             /**
@@ -2857,6 +2919,15 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** Notifications */
+        Notifications: {
+            /** Preferences */
+            preferences: components["schemas"]["Preference"][];
+            /** Billing Always On */
+            billing_always_on: boolean;
+            /** Undeliverable */
+            undeliverable: ("bounced" | "complained") | null;
+        };
         /** PageDiagnosis */
         PageDiagnosis: {
             /**
@@ -2952,6 +3023,20 @@ export interface components {
             low: number;
             /** High */
             high: number;
+        };
+        /** Preference */
+        Preference: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "weekly_email" | "pdf_report" | "alert_real_change" | "alert_fix_verified" | "alert_new_competitor_page" | "alert_broken_connection" | "alert_usage_limit";
+            /** On */
+            on: boolean;
+            /** Available */
+            available: boolean;
+            /** Required Plan */
+            required_plan: string | null;
         };
         /** PreviousScore */
         PreviousScore: {
@@ -3629,6 +3714,19 @@ export interface components {
             /** Computed At */
             computed_at: string | null;
         };
+        /** Unsubscribe */
+        Unsubscribe: {
+            /** Token */
+            token: string;
+        };
+        /** Unsubscribed */
+        Unsubscribed: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "weekly_email" | "all";
+        };
         /** Usage */
         Usage: {
             /**
@@ -3915,6 +4013,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Method"];
+                };
+            };
+        };
+    };
+    getNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    setNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Change"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notifications"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unsubscribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unsubscribed"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

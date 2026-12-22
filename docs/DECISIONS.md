@@ -1183,6 +1183,11 @@ Decision: C.
 - Unsubscribe tokens are `u1.<user>.<scope>.<HMAC-SHA256>` with key `EMAIL_TOKEN_KEY`; scope is `weekly_email` or `all`. They never expire (RFC 8058 links must keep working); rotating the key voids every old link. The token carries no address or name.
 - `/unsubscribe?token=` changes nothing until the person presses the button. `/unsubscribe/one-click?token=` accepts the RFC 8058 POST. The page sends no referrer and is not indexed.
 - Permanent bounces and spam complaints reported by Resend (signed webhook, `RESEND_WEBHOOK_SECRET`) set `undeliverable`; the customer cannot clear it themselves (column grants), and changing the email address clears it. Transient bounces do not suppress.
+- A switch is offered only once its email is really sent (`BUILT` in `notifications.py`); until the weekly email's sender ships, Settings says "Not available yet". The Resend bounce webhook ships with that sender.
+- At send time the sender checks again the plan's entitlement, the switch and `undeliverable`, so a downgrade or a bounce stops mail even though the stored switch stays on.
+- Without `EMAIL_TOKEN_KEY` the unsubscribe endpoint answers 503 and logs `email_token_key_missing`; it never calls a valid link broken.
+- The token sits in the query string, so web access logs may keep it. It grants only "stop these emails" for one account and holds no address, which we accept; the page sends no referrer.
+- Independent review (D-083 PR): no blocking issue left after fixes (non-ASCII token gave 500; export missed the table; key-missing answer; switch shown before the sender existed).
 Customer effect: one click stops the weekly email from any mail app; Settings shows which emails exist, which are locked, and why mail stopped after a bounce.
 Cost effect: none (no new provider; fewer sends to dead addresses).
 SRS replacement text: In FR-10.18 add: "Only notifications that Kyro sends in this version have a working switch; the others are shown as not available yet. Every non-billing email carries a signed one-click unsubscribe link (RFC 8058) that works without signing in. A permanent bounce or a spam complaint stops non-billing email to that address until the address changes."

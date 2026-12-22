@@ -235,7 +235,8 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
       await view.goto(
         `/settings/github/callback?state=${"x".repeat(43)}&installation_id=7&code=made-up`,
       );
-      await expect(view).toHaveURL(/\/settings\?tab=connections&notice=github-failed$/);
+      await expect(view).toHaveURL(/\/settings\?tab=connections&notice=github-expired$/);
+      await expect(view.getByText("That GitHub window expired. Connect again.")).toBeVisible();
     }
     await context.close();
   }

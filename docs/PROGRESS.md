@@ -144,10 +144,10 @@ Values: **not started**, **demo-ready**, **launch-ready**.
   - **Headings and entity line (FR-4.4):** built from stored data without a model, free and also on Free. Missing facts are typed placeholders (#73, D-067).
 - **CI:** Pillow advisory GHSA-rr9w-vmjp-9cg9 has no fixed release yet. The team approved a time-boxed ignore: only this ID, only until a fix ships, and CI fails after 21 January 2027 (#74, D-068).
 - **Evaluations:** evaluation 3 was re-run after the writing prompt changed (`rewrite_section.v2`). Its targets are still met: catch rate 1.000, false alarms 0.095.
-- **Tests:** FT-36 and FT-37 now pass. The full Python suite has 1,250 tests, and the web suite has 46.
+- **Tests:** FT-36 and FT-37 now pass. The full Python suite has 1,249 tests, and the web suite has 46.
 - **Independent reviews:**
   - **FAQ pairs (#73):** the first pass found 2 blocking problems: a placeholder in an FAQ question could be exported, and a long tracked question could crash a paid job. Both are fixed with tests. The re-review found nothing blocking, and its last point is fixed too.
-  - **GitHub settings (#72):** REVIEW_72.
+  - **GitHub settings (#72):** nothing blocking. The state is bound to the user, used once and expires, and the redirect allow-list holds. Its minor findings were fixed: the lock follows the `export` gate, a 402 shows the plan notice, and the callback never falls back to localhost.
 - **Decisions:** D-067 and D-068. SRS changes up to SC-39.
 - **Measured costs:** none. No external call was made.
 - **Known gaps** (in `BACKLOG.md`): the prototype's per-page tabs, storing dismissed heading suggestions, and the simulated-prediction test. The GitHub exit check still needs the App (Q-006).

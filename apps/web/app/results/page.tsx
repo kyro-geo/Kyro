@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+
+import { LockedPage } from "@/components/locks";
+import { Shell } from "@/components/shell";
+import { type AccountRights, api, type Brand, type Catalog, type ChangeResults } from "@/lib/api";
+import { lockFor } from "@/lib/locks";
+
+import { ResultsView } from "./view";
+
+export const metadata: Metadata = { title: "Results · Kyro" };
+
+/** S-16 Results (FR-8.8, BR-36). The API decides the lock and every verdict. */
+export default async function ResultsPage() {
+  const brands = await api<Brand[]>("GET", "/brands");
+  const brand = brands.ok ? brands.data[0] : undefined;
+  if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
+  if (!brand) return <Shell current="results">{null}</Shell>;
+  const [rights, catalog] = await Promise.all([
+    api<AccountRights>("GET", "/account/entitlements"),
+    api<Catalog>("GET", "/plans"),
+  ]);
+  const features = rights.ok ? rights.data.features : {};
+  const plans = catalog.ok ? catalog.data.plans : [];
+  const lock = rights.ok ? lockFor(plans, features, "results") : null;
+  if (lock)
+    return (
+      <Shell brand={brand} current="results">
+        <LockedPage title="Results" lock={lock}>
+          See whether each change you made moved AI mentions, compared with similar pages you left
+          unchanged.
+        </LockedPage>
+      </Shell>
+    );
+  const results = await api<ChangeResults>("GET", `/brands/${brand.id}/change-results`);
+  return (
+    <Shell brand={brand} current="results">
+      <ResultsView results={results.ok ? results.data : "error"} />
+    </Shell>
+  );
+}

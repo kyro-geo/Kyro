@@ -123,3 +123,12 @@ test("no prototype sample business appears on the public site", () => {
   ]);
   expect(text).not.toMatch(/Zafar|Northwind/i);
 });
+
+test("the weekly email page names the plans that include it and how to stop it (D-084)", async () => {
+  api.catalog = CATALOG;
+  await doc("weekly-email");
+  const text = document.body.textContent ?? "";
+  expect(text).toContain("Included on Starter, Pro, Agency.");
+  expect(text).toContain("No visible change yet");
+  expect(text).toContain("one-click unsubscribe");
+});

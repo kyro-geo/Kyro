@@ -55,9 +55,9 @@ GATE: dict[Switch, str | None] = {
     "alert_broken_connection": None,
     "alert_usage_limit": None,
 }
-# Emails that exist today. The others are stored, so they start right when they are built. Empty
-# until the weekly email's sender ships: no switch may promise an email that is never sent (D-080).
-BUILT: frozenset[Switch] = frozenset()
+# Emails that exist today (kyro_api.weekly). The others are stored, so they start right when they
+# are built; no switch may promise an email that is never sent (D-080).
+BUILT: frozenset[Switch] = frozenset({"weekly_email"})
 
 
 class Preference(BaseModel):

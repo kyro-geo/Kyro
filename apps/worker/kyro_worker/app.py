@@ -15,6 +15,7 @@ from kyro_api.jobs import (
     PLAN_GOOGLE_IMPORTS,
     PLAN_MEASUREMENTS,
     QUEUE_RENEWAL_REMINDERS,
+    QUEUE_WEEKLY_EMAILS,
     RELEASE_CREDITS,
     SEND_EMAILS,
     SETTLE_CALLS,
@@ -68,6 +69,8 @@ app.conf.update(
         "sweep-subscriptions": {"task": SWEEP_SUBSCRIPTIONS, "schedule": 3600.0},
         "send-emails": {"task": SEND_EMAILS, "schedule": 60.0},
         "queue-renewal-reminders": {"task": QUEUE_RENEWAL_REMINDERS, "schedule": 86400.0},
+        # Hourly: each owner's Monday 08:00 comes at a different hour (FR-8.2).
+        "queue-weekly-emails": {"task": QUEUE_WEEKLY_EMAILS, "schedule": 3600.0},
         "apply-retention": {"task": APPLY_RETENTION, "schedule": 86400.0},
     },
 )

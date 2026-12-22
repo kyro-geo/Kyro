@@ -133,6 +133,8 @@ export function WriteOwn({
   );
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 function Text({ parts }: { parts: Inline[] }) {
   return parts.map((part, i) => (part.mark ? <mark key={i}>{part.text}</mark> : part.text));
 }
@@ -337,7 +339,8 @@ export function Editor({
           <Preview body={body} />
         )}
         <p className="muted" aria-live="polite">
-          {words(body)} words · {placeholders(body)} placeholders to replace · version {version}
+          {words(body)} words · {count(placeholders(body), "placeholder")} to replace · version{" "}
+          {version}
           {status.done ? ` · ${status.done}` : ""}
         </p>
         {status.error && (

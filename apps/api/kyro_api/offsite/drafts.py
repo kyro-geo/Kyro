@@ -1,0 +1,255 @@
+"""Off-Site drafts: create, edit and re-check (FR-7.4, API-37, BR-25, BR-38, BR-46, FT-104,
+D-090).
+
+A new draft counts 1 against the plan's monthly Off-Site drafts through the entitlement service,
+in the transaction that saves it, under the account's lock: a refusal or a failure saves nothing
+and counts nothing. The same draft asked for again in the cycle (same kind, target, language and
+pasted text) is returned without counting. No credit is used. Editing a draft re-runs its checks
+and counts nothing. There is no send, post or submit action (BR-38).
+"""
+
+import hashlib
+from datetime import date
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, Path, Response
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
+
+from kyro_api.auth import CurrentUser
+from kyro_api.blog.generation import _names
+from kyro_api.blog.pack import live_evidence
+from kyro_api.brands import Brand, Input, OwnBrand, limits
+from kyro_api.db import Database, user_transaction
+from kyro_api.entitlements import Entitlements
+from kyro_api.errors import problem, responses
+from kyro_api.offsite import drafting
+from kyro_api.offsite.drafting import MAX_BODY, BrandFacts, Kind, Language
+from kyro_api.offsite.routes import current_gaps
+
+router = APIRouter(prefix="/api/brands/{brand_id}/offsite", tags=["offsite"])
+Connection = psycopg.Connection[Any]
+METRIC = "offsite_drafts_month"
+DraftId = Annotated[UUID, Path()]
+COUNTRY_NAMES = {"PK": "Pakistan", "AE": "United Arab Emirates", "SA": "Saudi Arabia",
+                 "GB": "United Kingdom", "US": "United States"}  # fmt: skip
+
+
+class DraftAllowance(BaseModel):
+    drafts_limit: int | None  # None: no limit. 0: drafting is not on the plan.
+    drafts_used: int
+    period_start: date
+    # The cheapest plan that drafts, when this one does not (Free).
+    required_plan: str | None
+    required_plan_name: str | None
+
+
+class DraftCheck(BaseModel):
+    id: str
+    label: str
+    passed: bool
+    detail: str | None
+
+
+class OffsiteDraft(BaseModel):
+    id: UUID
+    kind: Kind
+    target: str
+    language: Language
+    body: str
+    checks: list[DraftCheck]
+    ready: bool  # Every check passed. Copy before that needs the owner to accept it (UC-29).
+    reused: bool  # The same draft was asked for again this cycle: nothing was counted.
+    allowance: DraftAllowance
+
+
+# Urdu text joins letters with these; they are not control characters.
+_JOINERS = str.maketrans("", "", "\u200c\u200d")
+
+
+class _Text(Input):
+    @field_validator("*")
+    @classmethod
+    def storable(cls, value: Any, info: ValidationInfo) -> Any:  # type: ignore[override]
+        """Replaces `Input.storable`: a draft and a pasted comment may hold line breaks and
+        tabs, and Urdu joiners; no field holds other control characters."""
+        if not isinstance(value, str):
+            return value
+        value = value.replace("\r\n", "\n")
+        allowed = value.translate(_JOINERS)
+        if info.field_name in ("body", "paste"):
+            allowed = allowed.replace("\n", "").replace("\t", "")
+        if not allowed.isprintable():
+            raise ValueError("Use plain text.")
+        return value
+
+
+class NewOffsiteDraft(_Text):
+    section: Literal["gap"]
+    target: str = Field(min_length=3, max_length=300)
+    language: Language = "en"
+    paste: str = Field(default="", max_length=2000)
+
+
+class EditedOffsiteDraft(_Text):
+    body: str = Field(min_length=1, max_length=MAX_BODY)
+
+
+def allowance(connection: Connection, rights: Entitlements) -> DraftAllowance:
+    start = rights.period_start(METRIC)
+    row = connection.execute(
+        "select coalesce(sum(amount), 0)::int from usage_events where user_id = %s "
+        "and metric = %s and scope = '' and period_start = %s and released_at is null",
+        (rights.user_id, METRIC, start),
+    ).fetchone()
+    limit = rights.limit(METRIC)
+    bigger = None
+    if limit == 0:
+        bigger = next((p for p in rights.catalog if p.rank > rights.plan.rank
+                       and p.limits.get(METRIC, 0) != 0), None)  # fmt: skip
+    return DraftAllowance(
+        drafts_limit=limit, drafts_used=row[0] if row else 0, period_start=start,
+        required_plan=bigger.id if bigger else None,
+        required_plan_name=bigger.name if bigger else None,
+    )  # fmt: skip
+
+
+def _facts(brand: Brand) -> BrandFacts:
+    return BrandFacts(
+        name=brand.name or brand.domain, category=brand.category or "", city=brand.city,
+        country=COUNTRY_NAMES.get(brand.country or ""), domain=brand.domain,
+    )  # fmt: skip
+
+
+def _checks(
+    connection: Connection, brand: Brand, kind: Kind, body: str, questions: list[str]
+) -> list[drafting.Check]:
+    """Read with the owner's rights (RLS). Only live evidence the owner owns counts."""
+    evidence = live_evidence(connection, brand.id, external=False)
+    names = _names(connection, brand.id, [], questions)
+    return drafting.listing_checks(body, evidence, _facts(brand), names)
+
+
+def _status(checks: list[drafting.Check]) -> str:
+    return "ready" if drafting.ready(checks) else "draft"
+
+
+def _out(
+    row: tuple[Any, ...], checks: list[drafting.Check], reused: bool, left: DraftAllowance
+) -> OffsiteDraft:
+    draft_id, kind, target, language, body = row
+    return OffsiteDraft(
+        id=draft_id, kind=kind, target=target, language=language, body=body,
+        checks=[DraftCheck(id=c.id, label=c.label, passed=c.passed, detail=c.detail)
+                for c in checks],
+        ready=drafting.ready(checks), reused=reused, allowance=left,
+    )  # fmt: skip
+
+
+@router.get("/allowance", operation_id="getOffsiteAllowance", responses=responses(401, 403, 404))
+def get_allowance(brand: OwnBrand, user: CurrentUser, connection: Database) -> DraftAllowance:
+    """FR-7.4: the drafts left this month, shown in every workspace."""
+    return allowance(connection, limits(connection, user))
+
+
+@router.post(
+    "/drafts",
+    operation_id="createOffsiteDraft",
+    status_code=201,
+    responses=responses(401, 402, 403, 404, 429),
+)
+def create_draft(
+    body: NewOffsiteDraft,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    response: Response,
+) -> OffsiteDraft:
+    """API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,
+    or 429 where no plan has more (FT-104)."""
+    rights = limits(connection, user)
+    if rights.limit(METRIC) == 0:
+        rights.require_room(METRIC, 0, 1, code="draft_limit")
+    _, found = current_gaps(connection, user, brand.id)
+    shown = rights.limit("offsite_gaps_shown")
+    gap = next((g for g in (found if shown is None else found[:shown]) if g.key == body.target),
+               None)  # fmt: skip
+    if gap is None:
+        raise problem(404, "gap_not_found", "This source is not a citation gap this week.")
+    kind: Kind = "outreach" if gap.kind in ("media", "video") else "listing"
+    questions = list(gap.questions)
+    with user_transaction(connection, user):
+        evidence = live_evidence(connection, brand.id, external=False)
+        facts = drafting.pick_facts(evidence, [*questions, brand.category or "", brand.city or ""])
+        text = (drafting.outreach(_facts(brand), facts, questions[0] if questions else None)
+                if kind == "outreach" else drafting.listing(_facts(brand), facts))  # fmt: skip
+        checks = _checks(connection, brand, kind, text, questions)
+    digest = hashlib.sha256(
+        "\x1f".join([kind, body.target, body.language, body.paste.strip()]).encode()
+    ).hexdigest()
+    period = rights.period_start(METRIC)
+    saved: tuple[Any, ...] | None = None
+    with connection.transaction():
+        connection.execute("select private.lock_account(%s)", (user,))
+        existing = connection.execute(
+            "select id, kind, source_key, language, body from drafts where brand_id = %s "
+            "and kind = %s and source_key = %s and language = %s and input_hash = %s "
+            "and period_start = %s",
+            (brand.id, kind, body.target, body.language, digest, period),
+        ).fetchone()
+        if existing is None:
+            used = allowance(connection, rights).drafts_used
+            rights.require_room(METRIC, used, 1, code="draft_limit")
+            rights.use(connection, METRIC, key=f"offsite_draft:{brand.id}:{digest}:{period}")
+            saved = connection.execute(
+                "insert into drafts (brand_id, kind, target, language, body, checks, status, "
+                "source_key, input_hash, period_start, paste, context) "
+                "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "returning id, kind, source_key, language, body",
+                (brand.id, kind, gap.example_url, body.language, text,
+                 Jsonb([c.__dict__ for c in checks]), _status(checks),
+                 body.target, digest, period, body.paste or None,
+                 Jsonb({"questions": questions})),
+            ).fetchone()  # fmt: skip
+            left = allowance(connection, rights)
+    if saved is not None:
+        return _out(saved, checks, False, left)
+    assert existing is not None  # noqa: S101
+    response.status_code = 200
+    with user_transaction(connection, user):
+        checks = _checks(connection, brand, kind, existing[4], questions)
+    return _out(existing, checks, True, allowance(connection, rights))
+
+
+@router.put(
+    "/drafts/{draft_id}", operation_id="editOffsiteDraft", responses=responses(401, 403, 404)
+)
+def edit_draft(
+    body: EditedOffsiteDraft,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    draft_id: DraftId,
+) -> OffsiteDraft:
+    """The owner's edit, checked again for free. The text is kept as the owner wrote it."""
+    with user_transaction(connection, user):
+        found = connection.execute(
+            "select kind, context from drafts where id = %s and brand_id = %s",
+            (draft_id, brand.id),
+        ).fetchone()
+        if found is None:
+            raise problem(404, "draft_not_found", "We can't find this draft.")
+        kind, context = found
+        checks = _checks(connection, brand, kind, body.body, list(context.get("questions", [])))
+    row = connection.execute(
+        "update drafts set body = %s, checks = %s, status = case when status = 'used' then status "
+        "else %s end where id = %s and brand_id = %s "
+        "returning id, kind, source_key, language, body",
+        (body.body, Jsonb([c.__dict__ for c in checks]),
+         _status(checks), draft_id, brand.id),
+    ).fetchone()  # fmt: skip
+    if row is None:
+        raise problem(404, "draft_not_found", "We can't find this draft.")
+    return _out(row, checks, False, allowance(connection, limits(connection, user)))

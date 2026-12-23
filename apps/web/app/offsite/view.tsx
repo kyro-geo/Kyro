@@ -1,15 +1,23 @@
 import type { ReactNode } from "react";
 
-import type { Brand, CitationGaps } from "@/lib/api";
+import { LockedButton } from "@/components/locks";
+import type { Brand, CitationGaps, OffsiteAllowance } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
+import type { Lock } from "@/lib/locks";
 
 import { CollapseAll, GapStatus } from "./forms";
 import styles from "./offsite.module.css";
+import { ListingWorkspace } from "./workspace";
 
 type Loaded<T> = T | "error";
 export type OffsiteProps = {
   brand: Brand;
   gaps: Loaded<CitationGaps>;
+  allowance: Loaded<OffsiteAllowance>;
+  /** The gap whose workspace is open, from the address. */
+  open?: string;
+  /** Drafting is not on this plan (Free): the plan that has it. */
+  draftLock: Lock | null;
 };
 
 export const STATUS: Record<string, string> = {
@@ -82,7 +90,7 @@ export function OffsiteView(props: OffsiteProps) {
   );
 }
 
-function GapsSection({ brand, gaps }: OffsiteProps) {
+function GapsSection({ brand, gaps, open: chosen, draftLock }: OffsiteProps) {
   const head = {
     id: "gaps",
     title: "Citation gaps",
@@ -138,8 +146,20 @@ function GapsSection({ brand, gaps }: OffsiteProps) {
                     <span className="tag">{STATUS[g.status]}</span>
                     {g.status === "done" && <div className="muted">No visible change yet</div>}
                   </td>
-                  <td>
-                    <GapStatus brand={brand.id} source={g.source} status={g.status} />
+                  <td className={styles.actions}>
+                    {!g.current ? (
+                      <GapStatus brand={brand.id} source={g.source} status={g.status} />
+                    ) : draftLock ? (
+                      <LockedButton lock={draftLock}>Get listed</LockedButton>
+                    ) : (
+                      <a
+                        className="button"
+                        href={`/offsite?gap=${encodeURIComponent(g.source)}#workspace`}
+                        aria-label={`${g.status === "open" ? "Get listed" : "Continue"}: ${g.source}`}
+                      >
+                        {g.status === "open" ? "Get listed" : "Continue"}
+                      </a>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -147,6 +167,14 @@ function GapsSection({ brand, gaps }: OffsiteProps) {
           </table>
         </div>
       )}
+      {(() => {
+        const gap = gaps.rows.find((r) => r.current && r.source === chosen);
+        return gap && !draftLock ? (
+          <div id="workspace">
+            <ListingWorkspace key={gap.source} brand={brand.id} gap={gap} />
+          </div>
+        ) : null;
+      })()}
       {gaps.more_locked > 0 && (
         <p className="note info">
           <span aria-hidden="true">🔒 </span>

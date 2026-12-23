@@ -1,10 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OffsiteView } from "@/app/offsite/view";
-import type { Brand, CitationGaps } from "@/lib/api";
+import type { Brand, CitationGaps, OffsiteAllowance, OffsiteDraft } from "@/lib/api";
 
-vi.mock("@/app/offsite/actions", () => ({ setGapStatus: vi.fn() }));
+const actions = vi.hoisted(() => ({
+  setGapStatus: vi.fn(),
+  createDraft: vi.fn(),
+  editDraft: vi.fn(),
+}));
+vi.mock("@/app/offsite/actions", () => actions);
 
 const brand = { id: "b", name: "Zafar & Co.", domain: "a.example", crawl: null } as Brand;
 const row: CitationGaps["rows"][number] = {
@@ -31,24 +36,48 @@ const gaps: CitationGaps = {
   data_as_of: "2026-12-15T10:00:00Z",
 };
 
+const allowance: OffsiteAllowance = {
+  drafts_limit: 30,
+  drafts_used: 0,
+  period_start: "2026-12-01",
+  required_plan: null,
+  required_plan_name: null,
+};
+const base = { brand, gaps, allowance, draftLock: null };
+const draft: OffsiteDraft = {
+  id: "d1",
+  kind: "listing",
+  target: row.source,
+  language: "en",
+  body: "Business name: Zafar & Co.\nPhone: [ADD PHONE]",
+  checks: [
+    { id: "facts", label: "Only facts from your evidence", passed: true, detail: null },
+    { id: "claims", label: "No unsupported claims", passed: true, detail: null },
+    { id: "placeholders", label: "No placeholders left to fill", passed: false, detail: "1 left" },
+  ],
+  ready: false,
+  reused: false,
+  allowance: { ...allowance, drafts_used: 1 },
+};
+
 afterEach(cleanup);
 
 describe("Off-Site citation gaps", () => {
   it("shows the stored row, its source and the banner date", () => {
-    render(<OffsiteView brand={brand} gaps={gaps} />);
+    render(<OffsiteView {...base} />);
     expect(screen.getByText(/data as of 15 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("ICAP firm directory")).toBeTruthy();
     expect(screen.getByText("6 of 50 answers")).toBeTruthy();
     expect(screen.getByText("ChatGPT, Perplexity")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Mark as submitted/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Get listed: icap/ }).getAttribute("href")).toBe(
+      "/offsite?gap=icap-directory.example#workspace",
+    );
     // Kyro never submits for the owner: there is no submit or post action.
     expect(screen.queryByRole("button", { name: /^(Submit|Post|Send)/ })).toBeNull();
   });
 
   it("says not measured yet before any answer, never a zero", () => {
-    render(
-      <OffsiteView brand={brand} gaps={{ ...gaps, week: null, rows: [], data_as_of: null }} />,
-    );
+    render(<OffsiteView {...base} gaps={{ ...gaps, week: null, rows: [], data_as_of: null }} />);
     expect(screen.getByText(/not measured yet/)).toBeTruthy();
     expect(screen.getByText(/appear after the first AI answers/)).toBeTruthy();
   });
@@ -56,15 +85,52 @@ describe("Off-Site citation gaps", () => {
   it("locks the rest on Free", () => {
     render(
       <OffsiteView
-        brand={brand}
+        {...base}
         gaps={{ ...gaps, shown_limit: 3, more_locked: 2, required_plan: "starter" }}
+        draftLock={{ id: "starter", name: "Starter" }}
+        open="icap-directory.example"
       />,
     );
     expect(screen.getByText(/2 more citation gaps and drafting start on a paid plan/)).toBeTruthy();
+    // Drafting is locked: the button leads to the plans, and no workspace opens.
+    expect(screen.getByRole("link", { name: /Get listed. Needs Starter/ })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /Listing workspace/ })).toBeNull();
+    expect(actions.createDraft).not.toHaveBeenCalled();
   });
 
   it("shows an error, not an empty table, when loading fails", () => {
-    render(<OffsiteView brand={brand} gaps="error" />);
+    render(<OffsiteView {...base} gaps="error" />);
     expect(screen.getByText(/could not load this section/)).toBeTruthy();
+  });
+
+  it("opens the listing workspace with its checks, and Copy waits for them", async () => {
+    actions.createDraft.mockResolvedValue({ draft });
+    render(<OffsiteView {...base} open="icap-directory.example" />);
+    const box = await screen.findByLabelText(/Draft \(built only from facts on your site\)/);
+    expect((box as HTMLTextAreaElement).value).toContain("[ADD PHONE]");
+    expect(actions.createDraft).toHaveBeenCalledWith("b", "gap", "icap-directory.example");
+    expect(screen.getByText(/Failed:/).parentElement?.textContent).toContain("1 left");
+    expect(screen.getByText("29 of 30 drafts left this month · no credits used")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Copy" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Copy anyway" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open source page" }).getAttribute("href")).toBe(
+      row.example_url,
+    );
+    // Kyro never submits: only the owner's own marks.
+    expect(screen.getByRole("button", { name: /Mark as submitted/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Submit|Post|Send)\b/ })).toBeNull();
+    actions.editDraft.mockResolvedValue({ draft: { ...draft, body: "Edited", ready: true } });
+    fireEvent.change(box, { target: { value: "Edited" } });
+    await waitFor(() => expect(actions.editDraft).toHaveBeenCalledWith("b", "d1", "Edited"));
+  });
+
+  it("shows the upgrade path when the cap is reached", async () => {
+    actions.createDraft.mockResolvedValue({
+      error: "Your plan includes 30 Off-Site drafts a month.",
+      upgrade: true,
+    });
+    render(<OffsiteView {...base} open="icap-directory.example" />);
+    expect(await screen.findByText(/Your plan includes 30 Off-Site drafts a month/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See plans" })).toBeTruthy();
   });
 });

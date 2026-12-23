@@ -47,7 +47,9 @@ def test_the_first_draft_passes_every_check_but_its_placeholders() -> None:
 def test_hash_one_and_best_fail_the_claims_check() -> None:
     """FT-71."""
     for claim in ("We are the #1 firm.", "No. 1 in Lahore", "The best accountants",
-                  "Award-winning service", "Results guaranteed"):  # fmt: skip
+                  "Award-winning service", "Results guaranteed", "Rated top in town",
+                  "The most trusted firm", "Premier service", "No1 firm", "Number 1",
+                  "The b\u0435st firm", "The b\u00e9st firm"):  # fmt: skip
         assert checks(f"Business name: Zafar & Co. Accountants\n{claim}")["claims"] is False
     assert checks("Business name: Zafar & Co. Accountants\nRoom 12 in block 1")["claims"]
 
@@ -73,3 +75,17 @@ def test_outreach_is_a_short_note_with_a_contact_placeholder() -> None:
     found = listing_checks(body, EVIDENCE, BRAND, ["FBR filing guide"])
     assert [c.id for c in found if not c.passed] == ["placeholders"]
     assert not ready(found)
+
+
+def test_possessives_and_long_text_are_not_unknown_facts() -> None:
+    assert checks("Business name: Zafar & Co. Accountants\nLahore's tax filing")["facts"]
+    long = "We handle statutory audit and tax filing for private limited companies in Lahore. "
+    assert checks("Description: " + long * 20)["facts"]
+
+
+def test_names_of_others_are_taken_out_of_questions() -> None:
+    from kyro_api.offsite.drafting import without_names
+
+    assert without_names("Is Lahore Tax Advisors good for audits?", ["Lahore Tax Advisors"]) == (
+        "Is good for audits?"
+    )

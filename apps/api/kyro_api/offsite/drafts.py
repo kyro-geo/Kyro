@@ -154,6 +154,16 @@ def get_allowance(brand: OwnBrand, user: CurrentUser, connection: Database) -> D
     return allowance(connection, limits(connection, user))
 
 
+def _existing(
+    connection: Connection, brand_id: UUID, source: str, language: str, digest: str, period: date
+) -> tuple[Any, ...] | None:
+    return connection.execute(
+        "select id, kind, source_key, language, body, context from drafts where brand_id = %s "
+        "and source_key = %s and language = %s and input_hash = %s and period_start = %s",
+        (brand_id, source, language, digest, period),
+    ).fetchone()
+
+
 @router.post(
     "/drafts",
     operation_id="createOffsiteDraft",
@@ -168,10 +178,24 @@ def create_draft(
     response: Response,
 ) -> OffsiteDraft:
     """API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,
-    or 429 where no plan has more (FT-104)."""
+    or 429 where no plan has more (FT-104). The draft asked for again this cycle is returned
+    uncounted, even after its source stopped being a gap."""
     rights = limits(connection, user)
     if rights.limit(METRIC) == 0:
         rights.require_room(METRIC, 0, 1, code="draft_limit")
+    if body.language != "en" or body.paste:
+        # Listing and outreach templates exist in English only in this version, and use no
+        # pasted text: either would make the same draft again and count it twice.
+        raise problem(400, "not_supported", "Listings and outreach notes are drafted in English.")
+    digest = hashlib.sha256("\x1f".join(["gap", body.target]).encode()).hexdigest()
+    period = rights.period_start(METRIC)
+    with user_transaction(connection, user):
+        old = _existing(connection, brand.id, body.target, body.language, digest, period)
+        if old is not None:
+            response.status_code = 200
+            checks = _checks(connection, brand, old[1], old[4], old[5].get("questions", []))
+    if old is not None:
+        return _out(old[:5], checks, True, allowance(connection, rights))
     _, found = current_gaps(connection, user, brand.id)
     shown = rights.limit("offsite_gaps_shown")
     gap = next((g for g in (found if shown is None else found[:shown]) if g.key == body.target),
@@ -179,48 +203,40 @@ def create_draft(
     if gap is None:
         raise problem(404, "gap_not_found", "This source is not a citation gap this week.")
     kind: Kind = "outreach" if gap.kind in ("media", "video") else "listing"
-    questions = list(gap.questions)
+    # Questions name the businesses cited instead; their names are not facts about the brand.
+    questions = [drafting.without_names(q, gap.cited_for) for q in gap.questions]
     with user_transaction(connection, user):
         evidence = live_evidence(connection, brand.id, external=False)
         facts = drafting.pick_facts(evidence, [*questions, brand.category or "", brand.city or ""])
         text = (drafting.outreach(_facts(brand), facts, questions[0] if questions else None)
                 if kind == "outreach" else drafting.listing(_facts(brand), facts))  # fmt: skip
         checks = _checks(connection, brand, kind, text, questions)
-    digest = hashlib.sha256(
-        "\x1f".join([kind, body.target, body.language, body.paste.strip()]).encode()
-    ).hexdigest()
-    period = rights.period_start(METRIC)
     saved: tuple[Any, ...] | None = None
     with connection.transaction():
         connection.execute("select private.lock_account(%s)", (user,))
-        existing = connection.execute(
-            "select id, kind, source_key, language, body from drafts where brand_id = %s "
-            "and kind = %s and source_key = %s and language = %s and input_hash = %s "
-            "and period_start = %s",
-            (brand.id, kind, body.target, body.language, digest, period),
-        ).fetchone()
+        existing = _existing(connection, brand.id, body.target, body.language, digest, period)
         if existing is None:
             used = allowance(connection, rights).drafts_used
             rights.require_room(METRIC, used, 1, code="draft_limit")
             rights.use(connection, METRIC, key=f"offsite_draft:{brand.id}:{digest}:{period}")
+            # `target` keeps the page to open; `source_key` is the API's target (the domain).
             saved = connection.execute(
                 "insert into drafts (brand_id, kind, target, language, body, checks, status, "
                 "source_key, input_hash, period_start, paste, context) "
-                "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, null, %s) "
                 "returning id, kind, source_key, language, body",
                 (brand.id, kind, gap.example_url, body.language, text,
                  Jsonb([c.__dict__ for c in checks]), _status(checks),
-                 body.target, digest, period, body.paste or None,
-                 Jsonb({"questions": questions})),
+                 body.target, digest, period, Jsonb({"questions": questions})),
             ).fetchone()  # fmt: skip
             left = allowance(connection, rights)
     if saved is not None:
         return _out(saved, checks, False, left)
-    assert existing is not None  # noqa: S101
+    assert existing is not None  # noqa: S101  A request at the same moment saved it first.
     response.status_code = 200
     with user_transaction(connection, user):
-        checks = _checks(connection, brand, kind, existing[4], questions)
-    return _out(existing, checks, True, allowance(connection, rights))
+        checks = _checks(connection, brand, existing[1], existing[4], questions)
+    return _out(existing[:5], checks, True, allowance(connection, rights))
 
 
 @router.put(

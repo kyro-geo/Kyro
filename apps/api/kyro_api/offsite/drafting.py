@@ -10,6 +10,7 @@ Kyro never sends, posts or submits a draft (BR-38). Nothing here makes a network
 """
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -25,11 +26,21 @@ MAX_BODY = 4_000  # Characters the owner may keep in one draft.
 MAX_FACTS = 2  # Evidence sentences in one draft.
 MAX_FACT_CHARS = 300
 
-# FR-7.1: claims a listing may not make without proof.
+# FR-7.1: claims a listing may not make without proof. Matched on folded text (`_folded`), so
+# accents and look-alike letters do not hide them.
 _UNSUPPORTED = re.compile(
-    r"(?<![\w#])(?:#\s?1|no\.\s?1)(?!\d)|\b(?:best|number one|top[- ]rated|leading|award[- ]winning"
-    r"|awards?|guaranteed?|guarantees|unbeatable|cheapest)\b",
+    r"(?<![\w#])(?:#\s?1|no\.?\s?1|number\s?(?:1|one))(?!\d)|\b(?:best|top|top[- ]rated|"
+    r"leading|award[- ]winning|awards?|guaranteed?|guarantees|unbeatable|cheapest|premier|"
+    r"most trusted|finest|unmatched|world[- ]class)\b",
     re.IGNORECASE,
+)
+# Cyrillic and Greek letters that look like Latin ones.
+_LOOK_ALIKE = str.maketrans(
+    "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u0501"
+    "\u051b\u051d\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421"
+    "\u0422\u0425\u0406\u0408\u0405\u03bf\u039f\u0391\u0392\u0395\u0396"
+    "\u0397\u0399\u039a\u039c\u039d\u03a1\u03a4\u03a5\u03a7",
+    "aeopcyxijsdqwABEKMHOPCTXIJSoOABEZHIKMNPTYX",
 )
 PLACEHOLDER = re.compile(r"\[ADD [A-Z ]+\]")
 # Words of the fixed sentences that the fact guard must not read as unknown names.
@@ -62,6 +73,19 @@ class Check:
     label: str
     passed: bool
     detail: str | None = None
+
+
+def _folded(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.translate(_LOOK_ALIKE))
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def without_names(text: str, names: Iterable[str]) -> str:
+    """`text` with each of `names` taken out, so a check never allows another business."""
+    for name in names:
+        if len(name) >= 3:
+            text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
+    return " ".join(text.split())
 
 
 def _words(text: str) -> set[str]:
@@ -123,9 +147,9 @@ def outreach(brand: BrandFacts, facts: Sequence[str], question: str | None) -> s
     return "\n\n".join(lines)
 
 
-def _plain(reason: str) -> str:
-    """The guard's words are about an edit it changed; a check changes nothing."""
-    return reason.removesuffix(" replaced.").replace(" replaced:", ":")
+_POSSESSIVE = re.compile(r"(\w)['\u2019]s\b")
+# Said once, after the guard's reasons: a fact the owner types in must be in the evidence first.
+ADD_TO_EVIDENCE = "Add new facts, such as your phone or address, to your evidence list first."
 
 
 def fact_check(
@@ -140,21 +164,25 @@ def fact_check(
     for block in re.split(r"\n\s*\n|\n", PLACEHOLDER.sub(" ", body)):
         if not fold(block):
             continue
-        result = validate(Edit("", block), sources, names=allowed, reframed=True)
-        if result.verdict != "accepted":
-            problems += [
-                r.removesuffix(" replaced.").replace(" replaced:", ":") for r in result.reasons
-            ]
+        # "Pakistan's" is the name "Pakistan". Length is a check of its own.
+        result = validate(Edit("", _POSSESSIVE.sub(r"\1", block)), sources, names=allowed,
+                          reframed=True)  # fmt: skip
+        problems += [
+            r.removesuffix(" replaced.").replace(" replaced:", ":")
+            for r in result.reasons
+            if not r.startswith("It is too long")
+        ]
     unique = list(dict.fromkeys(problems))
+    detail = " ".join([*unique[:3], ADD_TO_EVIDENCE]) if unique else None
     return Check("facts", "Only facts from your evidence (numbers, quotes, names, links)",
-                 not unique, "; ".join(unique[:3]) or None)  # fmt: skip
+                 not unique, detail)  # fmt: skip
 
 
 def listing_checks(
     body: str, evidence: Sequence[Evidence], brand: BrandFacts, names: Sequence[str] = ()
 ) -> list[Check]:
     """FR-7.1, FT-71: no unsupported claims, no unfilled placeholders, facts from the evidence."""
-    claims = sorted({m.group(0).lower() for m in _UNSUPPORTED.finditer(body)})
+    claims = sorted({m.group(0).lower() for m in _UNSUPPORTED.finditer(_folded(body))})
     left = len(PLACEHOLDER.findall(body))
     return [
         fact_check(body, evidence, brand, names),

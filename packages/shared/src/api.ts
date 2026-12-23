@@ -1622,7 +1622,8 @@ export interface paths {
         /**
          * Create Draft
          * @description API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,
-         *     or 429 where no plan has more (FT-104).
+         *     or 429 where no plan has more (FT-104). The draft asked for again this cycle is returned
+         *     uncounted, even after its source stopped being a gap.
          */
         post: operations["createOffsiteDraft"];
         delete?: never;

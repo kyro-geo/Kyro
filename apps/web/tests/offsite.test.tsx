@@ -106,6 +106,10 @@ describe("Off-Site citation gaps", () => {
   it("opens the listing workspace with its checks, and Copy waits for them", async () => {
     actions.createDraft.mockResolvedValue({ draft });
     render(<OffsiteView {...base} open="icap-directory.example" />);
+    // Nothing is drafted or counted before the owner asks.
+    expect(actions.createDraft).not.toHaveBeenCalled();
+    expect(screen.getByText(/Uses 1 of your 30 drafts left this month/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Draft listing text" }));
     const box = await screen.findByLabelText(/Draft \(built only from facts on your site\)/);
     expect((box as HTMLTextAreaElement).value).toContain("[ADD PHONE]");
     expect(actions.createDraft).toHaveBeenCalledWith("b", "gap", "icap-directory.example");
@@ -130,6 +134,7 @@ describe("Off-Site citation gaps", () => {
       upgrade: true,
     });
     render(<OffsiteView {...base} open="icap-directory.example" />);
+    fireEvent.click(screen.getByRole("button", { name: "Draft listing text" }));
     expect(await screen.findByText(/Your plan includes 30 Off-Site drafts a month/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See plans" })).toBeTruthy();
   });

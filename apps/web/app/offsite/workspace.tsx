@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import type { CitationGaps, OffsiteDraft } from "@/lib/api";
+import type { CitationGaps, OffsiteAllowance, OffsiteDraft } from "@/lib/api";
 
 import { createDraft, editDraft } from "./actions";
 import { GapStatus } from "./forms";
@@ -48,7 +48,15 @@ export function Remaining({ draft }: { draft: OffsiteDraft }) {
 }
 
 /** FR-7.1, UC-29: the Listing workspace. Kyro never submits for the owner (BR-38). */
-export function ListingWorkspace({ brand, gap }: { brand: string; gap: Gap }) {
+export function ListingWorkspace({
+  brand,
+  gap,
+  allowance,
+}: {
+  brand: string;
+  gap: Gap;
+  allowance: OffsiteAllowance | null;
+}) {
   const [draft, setDraft] = useState<OffsiteDraft | null>(null);
   const [text, setText] = useState("");
   const [said, setSaid] = useState<{ error?: string; upgrade?: boolean; copied?: string }>({});
@@ -68,8 +76,9 @@ export function ListingWorkspace({ brand, gap }: { brand: string; gap: Gap }) {
     return () => clearTimeout(timer);
   }, [brand, draft, text]);
 
-  // Opening the workspace drafts once. Asking again returns the same draft, uncounted.
-  useEffect(() => {
+  // Drafting counts against the month's drafts, so it waits for the owner's click. Asking again
+  // for the same draft this month returns it, uncounted.
+  const begin = () =>
     start(async () => {
       const reply = await createDraft(brand, "gap", gap.source);
       if (reply.draft) {
@@ -77,7 +86,10 @@ export function ListingWorkspace({ brand, gap }: { brand: string; gap: Gap }) {
         setText(reply.draft.body);
       } else setSaid({ error: reply.error, upgrade: reply.upgrade });
     });
-  }, [brand, gap.source]);
+  const left =
+    allowance && allowance.drafts_limit !== null
+      ? Math.max(allowance.drafts_limit - allowance.drafts_used, 0)
+      : null;
 
   const fresh = draft !== null && text === draft.body;
   return (
@@ -155,7 +167,18 @@ export function ListingWorkspace({ brand, gap }: { brand: string; gap: Gap }) {
           </p>
         </>
       ) : (
-        !said.error && <p className="muted">Drafting…</p>
+        !said.error && (
+          <div className="row">
+            <button className="button primary" onClick={begin} disabled={pending}>
+              {pending ? "Drafting…" : listing ? "Draft listing text" : "Draft outreach note"}
+            </button>
+            <span className="muted">
+              {left === null
+                ? "No credits used."
+                : `Uses 1 of your ${left} drafts left this month, unless you drafted it already · no credits used`}
+            </span>
+          </div>
+        )
       )}
     </section>
   );

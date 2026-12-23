@@ -90,7 +90,7 @@ export function OffsiteView(props: OffsiteProps) {
   );
 }
 
-function GapsSection({ brand, gaps, open: chosen, draftLock }: OffsiteProps) {
+function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: OffsiteProps) {
   const head = {
     id: "gaps",
     title: "Citation gaps",
@@ -171,7 +171,12 @@ function GapsSection({ brand, gaps, open: chosen, draftLock }: OffsiteProps) {
         const gap = gaps.rows.find((r) => r.current && r.source === chosen);
         return gap && !draftLock ? (
           <div id="workspace">
-            <ListingWorkspace key={gap.source} brand={brand.id} gap={gap} />
+            <ListingWorkspace
+              key={gap.source}
+              brand={brand.id}
+              gap={gap}
+              allowance={allowance === "error" ? null : allowance}
+            />
           </div>
         ) : null;
       })()}

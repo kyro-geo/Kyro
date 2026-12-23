@@ -20,6 +20,18 @@ export async function setGapStatus(_: ActionState, form: FormData): Promise<Acti
   return {};
 }
 
+/** FR-7.8: the owner says they posted; the comment link is theirs. Kyro never posts (BR-38). */
+export async function setThreadStatus(_: ActionState, form: FormData): Promise<ActionState> {
+  const reply = await api<unknown>("PUT", `${brandPath(form)}/offsite/reddit/status`, {
+    thread: text(form, "thread"),
+    status: text(form, "status"),
+    comment_url: text(form, "comment_url"),
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/offsite");
+  return {};
+}
+
 export type DraftState = { draft?: OffsiteDraft; error?: string; upgrade?: boolean };
 
 /** FR-7.4, API-37: one draft, counted against the plan's monthly drafts; no credit. */

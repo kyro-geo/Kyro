@@ -1,12 +1,12 @@
-import type { ReactNode } from "react";
-
 import { LockedButton } from "@/components/locks";
-import type { Brand, CitationGaps, OffsiteAllowance } from "@/lib/api";
+import type { Brand, CitationGaps, OffsiteAllowance, RedditPanel } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import type { Lock } from "@/lib/locks";
 
 import { CollapseAll, GapStatus } from "./forms";
 import styles from "./offsite.module.css";
+import { RedditSection } from "./reddit";
+import { failed, Section, STATUS } from "./section";
 import { ListingWorkspace } from "./workspace";
 
 type Loaded<T> = T | "error";
@@ -14,18 +14,13 @@ export type OffsiteProps = {
   brand: Brand;
   gaps: Loaded<CitationGaps>;
   allowance: Loaded<OffsiteAllowance>;
+  reddit: Loaded<RedditPanel>;
   /** The gap whose workspace is open, from the address. */
   open?: string;
   /** Drafting is not on this plan (Free): the plan that has it. */
   draftLock: Lock | null;
 };
 
-export const STATUS: Record<string, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  done: "Done",
-  verified: "Verified",
-};
 const KIND: Record<string, string> = {
   directory: "Directory",
   review: "Review site",
@@ -33,31 +28,11 @@ const KIND: Record<string, string> = {
   video: "Video",
 };
 const PRIORITY: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
-const failed = <p className="note error">We could not load this section. Reload the page.</p>;
 const day = (iso: string | null | undefined) =>
   iso
     ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
     : null;
 const engines = (ids: string[]) => ids.map((e) => ENGINE_NAMES[e] ?? e).join(", ");
-
-export function Section(props: {
-  id: string;
-  title: string;
-  sub: string;
-  badge?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <details className="card" open data-section id={props.id}>
-      <summary className={styles.summary}>
-        <h2>{props.title}</h2>
-        {props.badge !== undefined && <span className="tag">{props.badge}</span>}
-        <span className="muted">{props.sub}</span>
-      </summary>
-      <div className={styles.body}>{props.children}</div>
-    </details>
-  );
-}
 
 /** S-11 Off-Site (FR-7.1 to FR-7.9). Built only from citations in Kyro's stored answers. */
 export function OffsiteView(props: OffsiteProps) {
@@ -85,6 +60,7 @@ export function OffsiteView(props: OffsiteProps) {
           experiment and weaker evidence.
         </p>
       </section>
+      <RedditSection brand={props.brand.id} reddit={props.reddit} />
       <GapsSection {...props} />
     </div>
   );

@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Shell } from "@/components/shell";
-import { api, type Brand, type CitationGaps, type OffsiteAllowance } from "@/lib/api";
+import {
+  api,
+  type Brand,
+  type CitationGaps,
+  type OffsiteAllowance,
+  type RedditPanel,
+} from "@/lib/api";
 
 import { OffsiteView } from "./view";
 
@@ -19,9 +25,10 @@ export default async function OffsitePage({
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="offsite">{null}</Shell>;
   const path = `/brands/${brand.id}/offsite`;
-  const [gaps, allowance] = await Promise.all([
+  const [gaps, allowance, reddit] = await Promise.all([
     api<CitationGaps>("GET", `${path}/gaps`),
     api<OffsiteAllowance>("GET", `${path}/allowance`),
+    api<RedditPanel>("GET", `${path}/reddit`),
   ]);
   const { gap } = await searchParams;
   // The server refuses every draft on a plan with no Off-Site drafts (BR-46); the page mirrors it.
@@ -35,6 +42,7 @@ export default async function OffsitePage({
         brand={brand}
         gaps={gaps.ok ? gaps.data : "error"}
         allowance={allowance.ok ? allowance.data : "error"}
+        reddit={reddit.ok ? reddit.data : "error"}
         open={gap}
         draftLock={draftLock}
       />

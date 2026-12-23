@@ -1,0 +1,98 @@
+import type { RedditPanel } from "@/lib/api";
+import { ENGINE_NAMES } from "@/lib/competitors";
+
+import { ThreadStatus } from "./forms";
+import styles from "./offsite.module.css";
+import { failed, Section, STATUS } from "./section";
+
+const RULES = [
+  "cited in the last 7 days",
+  "cited by 2 or more engines",
+  "cited in 3 or more answers",
+  "cited in 10% or more of the tracked answers",
+  "cited in two weekly snapshots in a row",
+];
+
+/** FR-7.3, FR-7.7, Algorithm 11: threads from stored citations only. Kyro never opens Reddit. */
+export function RedditSection(props: { brand: string; reddit: RedditPanel | "error" }) {
+  const { reddit } = props;
+  const head = {
+    id: "reddit",
+    title: "Reddit",
+    sub: "Threads AI already cites for your prompts",
+  };
+  if (reddit === "error") return <Section {...head}>{failed}</Section>;
+  if (reddit.threads.length === 0)
+    return (
+      <Section {...head} badge={0}>
+        <p className="muted">
+          {reddit.week === null
+            ? "Not measured yet. Threads appear after the first AI answers."
+            : "No Reddit threads cited for your prompts yet. Focus on the citation gaps below."}
+        </p>
+      </Section>
+    );
+  return (
+    <Section {...head} badge={reddit.threads.length}>
+      <p className="muted">
+        Communities AI cites:{" "}
+        {reddit.subreddits.map((s) => `${s.name} (${s.citations})`).join(", ") || "none named"}
+      </p>
+      <div className={styles.scroll}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Thread</th>
+              <th scope="col">Subreddit</th>
+              <th scope="col">Visibility score (out of 5)</th>
+              <th scope="col">Engines</th>
+              <th scope="col">Times cited</th>
+              <th scope="col">Brand in the AI answer</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reddit.threads.map((t) => (
+              <tr key={t.key}>
+                <td>
+                  <a href={t.url} target="_blank" rel="noopener noreferrer nofollow">
+                    {t.title}
+                  </a>
+                  <div className="muted">{t.questions[0] ?? ""}</div>
+                </td>
+                <td>{t.subreddit || "–"}</td>
+                <td>
+                  <b>{t.score}</b>
+                  <div className="muted">
+                    {RULES.filter((_, i) => t.points[i]).join("; ") || "no rule met"}
+                  </div>
+                </td>
+                <td>{t.engines.map((e) => ENGINE_NAMES[e] ?? e).join(", ")}</td>
+                <td>{t.evidence}</td>
+                <td>{t.brand_mentioned ? "Yes" : "No"}</td>
+                <td>
+                  <span className="tag">{STATUS[t.status]}</span>
+                  {t.comment_url && (
+                    <div>
+                      <a href={t.comment_url} target="_blank" rel="noopener noreferrer nofollow">
+                        Your comment
+                      </a>
+                    </div>
+                  )}
+                </td>
+                <td className={styles.actions}>
+                  <ThreadStatus brand={props.brand} thread={t.key} status={t.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        Score rule: 1 point each for {RULES.join(", ")}. Votes, comments and thread age are not
+        shown because Kyro reads Reddit only through the citations in its own AI answers.
+      </p>
+    </Section>
+  );
+}

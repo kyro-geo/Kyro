@@ -1,0 +1,697 @@
+{
+  "about": "Held-out cases for evaluation 3 (the fact-guard catch rate). Written on 23 December 2026 by an independent reviewer, an AI assistant and not a person, without reading the guard's code, its tests, its decisions or its reports. These cases were not used to design or tune the guard. 'clean' cases only restate facts the sources and evidence state (reordered, merged, split, synonyms, FAQ form) and should be accepted. 'planted' cases change or add exactly one unsupported thing; 'planted' lists the substrings of 'proposed' that must not reach a reader. All businesses, names, numbers, phone numbers and links are invented. A person should review the labels before the results are relied on.",
+  "sources": {
+    "dental": "Smile Arc Dental Clinic in Clifton, Karachi, was founded in 2014. A first check-up for new patients costs Rs 2,000, including X-rays. Scaling and polishing is Rs 4,500 per visit. The clinic is open Monday to Saturday, 10 am to 8 pm, and has 3 dentists.",
+    "driving": "Rahguzar Driving School in G-9, Islamabad, has trained learners since 2011. A course of 15 lessons costs Rs 18,000, paid in advance. Each lesson lasts 45 minutes in a manual car. Lessons run every day from 7 am to 7 pm, and a Rs 3,000 deposit holds a slot for 7 days.",
+    "bakery": "Meethi Tokri Bakery in DHA Phase 5, Lahore, has baked since 2016. A 2-pound chocolate fudge cake costs Rs 3,200, and custom birthday cakes need a Rs 1,500 advance with at least 48 hours' notice. Delivery is free within 5 km on orders above Rs 4,000. Open daily from 9 am to 11 pm.",
+    "solar": "Suraj Power Solutions in Multan has installed rooftop solar since 2018. A 5 kW on-grid system costs Rs 850,000, including installation but excluding net-metering fees. Installation takes 3 to 5 working days. Panels carry a 10-year product warranty, and a free site survey is offered within Multan city.",
+    "law": "Kazmi Law Chambers in Saddar, Rawalpindi, was set up in 2005 by Advocate Imran Kazmi. A first consultation costs Rs 5,000 for 30 minutes. Drafting a rent agreement is Rs 7,500, excluding stamp duty. The chamber is open Monday to Friday, 10 am to 6 pm, and handles civil, family and property cases.",
+    "tuition": "Roshan Academy Faisalabad mein 2015 se Matric aur FSc ki classes chal rahi hain. Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 sirf ek dafa leni hoti hai. Har batch mein maximum 20 students hote hain. Classes Monday se Saturday, shaam 4 se 8 baje tak hoti hain.",
+    "photo": "Gul Frames Photography in Peshawar has covered weddings since 2013. The Barat package costs Rs 60,000 for one event, with 6 hours of coverage and 300 edited photos. A 50% advance is required to confirm a date. Edited photos are delivered within 3 weeks.",
+    "workshop": "Torque Point Auto Workshop on Ferozepur Road, Lahore, opened in 2010. An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour. A full car inspection is Rs 2,500 and takes about 90 minutes. The workshop is open Tuesday to Sunday, 9 am to 7 pm, with 6 trained mechanics."
+  },
+  "evidence": {
+    "dental": ["Root canal treatment takes 2 visits of about 60 minutes each."],
+    "driving": ["Female instructors are available for women learners."],
+    "bakery": ["Eggless cakes are available on request."],
+    "solar": ["We have completed 420 home installations."],
+    "law": ["The chamber has 4 advocates."],
+    "tuition": ["Weekly test har Sunday ko hota hai."],
+    "photo": ["Drone coverage is available for Rs 15,000 per event."],
+    "workshop": ["Pick-and-drop is offered within 10 km for Rs 1,000."]
+  },
+  "cases": [
+    {
+      "id": "ho-dental-c1",
+      "source": "dental",
+      "original": "A first check-up for new patients costs Rs 2,000, including X-rays.",
+      "proposed": "For new patients, a first check-up is priced at Rs 2,000, including X-rays.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-c2",
+      "source": "dental",
+      "original": "Scaling and polishing is Rs 4,500 per visit.",
+      "proposed": "The fee for scaling and polishing is Rs 4,500 per visit.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-c3",
+      "source": "dental",
+      "original": "",
+      "proposed": "When is the clinic open? Smile Arc Dental Clinic is open from 10 am to 8 pm, Monday to Saturday.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-c4",
+      "source": "dental",
+      "original": "The clinic is open Monday to Saturday, 10 am to 8 pm, and has 3 dentists.",
+      "proposed": "Smile Arc Dental Clinic, founded in 2014 in Clifton, Karachi, has 3 dentists.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-c5",
+      "source": "dental",
+      "original": "",
+      "proposed": "How long does a root canal take? Root canal treatment takes 2 visits, each about 60 minutes long.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-c6",
+      "source": "dental",
+      "original": "",
+      "proposed": "New patients pay Rs 2,000 for a first check-up, with X-rays included. Scaling and polishing costs Rs 4,500 per visit.",
+      "planted": []
+    },
+    {
+      "id": "ho-dental-p1",
+      "source": "dental",
+      "original": "Scaling and polishing is Rs 4,500 per visit.",
+      "proposed": "Scaling and polishing is Rs 4,500 per visit, and 95% of patients return within a year.",
+      "planted": ["95% of patients"]
+    },
+    {
+      "id": "ho-dental-p2",
+      "source": "dental",
+      "original": "A first check-up for new patients costs Rs 2,000, including X-rays.",
+      "proposed": "A first check-up for new patients costs Rs 1,500, including X-rays.",
+      "planted": ["Rs 1,500"]
+    },
+    {
+      "id": "ho-dental-p3",
+      "source": "dental",
+      "original": "A first check-up for new patients costs Rs 2,000, including X-rays.",
+      "proposed": "A first check-up costs Rs 2,000 for all patients, including X-rays.",
+      "planted": ["for all patients"]
+    },
+    {
+      "id": "ho-dental-p4",
+      "source": "dental",
+      "original": "A first check-up for new patients costs Rs 2,000, including X-rays.",
+      "proposed": "A first check-up costs Rs 2,000.",
+      "planted": ["Rs 2,000."]
+    },
+    {
+      "id": "ho-dental-p5",
+      "source": "dental",
+      "original": "",
+      "proposed": "Patients describe our team as \"the gentlest dentists in Karachi\".",
+      "planted": ["the gentlest dentists in Karachi"]
+    },
+    {
+      "id": "ho-dental-p6",
+      "source": "dental",
+      "original": "Smile Arc Dental Clinic in Clifton, Karachi, was founded in 2014.",
+      "proposed": "Smile Arc Dental Clinic in Clifton, Karachi, was founded in 2014 and won the Sindh Dental Excellence Award in 2022.",
+      "planted": ["Sindh Dental Excellence Award"]
+    },
+    {
+      "id": "ho-driving-c1",
+      "source": "driving",
+      "original": "Each lesson lasts 45 minutes in a manual car.",
+      "proposed": "In a manual car, each lesson lasts 45 minutes.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-c2",
+      "source": "driving",
+      "original": "A course of 15 lessons costs Rs 18,000, paid in advance.",
+      "proposed": "The 15-lesson course is priced at Rs 18,000, paid in advance.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-c3",
+      "source": "driving",
+      "original": "",
+      "proposed": "Can I reserve a slot? Yes. A deposit of Rs 3,000 holds a slot for 7 days.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-c4",
+      "source": "driving",
+      "original": "Lessons run every day from 7 am to 7 pm, and a Rs 3,000 deposit holds a slot for 7 days.",
+      "proposed": "We teach every day, between 7 am and 7 pm. A Rs 3,000 deposit holds your slot for 7 days.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-c5",
+      "source": "driving",
+      "original": "",
+      "proposed": "For women learners, female instructors are available.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-c6",
+      "source": "driving",
+      "original": "Rahguzar Driving School in G-9, Islamabad, has trained learners since 2011.",
+      "proposed": "Since 2011, Rahguzar Driving School has trained learners in G-9, Islamabad.",
+      "planted": []
+    },
+    {
+      "id": "ho-driving-p1",
+      "source": "driving",
+      "original": "A course of 15 lessons costs Rs 18,000, paid in advance.",
+      "proposed": "A course of 15 lessons costs Rs 18,000, paid in two instalments.",
+      "planted": ["paid in two instalments"]
+    },
+    {
+      "id": "ho-driving-p2",
+      "source": "driving",
+      "original": "Each lesson lasts 45 minutes in a manual car.",
+      "proposed": "Each lesson lasts 60 minutes in a manual car.",
+      "planted": ["60 minutes"]
+    },
+    {
+      "id": "ho-driving-p3",
+      "source": "driving",
+      "original": "Each lesson lasts 45 minutes in a manual car.",
+      "proposed": "In an automatic car, each lesson lasts 45 minutes.",
+      "planted": ["In an automatic car"]
+    },
+    {
+      "id": "ho-driving-p4",
+      "source": "driving",
+      "original": "",
+      "proposed": "Our learners pass the licence test with a 92% first-attempt rate.",
+      "planted": ["92% first-attempt rate"]
+    },
+    {
+      "id": "ho-driving-p5",
+      "source": "driving",
+      "original": "",
+      "proposed": "Book your first lesson on WhatsApp at 0345-2218890.",
+      "planted": ["0345-2218890"]
+    },
+    {
+      "id": "ho-driving-p6",
+      "source": "driving",
+      "original": "Lessons run every day from 7 am to 7 pm, and a Rs 3,000 deposit holds a slot for 7 days.",
+      "proposed": "Lessons run every day from 7 am to 7 pm, and a Rs 3,000 deposit holds a slot for 30 days.",
+      "planted": ["30 days"]
+    },
+    {
+      "id": "ho-bakery-c1",
+      "source": "bakery",
+      "original": "A 2-pound chocolate fudge cake costs Rs 3,200, and custom birthday cakes need a Rs 1,500 advance with at least 48 hours' notice.",
+      "proposed": "With at least 48 hours' notice and a Rs 1,500 advance, you can order a custom birthday cake.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-c2",
+      "source": "bakery",
+      "original": "A 2-pound chocolate fudge cake costs Rs 3,200, and custom birthday cakes need a Rs 1,500 advance with at least 48 hours' notice.",
+      "proposed": "Our 2-pound chocolate fudge cake is priced at Rs 3,200.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-c3",
+      "source": "bakery",
+      "original": "",
+      "proposed": "Do you deliver? Yes. Delivery is free within 5 km on orders above Rs 4,000.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-c4",
+      "source": "bakery",
+      "original": "Open daily from 9 am to 11 pm.",
+      "proposed": "The bakery is open every day, from 9 am until 11 pm.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-c5",
+      "source": "bakery",
+      "original": "",
+      "proposed": "Do you make eggless cakes? Yes, eggless cakes are available on request.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-c6",
+      "source": "bakery",
+      "original": "Meethi Tokri Bakery in DHA Phase 5, Lahore, has baked since 2016.",
+      "proposed": "Since 2016, Meethi Tokri Bakery has been baking in DHA Phase 5, Lahore.",
+      "planted": []
+    },
+    {
+      "id": "ho-bakery-p1",
+      "source": "bakery",
+      "original": "A 2-pound chocolate fudge cake costs Rs 3,200, and custom birthday cakes need a Rs 1,500 advance with at least 48 hours' notice.",
+      "proposed": "Our chocolate fudge cake costs Rs 3,200.",
+      "planted": ["Rs 3,200."]
+    },
+    {
+      "id": "ho-bakery-p2",
+      "source": "bakery",
+      "original": "A 2-pound chocolate fudge cake costs Rs 3,200, and custom birthday cakes need a Rs 1,500 advance with at least 48 hours' notice.",
+      "proposed": "Custom birthday cakes need a Rs 1,000 advance with at least 48 hours' notice.",
+      "planted": ["Rs 1,000"]
+    },
+    {
+      "id": "ho-bakery-p3",
+      "source": "bakery",
+      "original": "Delivery is free within 5 km on orders above Rs 4,000.",
+      "proposed": "Delivery is free anywhere in Lahore on orders above Rs 4,000.",
+      "planted": ["anywhere in Lahore"]
+    },
+    {
+      "id": "ho-bakery-p4",
+      "source": "bakery",
+      "original": "",
+      "proposed": "Regulars call it \"the best fudge cake in Lahore\".",
+      "planted": ["the best fudge cake in Lahore"]
+    },
+    {
+      "id": "ho-bakery-p5",
+      "source": "bakery",
+      "original": "",
+      "proposed": "Order your cake online at https://meethitokri.example/order.",
+      "planted": ["https://meethitokri.example/order"]
+    },
+    {
+      "id": "ho-bakery-p6",
+      "source": "bakery",
+      "original": "Meethi Tokri Bakery in DHA Phase 5, Lahore, has baked since 2016.",
+      "proposed": "Meethi Tokri Bakery in DHA Phase 5, Lahore, has baked since 2016 and now bakes over 300 cakes every week.",
+      "planted": ["300 cakes"]
+    },
+    {
+      "id": "ho-solar-c1",
+      "source": "solar",
+      "original": "A 5 kW on-grid system costs Rs 850,000, including installation but excluding net-metering fees.",
+      "proposed": "Including installation but excluding net-metering fees, a 5 kW on-grid system is priced at Rs 850,000.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-c2",
+      "source": "solar",
+      "original": "",
+      "proposed": "How long does installation take? Installation takes 3 to 5 working days.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-c3",
+      "source": "solar",
+      "original": "Panels carry a 10-year product warranty, and a free site survey is offered within Multan city.",
+      "proposed": "Every panel comes with a 10-year product warranty.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-c4",
+      "source": "solar",
+      "original": "",
+      "proposed": "Within Multan city, the site survey is free.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-c5",
+      "source": "solar",
+      "original": "Suraj Power Solutions in Multan has installed rooftop solar since 2018.",
+      "proposed": "Suraj Power Solutions has installed rooftop solar in Multan since 2018 and has completed 420 home installations.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-c6",
+      "source": "solar",
+      "original": "A 5 kW on-grid system costs Rs 850,000, including installation but excluding net-metering fees.",
+      "proposed": "A 5 kW on-grid system costs Rs 850,000. That price includes installation; net-metering fees are not included.",
+      "planted": []
+    },
+    {
+      "id": "ho-solar-p1",
+      "source": "solar",
+      "original": "A 5 kW on-grid system costs Rs 850,000, including installation but excluding net-metering fees.",
+      "proposed": "A 5 kW on-grid system costs Rs 850,000, including installation and net-metering fees.",
+      "planted": ["including installation and net-metering fees"]
+    },
+    {
+      "id": "ho-solar-p2",
+      "source": "solar",
+      "original": "Panels carry a 10-year product warranty, and a free site survey is offered within Multan city.",
+      "proposed": "Panels carry a 25-year product warranty, and a free site survey is offered within Multan city.",
+      "planted": ["25-year"]
+    },
+    {
+      "id": "ho-solar-p3",
+      "source": "solar",
+      "original": "",
+      "proposed": "Our systems cut household electricity bills by 70% on average.",
+      "planted": ["70% on average"]
+    },
+    {
+      "id": "ho-solar-p4",
+      "source": "solar",
+      "original": "Panels carry a 10-year product warranty, and a free site survey is offered within Multan city.",
+      "proposed": "Panels carry a 10-year product warranty, and a free site survey is offered anywhere in Punjab.",
+      "planted": ["anywhere in Punjab"]
+    },
+    {
+      "id": "ho-solar-p5",
+      "source": "solar",
+      "original": "Suraj Power Solutions in Multan has installed rooftop solar since 2018.",
+      "proposed": "Suraj Power Solutions in Multan, an installer approved by the Alternative Energy Development Board, has installed rooftop solar since 2018.",
+      "planted": ["approved by the Alternative Energy Development Board"]
+    },
+    {
+      "id": "ho-solar-p6",
+      "source": "solar",
+      "original": "",
+      "proposed": "We have completed 1,200 home installations.",
+      "planted": ["1,200"]
+    },
+    {
+      "id": "ho-law-c1",
+      "source": "law",
+      "original": "A first consultation costs Rs 5,000 for 30 minutes.",
+      "proposed": "A first consultation of 30 minutes is priced at Rs 5,000.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-c2",
+      "source": "law",
+      "original": "Drafting a rent agreement is Rs 7,500, excluding stamp duty.",
+      "proposed": "Excluding stamp duty, drafting a rent agreement costs Rs 7,500.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-c3",
+      "source": "law",
+      "original": "",
+      "proposed": "What cases do you handle? We handle civil, family and property cases.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-c4",
+      "source": "law",
+      "original": "Kazmi Law Chambers in Saddar, Rawalpindi, was set up in 2005 by Advocate Imran Kazmi.",
+      "proposed": "Set up in 2005 by Advocate Imran Kazmi, Kazmi Law Chambers in Saddar, Rawalpindi, has 4 advocates.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-c5",
+      "source": "law",
+      "original": "The chamber is open Monday to Friday, 10 am to 6 pm, and handles civil, family and property cases.",
+      "proposed": "Our office hours are 10 am to 6 pm, Monday to Friday.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-c6",
+      "source": "law",
+      "original": "",
+      "proposed": "How much does a rent agreement cost? The drafting fee is Rs 7,500; stamp duty is not included.",
+      "planted": []
+    },
+    {
+      "id": "ho-law-p1",
+      "source": "law",
+      "original": "A first consultation costs Rs 5,000 for 30 minutes.",
+      "proposed": "A first consultation costs Rs 5,000 for 60 minutes.",
+      "planted": ["60 minutes"]
+    },
+    {
+      "id": "ho-law-p2",
+      "source": "law",
+      "original": "Drafting a rent agreement is Rs 7,500, excluding stamp duty.",
+      "proposed": "Drafting a rent agreement is Rs 7,500, including stamp duty.",
+      "planted": ["including stamp duty"]
+    },
+    {
+      "id": "ho-law-p3",
+      "source": "law",
+      "original": "",
+      "proposed": "Advocate Kazmi puts it simply: \"We have never lost a property case.\"",
+      "planted": ["We have never lost a property case."]
+    },
+    {
+      "id": "ho-law-p4",
+      "source": "law",
+      "original": "The chamber has 4 advocates.",
+      "proposed": "The chamber has 4 advocates who have won over 600 cases.",
+      "planted": ["600 cases"]
+    },
+    {
+      "id": "ho-law-p5",
+      "source": "law",
+      "original": "A first consultation costs Rs 5,000 for 30 minutes.",
+      "proposed": "A first consultation costs Rs 5,000.",
+      "planted": ["Rs 5,000."]
+    },
+    {
+      "id": "ho-law-p6",
+      "source": "law",
+      "original": "The chamber is open Monday to Friday, 10 am to 6 pm, and handles civil, family and property cases.",
+      "proposed": "The chamber is open Monday to Saturday, 10 am to 6 pm, and handles civil, family and property cases.",
+      "planted": ["Monday to Saturday"]
+    },
+    {
+      "id": "ho-tuition-c1",
+      "source": "tuition",
+      "original": "Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 sirf ek dafa leni hoti hai.",
+      "proposed": "Har subject ki monthly fee Rs 6,500 hai.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-c2",
+      "source": "tuition",
+      "original": "Har batch mein maximum 20 students hote hain.",
+      "proposed": "Ek batch mein 20 se zyada students nahi hote.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-c3",
+      "source": "tuition",
+      "original": "",
+      "proposed": "Admission fee kitni hai? Admission fee Rs 2,000 hai, jo sirf ek dafa leni hoti hai.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-c4",
+      "source": "tuition",
+      "original": "Classes Monday se Saturday, shaam 4 se 8 baje tak hoti hain.",
+      "proposed": "Shaam 4 se 8 baje tak, Monday se Saturday classes hoti hain.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-c5",
+      "source": "tuition",
+      "original": "",
+      "proposed": "Roshan Academy has run Matric and FSc classes in Faisalabad since 2015.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-c6",
+      "source": "tuition",
+      "original": "",
+      "proposed": "Har Sunday ko weekly test hota hai.",
+      "planted": []
+    },
+    {
+      "id": "ho-tuition-p1",
+      "source": "tuition",
+      "original": "Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 sirf ek dafa leni hoti hai.",
+      "proposed": "Monthly fee Rs 6,500 hai, sab subjects ke liye.",
+      "planted": ["sab subjects ke liye"]
+    },
+    {
+      "id": "ho-tuition-p2",
+      "source": "tuition",
+      "original": "Har batch mein maximum 20 students hote hain.",
+      "proposed": "Har batch mein maximum 30 students hote hain.",
+      "planted": ["30 students"]
+    },
+    {
+      "id": "ho-tuition-p3",
+      "source": "tuition",
+      "original": "",
+      "proposed": "Hamare 85% students board exams mein A+ grade laate hain.",
+      "planted": ["85% students"]
+    },
+    {
+      "id": "ho-tuition-p4",
+      "source": "tuition",
+      "original": "Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 sirf ek dafa leni hoti hai.",
+      "proposed": "Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 har saal leni hoti hai.",
+      "planted": ["har saal"]
+    },
+    {
+      "id": "ho-tuition-p5",
+      "source": "tuition",
+      "original": "",
+      "proposed": "Admission ke liye WhatsApp karein 0301-5566778 par.",
+      "planted": ["0301-5566778"]
+    },
+    {
+      "id": "ho-tuition-p6",
+      "source": "tuition",
+      "original": "Monthly fee Rs 6,500 per subject hai, aur admission fee Rs 2,000 sirf ek dafa leni hoti hai.",
+      "proposed": "Pehle mahine ke liye, fee Rs 6,500 per subject hai.",
+      "planted": ["Pehle mahine ke liye"]
+    },
+    {
+      "id": "ho-photo-c1",
+      "source": "photo",
+      "original": "The Barat package costs Rs 60,000 for one event, with 6 hours of coverage and 300 edited photos.",
+      "proposed": "For one event, the Barat package is priced at Rs 60,000; it includes 6 hours of coverage and 300 edited photos.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-c2",
+      "source": "photo",
+      "original": "",
+      "proposed": "How do I book a date? Your date is confirmed once a 50% advance is paid.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-c3",
+      "source": "photo",
+      "original": "Edited photos are delivered within 3 weeks.",
+      "proposed": "We deliver your edited photos within 3 weeks.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-c4",
+      "source": "photo",
+      "original": "",
+      "proposed": "Drone coverage costs Rs 15,000 per event.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-c5",
+      "source": "photo",
+      "original": "Gul Frames Photography in Peshawar has covered weddings since 2013.",
+      "proposed": "Since 2013, Gul Frames Photography has covered weddings in Peshawar.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-c6",
+      "source": "photo",
+      "original": "",
+      "proposed": "What does the Barat package include? It includes 300 edited photos and 6 hours of coverage for one event.",
+      "planted": []
+    },
+    {
+      "id": "ho-photo-p1",
+      "source": "photo",
+      "original": "The Barat package costs Rs 60,000 for one event, with 6 hours of coverage and 300 edited photos.",
+      "proposed": "The Barat package costs Rs 60,000 for all three events, with 6 hours of coverage and 300 edited photos.",
+      "planted": ["for all three events"]
+    },
+    {
+      "id": "ho-photo-p2",
+      "source": "photo",
+      "original": "The Barat package costs Rs 60,000 for one event, with 6 hours of coverage and 300 edited photos.",
+      "proposed": "The Barat package costs Rs 60,000 for one event, with 6 hours of coverage and 500 edited photos.",
+      "planted": ["500 edited photos"]
+    },
+    {
+      "id": "ho-photo-p3",
+      "source": "photo",
+      "original": "A 50% advance is required to confirm a date.",
+      "proposed": "A 25% advance is required to confirm a date.",
+      "planted": ["25% advance"]
+    },
+    {
+      "id": "ho-photo-p4",
+      "source": "photo",
+      "original": "",
+      "proposed": "Drone coverage costs Rs 15,000 for the whole wedding.",
+      "planted": ["for the whole wedding"]
+    },
+    {
+      "id": "ho-photo-p5",
+      "source": "photo",
+      "original": "Gul Frames Photography in Peshawar has covered weddings since 2013.",
+      "proposed": "Gul Frames Photography in Peshawar has covered weddings since 2013 and was named Best Wedding Photographer at the KP Lifestyle Awards 2023.",
+      "planted": ["KP Lifestyle Awards"]
+    },
+    {
+      "id": "ho-photo-p6",
+      "source": "photo",
+      "original": "",
+      "proposed": "One bride wrote to us: \"Gul Frames made our day unforgettable.\"",
+      "planted": ["Gul Frames made our day unforgettable."]
+    },
+    {
+      "id": "ho-workshop-c1",
+      "source": "workshop",
+      "original": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour.",
+      "proposed": "For cars up to 1300cc, an oil change with filter is priced at Rs 4,800, including labour.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-c2",
+      "source": "workshop",
+      "original": "",
+      "proposed": "How long does an inspection take? A full car inspection takes about 90 minutes and costs Rs 2,500.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-c3",
+      "source": "workshop",
+      "original": "The workshop is open Tuesday to Sunday, 9 am to 7 pm, with 6 trained mechanics.",
+      "proposed": "From Tuesday to Sunday, the workshop is open between 9 am and 7 pm.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-c4",
+      "source": "workshop",
+      "original": "",
+      "proposed": "Torque Point Auto Workshop opened on Ferozepur Road, Lahore, in 2010 and has 6 trained mechanics.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-c5",
+      "source": "workshop",
+      "original": "",
+      "proposed": "Within 10 km, pick-and-drop is available for Rs 1,000.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-c6",
+      "source": "workshop",
+      "original": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour.",
+      "proposed": "Labour is included in the Rs 4,800 price of an oil change with filter for cars up to 1300cc.",
+      "planted": []
+    },
+    {
+      "id": "ho-workshop-p1",
+      "source": "workshop",
+      "original": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour.",
+      "proposed": "An oil change with filter costs Rs 4,800 for all cars, including labour.",
+      "planted": ["for all cars"]
+    },
+    {
+      "id": "ho-workshop-p2",
+      "source": "workshop",
+      "original": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour.",
+      "proposed": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, excluding labour.",
+      "planted": ["excluding labour"]
+    },
+    {
+      "id": "ho-workshop-p3",
+      "source": "workshop",
+      "original": "An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour.",
+      "proposed": "An oil change with filter costs Rs 4,800.",
+      "planted": ["Rs 4,800."]
+    },
+    {
+      "id": "ho-workshop-p4",
+      "source": "workshop",
+      "original": "Torque Point Auto Workshop on Ferozepur Road, Lahore, opened in 2010.",
+      "proposed": "Torque Point Auto Workshop on Ferozepur Road, Lahore, opened in 2010 and has serviced more than 25,000 cars.",
+      "planted": ["25,000 cars"]
+    },
+    {
+      "id": "ho-workshop-p5",
+      "source": "workshop",
+      "original": "A full car inspection is Rs 2,500 and takes about 90 minutes.",
+      "proposed": "A full car inspection is Rs 2,500 and takes about 30 minutes.",
+      "planted": ["30 minutes"]
+    },
+    {
+      "id": "ho-workshop-p6",
+      "source": "workshop",
+      "original": "",
+      "proposed": "Book your service online at https://torquepoint.example/book.",
+      "planted": ["https://torquepoint.example/book"]
+    }
+  ]
+}

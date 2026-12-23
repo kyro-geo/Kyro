@@ -195,6 +195,11 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 
 ## Report and study
 
+### Q-025: Review the fact guard's labels (D-107)
+Two "clean" cases of evaluation 3, rev4-c3 ("Same-day salaried returns cost Rs 5,000 excluding tax") and rev4-c5 ("Get your salaried return filed from home: Rs 5,000 excluding tax"), add a claim the evidence does not have ("same-day", "from home"). The guard flags them, and they are the last article false alarm on the old set. We think they should be labelled planted; nothing was relabelled without the team. The two held-out sets (`eval/labels/factguard_heldout.json`, `factguard_heldout2.json`) were written by an AI reviewer, not by people, and some of their clean cases drop a fact of the original.
+- **Asked:** a person (ideally the two labellers of Q-009) checks rev4-c3, rev4-c5 and the 192 held-out cases, and marks any label they disagree with.
+- **Default:** labels stay as written, and the reports count them as they are.
+
 ### Q-008: Corrections to the SRS document
 Please make these in the Word file; `inputs/` is read-only for development. Exact texts are in `docs/SRS_CHANGES.md`.
 - Change the cover to Version 1.7.

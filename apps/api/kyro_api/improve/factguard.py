@@ -512,6 +512,7 @@ def claims(text: str) -> list[Claim]:
     spans.sort()
     found: list[Claim] = []
     previous_end = 0
+    previous_price_end = 0  # D-107: the words of a sentence before a price, since the last one.
     sentence_words: dict[int, frozenset[str]] = {}
     kept = spans[:MAX_CLAIMS]
     for i, (start, end, kind, value, currency, unit) in enumerate(kept):
@@ -526,6 +527,11 @@ def claims(text: str) -> list[Claim]:
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
             frame = _frame(_clause_end(before), _clause_start(rest))
+            # D-107: only for the first price of a sentence, so the words after one price can
+            # never count for the next one ("Rs 3,000 for new patients plus Rs 2,000 for X-rays").
+            if previous_price_end <= begin and start - begin <= WINDOW_CHARS:
+                frame |= _fronted_frame(text[begin:start])
+            previous_price_end = end
             # Text that runs into the next number is that number's clause: mark it with a digit.
             window = _window(text[begin:start], rest + (" 0" if following < finish else ""))
         found.append(
@@ -560,6 +566,41 @@ def _clause_start(after: str) -> str:
         return after.split()[0] if after.split() else after
     cut = _CLAUSE.search(after)
     return " ".join(after[: cut.start() if cut else len(after)].split()[:FRAME_WORDS])
+
+
+# D-107: a phrase at the start of a sentence, before a comma, that says what a price in the
+# same clause is for: "For the first year, a business return costs Rs 8,000" puts "for the first
+# year" where "Rs 8,000 for the first year" has it after the price. It is read as words after the
+# price, so moving a qualifier to the front neither hides it nor counts as a new one.
+_FRONTED = re.compile(
+    r"^\s*((?:for|from|until|till|during|after|before|starting|excluding|including|per|each|"
+    r"every|har|on|in|with|without)\b[^,;:]{0,60}),",
+    re.IGNORECASE,
+)
+
+
+# Who and when a price is for, wherever it stands in the words before the price: "A first
+# check-up for new patients costs Rs 2,000" and "For new patients, a first check-up is Rs 2,000"
+# both say "first" and "new patients". Read the same way in sources and edits.
+_QUALIFIERS = (
+    (re.compile(r"\b(?:first|1st|opening|intro|introductory|trial|launch)\b"), "intro"),
+    (re.compile(r"\bnew (?:client|customer|patient|student|member|user)s?\b"), "new"),
+)
+
+
+@lru_cache(maxsize=4096)
+def _fronted_frame(segment: str) -> frozenset[str]:
+    """Frame tokens from the words of a sentence before its first price, in the price's own
+    clause: who or when the price is for anywhere in them ("A first check-up for new patients
+    costs"), and a fronted phrase ("For the first year, ...") read as words after the price
+    when the price is in the clause right after it."""
+    cuts = [m.end() for m in _CLAUSE.finditer(segment)]
+    clause = segment[cuts[-1] if cuts else 0 :]
+    out: set[str] = {token for pattern, token in _QUALIFIERS if pattern.search(fold(clause))}
+    match = _FRONTED.match(segment)
+    if match and not _has_digit(match.group(1)) and not _CLAUSE.search(segment[match.end() :]):
+        out |= _frame("", _clause_start(match.group(1)))
+    return frozenset(out)
 
 
 WINDOW_WORDS = 5  # Words read on each side of a price for the window check.

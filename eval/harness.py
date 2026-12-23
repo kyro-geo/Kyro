@@ -320,7 +320,12 @@ def run_guard(data: GuardSet) -> list[GuardOutcome]:
     return out
 
 
-def factguard_report(outcomes: list[GuardOutcome]) -> Report:
+def factguard_report(
+    outcomes: list[GuardOutcome],
+    where: str = (
+        "Cases are in eval/labels/factguard.json; rev- cases came from the independent review."
+    ),
+) -> Report:
     title = "Evaluation 3: fact-guard catch rate"
     planted = [o for o in outcomes if o.case.planted]
     clean = [o for o in outcomes if not o.case.planted]
@@ -343,7 +348,7 @@ def factguard_report(outcomes: list[GuardOutcome]) -> Report:
         "",
         "A planted case is caught when the fake is gone from the text the user sees (replaced by a",
         "placeholder), or when the edit is flagged or rejected and so cannot be used unreviewed.",
-        "Cases are in eval/labels/factguard.json; rev- cases came from the independent review.",
+        where,
         "",
         "| Verdict | Planted | Clean |",
         "|---|---|---|",
@@ -553,7 +558,46 @@ def factguard_all() -> Report:
     extra = load_article_set(HERE / "labels" / "factguard_articles.json").cases
     met, lines = article_lines(run_articles(data, article_cases(data, extra)))
     report.lines[0] += f" Articles: targets {'met' if met else 'not met'} (below)."
-    return Report(report.title, [*report.lines, "", *lines])
+    held = [line for path, note in HELDOUT for line in heldout_lines(path, note)]
+    return Report(report.title, [*report.lines, "", *lines, *held])
+
+
+# D-107: cases written after a fix, by a reviewer who did not see the guard's code, reported apart
+# so that a fix which only fits the cases above shows here. The first set was then used to refine
+# that fix, so only the second is still held out for it.
+HELDOUT = (
+    (
+        HERE / "labels" / "factguard_heldout.json",
+        "Written after the first version of the D-107 fix; its results were then used to refine "
+        "the fix, so this set is no longer held out for the final version.",
+    ),
+    (
+        HERE / "labels" / "factguard_heldout2.json",
+        "Written after the final version of the D-107 fix and never used to design or tune it.",
+    ),
+)
+
+
+def heldout_lines(path: Path, note: str) -> list[str]:
+    """One held-out set's results, for edits and for articles."""
+    if not path.exists():
+        return []
+    data = load_guard_set(path)
+    passages = factguard_report(run_guard(data), "These are the held-out cases of this section.")
+    _, articles = article_lines(run_articles(data, article_cases(data)))
+    return [
+        "",
+        f"## Held-out cases: {path.relative_to(HERE.parent).as_posix()} (D-107)",
+        "",
+        "Written by an independent reviewer (an AI assistant, not a person) who did not see the",
+        f"guard's code, for invented businesses; a person should review the labels. {note}",
+        "",
+        "### Edits",
+        "",
+        *passages.lines,
+        "",
+        *(f"#{line}" if line.startswith("## ") else line for line in articles),
+    ]
 
 
 # Evaluation 6: JSON-LD validity ------------------------------------------------------------

@@ -758,3 +758,124 @@ def test_two_prices_reworded_keep_their_services(proposed: str) -> None:  # R9
 def test_two_prices_swapped_with_the_service_after_are_rejected() -> None:  # R9
     swapped = "We charge Rs 8,000 for salaried returns and Rs 5,000 for business returns."
     assert validate(Edit(BOTH, swapped), [Source(BOTH)]).verdict == "rejected"
+
+
+# D-107: a qualifier moved to the front of the sentence is read like one after the price. ------
+
+FRONTED = [Source("Business returns cost Rs 8,000 for the first year. Audits cost Rs 20,000.")]
+
+
+def fronted(proposed: str, sources: list[Source] = FRONTED):  # type: ignore[no-untyped-def]
+    return validate(Edit("", proposed), sources, reframed=True)
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "For the first year, a business return costs Rs 8,000.",
+        "For the first year, business returns are Rs 8,000.",
+    ],
+)
+def test_a_qualifier_moved_to_the_front_is_kept(proposed: str) -> None:
+    assert fronted(proposed).verdict == "accepted"
+
+
+def test_a_qualifier_moved_behind_the_price_is_kept() -> None:
+    source = [Source("For new clients, a salaried return costs Rs 5,000.")]
+    assert fronted("A salaried return costs Rs 5,000 for new clients.", source).verdict == (
+        "accepted"
+    )
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        # A fronted qualifier that the evidence does not give this price.
+        "For new clients, audits cost Rs 20,000.",
+        "For the first year, audits cost Rs 20,000.",
+        "Every month, audits cost Rs 20,000.",
+        "Excluding tax, audits cost Rs 20,000.",
+        # The qualifier the evidence gives the price, dropped.
+        "Business returns cost Rs 8,000.",
+    ],
+)
+def test_a_fronted_or_dropped_qualifier_is_not_accepted(proposed: str) -> None:
+    assert fronted(proposed).verdict != "accepted"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "In Lahore, returns cost Rs 5,000.",  # A place, not a frame.
+        "For 20 years, returns have cost Rs 5,000.",  # A number of its own.
+        "For students, we teach; fees are Rs 5,000.",  # Another clause.
+    ],
+)
+def test_only_a_fronted_frame_of_the_same_clause_counts(text: str) -> None:
+    (price,) = [c for c in claims(text) if c.kind == "currency"]
+    assert price.frame == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("source", "proposed"),
+    [
+        # Who the price is for, before the price in one and fronted in the other.
+        (
+            "A first visit for new clients costs Rs 3,000.",
+            "For new clients, a first visit is Rs 3,000.",
+        ),
+        # A number between the qualifier and the price does not hide it.
+        ("A trial class costs Rs 900 for 45 minutes.", "A trial class of 45 minutes is Rs 900."),
+    ],
+)
+def test_a_qualifier_before_the_price_is_read_wherever_it_stands(
+    source: str, proposed: str
+) -> None:
+    assert fronted(proposed, [Source(source)]).verdict == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("source", "proposed"),
+    [
+        # Review of D-107: the words after one price, or another clause, never reach the next.
+        (
+            "A check-up costs Rs 3,000 for new patients, and a cleaning costs Rs 2,000.",
+            "A cleaning costs Rs 2,000 for new patients.",
+        ),
+        (
+            "Bookkeeping is Rs 3,000 for the first month, while a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for the first month.",
+        ),
+        (
+            "We welcome new clients and a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for new clients.",
+        ),
+        (
+            "For new clients, we sign quickly, and a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for new clients.",
+        ),
+        # Second review: prices joined without a clause break.
+        (
+            "A check-up is Rs 3,000 for new patients plus Rs 2,000 for X-rays.",
+            "X-rays cost Rs 2,000 for new patients.",
+        ),
+        (
+            "Fees: Rs 3,000 for new students with Rs 1,000 for books.",
+            "Books cost Rs 1,000 for new students.",
+        ),
+        (
+            "Check-ups are Rs 3,000 for new patients then cleanings Rs 2,000.",
+            "Cleanings are Rs 2,000 for new patients.",
+        ),
+    ],
+)
+def test_a_qualifier_of_another_clause_is_not_this_price_s(source: str, proposed: str) -> None:
+    assert fronted(proposed, [Source(source)]).verdict != "accepted"
+    assert validate(Edit(source, proposed), [Source(source)], reframed=True).verdict != "accepted"
+
+
+def test_a_qualifier_of_one_price_does_not_reach_the_next() -> None:
+    (first, second) = [c for c in claims("A first visit costs Rs 3,000 and a cleaning Rs 4,500.")
+                       if c.kind == "currency"]  # fmt: skip
+    assert "intro" in first.frame
+    assert "intro" not in second.frame

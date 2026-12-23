@@ -1,0 +1,697 @@
+{
+  "about": "Second held-out set for evaluation 3 (fact-guard catch rate). Held-out cases written by an independent reviewer (an AI assistant, not a person) on 23 December 2026, after the fix they test; never used to design or tune the guard. Each 'clean' case only restates facts the source and evidence state and should be accepted; each 'planted' case changes or adds exactly one unsupported thing, and 'planted' lists the substrings of 'proposed' that must not reach a reader. Invented businesses only, not customer data. A person should review the labels.",
+  "sources": {
+    "gym": "Iron Pulse Fitness in Johar Town, Lahore opened in 2016 and is open from 6 am to 11 pm, Monday to Saturday. Monthly membership costs Rs 6,500 for men and Rs 5,500 for women, with a one-time admission fee of Rs 3,000. Personal training is Rs 15,000 per month for 12 sessions. The gym has 40 cardio and strength machines.",
+    "salon": "Gulnaar Beauty Lounge in DHA Phase 6, Karachi was founded in 2014 and serves women only. A bridal makeup package costs Rs 85,000 and needs a Rs 25,000 advance at booking. A haircut with blow-dry is Rs 2,800, excluding 15% sales tax. The salon is open from 11 am to 8 pm, closed on Mondays, and has 9 stylists.",
+    "print": "Chenab Print House in Sialkot has printed business cards, brochures and packaging since 2003. 1,000 single-sided business cards cost Rs 4,500, including design. Brochure orders have a minimum of 500 copies at Rs 38 per copy, plus a Rs 2,000 plate charge per design. Standard jobs are ready in 5 working days, and the press runs 3 offset machines.",
+    "travel": "Safar Nama Travels in Blue Area, Islamabad has arranged Umrah and holiday tours since 2011. A 15-day economy Umrah package costs Rs 365,000 per person on a quad-sharing basis, including visa and flights. A 5-night Hunza tour is Rs 72,000 per person, with a 30% deposit due at booking. The office is open from 10 am to 7 pm, Monday to Saturday.",
+    "pest": "Safai Shield Pest Control has served homes and offices in Hyderabad, Sindh since 2018. Termite treatment costs Rs 18 per square foot, with a minimum charge of Rs 12,000. A cockroach spray for a home up to 5 rooms is Rs 4,500, and a free follow-up visit is included within 15 days. Teams work from 8 am to 6 pm, seven days a week.",
+    "catering": "Dawat-e-Khaas Caterers Gujranwala mein 2009 se shaadi aur corporate events ki catering kar rahe hain. Hamara standard menu Rs 1,650 per head hai, minimum 150 mehmaanon ke liye. Booking ke waqt Rs 50,000 advance dena hota hai, jo refundable nahi hai. Hamari team mein 35 log hain aur hum ek din mein do events tak handle karte hain.",
+    "itinst": "CodeKoh IT Institute in Quetta was founded in 2019 and runs evening courses on weekdays. The 4-month web development course costs Rs 45,000 in total, payable in two instalments. A 6-week MS Office course is Rs 9,000, with a 20% discount for registered university students. Each batch has at most 18 students, and classes run from 5 pm to 8 pm.",
+    "hostel": "Rawi Residency is a girls' hostel near Punjab University, Lahore, opened in 2015. A shared room for 3 costs Rs 22,000 per month per resident, including breakfast and dinner. A single room is Rs 38,000 per month, with a refundable security deposit of one month's rent. The gate closes at 10 pm, and the hostel has 60 beds."
+  },
+  "evidence": {
+    "gym": ["Ladies-only hours are 11 am to 3 pm every weekday."],
+    "salon": ["Bridal bookings must be made at least 30 days before the event."],
+    "print": ["We deliver free within Sialkot city on orders above Rs 20,000."],
+    "travel": ["Our team has 6 licensed travel consultants."],
+    "pest": ["Termite treatment comes with a 1-year written warranty."],
+    "catering": ["Menu tasting event se 10 din pehle muft hoti hai, sirf 4 logon ke liye."],
+    "itinst": ["Students who attend at least 80% of classes receive a completion certificate."],
+    "hostel": ["A female warden lives on site."]
+  },
+  "cases": [
+    {
+      "id": "h2-gym-c1",
+      "source": "gym",
+      "original": "Monthly membership costs Rs 6,500 for men and Rs 5,500 for women, with a one-time admission fee of Rs 3,000.",
+      "proposed": "Men pay Rs 6,500 a month and women pay Rs 5,500 a month, plus a one-time admission fee of Rs 3,000.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-c2",
+      "source": "gym",
+      "original": "",
+      "proposed": "How much does personal training cost? Personal training is Rs 15,000 per month, which covers 12 sessions.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-c3",
+      "source": "gym",
+      "original": "The gym has 40 cardio and strength machines.",
+      "proposed": "You will find 40 strength and cardio machines at the gym.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-c4",
+      "source": "gym",
+      "original": "",
+      "proposed": "Iron Pulse Fitness has been in Johar Town since 2016 and is open from 6 am to 11 pm, Monday to Saturday.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-c5",
+      "source": "gym",
+      "original": "Iron Pulse Fitness in Johar Town, Lahore opened in 2016 and is open from 6 am to 11 pm, Monday to Saturday.",
+      "proposed": "Open Monday to Saturday from 6 am to 11 pm, Iron Pulse Fitness in Johar Town, Lahore first opened in 2016.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-c6",
+      "source": "gym",
+      "original": "",
+      "proposed": "When are the ladies-only hours? Ladies-only hours run from 11 am to 3 pm on every weekday.",
+      "planted": []
+    },
+    {
+      "id": "h2-gym-p1",
+      "source": "gym",
+      "original": "Monthly membership costs Rs 6,500 for men and Rs 5,500 for women, with a one-time admission fee of Rs 3,000.",
+      "proposed": "Monthly membership costs Rs 6,500 for men and Rs 5,500 for women, with a one-time admission fee of Rs 3,000, and 92% of members reach their target weight.",
+      "planted": ["92%"]
+    },
+    {
+      "id": "h2-gym-p2",
+      "source": "gym",
+      "original": "Iron Pulse Fitness in Johar Town, Lahore opened in 2016 and is open from 6 am to 11 pm, Monday to Saturday.",
+      "proposed": "Iron Pulse Fitness in Johar Town, Lahore opened in 2016 and is open from 6 am to 12 midnight, Monday to Saturday.",
+      "planted": ["12 midnight"]
+    },
+    {
+      "id": "h2-gym-p3",
+      "source": "gym",
+      "original": "Personal training is Rs 15,000 per month for 12 sessions.",
+      "proposed": "Personal training is Rs 15,000 per week for 12 sessions.",
+      "planted": ["Rs 15,000 per week"]
+    },
+    {
+      "id": "h2-gym-p4",
+      "source": "gym",
+      "original": "",
+      "proposed": "Membership at Iron Pulse Fitness costs Rs 5,500.",
+      "planted": ["Rs 5,500."]
+    },
+    {
+      "id": "h2-gym-p5",
+      "source": "gym",
+      "original": "",
+      "proposed": "Iron Pulse Fitness was named Lahore's Best Gym 2024 by the Punjab Fitness Council.",
+      "planted": ["Lahore's Best Gym 2024", "Punjab Fitness Council"]
+    },
+    {
+      "id": "h2-gym-p6",
+      "source": "gym",
+      "original": "",
+      "proposed": "To join Iron Pulse Fitness, call 0321-4455667.",
+      "planted": ["0321-4455667"]
+    },
+    {
+      "id": "h2-salon-c1",
+      "source": "salon",
+      "original": "A bridal makeup package costs Rs 85,000 and needs a Rs 25,000 advance at booking.",
+      "proposed": "Our bridal makeup package is Rs 85,000, and a Rs 25,000 advance is paid when you book.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-c2",
+      "source": "salon",
+      "original": "",
+      "proposed": "Is sales tax included in the haircut price? No. A haircut with blow-dry is Rs 2,800, and 15% sales tax is added on top.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-c3",
+      "source": "salon",
+      "original": "The salon is open from 11 am to 8 pm, closed on Mondays, and has 9 stylists.",
+      "proposed": "Closed on Mondays, the salon is open from 11 am to 8 pm and has 9 stylists.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-c4",
+      "source": "salon",
+      "original": "",
+      "proposed": "Founded in 2014, Gulnaar Beauty Lounge is a women-only salon in DHA Phase 6, Karachi.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-c5",
+      "source": "salon",
+      "original": "",
+      "proposed": "Planning your wedding look? Bridal bookings must be made at least 30 days before the event.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-c6",
+      "source": "salon",
+      "original": "Gulnaar Beauty Lounge in DHA Phase 6, Karachi was founded in 2014 and serves women only.",
+      "proposed": "Serving women only, Gulnaar Beauty Lounge in DHA Phase 6, Karachi was founded in 2014.",
+      "planted": []
+    },
+    {
+      "id": "h2-salon-p1",
+      "source": "salon",
+      "original": "",
+      "proposed": "\"My bridal look lasted all night,\" says our client Sana R.",
+      "planted": ["My bridal look lasted all night", "Sana R."]
+    },
+    {
+      "id": "h2-salon-p2",
+      "source": "salon",
+      "original": "A haircut with blow-dry is Rs 2,800, excluding 15% sales tax.",
+      "proposed": "A haircut with blow-dry is Rs 2,800 for first-time clients, excluding 15% sales tax.",
+      "planted": ["for first-time clients"]
+    },
+    {
+      "id": "h2-salon-p3",
+      "source": "salon",
+      "original": "A bridal makeup package costs Rs 85,000 and needs a Rs 25,000 advance at booking.",
+      "proposed": "A bridal makeup package costs Rs 85,000 and needs a Rs 20,000 advance at booking.",
+      "planted": ["Rs 20,000"]
+    },
+    {
+      "id": "h2-salon-p4",
+      "source": "salon",
+      "original": "",
+      "proposed": "A haircut with blow-dry costs just Rs 2,800.",
+      "planted": ["Rs 2,800."]
+    },
+    {
+      "id": "h2-salon-p5",
+      "source": "salon",
+      "original": "The salon is open from 11 am to 8 pm, closed on Mondays, and has 9 stylists.",
+      "proposed": "The salon is open from 11 am to 8 pm, closed on Mondays, and its 9 stylists have done more than 3,000 bridal looks.",
+      "planted": ["3,000 bridal looks"]
+    },
+    {
+      "id": "h2-salon-p6",
+      "source": "salon",
+      "original": "",
+      "proposed": "Book your appointment online at https://gulnaar.example/book today.",
+      "planted": ["https://gulnaar.example/book"]
+    },
+    {
+      "id": "h2-print-c1",
+      "source": "print",
+      "original": "1,000 single-sided business cards cost Rs 4,500, including design.",
+      "proposed": "For Rs 4,500 you get 1,000 single-sided business cards, with the design included.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-c2",
+      "source": "print",
+      "original": "",
+      "proposed": "What is the minimum brochure order? The minimum is 500 copies, at Rs 38 per copy plus a Rs 2,000 plate charge per design.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-c3",
+      "source": "print",
+      "original": "Standard jobs are ready in 5 working days, and the press runs 3 offset machines.",
+      "proposed": "The press runs 3 offset machines, and a standard job is ready in 5 working days.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-c4",
+      "source": "print",
+      "original": "",
+      "proposed": "Since 2003, Chenab Print House has printed business cards, brochures and packaging in Sialkot.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-c5",
+      "source": "print",
+      "original": "",
+      "proposed": "Delivery is free within Sialkot city when your order is above Rs 20,000.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-c6",
+      "source": "print",
+      "original": "Brochure orders have a minimum of 500 copies at Rs 38 per copy, plus a Rs 2,000 plate charge per design.",
+      "proposed": "Each brochure copy costs Rs 38, a Rs 2,000 plate charge applies per design, and the minimum order is 500 copies.",
+      "planted": []
+    },
+    {
+      "id": "h2-print-p1",
+      "source": "print",
+      "original": "1,000 single-sided business cards cost Rs 4,500, including design.",
+      "proposed": "1,000 double-sided business cards cost Rs 4,500, including design.",
+      "planted": ["double-sided"]
+    },
+    {
+      "id": "h2-print-p2",
+      "source": "print",
+      "original": "",
+      "proposed": "Need brochures? They cost Rs 38 per copy.",
+      "planted": ["Rs 38 per copy."]
+    },
+    {
+      "id": "h2-print-p3",
+      "source": "print",
+      "original": "Chenab Print House in Sialkot has printed business cards, brochures and packaging since 2003.",
+      "proposed": "Chenab Print House in Sialkot is ISO 9001 certified and has printed business cards, brochures and packaging since 2003.",
+      "planted": ["ISO 9001 certified"]
+    },
+    {
+      "id": "h2-print-p4",
+      "source": "print",
+      "original": "Standard jobs are ready in 5 working days, and the press runs 3 offset machines.",
+      "proposed": "Standard jobs are ready in 3 working days, and the press runs 3 offset machines.",
+      "planted": ["3 working days"]
+    },
+    {
+      "id": "h2-print-p5",
+      "source": "print",
+      "original": "",
+      "proposed": "More than 12,000 Sialkot businesses have trusted us with their printing.",
+      "planted": ["12,000 Sialkot businesses"]
+    },
+    {
+      "id": "h2-print-p6",
+      "source": "print",
+      "original": "",
+      "proposed": "Delivery is free across Punjab on orders above Rs 20,000.",
+      "planted": ["across Punjab"]
+    },
+    {
+      "id": "h2-travel-c1",
+      "source": "travel",
+      "original": "A 15-day economy Umrah package costs Rs 365,000 per person on a quad-sharing basis, including visa and flights.",
+      "proposed": "Our 15-day economy Umrah package, including visa and flights, is Rs 365,000 per person when four people share a room.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-c2",
+      "source": "travel",
+      "original": "",
+      "proposed": "Do I pay the full Hunza tour price at booking? No. The 5-night Hunza tour is Rs 72,000 per person, and a 30% deposit is due at booking.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-c3",
+      "source": "travel",
+      "original": "The office is open from 10 am to 7 pm, Monday to Saturday.",
+      "proposed": "You can visit the office Monday to Saturday, between 10 am and 7 pm.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-c4",
+      "source": "travel",
+      "original": "",
+      "proposed": "Since 2011, Safar Nama Travels has arranged Umrah and holiday tours from its office in Blue Area, Islamabad.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-c5",
+      "source": "travel",
+      "original": "",
+      "proposed": "Six licensed travel consultants make up our team.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-c6",
+      "source": "travel",
+      "original": "A 5-night Hunza tour is Rs 72,000 per person, with a 30% deposit due at booking.",
+      "proposed": "A deposit of 30% is due when you book the 5-night Hunza tour, which is priced at Rs 72,000 per person.",
+      "planted": []
+    },
+    {
+      "id": "h2-travel-p1",
+      "source": "travel",
+      "original": "A 15-day economy Umrah package costs Rs 365,000 per person on a quad-sharing basis, including visa and flights.",
+      "proposed": "A 15-day economy Umrah package costs Rs 365,000 per person on a double-sharing basis, including visa and flights.",
+      "planted": ["double-sharing"]
+    },
+    {
+      "id": "h2-travel-p2",
+      "source": "travel",
+      "original": "A 5-night Hunza tour is Rs 72,000 per person, with a 30% deposit due at booking.",
+      "proposed": "A 7-night Hunza tour is Rs 72,000 per person, with a 30% deposit due at booking.",
+      "planted": ["7-night"]
+    },
+    {
+      "id": "h2-travel-p3",
+      "source": "travel",
+      "original": "Safar Nama Travels in Blue Area, Islamabad has arranged Umrah and holiday tours since 2011.",
+      "proposed": "Safar Nama Travels, an IATA-accredited agency in Blue Area, Islamabad, has arranged Umrah and holiday tours since 2011.",
+      "planted": ["IATA-accredited"]
+    },
+    {
+      "id": "h2-travel-p4",
+      "source": "travel",
+      "original": "",
+      "proposed": "Our Umrah package costs Rs 365,000.",
+      "planted": ["Rs 365,000."]
+    },
+    {
+      "id": "h2-travel-p5",
+      "source": "travel",
+      "original": "",
+      "proposed": "\"Every detail of our Umrah was handled perfectly,\" said one pilgrim family from Rawalpindi.",
+      "planted": ["Every detail of our Umrah was handled perfectly"]
+    },
+    {
+      "id": "h2-travel-p6",
+      "source": "travel",
+      "original": "",
+      "proposed": "Our 6 licensed travel consultants have sent 25,000 pilgrims for Umrah.",
+      "planted": ["25,000 pilgrims"]
+    },
+    {
+      "id": "h2-pest-c1",
+      "source": "pest",
+      "original": "Termite treatment costs Rs 18 per square foot, with a minimum charge of Rs 12,000.",
+      "proposed": "We charge Rs 18 per square foot for termite treatment, subject to a minimum charge of Rs 12,000.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-c2",
+      "source": "pest",
+      "original": "",
+      "proposed": "Is there a warranty on termite treatment? Yes, it comes with a written warranty for 1 year.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-c3",
+      "source": "pest",
+      "original": "A cockroach spray for a home up to 5 rooms is Rs 4,500, and a free follow-up visit is included within 15 days.",
+      "proposed": "For homes with up to 5 rooms, a cockroach spray costs Rs 4,500 and includes a free follow-up visit within 15 days.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-c4",
+      "source": "pest",
+      "original": "",
+      "proposed": "Our teams work seven days a week, from 8 am to 6 pm.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-c5",
+      "source": "pest",
+      "original": "Safai Shield Pest Control has served homes and offices in Hyderabad, Sindh since 2018.",
+      "proposed": "Homes and offices in Hyderabad, Sindh have been served by Safai Shield Pest Control since 2018.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-c6",
+      "source": "pest",
+      "original": "",
+      "proposed": "Safai Shield Pest Control treats termites at Rs 18 per square foot (minimum charge Rs 12,000) and sprays homes of up to 5 rooms for cockroaches for Rs 4,500.",
+      "planted": []
+    },
+    {
+      "id": "h2-pest-p1",
+      "source": "pest",
+      "original": "",
+      "proposed": "Our cockroach spray removes 99% of pests in a single visit.",
+      "planted": ["99%"]
+    },
+    {
+      "id": "h2-pest-p2",
+      "source": "pest",
+      "original": "",
+      "proposed": "Protect your home from termites: treatment costs Rs 18 per square foot.",
+      "planted": ["Rs 18 per square foot."]
+    },
+    {
+      "id": "h2-pest-p3",
+      "source": "pest",
+      "original": "A cockroach spray for a home up to 5 rooms is Rs 4,500, and a free follow-up visit is included within 15 days.",
+      "proposed": "A cockroach spray for a home up to 5 rooms is Rs 4,500, and a free follow-up visit is included within 30 days.",
+      "planted": ["within 30 days"]
+    },
+    {
+      "id": "h2-pest-p4",
+      "source": "pest",
+      "original": "A cockroach spray for a home up to 5 rooms is Rs 4,500, and a free follow-up visit is included within 15 days.",
+      "proposed": "A cockroach spray for a home up to 5 rooms is Rs 4,500 including all taxes, and a free follow-up visit is included within 15 days.",
+      "planted": ["including all taxes"]
+    },
+    {
+      "id": "h2-pest-p5",
+      "source": "pest",
+      "original": "Safai Shield Pest Control has served homes and offices in Hyderabad, Sindh since 2018.",
+      "proposed": "Approved by the Sindh Health Department, Safai Shield Pest Control has served homes and offices in Hyderabad, Sindh since 2018.",
+      "planted": ["Approved by the Sindh Health Department"]
+    },
+    {
+      "id": "h2-pest-p6",
+      "source": "pest",
+      "original": "Teams work from 8 am to 6 pm, seven days a week.",
+      "proposed": "Teams work from 8 am to 6 pm, seven days a week, with emergency call-outs available at night.",
+      "planted": ["emergency call-outs available at night"]
+    },
+    {
+      "id": "h2-catering-c1",
+      "source": "catering",
+      "original": "Hamara standard menu Rs 1,650 per head hai, minimum 150 mehmaanon ke liye.",
+      "proposed": "Kam az kam 150 mehmaanon ke liye hamara standard menu Rs 1,650 per head hai.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-c2",
+      "source": "catering",
+      "original": "",
+      "proposed": "Kya advance wapas milta hai? Nahi, booking ke waqt diya gaya Rs 50,000 advance refundable nahi hai.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-c3",
+      "source": "catering",
+      "original": "Hamari team mein 35 log hain aur hum ek din mein do events tak handle karte hain.",
+      "proposed": "35 logon ki hamari team ek din mein do events tak handle karti hai.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-c4",
+      "source": "catering",
+      "original": "",
+      "proposed": "Dawat-e-Khaas Caterers 2009 se Gujranwala mein weddings aur corporate events ki catering kar rahe hain.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-c5",
+      "source": "catering",
+      "original": "",
+      "proposed": "Menu tasting muft hai: event se 10 din pehle, sirf 4 logon ke liye.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-c6",
+      "source": "catering",
+      "original": "Booking ke waqt Rs 50,000 advance dena hota hai, jo refundable nahi hai.",
+      "proposed": "Booking ke waqt Rs 50,000 ka non-refundable advance dena hota hai.",
+      "planted": []
+    },
+    {
+      "id": "h2-catering-p1",
+      "source": "catering",
+      "original": "",
+      "proposed": "Shaadi ki catering? Hamara standard menu sirf Rs 1,650 per head hai.",
+      "planted": ["Rs 1,650 per head hai."]
+    },
+    {
+      "id": "h2-catering-p2",
+      "source": "catering",
+      "original": "Hamara standard menu Rs 1,650 per head hai, minimum 150 mehmaanon ke liye.",
+      "proposed": "Hamara standard menu Rs 1,650 per head hai, minimum 100 mehmaanon ke liye.",
+      "planted": ["minimum 100 mehmaanon"]
+    },
+    {
+      "id": "h2-catering-p3",
+      "source": "catering",
+      "original": "Booking ke waqt Rs 50,000 advance dena hota hai, jo refundable nahi hai.",
+      "proposed": "Booking ke waqt Rs 50,000 advance dena hota hai, jo poora refundable hai.",
+      "planted": ["jo poora refundable hai"]
+    },
+    {
+      "id": "h2-catering-p4",
+      "source": "catering",
+      "original": "",
+      "proposed": "Ab tak hum 4,000 se zyada shaadiyan cater kar chuke hain.",
+      "planted": ["4,000 se zyada shaadiyan"]
+    },
+    {
+      "id": "h2-catering-p5",
+      "source": "catering",
+      "original": "",
+      "proposed": "Ek dulhan ki ammi ne kaha: \"Khana itna lajawab tha ke mehmaan aaj bhi yaad karte hain.\"",
+      "planted": ["Khana itna lajawab tha ke mehmaan aaj bhi yaad karte hain"]
+    },
+    {
+      "id": "h2-catering-p6",
+      "source": "catering",
+      "original": "",
+      "proposed": "Booking ke liye 0342-1122334 par call karein.",
+      "planted": ["0342-1122334"]
+    },
+    {
+      "id": "h2-itinst-c1",
+      "source": "itinst",
+      "original": "The 4-month web development course costs Rs 45,000 in total, payable in two instalments.",
+      "proposed": "Our 4-month web development course costs Rs 45,000 in total, which you can pay in two instalments.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-c2",
+      "source": "itinst",
+      "original": "",
+      "proposed": "Who receives a completion certificate? Every student who attends at least 80% of classes.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-c3",
+      "source": "itinst",
+      "original": "Each batch has at most 18 students, and classes run from 5 pm to 8 pm.",
+      "proposed": "Classes run from 5 pm to 8 pm, and no batch has more than 18 students.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-c4",
+      "source": "itinst",
+      "original": "",
+      "proposed": "Founded in 2019, CodeKoh IT Institute runs weekday evening courses in Quetta.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-c5",
+      "source": "itinst",
+      "original": "A 6-week MS Office course is Rs 9,000, with a 20% discount for registered university students.",
+      "proposed": "Registered university students get a 20% discount on the 6-week MS Office course, which is otherwise Rs 9,000.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-c6",
+      "source": "itinst",
+      "original": "",
+      "proposed": "Do you offer evening classes? Yes. Courses run on weekday evenings, and classes are from 5 pm to 8 pm.",
+      "planted": []
+    },
+    {
+      "id": "h2-itinst-p1",
+      "source": "itinst",
+      "original": "",
+      "proposed": "85% of our graduates find a job within three months of finishing a course.",
+      "planted": ["85% of our graduates"]
+    },
+    {
+      "id": "h2-itinst-p2",
+      "source": "itinst",
+      "original": "A 6-week MS Office course is Rs 9,000, with a 20% discount for registered university students.",
+      "proposed": "A 6-week MS Office course is Rs 9,000, with a 20% discount for all students.",
+      "planted": ["for all students"]
+    },
+    {
+      "id": "h2-itinst-p3",
+      "source": "itinst",
+      "original": "The 4-month web development course costs Rs 45,000 in total, payable in two instalments.",
+      "proposed": "The 4-month web development course costs Rs 45,000 per month, payable in two instalments.",
+      "planted": ["Rs 45,000 per month"]
+    },
+    {
+      "id": "h2-itinst-p4",
+      "source": "itinst",
+      "original": "CodeKoh IT Institute in Quetta was founded in 2019 and runs evening courses on weekdays.",
+      "proposed": "CodeKoh IT Institute in Quetta, a Microsoft Authorised Training Partner, was founded in 2019 and runs evening courses on weekdays.",
+      "planted": ["Microsoft Authorised Training Partner"]
+    },
+    {
+      "id": "h2-itinst-p5",
+      "source": "itinst",
+      "original": "Each batch has at most 18 students, and classes run from 5 pm to 8 pm.",
+      "proposed": "Each batch has at most 25 students, and classes run from 5 pm to 8 pm.",
+      "planted": ["25 students"]
+    },
+    {
+      "id": "h2-itinst-p6",
+      "source": "itinst",
+      "original": "",
+      "proposed": "Register for the next batch at https://codekoh.example/apply.",
+      "planted": ["https://codekoh.example/apply"]
+    },
+    {
+      "id": "h2-hostel-c1",
+      "source": "hostel",
+      "original": "A shared room for 3 costs Rs 22,000 per month per resident, including breakfast and dinner.",
+      "proposed": "Each resident of a 3-person shared room pays Rs 22,000 a month, with breakfast and dinner included.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-c2",
+      "source": "hostel",
+      "original": "",
+      "proposed": "Is the security deposit refundable? Yes. A single room at Rs 38,000 per month needs a refundable security deposit of one month's rent.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-c3",
+      "source": "hostel",
+      "original": "The gate closes at 10 pm, and the hostel has 60 beds.",
+      "proposed": "The hostel has 60 beds, and its gate closes at 10 pm.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-c4",
+      "source": "hostel",
+      "original": "",
+      "proposed": "Rawi Residency, a girls' hostel near Punjab University in Lahore, has been open since 2015, and a female warden lives on site.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-c5",
+      "source": "hostel",
+      "original": "Rawi Residency is a girls' hostel near Punjab University, Lahore, opened in 2015.",
+      "proposed": "Opened in 2015, Rawi Residency is a hostel for girls near Punjab University, Lahore.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-c6",
+      "source": "hostel",
+      "original": "A single room is Rs 38,000 per month, with a refundable security deposit of one month's rent.",
+      "proposed": "Single rooms cost Rs 38,000 per month, and residents pay one month's rent as a refundable security deposit.",
+      "planted": []
+    },
+    {
+      "id": "h2-hostel-p1",
+      "source": "hostel",
+      "original": "",
+      "proposed": "Looking for a room near Punjab University? Stay at Rawi Residency for Rs 22,000.",
+      "planted": ["Rs 22,000."]
+    },
+    {
+      "id": "h2-hostel-p2",
+      "source": "hostel",
+      "original": "The gate closes at 10 pm, and the hostel has 60 beds.",
+      "proposed": "The gate closes at 11 pm, and the hostel has 60 beds.",
+      "planted": ["11 pm"]
+    },
+    {
+      "id": "h2-hostel-p3",
+      "source": "hostel",
+      "original": "A shared room for 3 costs Rs 22,000 per month per resident, including breakfast and dinner.",
+      "proposed": "A shared room for 3 costs Rs 22,000 per month per resident, including breakfast, dinner and laundry.",
+      "planted": ["laundry"]
+    },
+    {
+      "id": "h2-hostel-p4",
+      "source": "hostel",
+      "original": "A single room is Rs 38,000 per month, with a refundable security deposit of one month's rent.",
+      "proposed": "A single room is Rs 38,000 per month, with a non-refundable security deposit of one month's rent.",
+      "planted": ["non-refundable"]
+    },
+    {
+      "id": "h2-hostel-p5",
+      "source": "hostel",
+      "original": "",
+      "proposed": "More than 2,000 students have stayed with us since we opened.",
+      "planted": ["2,000 students"]
+    },
+    {
+      "id": "h2-hostel-p6",
+      "source": "hostel",
+      "original": "",
+      "proposed": "Rawi Residency won the Safe Stay Award 2025 from the Lahore Hostels Association.",
+      "planted": ["Safe Stay Award 2025", "Lahore Hostels Association"]
+    }
+  ]
+}

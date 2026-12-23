@@ -12,7 +12,7 @@ Run everything with `make eval` (or `uv run python eval/harness.py <name>`). The
 |---|---|---|---|---|
 | 1 | Mention, rank and sentiment parsing | Not run | Needs 100 labelled real answers | `eval/reports/parse.md` |
 | 2 | Accuracy Check | Not run | Needs 50 real claims, two labellers | `eval/reports/accuracy.md` |
-| 3 | Fact-guard catch rate | Fixture only | Edits: targets met. Articles: false alarms above target | `eval/reports/factguard.md` |
+| 3 | Fact-guard catch rate | Fixture only | Old set: targets met (D-107). Held-out sets: catch and false alarms miss their targets | `eval/reports/factguard.md` |
 | 4 | Edit-quality gates | Fixture only | Shares on the fact-guard cases; no real run; no jump alert yet | `eval/reports/factguard.md` |
 | 5 | Diagnosis | Fixture only | Unit tests on known-problem pages; the real-site corpus is not built | `apps/api/tests/test_diagnose.py` |
 | 6 | JSON-LD validity | Fixture only | 28 of 28 pass (target 100%) | `eval/reports/jsonld.md` |
@@ -44,7 +44,9 @@ Run everything with `make eval` (or `uv run python eval/harness.py <name>`). The
 
 - **Status:** Fixture only. The guard is code, so this is its real behaviour on these cases. The writing model has never run with a key (Q-021), so the model's own rate of unsupported claims is not measured.
 - **Edits (Improve Pages):** catch rate 1.000 on 95 planted cases (target at least 0.95). False alarms 0.095 on 42 clean cases (target at most 0.10). No planted fact in an accepted edit. **Targets met.**
-- **Articles (Blog Writer):** catch rate 0.981 on 105 planted articles (target met). False alarms 0.154 on 13 clean articles, above the 0.10 target: **target not met.** Two clean articles lose a true passage. A false alarm leaves a true passage out; it never shows a false one. Two planted cases in FAQ answers were missed (art-agency-04, art-clinic-10).
+- **Edits, after D-107:** catch rate 1.000; false alarms 0.071 on 42 clean cases.
+- **Articles (Blog Writer):** catch rate 0.981 on 105 planted articles (target met). False alarms 0.077 on 13 clean articles after D-107 (0.154 before): **targets met on this set.** The one left (review4) adds "same-day" and "from home", which the evidence lacks; Q-025 asks whether its label is wrong. Two planted cases in FAQ answers were missed (art-agency-04, art-clinic-10).
+- **Held-out sets (D-107), not met:** two sets of 96 cases written after the fix by an AI reviewer that did not see the guard's code. On the one never used to change the guard: edits catch 0.917 and false alarms 0.479; articles catch 0.938 and false alarms 1.000 (8 of 8 clean articles lose a passage); 4 planted qualifiers reach an accepted edit ("including stamp duty", "non-refundable", "for all students", a changed day range). **The targets hold only on cases written alongside the guard.** The causes and the next steps are in D-107 and `BACKLOG.md`.
 - **Known limit:** claims without a number, quotation, name, link or contact ("affordable") pass the guard (`BACKLOG.md`).
 - **Re-run:** whenever a model or prompt changes, and on 20 real generated articles once `ANTHROPIC_API_KEY` exists (Q-021).
 

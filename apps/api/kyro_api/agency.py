@@ -156,6 +156,6 @@ def delete_brand(
     try:
         google_store.forget(connection, google, brand_id, delete_data=True)
     except Exception:
-        # The brand stays deleted. The token is found again by the retention job, which lists
-        # archived brands that still hold one (D-093).
+        # The brand stays deleted, but its Google token may remain: the error alert asks the team
+        # to disconnect it from the admin console (BACKLOG: a sweep for such tokens, D-093).
         log.exception("brand_deleted_google_not_forgotten", brand_id=str(brand_id))

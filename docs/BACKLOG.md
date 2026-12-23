@@ -153,6 +153,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Agency: a sweep (retention job or admin console) for Google tokens left on archived brands when deleting a brand could not reach Google (review of #112)
+- [ ] Agency: a probe already being asked when its brand is deleted still saves its answer; skip saving for archived brands (review of #112)
 - [ ] Off-Site: the shared fact guard flags a capitalised word at the start of a sentence the owner types ("Yes, we…") as an unknown name; teach it sentence openers (review of #106)
 - [ ] Off-Site: a rate limit on `PUT /offsite/drafts/{id}` (re-checks are free and unbounded)
 - [ ] Off-Site: the entitlement service's fallback refusal uses the code `limit_reached`, not the caller's code; pass the code through

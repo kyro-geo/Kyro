@@ -8810,7 +8810,7 @@
           "offsite"
         ],
         "summary": "Create Draft",
-        "description": "API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,\nor 429 where no plan has more (FT-104). The draft asked for again this cycle is returned\nuncounted, even after its source stopped being a gap.",
+        "description": "API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,\nor 429 where no plan has more (FT-104). Reddit replies also keep to a daily pace per brand\n(429). The draft asked for again this cycle is returned uncounted, even after its source\nstopped being cited.",
         "operationId": "createOffsiteDraft",
         "security": [
           {
@@ -15715,7 +15715,10 @@
         "properties": {
           "section": {
             "type": "string",
-            "const": "gap",
+            "enum": [
+              "gap",
+              "thread"
+            ],
             "title": "Section"
           },
           "target": {
@@ -15907,6 +15910,17 @@
           "reused": {
             "type": "boolean",
             "title": "Reused"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "allowance": {
             "$ref": "#/components/schemas/DraftAllowance"

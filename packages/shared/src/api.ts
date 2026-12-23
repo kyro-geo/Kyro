@@ -1622,8 +1622,9 @@ export interface paths {
         /**
          * Create Draft
          * @description API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,
-         *     or 429 where no plan has more (FT-104). The draft asked for again this cycle is returned
-         *     uncounted, even after its source stopped being a gap.
+         *     or 429 where no plan has more (FT-104). Reddit replies also keep to a daily pace per brand
+         *     (429). The draft asked for again this cycle is returned uncounted, even after its source
+         *     stopped being cited.
          */
         post: operations["createOffsiteDraft"];
         delete?: never;
@@ -3781,9 +3782,9 @@ export interface components {
         NewOffsiteDraft: {
             /**
              * Section
-             * @constant
+             * @enum {string}
              */
-            section: "gap";
+            section: "gap" | "thread";
             /** Target */
             target: string;
             /**
@@ -3859,6 +3860,8 @@ export interface components {
             ready: boolean;
             /** Reused */
             reused: boolean;
+            /** Note */
+            note?: string | null;
             allowance: components["schemas"]["DraftAllowance"];
         };
         /** PageDiagnosis */

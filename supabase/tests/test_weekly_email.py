@@ -275,3 +275,51 @@ def test_a_brand_name_cannot_break_the_subject(
     deliver(database_url, sender, settings)
     [sent] = [m for m in fake.sent if m["to"] == [email]]
     assert sent["subject"] == "Kyro weekly: Zed Bcc: x Shop, week of 14 December 2026"
+
+
+def cited(db: Connection, brand: UUID, week: date, domains: list[str], run_no: int = 1) -> None:
+    prompt = insert(db, "prompts", brand_id=brand, text=f"q{uuid4().hex[:6]}",
+                    normalized_text=f"q{uuid4().hex[:6]}", is_branded=False, source="user",
+                    status="active", activated_at=MONDAY)  # fmt: skip
+    run = insert(db, "probe_runs", brand_id=brand, prompt_id=prompt, engine="chatgpt",
+                 week=week, run_no=run_no, status="succeeded", model_id="m-1",
+                 answered_at=MONDAY, parsed_at=MONDAY, parser_version="t",
+                 answer_text="An answer.")  # fmt: skip
+    for position, domain in enumerate(domains, 1):
+        insert(db, "citations", brand_id=brand, run_id=run, position=position,
+               url=f"https://{domain}/page", domain=domain)  # fmt: skip
+
+
+def test_sources_compare_the_first_runs_of_two_weeks(
+    db: Connection, database_url: str, settings: Settings, mailer: tuple[FakeResend, mail.Resend]
+) -> None:
+    fake, sender = mailer
+    _, email, brand = owner(db)
+    score(db, brand, "chatgpt", BEFORE, 30, 20, 40)
+    score(db, brand, "chatgpt", WEEK, 32, 22, 42)
+    cited(db, brand, BEFORE, ["old.example", "kept.example"])
+    cited(db, brand, WEEK, ["kept.example", "new.example"])
+    cited(db, brand, WEEK, ["rerun.example"], run_no=2)  # A re-run is not the weekly panel.
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    deliver(database_url, sender, settings)
+    [sent] = [m for m in fake.sent if m["to"] == [email]]
+    text = sent["text"]
+    assert "Sources the engines cited:" in text
+    assert "Cited for the first time: new.example." in text
+    assert "No longer cited: old.example." in text
+    assert "kept.example" not in text
+    assert "rerun.example" not in text
+
+
+def test_no_sources_section_in_the_first_week_with_citations(
+    db: Connection, database_url: str, settings: Settings, mailer: tuple[FakeResend, mail.Resend]
+) -> None:
+    fake, sender = mailer
+    _, email, brand = owner(db)
+    score(db, brand, "chatgpt", WEEK, 32, 22, 42)
+    cited(db, brand, WEEK, ["new.example"])  # Nothing the week before to compare with.
+    weekly.queue_weekly(db, settings, now=MONDAY)
+    deliver(database_url, sender, settings)
+    [sent] = [m for m in fake.sent if m["to"] == [email]]
+    assert "Sources the engines cited:" not in sent["text"]
+    assert "new.example" not in sent["text"]

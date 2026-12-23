@@ -118,8 +118,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-66 | Article editor | 10 | Passing | `supabase/tests/test_blog_drafts.py` (versions, conflict, restore, discard and its refund cap); `apps/web/tests/blog.test.tsx`; `e2e/first-value.spec.ts` (light, dark, 360 px) |
 | FT-67 | Article pull request | 10 | Passing | Recorded GitHub fake: `supabase/tests/test_blog_output.py` (adds only the article file on a `kyro/` branch, never overwrites, Pro only). A real repository needs the GitHub App (Q-006) |
 | FT-68 | Page Builder patterns | 13 | Passing in part | Patterns with priority: `apps/api/tests/test_pb_patterns.py`, `supabase/tests/test_pb_patterns.py` (Starter sees the list, `can_build` false). "Starter cannot batch" is tested with the batch endpoints |
-| FT-69 | Row validation | 13 | Not written |  |
-| FT-70 | Quality checks | 13 | Not written |  |
+| FT-69 | Row validation | 13 | Passing | Duplicates, thin rows, rows that only change a name and unticked places are rejected before any credit: `apps/api/tests/test_pb_template_rows.py`, `supabase/tests/test_pb_batches.py` |
+| FT-70 | Quality checks | 13 | Passing | Evaluation 9 on 48 labelled pages: held-out accuracy 0.812, good pages flagged 0.000, thin pages flagged 0.591 (`eval/reports/page_builder.md`, D-102). Each check flags its own case: `apps/api/tests/test_pb_quality.py`; the free check job and the warning: `supabase/tests/test_pb_checks.py` |
 | FT-71 | Listing workspace | 11 | Passing | `supabase/tests/test_offsite_drafts.py` and `apps/api/tests/test_offsite_drafting.py`: "#1" fails the claims check; edits are re-checked free |
 | FT-72 | Subreddits cited | 11 | Passing | `supabase/tests/test_offsite_reddit.py`: only communities of cited threads |
 | FT-73 | Dashboard with and without Google | 4 | Passing | On recorded data: `supabase/tests/test_google_summary.py` (API, 402 on Free, no numbers without data), `apps/web/e2e/first-value.spec.ts` (Free lock, then cards and graphs on `e2e/google.sql`, light, dark, 360 px). Real property: IT-10 |

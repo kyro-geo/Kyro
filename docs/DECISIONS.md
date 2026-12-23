@@ -1465,3 +1465,18 @@ Customer effect: patterns, templates, row checks, quality checks and the estimat
 Cost effect: about one writing call per five pages. With Claude Sonnet 5.5 at $2 / $10 per million tokens, a call of about 3,000 input and 2,500 output tokens costs about $0.031, so about $0.006 a page against 2 credits (about $0.10 at the top-up price).
 SRS replacement text: see SC-42.
 Reversible: yes (each rule is in `kyro_api.page_builder`; the price is in `credit_costs`).
+
+## D-102: Page Builder thresholds calibrated by evaluation 9; similarity compares the text that changes per page
+Affects: FR-6.7, BR-41, Algorithm 13, FT-20, FT-70, CLAUDE.md Section 3.5 (W-08)
+Problem and evidence: The starting thresholds (similarity 0.85, unique share 0.18, 3 unique facts) were guesses. Evaluation 9 (`eval/page_builder.py`, report `eval/reports/page_builder.md`) scores the checks on 48 hand-labelled pages in 6 batches of fictional businesses (26 good, 22 thin; `eval/labels/page_builder.json` gives the labelling rule and a reason for every page). Each page is rendered as the checks see it before any credit is used. The embedding model is the one in production (`paraphrase-multilingual-MiniLM-L12-v2`).
+- Similarity over whole pages separates badly: the template's fixed text is the same on every page, so good pages of a long template are as similar as copies (the cake batch's good pages score 0.91 to 0.92). Alone, that check scored 0.50.
+- Similarity over the text that changes per page (the values, the facts, and later the opening and FAQ answer) does better. At the starting values it gives accuracy 0.812 against 0.729 for whole pages, and balanced accuracy 0.795 against 0.729.
+- A grid search over all three thresholds reaches 0.875 accuracy on the pages it was chosen on. With each batch left out of its own choice it falls to 0.748 balanced accuracy, below the starting values' 0.795. The starting values were fixed before the labels existed, so their score is already a held-out score.
+Options: A) keep whole-page similarity and the grid's thresholds; B) compare the text that changes per page, and keep the starting values because no fitted choice beats them held out; C) add a fact-overlap check for rows that copy most of another row's facts.
+Decision: B. `Settings.page_builder_similarity_on = "variable"` and the starting thresholds stay in `Settings.page_builder_*`. The procedure in `eval/page_builder.py` replaces them only when a fitted choice beats them held out. C is not adopted. Nine thin pages are still missed. Three copy another row's facts with one fact changed or dropped (Model Town, I-8, Quetta). Six list generic claims worded differently on each page ("Friendly staff", "24/7 service"). A check built on the same 48 pages that showed these gaps would be tuned to them, so both go to the backlog, to be tested on pilot pages (Q-009).
+What the owner gets at these values: no good page is flagged (0 of 26), and 13 of 22 thin pages are flagged (0.591). Flags are warnings; flagged pages can still be exported with the warning (FR-6.7).
+Limits: one labeller, fictional businesses, 48 pages. Re-run `uv run python eval/harness.py page_builder` on pilot pages and re-calibrate before the values are treated as validated.
+Customer effect: fewer false warnings on good pages of long templates.
+Cost effect: none; the checks run locally in the worker.
+SRS replacement text: see SC-43.
+Reversible: yes (`PAGE_BUILDER_SIMILARITY_ON=page` and the three `PAGE_BUILDER_*` thresholds).

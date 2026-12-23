@@ -9,6 +9,7 @@ every value, and the result is text to show and export, never run (CLAUDE.md Sec
 """
 
 import re
+from html import escape
 from typing import Annotated
 
 from jinja2 import StrictUndefined
@@ -23,7 +24,6 @@ BRAND = "brand"
 _PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]{0,30})\s*\}\}")
 _ANY_JINJA = re.compile(r"\{[{%#]|[}%#]\}")
 _SLUG_PART = re.compile(r"\{([a-z][a-z0-9_]{0,30})\}")
-_HTML = SandboxedEnvironment(autoescape=True, undefined=StrictUndefined)
 _TEXT = SandboxedEnvironment(autoescape=False, undefined=StrictUndefined)
 
 Line = Annotated[str, Field(min_length=1, max_length=300)]
@@ -139,8 +139,14 @@ def check(body: Body, slug_pattern: str, variables: list[str]) -> None:
 def fill(text: str, values: dict[str, str], *, html: bool) -> str:
     """One field with the row's values. HTML output escapes every value and the fixed text."""
     jinja = _PLACEHOLDER.sub(lambda m: "{{ " + m.group(1) + " }}", text)
-    env = _HTML if html else _TEXT
-    return str(env.from_string(jinja).render(**values))
+    filled = str(_TEXT.from_string(jinja).render(**values))
+    # Autoescape covers only the values: the owner's fixed text is escaped too, so no template
+    # can put markup or a script into an exported page.
+    return escape(filled, quote=True) if html else filled
+
+
+def placeholders(text: str) -> list[str]:
+    return _PLACEHOLDER.findall(text)
 
 
 def slug(slug_pattern: str, values: dict[str, str]) -> str:

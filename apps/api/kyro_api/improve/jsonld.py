@@ -73,6 +73,11 @@ _SCHEMA: dict[str, tuple[dict[str, str], set[str]]] = {
         {"headline", "datePublished", "author", "publisher"},
     ),
     "Person": ({"name": "text", "url": "url"}, {"name"}),
+    "LocalBusiness": (  # Page Builder only, when the owner gave an address (FR-6.6, FT-87).
+        {"name": "text", "url": "url", "telephone": "text", "address": "PostalAddress",
+         "description": "text"},
+        {"name", "address"},
+    ),
     "Product": (
         {"name": "text", "url": "url", "description": "text", "offers": "Offer",
          "brand": "Organization"},
@@ -99,8 +104,9 @@ class Checked:
         return not self.problems
 
 
-def check(text: str) -> Checked:
-    """Parse one block and check it against the schema.org types above."""
+def check(text: str, types: Sequence[str] = TYPES) -> Checked:
+    """Parse one block and check it against the schema.org types above. `types` are the
+    top-level types the caller builds."""
     out = Checked()
     try:
         block = json.loads(text)
@@ -113,8 +119,8 @@ def check(text: str) -> Checked:
     if block.get("@context") != CONTEXT:
         out.problems.append(f'"@context" must be "{CONTEXT}".')
     kind = block.get("@type")
-    if kind not in TYPES:
-        out.problems.append(f'"@type" must be one of {", ".join(TYPES)}.')
+    if kind not in types:
+        out.problems.append(f'"@type" must be one of {", ".join(types)}.')
         return out
     _check_object(block, str(kind), str(kind), out)
     return out

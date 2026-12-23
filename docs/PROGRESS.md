@@ -4,21 +4,13 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 13 (Page Builder) is built** (#120 to #126, `v0.13.0`). Its exit check, "Thresholds calibrated on labelled sets", passes: evaluation 9 labels 48 made-up pages from 6 batches. The checks compare the text that changes per page. The starting thresholds (0.85, 0.18, 3) are kept as calibrated values, because no fitted choice beat them with each batch held out. Held-out accuracy is 0.812, with 0 of 26 good pages flagged and 13 of 22 thin pages flagged (D-102). See the Phase 13 log below.
+**Phase 14 (pilot and proof) is built as far as it can go without its inputs** (#127 to #131, D-103). The pilot itself has **not** run: no engine key, no pilot business and no labeller exist yet. Its exit check, "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`", is **not passed**: `docs/EVALUATION.md` lists all 12 evaluations at their real status, but margins need measured costs. `v0.14.0` and `v1.0.0` are not tagged. See the Phase 14 log below.
 
-**The launch line (Phase 9) is still NOT met**; the status is below and in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
+**The launch line (Phase 9) is still NOT met**; the status is in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 14 (pilot and proof)**, in a new session, starting with "Phase 14" in `BACKLOG.md`. Phase 14 needs real engine keys and pilot sites, so it can start only when the team has answered Q-006 and Q-009. Until then, the next work is unblocking the launch line, by name:
-- Q-004: the legal entity that takes payments.
-- Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
-- Q-009: pilot businesses and labellers (also for re-calibrating Page Builder, Q-024).
-- Q-010: the legal review of the four drafts, and the placeholders `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]` and `[CONTACT EMAIL]`.
-- Q-015: the Google OAuth client and a test property.
-- Q-016 and Q-017: Stripe test-mode setup and a Safepay sandbox payment.
-- Q-018: whether the retention job may delete (`RETENTION_DELETE_ENABLED`).
-- Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY` and `RESEND_WEBHOOK_SECRET`, on a sending domain set up with `docs/runbooks/email-domain.md`.
-- Q-024: what Page Builder needs (the writing key, labelled real pages, the plan limits, the local `.env` hazard).
-- Not a question but still blocking: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`, Phase 9).
+The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), finished staging (Q-006) and named the pilot businesses and labellers (Q-009).** Start at section 1 of the runbook (staging), then section 2 (enrolment). Before the first owner signs up, add the staging access check (`BACKLOG.md`, Phase 14). The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
+
+Until then, everything the team must supply or decide is in one ordered list: `docs/TEAM_ACTIONS.md`. Not a question but still blocking the launch: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`).
 
 ### The Phase 9 exit check
 
@@ -185,9 +177,58 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 11 Off-Site | built on 23 December 2026 (#105 to #110), `v0.11.0`; exit check passes. Started before the launch line and earlier exit checks (D-089) |
 | 12 Keywords, alerts, Agency | built on 23 December 2026 (#112 to #118), `v0.12.0`; exit check passes; keyword providers off until Q-023. Started before the launch line and earlier exit checks (D-099) |
 | 13 Page Builder | built on 23 December 2026 (#120 to #126), `v0.13.0`; exit check passes on labelled made-up pages; re-calibration on real pages waits for Q-009. Started before the launch line and earlier exit checks (D-100) |
-| 14 | not started |
+| 14 Pilot and proof | built on 23 December 2026 (#127 to #131) without its inputs (D-103); the pilot has not run and the exit check is NOT passed |
 
 ## Session log
+
+### Phase 14, 23 December 2026
+
+Started without the pilot's inputs, on the team's decision (D-103): no engine key (Q-006, Q-021), no pilot business or labeller (Q-009). No paid or live API was called, locally or in CI. No database other than the local Docker ones was touched.
+
+**What now works for a real user:** nothing new to measure, because no engine runs. Two fixes reach owners directly:
+- Urdu text typed with the zero-width non-joiner is no longer refused as "not plain text" in brand names, questions, drafts and edits, and exports and the weekly email keep it (#129).
+- When an Off-Site draft limit is hit under the account lock, the refusal now carries `draft_limit` or `reddit_daily_limit`, not `limit_reached` (#129).
+
+**What is ready for the pilot:**
+- **The database guard (#127, D-104).** The database tests, the migration check, `migrate.py`, `grant_admin.py` and the evaluation exports refuse any host that is not local unless `ALLOW_REMOTE_DATABASE_HOST` names it for one command. The database tests ignore the opt-in. Found because this computer's `.env` points at the hosted Supabase project and the old check let it through.
+- **The pilot runbook (#128):** `docs/runbooks/pilot.md`, from staging set-up and enrolment to the weekly routine, labelling and the end of the pilot.
+- **Evaluation 10 (#128):** `eval/export_pilot.py` and `harness.py costs`: cost per account per 30 days by plan from `llm_calls`, the estimated payment fee and margin, side by side with the CLAUDE.md Section 11 estimates, and a breakdown by purpose and exact model. "Not run" until 7 days of calls exist.
+- **Evaluation 12 (#128):** `harness.py ttfv`: p50 and p90 minutes from URL to readiness and to the first measured snapshot; brands without a snapshot count as not reached. "Not run" until 10 real sign-ups exist.
+- **Documents (#130, #131):** `docs/EVALUATION.md` (all 12 evaluations), `docs/TEAM_ACTIONS.md` (one ordered list from every open question), the launch checklist, the README and the CHANGELOG.
+
+**Exit check:** "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`". Status: **not passed.**
+- Evaluations 1, 2, 7, 8, 10, 11 and 12: **not run**, each with its reason.
+- Evaluations 3, 4, 5, 6 and 9: **fixture only**. Evaluation 3 meets its targets on edits; on articles its false-alarm rate is 0.154 against a target of at most 0.10, which is reported as not met.
+- Margins: not measured, so no pricing proposal is made on estimates alone.
+
+**Tests:**
+- New: `apps/api/tests/test_dbguard.py` (30), `scripts/tests/test_local_database_only.py` (5), `eval/tests/test_pilot.py` (9), `apps/api/tests/test_plain_text.py` (8), `supabase/tests/test_export_pilot.py`, a refusal-code test in `test_entitlements.py`, and two Sources tests in `test_weekly_email.py`.
+- No SRS test changed status (`TEST_STATUS.md`).
+- Locally: `uv run pytest` and the full database suite (947 tests) passed against the local test database only. CI is green on every pull request. The Vercel preview is rate-limited ("retry in 24 hours"); that is not a CI check.
+
+**Independent review** of #127 (the database guard), by a subagent that did not write the code: **no blocking problem.** It checked URL forms, libpq redirects (`hostaddr`, `service`, `PGHOSTADDR`), the opt-in, ordering before every connect and secret leaks. Its two non-blocking notes (a URI inside `dbname`; the unguarded API and worker) were acted on in the same pull request.
+
+**Found in passing:**
+- A hosted Supabase project has existed since 19 December 2026 with the first 25 of the 40 migrations applied; it is not yet a working staging (`docs/TEAM_ACTIONS.md`, item 2).
+- The settings loader warns that it cannot parse several lines of the local `.env` (`docs/TEAM_ACTIONS.md`, item 25). The file was not read.
+
+**Decisions:** D-103, D-104. **Questions:** updates under Q-009 and Q-024. **SRS changes:** none.
+
+**Measured costs:** none. No paid call was made.
+
+**Known gaps** (in `BACKLOG.md`, Phase 14): the staging access check; evaluation 4's per-run shares and jump alert; evaluation 5's real-site corpus; the pilot itself.
+
+**Pull requests**, each merged with green checks:
+- https://github.com/kyro-geo/Kyro/pull/127 (database guard, D-103, D-104)
+- https://github.com/kyro-geo/Kyro/pull/128 (pilot runbook, evaluations 10 and 12)
+- https://github.com/kyro-geo/Kyro/pull/129 (Urdu joiners, refusal codes, weekly email Sources test)
+- https://github.com/kyro-geo/Kyro/pull/130 (EVALUATION, TEAM_ACTIONS, launch checklist)
+- https://github.com/kyro-geo/Kyro/pull/131 (README, CHANGELOG)
+- the pull request with this entry
+
+**Release:** none. `v0.14.0` waits for the pilot.
+
+**Next task:** run the pilot (see "Next task" at the top).
 
 ### Phase 13, 23 December 2026
 

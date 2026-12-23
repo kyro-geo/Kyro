@@ -191,6 +191,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "verdicts.sql")) },
   );
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "page-builder.sql")) },
+  );
   for (const { name, colorScheme, width } of [
     { name: "light", colorScheme: "light", width: 1280 },
     { name: "dark", colorScheme: "dark", width: 1280 },
@@ -284,6 +291,16 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText(/It is not proof of cause/)).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`results-${name}.png`), fullPage: true });
+    // Page Builder on Starter: the warning and the patterns, with the template locked (FR-6.1).
+    await view.goto("/page-builder");
+    await expect(
+      view.getByRole("heading", { name: "Page Builder: service and area pages", level: 1 }),
+    ).toBeVisible();
+    await expect(view.getByText(/near-identical pages can harm your whole site/)).toBeVisible();
+    await expect(view.getByRole("cell", { name: "dentist in {city}" })).toBeVisible();
+    await expect(view.getByRole("link", { name: /Create template\. Needs Pro\./ })).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`pages-${name}.png`), fullPage: true });
     await view.goto("/dashboard");
     const changes = view.getByRole("region", { name: "Did the changes work?" });
     await expect(changes.getByText("Helped", { exact: true })).toBeVisible();

@@ -6,13 +6,15 @@ Usage:
 
 The person must have a Kyro account already. Runs against DATABASE_URL with the server's rights,
 because the console cannot grant its own first role. The change is written to the audit log with
-no actor, as done by the system.
+no actor, as done by the system. A database that is not local needs ALLOW_REMOTE_DATABASE_HOST
+set to its host for this one command (kyro_api/dbguard.py).
 """
 
 import argparse
 import sys
 
 import psycopg
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
 
 ROLES = ("viewer", "operator", "owner")
@@ -55,7 +57,12 @@ def main() -> None:
     args = parser.parse_args()
     if bool(args.role) == args.remove:
         parser.error("give a role, or --remove")
-    print(grant(get_settings().database_url.get_secret_value(), args.email, args.role))
+    url = get_settings().database_url.get_secret_value()
+    try:
+        require_local_database(url, purpose="grant_admin")
+    except RemoteDatabaseError as error:
+        raise SystemExit(str(error)) from error
+    print(grant(url, args.email, args.role))
 
 
 if __name__ == "__main__":

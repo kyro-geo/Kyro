@@ -14,6 +14,7 @@ from pathlib import Path
 
 import psycopg
 from check_access import access_problems
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
 from psycopg.pq import TransactionStatus
 
@@ -55,9 +56,14 @@ def git(*args: str) -> str:
 
 def apply_and_roll_back(files: list[Path]) -> list[str]:
     settings = get_settings()
+    url = settings.database_url.get_secret_value()
     if settings.environment != "local":
         return ["refusing to run against a database that is not local"]
-    with psycopg.connect(settings.database_url.get_secret_value()) as connection:
+    try:
+        require_local_database(url, purpose="the migration check")
+    except RemoteDatabaseError as error:
+        return [str(error)]
+    with psycopg.connect(url) as connection:
         for file in files:
             try:
                 connection.execute(file.read_bytes())

@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from kyro_api import jobs
 from kyro_api.db import request_connection
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.main import create_app
 from kyro_api.settings import Settings, get_settings
 from pydantic import SecretStr
@@ -32,8 +33,10 @@ AUTH_URL = "http://auth.test"
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
-    if psycopg.conninfo.conninfo_to_dict(URL).get("host") not in ("127.0.0.1", "localhost"):
-        pytest.exit("TEST_DATABASE_URL must be a local database", returncode=1)
+    try:
+        require_local_database(URL, purpose="the database tests", opt_in=False)
+    except RemoteDatabaseError as error:
+        pytest.exit(f"TEST_DATABASE_URL: {error}", returncode=1)
     sources = [Path(__file__).parent / "gotrue_tables.sql", *MIGRATIONS]
     fingerprint = hashlib.sha256(b"".join(file.read_bytes() for file in sources)).hexdigest()
     with psycopg.connect(URL) as connection:

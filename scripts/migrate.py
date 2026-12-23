@@ -2,6 +2,9 @@
 
 Usage: uv run python scripts/migrate.py [--dry-run]
 
+Refuses a database that is not on this computer unless ALLOW_REMOTE_DATABASE_HOST names its
+host for this one command (kyro_api/dbguard.py), for example when applying them to staging.
+
 Each file runs in its own transaction and is recorded in the table that the Supabase CLI also
 uses, so either tool can continue after the other. Safe to run again, and by two people at once.
 """
@@ -11,6 +14,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "supabase" / "migrations"
@@ -71,10 +75,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="list the files, change nothing")
     dry_run = parser.parse_args().dry_run
-    settings = get_settings()
+    url = get_settings().database_url.get_secret_value()
     try:
-        names = migrate(settings.database_url.get_secret_value(), dry_run=dry_run)
-    except MigrationError as error:
+        require_local_database(url, purpose="migrations")
+        names = migrate(url, dry_run=dry_run)
+    except (MigrationError, RemoteDatabaseError) as error:
         print(error, file=sys.stderr)
         return 1
     verb = "would apply" if dry_run else "applied"

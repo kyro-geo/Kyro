@@ -2,13 +2,21 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OffsiteView } from "@/app/offsite/view";
-import type { Brand, CitationGaps, OffsiteAllowance, OffsiteDraft, RedditPanel } from "@/lib/api";
+import type {
+  Brand,
+  CitationGaps,
+  OffsiteAllowance,
+  OffsiteDraft,
+  RedditPanel,
+  Reviews,
+} from "@/lib/api";
 
 const actions = vi.hoisted(() => ({
   setGapStatus: vi.fn(),
   createDraft: vi.fn(),
   editDraft: vi.fn(),
   setThreadStatus: vi.fn(),
+  setReviewStatus: vi.fn(),
 }));
 vi.mock("@/app/offsite/actions", () => actions);
 
@@ -51,7 +59,13 @@ const noReddit: RedditPanel = {
   threads: [],
   data_as_of: "2026-12-15T10:00:00Z",
 };
-const base = { brand, gaps, allowance, draftLock: null, reddit: noReddit };
+const noReviews: Reviews = {
+  week: "2026-12-14",
+  tracked_answers: 50,
+  rows: [],
+  data_as_of: "2026-12-15T10:00:00Z",
+};
+const base = { brand, gaps, allowance, draftLock: null, reddit: noReddit, reviews: noReviews };
 const draft: OffsiteDraft = {
   id: "d1",
   kind: "listing",
@@ -219,5 +233,57 @@ describe("Reddit panel", () => {
     const links = screen.queryAllByRole("link").map((a) => a.getAttribute("href") ?? "");
     expect(links.some((href) => href.includes("thread="))).toBe(false);
     expect(screen.getByRole("link", { name: /^Draft reply\. / })).toBeTruthy();
+  });
+});
+
+describe("Reviews", () => {
+  const platform: Reviews["rows"][number] = {
+    platform: "google-business-profile",
+    name: "Google Business Profile",
+    example_url: "https://g.page/r/x",
+    why: "cited in 5 of 50 answers",
+    cited_in: 5,
+    with_brand: 0,
+    engines: ["chatgpt"],
+    status: "open",
+    task_id: null,
+    current: true,
+  };
+
+  it("lists cited platforms with the owner's status and drafts on click, with no send", async () => {
+    actions.createDraft.mockResolvedValue({
+      draft: {
+        ...draft,
+        id: "q1",
+        kind: "review_request",
+        target: platform.platform,
+        language: "ur",
+        body: "[ADD REVIEW LINK]",
+        ready: false,
+      },
+    });
+    render(
+      <OffsiteView
+        {...base}
+        reviews={{ ...noReviews, rows: [platform] }}
+        review={platform.platform}
+      />,
+    );
+    expect(screen.getByText("Cited in 5 of 50 answers")).toBeTruthy();
+    expect(screen.getByText("Not started")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), {
+      target: { value: "ur" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Draft request" }));
+    await waitFor(() =>
+      expect(actions.createDraft).toHaveBeenCalledWith("b", "review", platform.platform, "ur"),
+    );
+    expect(await screen.findByText(/Kyro never sends this/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^send/i })).toBeNull();
+  });
+
+  it("says when no review page is cited", () => {
+    render(<OffsiteView {...base} />);
+    expect(screen.getByText("No review page is cited in the latest 50 answers.")).toBeTruthy();
   });
 });

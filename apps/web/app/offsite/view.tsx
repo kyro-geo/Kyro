@@ -1,11 +1,12 @@
 import { LockedButton } from "@/components/locks";
-import type { Brand, CitationGaps, OffsiteAllowance, RedditPanel } from "@/lib/api";
+import type { Brand, CitationGaps, OffsiteAllowance, RedditPanel, Reviews } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import type { Lock } from "@/lib/locks";
 
 import { CollapseAll, GapStatus } from "./forms";
 import styles from "./offsite.module.css";
 import { RedditSection } from "./reddit";
+import { ReviewsSection } from "./reviews";
 import { failed, Section, STATUS } from "./section";
 import { ListingWorkspace } from "./workspace";
 
@@ -15,6 +16,9 @@ export type OffsiteProps = {
   gaps: Loaded<CitationGaps>;
   allowance: Loaded<OffsiteAllowance>;
   reddit: Loaded<RedditPanel>;
+  reviews: Loaded<Reviews>;
+  /** The review platform whose request workspace is open, from the address. */
+  review?: string;
   /** The gap whose workspace is open, from the address. */
   open?: string;
   /** The Reddit thread whose reply workspace is open, from the address. */
@@ -70,6 +74,13 @@ export function OffsiteView(props: OffsiteProps) {
         open={props.thread}
       />
       <GapsSection {...props} />
+      <ReviewsSection
+        brand={props.brand.id}
+        reviews={props.reviews}
+        allowance={props.allowance === "error" ? null : props.allowance}
+        draftLock={props.draftLock}
+        open={props.review}
+      />
     </div>
   );
 }

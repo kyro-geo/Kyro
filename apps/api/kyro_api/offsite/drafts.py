@@ -26,9 +26,10 @@ from kyro_api.brands import Brand, Input, OwnBrand, limits
 from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import Entitlements
 from kyro_api.errors import problem, responses
-from kyro_api.offsite import drafting, replies
+from kyro_api.offsite import drafting, replies, review_requests
 from kyro_api.offsite.drafting import MAX_BODY, BrandFacts, Kind, Language
 from kyro_api.offsite.reddit import cited_threads
+from kyro_api.offsite.reviews import cited_platforms
 from kyro_api.offsite.routes import current_gaps
 
 router = APIRouter(prefix="/api/brands/{brand_id}/offsite", tags=["offsite"])
@@ -93,7 +94,7 @@ class _Text(Input):
 
 
 class NewOffsiteDraft(_Text):
-    section: Literal["gap", "thread"]
+    section: Literal["gap", "thread", "review"]
     target: str = Field(min_length=3, max_length=300)
     language: Language = "en"
     paste: str = Field(default="", max_length=2000)
@@ -134,12 +135,17 @@ def _checks(
     brand: Brand,
     kind: Kind,
     body: str,
-    questions: list[str],
+    context: dict[str, Any],
     draft_id: UUID | None = None,
 ) -> list[drafting.Check]:
-    """Read with the owner's rights (RLS). Only live evidence the owner owns counts."""
+    """Read with the owner's rights (RLS). Only live evidence the owner owns counts. `context`
+    is what the draft was made from: its questions, and a review platform's name and domains."""
     evidence = live_evidence(connection, brand.id, external=False)
-    names = _names(connection, brand.id, [], questions)
+    names = _names(connection, brand.id, [], list(context.get("questions", [])))
+    if kind == "review_request":
+        return review_requests.request_checks(body, evidence, _facts(brand),
+                                              str(context.get("platform", "")),
+                                              list(context.get("domains", [])))  # fmt: skip
     if kind != "reddit_reply":
         return drafting.listing_checks(body, evidence, _facts(brand), names)
     others = [r[0] for r in connection.execute(
@@ -208,8 +214,9 @@ def _plan_gap(
         facts = drafting.pick_facts(evidence, [*questions, brand.category or "", brand.city or ""])
         text = (drafting.outreach(_facts(brand), facts, questions[0] if questions else None)
                 if kind == "outreach" else drafting.listing(_facts(brand), facts))  # fmt: skip
-        checks = _checks(connection, brand, kind, text, questions)
-    return _Planned(kind, gap.example_url, text, checks, {"questions": questions})
+        context: dict[str, Any] = {"questions": questions}
+        checks = _checks(connection, brand, kind, text, context)
+    return _Planned(kind, gap.example_url, text, checks, context)
 
 
 def _plan_reply(
@@ -227,10 +234,28 @@ def _plan_reply(
         evidence = live_evidence(connection, brand.id, external=False)
         facts = drafting.pick_facts(evidence, about)
         text = replies.reply(_facts(brand), facts, body.language)
-        checks = _checks(connection, brand, "reddit_reply", text, questions)
+        checks = _checks(connection, brand, "reddit_reply", text, {"questions": questions})
     note = replies.TITLE_NOTE if replies.based_on_title(body.paste) else None
     return _Planned("reddit_reply", thread.url, text, checks,
                     {"questions": questions, "note": note})  # fmt: skip
+
+
+def _plan_review(
+    connection: Connection, user: UUID, brand: Brand, body: NewOffsiteDraft
+) -> _Planned:
+    """FR-7.2: a message the owner sends to real customers, asking for an honest review."""
+    _, found = cited_platforms(connection, user, brand.id)
+    platform = next((p for p in found if p.key == body.target), None)
+    if platform is None:
+        raise problem(
+            404, "platform_not_found", "AI did not cite this platform in the latest week."
+        )
+    text = review_requests.request(_facts(brand), platform.name, body.language)
+    context = {"questions": [], "platform": platform.name, "domains": list(platform.domains),
+               "note": "Send it yourself to customers who really used your service."}  # fmt: skip
+    with user_transaction(connection, user):
+        checks = _checks(connection, brand, "review_request", text, context)
+    return _Planned("review_request", platform.example_url, text, checks, context)
 
 
 def _used(connection: Connection, rights: Entitlements, metric: str, scope: str) -> int:
@@ -267,19 +292,25 @@ def create_draft(
         # pasted text: either would make the same draft again and count it twice.
         raise problem(400, "not_supported", "Listings and outreach notes are drafted in English.")
     parts = [body.section, body.target]
+    if body.section == "review" and body.paste:
+        raise problem(400, "not_supported", "A review request uses no pasted text.")
     if body.section == "thread":
         parts += [body.language, body.paste.strip()]
+    elif body.section == "review":
+        parts += [body.language]
     digest = hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
     period = rights.period_start(METRIC)
     with user_transaction(connection, user):
         old = _existing(connection, brand.id, body.target, body.language, digest, period)
         if old is not None:
             response.status_code = 200
-            checks = _checks(connection, brand, old[1], old[4], old[5].get("questions", []), old[0])
+            checks = _checks(connection, brand, old[1], old[4], old[5], old[0])
     if old is not None:
         return _out(old, checks, True, allowance(connection, rights))
     if body.section == "gap":
         planned = _plan_gap(connection, user, brand, body, rights.limit("offsite_gaps_shown"))
+    elif body.section == "review":
+        planned = _plan_review(connection, user, brand, body)
     else:
         planned = _plan_reply(connection, user, brand, body)
     if any(c.id == "duplicate" and not c.passed for c in planned.checks):
@@ -321,8 +352,8 @@ def create_draft(
     assert existing is not None  # noqa: S101  A request at the same moment saved it first.
     response.status_code = 200
     with user_transaction(connection, user):
-        checks = _checks(connection, brand, existing[1], existing[4],
-                         list(planned.context["questions"]), existing[0])  # fmt: skip
+        checks = _checks(connection, brand, existing[1], existing[4], existing[5] or {},
+                         existing[0])  # fmt: skip
     return _out(existing, checks, True, allowance(connection, rights))
 
 
@@ -345,8 +376,7 @@ def edit_draft(
         if found is None:
             raise problem(404, "draft_not_found", "We can't find this draft.")
         kind, context = found
-        checks = _checks(connection, brand, kind, body.body, list(context.get("questions", [])),
-                         draft_id)  # fmt: skip
+        checks = _checks(connection, brand, kind, body.body, context or {}, draft_id)
     row = connection.execute(
         "update drafts set body = %s, checks = %s, status = case when status = 'used' then status "
         "else %s end where id = %s and brand_id = %s "

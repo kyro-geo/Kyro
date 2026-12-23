@@ -93,6 +93,17 @@ class Settings(BaseSettings):
     resend_webhook_secret: SecretStr = SecretStr("")
     # The API's public address, which the payment providers return to and call.
     api_url: str = "http://localhost:8000"
+    # D-094: keyword estimates (FR-3.6, FR-3.7). Paid providers that the team has not approved yet
+    # (Q-023), so both are off by default and nothing calls them until a flag and a key are set.
+    dataforseo_enabled: bool = False
+    dataforseo_login: str = ""
+    dataforseo_password: SecretStr = SecretStr("")
+    dataforseo_rows: int = Field(default=100, ge=1, le=1000)  # Rows a request; each row is paid.
+    serper_enabled: bool = False
+    serper_api_key: SecretStr = SecretStr("")
+    # US dollars for one Serper credit: the dearest pack on serper.dev on 23 December 2026, so the
+    # logged cost is never below the real one. Replace it with the pack the team buys.
+    serper_usd_per_credit: Decimal = Field(default=Decimal("0.001"), ge=0)
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

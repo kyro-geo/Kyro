@@ -9,6 +9,8 @@ import {
   type OffsiteAllowance,
   type RedditPanel,
   type Reviews,
+  type OffsiteSummary,
+  type OffsiteChanges,
 } from "@/lib/api";
 
 import { OffsiteView } from "./view";
@@ -26,11 +28,13 @@ export default async function OffsitePage({
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="offsite">{null}</Shell>;
   const path = `/brands/${brand.id}/offsite`;
-  const [gaps, allowance, reddit, reviews] = await Promise.all([
+  const [gaps, allowance, reddit, reviews, summary, changes] = await Promise.all([
     api<CitationGaps>("GET", `${path}/gaps`),
     api<OffsiteAllowance>("GET", `${path}/allowance`),
     api<RedditPanel>("GET", `${path}/reddit`),
     api<Reviews>("GET", `${path}/reviews`),
+    api<OffsiteSummary>("GET", `${path}/summary`),
+    api<OffsiteChanges>("GET", `${path}/changes`),
   ]);
   const { gap, thread, review } = await searchParams;
   // The server refuses every draft on a plan with no Off-Site drafts (BR-46); the page mirrors it.
@@ -46,6 +50,8 @@ export default async function OffsitePage({
         allowance={allowance.ok ? allowance.data : "error"}
         reddit={reddit.ok ? reddit.data : "error"}
         reviews={reviews.ok ? reviews.data : "error"}
+        summary={summary.ok ? summary.data : "error"}
+        changes={changes.ok ? changes.data : "error"}
         review={review}
         open={gap}
         thread={thread}

@@ -2,7 +2,13 @@
 
 import { useActionState } from "react";
 
-import { type ActionState, setGapStatus, setReviewStatus, setThreadStatus } from "./actions";
+import {
+  type ActionState,
+  refreshOffsite,
+  setGapStatus,
+  setReviewStatus,
+  setThreadStatus,
+} from "./actions";
 
 /** BR-34: Open, In progress (submitted), Done (listed). Only a later probe sets Verified. */
 export function GapStatus(props: { brand: string; source: string; status: string }) {
@@ -134,6 +140,17 @@ export function ReviewStatus(props: { brand: string; platform: string; status: s
           {state.error}
         </p>
       )}
+    </form>
+  );
+}
+
+/** Re-reads the stored answers; it costs nothing and runs no probe (BR-44). */
+export function Refresh() {
+  return (
+    <form action={refreshOffsite}>
+      <button className="button" aria-label="Refresh: re-read stored data, no cost">
+        Refresh
+      </button>
     </form>
   );
 }

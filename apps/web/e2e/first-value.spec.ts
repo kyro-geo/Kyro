@@ -182,6 +182,13 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // prettier-ignore
     ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "offsite.sql")) },
+  );
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "verdicts.sql")) },
   );
   for (const { name, colorScheme, width } of [
@@ -252,6 +259,20 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await view.getByRole("tab", { name: "Checks" }).click();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
+    // Off-Site: from stored citations only, with drafts the owner copies (FR-7.1 to FR-7.9).
+    await view.goto("/offsite");
+    await expect(view.getByRole("heading", { name: "Off-Site", level: 1 })).toBeVisible();
+    await expect(view.getByRole("region", { name: "Off-Site summary" })).toBeVisible();
+    await expect(view.getByRole("link", { name: "Best dentist in Lahore?" })).toBeVisible();
+    await expect(view.getByText("Google Business Profile")).toBeVisible();
+    await expect(view.getByText("lahore-business-directory.example").first()).toBeVisible();
+    await view.getByRole("link", { name: "Draft reply: Best dentist in Lahore?" }).click();
+    await view.getByRole("button", { name: "Draft reply" }).click();
+    await expect(view.getByRole("textbox", { name: /^Reply/ })).toHaveValue(/^Disclosure:/);
+    await expect(view.getByRole("list", { name: "Live checks" })).toBeVisible();
+    await expect(view.getByRole("button", { name: /^(post|send|submit)/i })).toHaveCount(0);
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`offsite-${name}.png`), fullPage: true });
     // Results: the stored held-out verdict, its counts and band, and the method (FR-8.8, FT-91).
     await view.goto("/results");
     await expect(view.getByRole("heading", { name: "Results", level: 1 })).toBeVisible();

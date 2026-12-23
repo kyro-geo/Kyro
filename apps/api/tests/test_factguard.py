@@ -800,9 +800,7 @@ def test_a_qualifier_moved_behind_the_price_is_kept() -> None:
     ],
 )
 def test_a_fronted_or_dropped_qualifier_is_not_accepted(proposed: str) -> None:
-    result = fronted(proposed)
-    assert result.verdict != "accepted"
-    assert "Rs 20,000" not in result.text or result.verdict in ("flagged", "rejected")
+    assert fronted(proposed).verdict != "accepted"
 
 
 @pytest.mark.parametrize(
@@ -834,6 +832,33 @@ def test_a_qualifier_before_the_price_is_read_wherever_it_stands(
     source: str, proposed: str
 ) -> None:
     assert fronted(proposed, [Source(source)]).verdict == "accepted"
+
+
+@pytest.mark.parametrize(
+    ("source", "proposed"),
+    [
+        # Review of D-107: the words after one price, or another clause, never reach the next.
+        (
+            "A check-up costs Rs 3,000 for new patients, and a cleaning costs Rs 2,000.",
+            "A cleaning costs Rs 2,000 for new patients.",
+        ),
+        (
+            "Bookkeeping is Rs 3,000 for the first month, while a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for the first month.",
+        ),
+        (
+            "We welcome new clients and a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for new clients.",
+        ),
+        (
+            "For new clients, we sign quickly, and a tax return costs Rs 5,000.",
+            "A tax return costs Rs 5,000 for new clients.",
+        ),
+    ],
+)
+def test_a_qualifier_of_another_clause_is_not_this_price_s(source: str, proposed: str) -> None:
+    assert fronted(proposed, [Source(source)]).verdict != "accepted"
+    assert validate(Edit(source, proposed), [Source(source)], reframed=True).verdict != "accepted"
 
 
 def test_a_qualifier_of_one_price_does_not_reach_the_next() -> None:

@@ -1549,6 +1549,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/offsite/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Citation Gaps
+         * @description FR-7.1: every row traces to stored citations of the latest week. Free sees the top 3.
+         */
+        get: operations["getCitationGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/offsite/gaps/{source}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Citation Gap Status
+         * @description Mark as submitted (In progress) or listed (Done), or undo it (FR-7.1, UC-29). Kyro does
+         *     not submit anything.
+         */
+        put: operations["setCitationGapStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -2554,6 +2595,23 @@ export interface components {
             /** Related Pages */
             related_pages: components["schemas"]["RelatedPage"][];
         };
+        /** CitationGaps */
+        CitationGaps: {
+            /** Week */
+            week: string | null;
+            /** Tracked Answers */
+            tracked_answers: number;
+            /** Rows */
+            rows: components["schemas"]["GapRow"][];
+            /** Shown Limit */
+            shown_limit: number | null;
+            /** More Locked */
+            more_locked: number;
+            /** Required Plan */
+            required_plan: string | null;
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** Competitor */
         Competitor: {
             /**
@@ -3096,6 +3154,47 @@ export interface components {
             channels: components["schemas"]["Named"][];
             /** Ai Sources */
             ai_sources: components["schemas"]["Named"][];
+        };
+        /** GapRow */
+        GapRow: {
+            /** Source */
+            source: string;
+            /** Kind */
+            kind: ("directory" | "review" | "media" | "video") | null;
+            /** Example Url */
+            example_url: string;
+            /** Example Title */
+            example_title: string | null;
+            /** Cited For */
+            cited_for: string[];
+            /** Prompts Affected */
+            prompts_affected: number;
+            /** Questions */
+            questions: string[];
+            /** Engines */
+            engines: string[];
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done" | "verified";
+            /** Task Id */
+            task_id: string | null;
+            /** Current */
+            current: boolean;
+        };
+        /** GapStatus */
+        GapStatus: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done";
         };
         /** GenerateArticle */
         GenerateArticle: {
@@ -10917,6 +11016,136 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCitationGaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationGaps"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setCitationGapStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStatus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapRow"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

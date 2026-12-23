@@ -29,6 +29,7 @@ export type CompetitorList = Schemas["CompetitorList"];
 export type ShareOfVoice = Schemas["ShareOfVoice"];
 export type WhereTheyWin = Schemas["WhereTheyWin"];
 export type TopicGaps = Schemas["TopicGaps"];
+export type CitationGaps = Schemas["CitationGaps"];
 export type GoogleStatus = Schemas["GoogleStatus"];
 export type GoogleSummary = Schemas["GoogleSummary"];
 export type GoogleChoices = Schemas["GoogleChoices"];

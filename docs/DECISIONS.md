@@ -1278,3 +1278,33 @@ Measured result: on the article fixtures, the catch rate rose from 0.848 to 0.98
 SRS replacement text: FR-5.3 (add): "In generated text, a number the evidence states but with other words beside it (what, who, when or how often) is not replaced by a placeholder: the passage is left out and listed in Checks."
 Reversible: yes. The `reframed` argument of `kyro_api.improve.factguard.validate`.
 
+
+## D-089: Phase 11 starts before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 5, 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 24 December 2026 the launch line (Phase 9's exit check) is still not met, and the exit checks of Phases 1, 3, 4, 5 and 6 are still open for the reasons D-085 lists (engine keys, labelled data, the Google client, the GitHub App, legal review, payment providers). Off-Site is second after launch in CLAUDE.md Section 5. It reads only stored answers and their citations, so it can be built and tested on fixtures.
+Options: A) wait for the keys, sites, labels and providers; B) start Phase 11 and keep the open checks open, as D-053, D-057, D-069, D-073, D-081 and D-085 did.
+Decision: B, decided by the team: keep going without waiting for input. `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` stay untagged until their checks pass. Phase 11's exit check is "no Reddit fetch anywhere in the code; all draft checks enforced". `v0.11.0` may be tagged only if that check passes, and its release notes must say that the launch line is still not met.
+Customer effect: none yet. Off-Site has no real answers to read until an engine is called with a real key (Q-006).
+Cost effect: none. Off-Site makes no paid call (D-090).
+SRS replacement text: none.
+Reversible: yes
+
+## D-090: How Off-Site works in this version
+Affects: FR-7.1 to FR-7.9, FR-3.4, BR-15, BR-16, BR-25, BR-29, BR-34, BR-38, BR-39, BR-44, BR-46, UC-13, UC-28, UC-29, S-11, API-37, Algorithm 11, FT-21, FT-42, FT-43, FT-71, FT-72, FT-88 to FT-90, FT-104
+Problem and evidence: FR-7.1 to FR-7.9 leave open which answers a section reads, how a cited address becomes a "directory", "review site", "media" or "video", how a gap is told from a source the brand already has, how drafts are written, and what verifies an action. UC-13 asks for "targets per niche, city and engine"; the only data Kyro has for that is its own stored answers. The writing model has never run with a real key (Q-006, Q-021), and every Off-Site draft is free to the customer, so a model call per draft would be a cost no credit pays for.
+Options:
+- A: a writing-model call per draft, like Blog Writer.
+- B: drafts built by code from the evidence store and fixed templates, checked by the same fact guard; no model call.
+- C: no drafts until the model is measured.
+Decision: B.
+- **What is read.** The latest weekly week of succeeded answers, without spot-checks and without questions the owner removed (`kyro_api/offsite/answers.py`). Weekly changes and the Visibility Score also read the week before.
+- **Kinds of source.** From the cited address only, never a fetch: Reddit threads (`/r/<name>/comments/...`), forums, directories, review sites, media and video, by lists and a few words in the domain or path (`kyro_api/offsite/sources.py`, `SOURCES_VERSION`). Government and education sites and anything unknown are "other" and are not shown as gaps, because a listing cannot fix them. Forums other than Reddit are not shown in this version.
+- **A citation gap** is a directory, review site, media or video source, by domain, cited in at least one latest-week answer that names another business and not the brand, and in no answer that names the brand. The brand's own site and the tracked competitors' sites are never gaps. "Cited for" is every business those answers name, so Free (no tracked competitors) sees gaps too. Priority: High from 3 questions on 2 engines, Medium from 4 questions or 2 engines, otherwise Low; a design default to calibrate (Section 3.5).
+- **Free** sees the top `offsite_gaps_shown` (3) gaps; drafting is locked (402 from the entitlement service, `offsite_drafts_month` is 0).
+- **Statuses** are shared tasks (module `off_site`; sources `citation_gap`, `reddit_thread`, `review`). The owner moves Open, In progress (submitted, posted, requested) and Done (listed). Only the weekly job sets Verified, when a later answer that names the brand cites the source, or, for a thread, a later answer that cites the thread names the brand. A source the owner acted on stays listed after it stops being a gap.
+- **Drafts** (listing, outreach, Reddit reply, review request) are built by code: the brand's name, category and city, and evidence items from the evidence store, picked by shared words with the thread title, question or pasted comment. Unknown details are typed placeholders such as `[ADD PHONE]`. Every draft goes through the fact guard (`validate`, model-text strictness) and its own checks, and the checks run again on every edit. Nothing is sent, posted or submitted: there is no such action in the API or the screen.
+- **Caps.** Each new draft counts 1 against `offsite_drafts_month` (30, 150 and 500 from the plans table, never in code) through the entitlement service, keyed so a retry counts once; Reddit replies also count against `reddit_drafts_per_brand_day` (5, a Q-005 default). Opening the same draft again (same kind, target, language and pasted text in the cycle) returns it without counting. No credit is used (`credit_costs.offsite_draft` is 0).
+Customer effect: every Off-Site row traces to stored answers; drafts are short and plain, never invent a fact, and appear at once. A model would write more natural text; that is a later decision, to be made on measured quality and cost.
+Cost effect: none. Off-Site makes no paid call; reading stored data and drafting cost only server time.
+SRS replacement text: FR-7.1 (add): "A citation gap is a directory, review, media or video source cited in the latest week's answers that name another business and not the brand, and in none that name the brand." FR-7.4 (replace "writes drafts only from the evidence store through the fact guard" with): "builds drafts from the evidence store and fixed templates, without a model call, and checks them with the fact guard."
+Reversible: yes (the lists, the priority rule and the window are constants in `kyro_api/offsite`; the caps are plan configuration).

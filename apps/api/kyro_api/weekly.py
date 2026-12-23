@@ -31,6 +31,7 @@ from kyro_api.measure.sov import Share, trend
 from kyro_api.measure.stats import Band, overlaps
 from kyro_api.notifications import unsubscribe_token
 from kyro_api.settings import Settings
+from kyro_api.text import printable
 
 log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
@@ -266,7 +267,7 @@ def _unfinished(connection: Connection, brand: UUID, week: date, plan: tuple[str
 
 def _plain(text: str) -> str:
     """A customer-written name, on one line and without control characters."""
-    return " ".join("".join(c if c.isprintable() else " " for c in text).split())[:120]
+    return " ".join("".join(c if printable(c) else " " for c in text).split())[:120]
 
 
 def compose(

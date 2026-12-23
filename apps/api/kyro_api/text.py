@@ -1,6 +1,24 @@
-"""Finding names in text of any script."""
+"""Finding names in text of any script, and checking that typed text is plain."""
 
 from collections.abc import Iterable
+
+# Urdu, Persian and other scripts need the zero-width non-joiner and joiner inside words, so they
+# count as plain text. Every other invisible or control character does not (bidi overrides, for
+# example, can make text read differently from what is stored).
+JOINERS = "\u200c\u200d"
+_NO_JOINERS = str.maketrans("", "", JOINERS)
+
+
+def printable(char: str) -> bool:
+    return char.isprintable() or char in JOINERS
+
+
+def is_plain(text: str, *, lines: bool = False) -> bool:
+    """One line of printable text (or several lines and tabs with `lines`), Urdu joiners allowed."""
+    allowed = text.translate(_NO_JOINERS)
+    if lines:
+        allowed = allowed.replace("\n", "").replace("\t", "")
+    return allowed.isprintable()
 
 
 def fold(text: str) -> str:

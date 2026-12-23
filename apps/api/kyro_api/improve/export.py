@@ -29,6 +29,7 @@ from kyro_api.auth import CurrentUser
 from kyro_api.brands import OwnBrand, limits
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
+from kyro_api.text import printable
 
 Connection = psycopg.Connection[Any]
 Format = Literal["txt", "html", "docx"]
@@ -111,7 +112,7 @@ _RELS = (
 
 def _paragraph(text: str, bold: bool = False) -> str:
     run = "<w:rPr><w:b/></w:rPr>" if bold else ""
-    safe = xml_escape("".join(c for c in text if c in "\t" or c.isprintable()))
+    safe = xml_escape("".join(c for c in text if c in "\t" or printable(c)))
     return f'<w:p><w:r>{run}<w:t xml:space="preserve">{safe}</w:t></w:r></w:p>'
 
 

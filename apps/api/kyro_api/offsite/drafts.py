@@ -31,6 +31,7 @@ from kyro_api.offsite.drafting import MAX_BODY, BrandFacts, Kind, Language
 from kyro_api.offsite.reddit import cited_threads
 from kyro_api.offsite.reviews import cited_platforms
 from kyro_api.offsite.routes import current_gaps
+from kyro_api.text import is_plain
 
 router = APIRouter(prefix="/api/brands/{brand_id}/offsite", tags=["offsite"])
 Connection = psycopg.Connection[Any]
@@ -73,9 +74,6 @@ class OffsiteDraft(BaseModel):
 
 
 # Urdu text joins letters with these; they are not control characters.
-_JOINERS = str.maketrans("", "", "\u200c\u200d")
-
-
 class _Text(Input):
     @field_validator("*")
     @classmethod
@@ -85,10 +83,7 @@ class _Text(Input):
         if not isinstance(value, str):
             return value
         value = value.replace("\r\n", "\n")
-        allowed = value.translate(_JOINERS)
-        if info.field_name in ("body", "paste"):
-            allowed = allowed.replace("\n", "").replace("\t", "")
-        if not allowed.isprintable():
+        if not is_plain(value, lines=info.field_name in ("body", "paste")):
             raise ValueError("Use plain text.")
         return value
 
@@ -333,8 +328,10 @@ def create_draft(
                 scope = str(brand.id)
                 used = _used(connection, rights, DAILY_REDDIT, scope)
                 rights.require_room(DAILY_REDDIT, used, 1, code="reddit_daily_limit")
-                rights.use(connection, DAILY_REDDIT, key=key, scope=scope)
-            rights.use(connection, METRIC, key=key)
+                rights.use(
+                    connection, DAILY_REDDIT, key=key, scope=scope, code="reddit_daily_limit"
+                )
+            rights.use(connection, METRIC, key=key, code="draft_limit")
             # `target` keeps the page to open; `source_key` is the API's target.
             saved = connection.execute(
                 "insert into drafts (brand_id, kind, target, language, body, checks, status, "

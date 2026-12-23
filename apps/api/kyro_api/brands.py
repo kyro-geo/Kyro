@@ -27,6 +27,7 @@ from kyro_api.measure.questions import is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
 from kyro_api.measure.schedule import WEEKLY, usable_engines
 from kyro_api.settings import Settings, get_settings
+from kyro_api.text import is_plain
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
@@ -43,7 +44,7 @@ class Input(BaseModel):
     @classmethod
     def storable(cls, value: Any) -> Any:
         for text in value if isinstance(value, list) else [value]:
-            if isinstance(text, str) and not text.isprintable():
+            if isinstance(text, str) and not is_plain(text):
                 raise ValueError("Use one line of plain text.")
         return value
 

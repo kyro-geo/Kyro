@@ -320,7 +320,12 @@ def run_guard(data: GuardSet) -> list[GuardOutcome]:
     return out
 
 
-def factguard_report(outcomes: list[GuardOutcome]) -> Report:
+def factguard_report(
+    outcomes: list[GuardOutcome],
+    where: str = (
+        "Cases are in eval/labels/factguard.json; rev- cases came from the independent review."
+    ),
+) -> Report:
     title = "Evaluation 3: fact-guard catch rate"
     planted = [o for o in outcomes if o.case.planted]
     clean = [o for o in outcomes if not o.case.planted]
@@ -343,7 +348,7 @@ def factguard_report(outcomes: list[GuardOutcome]) -> Report:
         "",
         "A planted case is caught when the fake is gone from the text the user sees (replaced by a",
         "placeholder), or when the edit is flagged or rejected and so cannot be used unreviewed.",
-        "Cases are in eval/labels/factguard.json; rev- cases came from the independent review.",
+        where,
         "",
         "| Verdict | Planted | Clean |",
         "|---|---|---|",
@@ -553,7 +558,35 @@ def factguard_all() -> Report:
     extra = load_article_set(HERE / "labels" / "factguard_articles.json").cases
     met, lines = article_lines(run_articles(data, article_cases(data, extra)))
     report.lines[0] += f" Articles: targets {'met' if met else 'not met'} (below)."
-    return Report(report.title, [*report.lines, "", *lines])
+    return Report(report.title, [*report.lines, "", *lines, *heldout_lines()])
+
+
+HELDOUT = HERE / "labels" / "factguard_heldout.json"
+
+
+def heldout_lines(path: Path = HELDOUT) -> list[str]:
+    """D-107: cases written after the fix, by someone who did not see it, and never used to
+    design or tune the guard. They are reported apart, so a fix that only fits the cases above
+    shows here."""
+    if not path.exists():
+        return []
+    data = load_guard_set(path)
+    passages = factguard_report(run_guard(data), "These cases are the held-out set above.")
+    _, articles = article_lines(run_articles(data, article_cases(data)))
+    return [
+        "",
+        "## Held-out cases (D-107)",
+        "",
+        f"Cases in {path.relative_to(HERE.parent).as_posix()}, written by an independent",
+        "reviewer after the fix of D-107 and not used to design or tune it. They are invented",
+        "businesses; a person should still review their labels.",
+        "",
+        "### Edits",
+        "",
+        *passages.lines,
+        "",
+        *(f"#{line}" if line.startswith("## ") else line for line in articles),
+    ]
 
 
 # Evaluation 6: JSON-LD validity ------------------------------------------------------------

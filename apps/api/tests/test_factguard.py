@@ -758,3 +758,61 @@ def test_two_prices_reworded_keep_their_services(proposed: str) -> None:  # R9
 def test_two_prices_swapped_with_the_service_after_are_rejected() -> None:  # R9
     swapped = "We charge Rs 8,000 for salaried returns and Rs 5,000 for business returns."
     assert validate(Edit(BOTH, swapped), [Source(BOTH)]).verdict == "rejected"
+
+
+# D-107: a qualifier moved to the front of the sentence is read like one after the price. ------
+
+FRONTED = [Source("Business returns cost Rs 8,000 for the first year. Audits cost Rs 20,000.")]
+
+
+def fronted(proposed: str, sources: list[Source] = FRONTED):  # type: ignore[no-untyped-def]
+    return validate(Edit("", proposed), sources, reframed=True)
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        "For the first year, a business return costs Rs 8,000.",
+        "For the first year, business returns are Rs 8,000.",
+    ],
+)
+def test_a_qualifier_moved_to_the_front_is_kept(proposed: str) -> None:
+    assert fronted(proposed).verdict == "accepted"
+
+
+def test_a_qualifier_moved_behind_the_price_is_kept() -> None:
+    source = [Source("For new clients, a salaried return costs Rs 5,000.")]
+    assert fronted("A salaried return costs Rs 5,000 for new clients.", source).verdict == (
+        "accepted"
+    )
+
+
+@pytest.mark.parametrize(
+    "proposed",
+    [
+        # A fronted qualifier that the evidence does not give this price.
+        "For new clients, audits cost Rs 20,000.",
+        "For the first year, audits cost Rs 20,000.",
+        "Every month, audits cost Rs 20,000.",
+        "Excluding tax, audits cost Rs 20,000.",
+        # The qualifier the evidence gives the price, dropped.
+        "Business returns cost Rs 8,000.",
+    ],
+)
+def test_a_fronted_or_dropped_qualifier_is_not_accepted(proposed: str) -> None:
+    result = fronted(proposed)
+    assert result.verdict != "accepted"
+    assert "Rs 20,000" not in result.text or result.verdict in ("flagged", "rejected")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "In Lahore, returns cost Rs 5,000.",  # A place, not a frame.
+        "For 20 years, returns have cost Rs 5,000.",  # A number of its own.
+        "For students, we teach; fees are Rs 5,000.",  # Another clause.
+    ],
+)
+def test_only_a_fronted_frame_of_the_same_clause_counts(text: str) -> None:
+    (price,) = [c for c in claims(text) if c.kind == "currency"]
+    assert price.frame == frozenset()

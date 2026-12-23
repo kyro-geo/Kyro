@@ -150,10 +150,11 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012) (#105 to #110, `v0.11.0`)
 - [x] Phase 12: keywords, new competitor pages, Agency brands, PDF, alerts (#112 to #118, `v0.12.0`)
 - [x] Phase 13: Page Builder, with evaluation 9 (#120 to #126, `v0.13.0`)
-- [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete (started 23 December 2026 without the pilot inputs, D-103)
+- [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete. Built without the pilot inputs on 23 December 2026 (#127 to #131, D-103): `EVALUATION.md`, the README, the CHANGELOG and the pilot tooling are done; the pilot and the outcome check wait for Q-006, Q-009 and Q-021
 
 ## Phase 14: pilot and proof
 - [x] Local database guard for tools and tests (#127, D-104)
+- [x] `docs/EVALUATION.md`, `docs/TEAM_ACTIONS.md`, README and CHANGELOG (#130, #131)
 - [x] Pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`) and 12 (time to first value) with their export (`eval/pilot.py`, `eval/export_pilot.py`)
 - [ ] A command that runs `scripts/check_access.py` against staging (read-only, behind the database guard's opt-in), before the first pilot owner signs up
 - [ ] Evaluation 4: shares of accepted, flagged and rejected edits per run from the `edits` table, with an alert when a share jumps; today only the fact-guard fixture run reports them

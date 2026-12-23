@@ -14,7 +14,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
 
-Counted from the rows on 23 December 2026. "Passing" includes rows passing with a stated limit (for example "on made-up answers"); FT-76 is written but not run (Q-006).
+Counted from the rows on 23 December 2026 (after Phase 14, which changed no SRS test: its new tests cover the database guard, evaluations 10 and 12, Urdu text and the weekly email's Sources section, listed in `PROGRESS.md`). "Passing" includes rows passing with a stated limit (for example "on made-up answers"); FT-76 is written but not run (Q-006).
 
 The SRS says in its summary that it has 109 tests (49 functional). The tables hold 120 functional tests, and FR-8.9 also names IT-10, which has no row. The total is 181.
 

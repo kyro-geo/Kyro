@@ -191,6 +191,7 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 - **Check the plan limits used:** Page Builder on Pro and Agency only; 20 pages a batch on Pro and 50 on Agency; 2 credits a page. All come from the plans table and `credit_costs`, as CLAUDE.md Section 11 says. Say if any should change.
 - **The GitHub pull request for a batch (FR-6.6)** is not built; the owner downloads a ZIP. It is in `BACKLOG.md`. Say if it must come before the pilot.
 - **A local hazard, for whoever runs the tools:** `scripts/check_migrations.py` reads `DATABASE_URL` from the local `.env`, which on this machine points at a hosted Supabase pooler. A run on 23 December 2026 stopped while parsing that address, before connecting, so nothing ran against the hosted database. Run the migration check only in CI, or set a local `DATABASE_URL` first. Consider removing the hosted address from `.env` until staging exists.
+  - **Update (23 December 2026, D-104):** the tests, the migration check, `migrate.py`, `grant_admin.py` and the evaluation exports now refuse any database that is not local unless `ALLOW_REMOTE_DATABASE_HOST` names it for one command. The API and the worker are not guarded (staging needs its database), so the advice to remove the hosted address stands.
 
 ## Report and study
 
@@ -206,3 +207,4 @@ Please make these in the Word file; `inputs/` is read-only for development. Exac
 ### Q-009: Pilot businesses and labellers
 Evaluation needs 3 to 5 real business sites for four to six weeks, with owners willing to publish changes and connect Google data. It also needs two people to label claims and answers.
 - **Default:** none can be assumed. Please start asking now, so they can join after Phase 3.
+- **Update (23 December 2026, D-103):** Phase 14 is built to run the pilot the day these exist. What to ask each business, and every step, is in `docs/runbooks/pilot.md`. The full list of team items is `docs/TEAM_ACTIONS.md`.

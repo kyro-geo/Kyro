@@ -4,7 +4,7 @@ The real status of every item that must hold before the first paying customer (C
 
 Status values: **Done** (with evidence), **Built, not verified** (code and tests on fixtures, never run against the real provider), **Blocked** (waiting on the named question), **Not started**.
 
-Last updated: 23 December 2026 (Phase 9).
+Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in one ordered list: `docs/TEAM_ACTIONS.md`.
 
 **Overall: the launch line is NOT met.** The blocking items are listed at the end.
 
@@ -18,8 +18,9 @@ Last updated: 23 December 2026 (Phase 9).
 | Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2), including `weekly_email_failed`. They are not yet emailed to the team: that needs the sending domain (Q-019) and is in the backlog. |
 | Spend caps set | Built, not verified | Daily global and per-user caps exist (`SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`, BR-30) with development values ($1 and $0.50). Production values need the team's budget (Q-006). |
 | SSRF tests passing | Done | `apps/api/tests/test_network.py` and the crawler tests pass in CI on every pull request (Phase 1, reviewed in three rounds). |
-| Evaluation targets met | Blocked | Evaluations 3 (fact guard) and 6 (JSON-LD) meet their targets. Evaluations 1, 2, 7, 8 and 12 need engine keys, labelled data and real sign-ups (Q-006, Q-009). |
-| Pilot reviewed | Not started | Phase 14 (Q-009). |
+| Evaluation targets met | Blocked | `docs/EVALUATION.md` has all 12. On fixtures: evaluation 3 meets its targets on edits but not on articles (false alarms 0.154 against at most 0.10); 6 meets its target; 9 is calibrated on made-up pages. Evaluations 1, 2, 7, 8, 10, 11 and 12 are not run: they need engine keys, staging, labellers and pilot sites (Q-006, Q-009). The tools for 10 (cost per plan) and 12 (time to first value) are built (#128). |
+| Pilot reviewed | Blocked | The runbook is ready (`docs/runbooks/pilot.md`, D-103). The pilot needs Q-006, Q-009 and Q-021. |
+| Tools cannot touch a hosted database by accident | Done | The tests, the migration check and the operator scripts refuse any non-local host unless one is named for one command (#127, D-104, reviewed independently). |
 
 ## Launch line (Section 5)
 
@@ -35,7 +36,7 @@ Last updated: 23 December 2026 (Phase 9).
 | Competitors | Blocked | Needs one real week of answers (Phase 5 exit check). |
 | Improve Pages | Built, not verified | The pull request on a real repository needs the GitHub App (Q-006). |
 | Results with held-out verdicts | Done (fixtures) | Phase 7 hand calculation. No real answers yet. |
-| Weekly email | Built, not verified | Phase 9 (#95, D-084): composed from stored measurements with bands and "not updated" engines, queued after Monday 08:00 local time, checked again at send time (`supabase/tests/test_weekly_email.py`). Sends nothing until Q-019 is answered; never run against Resend. |
+| Weekly email | Built, not verified | Phase 9 (#95, D-084): composed from stored measurements with bands and "not updated" engines, queued after Monday 08:00 local time, checked again at send time (`supabase/tests/test_weekly_email.py`). The Sources section is tested with citations in two weeks (Phase 14). Sends nothing until Q-019 is answered; never run against Resend. |
 | Billing (Stripe, Safepay, trial, plan changes, top-ups) | Built, not verified | Phase 8 on recorded fixtures (Q-016, Q-017). |
 | Settings, all tabs | Done (fixtures) | All seven tabs. Notifications in Phase 9 (#94, D-080, D-083): only the weekly email has a working switch; the others say "Not available yet". |
 | Public site: landing, pricing, Documentation, legal pages | Built, not verified | Phase 9 (#91 to #93): landing, pricing from the plans configuration (FT-45, FT-105), 20 Documentation pages, 9 articles, the four legal drafts. Not indexed until `PUBLIC_INDEXING=true` (D-082), which waits for the legal review (Q-010) and the launch line. |
@@ -51,7 +52,7 @@ Last updated: 23 December 2026 (Phase 9).
 
 ## What blocks the launch
 
-By question, so the team can unblock them by name:
+By question, so the team can unblock them by name (in order of what each unblocks: `docs/TEAM_ACTIONS.md`):
 - Q-004: the legal entity that takes payments (Stripe live mode, Stripe Tax, Safepay merchant account).
 - Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
 - Q-009: pilot businesses and labellers.

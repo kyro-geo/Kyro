@@ -32,6 +32,7 @@ export type TopicGaps = Schemas["TopicGaps"];
 export type CitationGaps = Schemas["CitationGaps"];
 export type OffsiteDraft = Schemas["OffsiteDraft"];
 export type OffsiteAllowance = Schemas["DraftAllowance"];
+export type RedditPanel = Schemas["RedditPanel"];
 export type GoogleStatus = Schemas["GoogleStatus"];
 export type GoogleSummary = Schemas["GoogleSummary"];
 export type GoogleChoices = Schemas["GoogleChoices"];

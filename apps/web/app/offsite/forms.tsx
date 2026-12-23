@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { type ActionState, setGapStatus } from "./actions";
+import { type ActionState, setGapStatus, setThreadStatus } from "./actions";
 
 /** BR-34: Open, In progress (submitted), Done (listed). Only a later probe sets Verified. */
 export function GapStatus(props: { brand: string; source: string; status: string }) {
@@ -60,5 +60,44 @@ export function CollapseAll() {
         Expand All
       </button>
     </div>
+  );
+}
+
+/** FR-7.8: the owner marks a thread as posted, with their comment link. Kyro never posts. */
+export function ThreadStatus(props: { brand: string; thread: string; status: string }) {
+  const [state, submit, pending] = useActionState<ActionState, FormData>(setThreadStatus, {});
+  if (props.status === "verified") return null;
+  return (
+    <form action={submit} className="row">
+      <input type="hidden" name="brand" value={props.brand} />
+      <input type="hidden" name="thread" value={props.thread} />
+      {props.status === "open" && (
+        <label>
+          Link to your comment (optional)
+          <input type="url" name="comment_url" placeholder="Your comment's link on the thread" />
+        </label>
+      )}
+      {props.status === "open" ? (
+        <button className="button" name="status" value="in_progress" disabled={pending}>
+          Mark as posted
+        </button>
+      ) : (
+        <>
+          {props.status === "in_progress" && (
+            <button className="button" name="status" value="done" disabled={pending}>
+              Mark as done
+            </button>
+          )}
+          <button className="button" name="status" value="open" disabled={pending}>
+            Undo
+          </button>
+        </>
+      )}
+      {state.error && (
+        <p className="note error" role="alert">
+          {state.error}
+        </p>
+      )}
+    </form>
   );
 }

@@ -2,12 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OffsiteView } from "@/app/offsite/view";
-import type { Brand, CitationGaps, OffsiteAllowance, OffsiteDraft } from "@/lib/api";
+import type { Brand, CitationGaps, OffsiteAllowance, OffsiteDraft, RedditPanel } from "@/lib/api";
 
 const actions = vi.hoisted(() => ({
   setGapStatus: vi.fn(),
   createDraft: vi.fn(),
   editDraft: vi.fn(),
+  setThreadStatus: vi.fn(),
 }));
 vi.mock("@/app/offsite/actions", () => actions);
 
@@ -43,7 +44,14 @@ const allowance: OffsiteAllowance = {
   required_plan: null,
   required_plan_name: null,
 };
-const base = { brand, gaps, allowance, draftLock: null };
+const noReddit: RedditPanel = {
+  week: "2026-12-14",
+  tracked_answers: 50,
+  subreddits: [],
+  threads: [],
+  data_as_of: "2026-12-15T10:00:00Z",
+};
+const base = { brand, gaps, allowance, draftLock: null, reddit: noReddit };
 const draft: OffsiteDraft = {
   id: "d1",
   kind: "listing",
@@ -137,5 +145,44 @@ describe("Off-Site citation gaps", () => {
     fireEvent.click(screen.getByRole("button", { name: "Draft listing text" }));
     expect(await screen.findByText(/Your plan includes 30 Off-Site drafts a month/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See plans" })).toBeTruthy();
+  });
+});
+
+describe("Reddit panel", () => {
+  const thread: RedditPanel["threads"][number] = {
+    key: "/r/lahore/comments/abc/best_accountant",
+    url: "https://www.reddit.com/r/lahore/comments/abc/best_accountant/",
+    title: "Best accountant in Lahore?",
+    subreddit: "r/lahore",
+    score: 4,
+    points: [true, true, true, true, false],
+    evidence: "cited in 7 of 50 answers across 2 engines",
+    engines: ["chatgpt", "perplexity"],
+    times_cited: 7,
+    brand_mentioned: false,
+    questions: ["best chartered accountant in Lahore"],
+    status: "open",
+    task_id: null,
+    comment_url: null,
+  };
+
+  it("shows threads only from citations, with the score rule and no Reddit numbers", () => {
+    const reddit = {
+      ...noReddit,
+      subreddits: [{ name: "r/lahore", citations: 7, threads: 1 }],
+      threads: [thread],
+    };
+    render(<OffsiteView {...base} reddit={reddit} />);
+    expect(screen.getByRole("link", { name: "Best accountant in Lahore?" })).toBeTruthy();
+    expect(screen.getByText("cited in 7 of 50 answers across 2 engines")).toBeTruthy();
+    expect(screen.getByText(/Communities AI cites: r\/lahore \(7\)/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark as posted" })).toBeTruthy();
+    expect(screen.getByText(/Votes, comments and thread age are not/)).toBeTruthy();
+    expect(screen.queryByText(/upvote/i)).toBeNull();
+  });
+
+  it("says when nothing is cited, without a made-up number", () => {
+    render(<OffsiteView {...base} />);
+    expect(screen.getByText(/No Reddit threads cited for your prompts yet/)).toBeTruthy();
   });
 });

@@ -677,3 +677,19 @@ def test_repeated_directions_must_agree(site: Site) -> None:
 def test_padding_after_gzip_is_ignored(site: Site) -> None:
     site.routes["/"] = reply(gzip.compress(b"text") + b"\x00\n", Content_Encoding="gzip")
     assert site.fetcher.get("http://shop.example/").body == b"text"
+
+
+def test_reddit_is_never_requested_even_after_a_redirect(site: Site) -> None:
+    """BR-16, BR-39, D-012: Reddit data comes only from citations in stored answers."""
+    site.routes["/to-reddit"] = reply(status=302, Location="https://old.reddit.com/r/lahore/")
+    for url in ("https://www.reddit.com/r/lahore/comments/a/b/", "http://redd.it/abc",
+                "https://REDDIT.com./r/x", "https://oauth.reddit.com/api/v1/me",
+                "https://i.redd.it/a.png", "https://www.redditmedia.com/x",
+                "https://www.redditstatic.com/x.js", "https://reddit.app.link/abc"):  # fmt: skip
+        assert code_of(lambda url=url: site.fetcher.get(url)) == "not_allowed", url
+    assert code_of(lambda: site.fetcher.get("http://shop.example/to-reddit")) == "not_allowed"
+    assert site.requests == [("shop.example", "/to-reddit")]
+    assert site.connections == [(PUBLIC, 80)]
+    # A name that only looks like Reddit is another site.
+    site.routes["/"] = reply(b"ok")
+    assert site.fetcher.get("http://notreddit.com/").body == b"ok"

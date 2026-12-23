@@ -9012,6 +9012,184 @@
         }
       }
     },
+    "/api/brands/{brand_id}/offsite/reddit": {
+      "get": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Get Reddit Panel",
+        "description": "FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.",
+        "operationId": "getRedditPanel",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedditPanel"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/offsite/reddit/status": {
+      "put": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Set Thread Status",
+        "description": "Mark as posted (In progress, FR-7.8), Done, or undo. Kyro never posts.",
+        "operationId": "setRedditThreadStatus",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadStatus"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -16622,6 +16800,61 @@
         ],
         "title": "ReadinessCheck"
       },
+      "RedditPanel": {
+        "properties": {
+          "week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "tracked_answers": {
+            "type": "integer",
+            "title": "Tracked Answers"
+          },
+          "subreddits": {
+            "items": {
+              "$ref": "#/components/schemas/Subreddit"
+            },
+            "type": "array",
+            "title": "Subreddits"
+          },
+          "threads": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadRow"
+            },
+            "type": "array",
+            "title": "Threads"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "tracked_answers",
+          "subreddits",
+          "threads",
+          "data_as_of"
+        ],
+        "title": "RedditPanel"
+      },
       "Redirect": {
         "properties": {
           "url": {
@@ -17611,6 +17844,29 @@
         ],
         "title": "StructureOut"
       },
+      "Subreddit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "citations": {
+            "type": "integer",
+            "title": "Citations"
+          },
+          "threads": {
+            "type": "integer",
+            "title": "Threads"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "citations",
+          "threads"
+        ],
+        "title": "Subreddit"
+      },
       "Subscription": {
         "properties": {
           "plan_id": {
@@ -17967,6 +18223,146 @@
           "status"
         ],
         "title": "TaskStatus"
+      },
+      "ThreadRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subreddit": {
+            "type": "string",
+            "title": "Subreddit"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "points": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "times_cited": {
+            "type": "integer",
+            "title": "Times Cited"
+          },
+          "brand_mentioned": {
+            "type": "boolean",
+            "title": "Brand Mentioned"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified"
+            ],
+            "title": "Status"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "comment_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "url",
+          "title",
+          "subreddit",
+          "score",
+          "points",
+          "evidence",
+          "engines",
+          "times_cited",
+          "brand_mentioned",
+          "questions",
+          "status",
+          "task_id",
+          "comment_url"
+        ],
+        "title": "ThreadRow"
+      },
+      "ThreadStatus": {
+        "properties": {
+          "thread": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 10,
+            "title": "Thread"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status"
+          },
+          "comment_url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Comment Url",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "thread",
+          "status"
+        ],
+        "title": "ThreadStatus"
       },
       "Ticket": {
         "properties": {

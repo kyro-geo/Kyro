@@ -45,6 +45,7 @@ class Template(BaseModel):
     status: Literal["open", "in_progress", "done", "verified"]
     detected_pages: int
     updated_at: datetime
+    latest_batch_id: UUID | None  # The screen returns to the newest batch.
 
 
 class NewTemplate(Input):
@@ -131,7 +132,9 @@ class Batch(BaseModel):
 
 _TEMPLATE = """
 select p.id, p.task_id, p.pattern, p.variables, p.location, p.body, p.slug_pattern, p.hub_path,
-  t.status, p.detected_pages, p.updated_at
+  t.status, p.detected_pages, p.updated_at,
+  (select b.id from pb_batches b where b.template_id = p.id
+   order by b.created_at desc limit 1) as latest_batch_id
 from pb_templates p join tasks t on t.id = p.task_id
 where p.brand_id = %s and p.id = %s
 """

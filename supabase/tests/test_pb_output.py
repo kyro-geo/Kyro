@@ -57,6 +57,10 @@ def test_preview_shows_metadata_counts_schema_and_placeholders(
     found = api.get(f"{path}/page-builder/batches/{batch}/preview", headers=headers)
     assert found.status_code == 200, found.text
     preview = found.json()
+    template = db.execute("select template_id from pb_batches where id = %s", (batch,)).fetchone()
+    assert template is not None
+    shown = api.get(f"{path}/page-builder/templates/{template[0]}", headers=headers).json()
+    assert shown["latest_batch_id"] == batch
     assert preview["can_export"] and preview["blocked"] is None and preview["not_written"] == 0
     pages = {p["slug"]: p for p in preview["pages"]}
     assert set(pages) == {"plumber-in-lahore", "plumber-in-karachi", "plumber-in-multan"}

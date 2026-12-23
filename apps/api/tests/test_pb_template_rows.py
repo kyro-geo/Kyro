@@ -44,6 +44,8 @@ def test_values_are_escaped_and_slugs_are_safe() -> None:
     html = t.fill("Plumber in {{ city }} | {{brand}}", values, html=True)
     assert "<script>" not in html and "&lt;script&gt;" in html and "&amp; DHA" in html
     assert t.fill("Plumber in {{ city }}", {"city": "<b>"}, html=False) == "Plumber in <b>"
+    fixed = t.fill("<img src=x onerror=alert(1)> in {{ city }}", {"city": "Lahore"}, html=True)
+    assert fixed == "&lt;img src=x onerror=alert(1)&gt; in Lahore"  # The owner's text too.
     assert t.slug("plumber-in-{city}", {"city": "Johar Town, Lahore"}) == (
         "plumber-in-johar-town-lahore"
     )

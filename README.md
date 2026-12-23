@@ -148,7 +148,7 @@ The nightly live smoke test (`scripts/live_smoke.py`, `.github/workflows/nightly
 
 Migrations are in `supabase/migrations` and only move forward: never edit one that is on `main`. `uv run python scripts/migrate.py` applies the new files to the database in `DATABASE_URL` and records them in the same table as the Supabase command-line tool.
 
-Tools that reach a database (the database tests, the migration check, `migrate.py`, `grant_admin.py` and the evaluation exports) refuse any host that is not on this computer, because a local `.env` may hold a hosted address (D-104). To run one on purpose against staging, set `ALLOW_REMOTE_DATABASE_HOST` to that exact host for that one command. The database tests ignore it: they run only on a local database. The API and the worker themselves are not guarded, because staging and production need their hosted database: never start them locally with a hosted `DATABASE_URL`.
+Tools that reach a database (the database tests, the migration check, `migrate.py`, `grant_admin.py` and the evaluation exports) refuse any host that is not on this computer, because a local `.env` may hold a hosted address (D-104). To run one on purpose against the main database, set `ALLOW_REMOTE_DATABASE_HOST` to that exact host for that one command. The database tests ignore it: they run only on a local database. The API and the worker themselves are not guarded, because production need their hosted database: never start them locally with a hosted `DATABASE_URL`.
 
 ## Evaluations
 

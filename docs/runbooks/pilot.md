@@ -10,7 +10,7 @@ The pilot cannot start until each item below exists. `docs/TEAM_ACTIONS.md` list
 
 | Item | Question | Where it goes |
 |---|---|---|
-| Hosted Supabase project for staging (Postgres 17) | Q-006 | Secret store: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` |
+| The main hosted Supabase project (Postgres 17) | Q-006 | Secret store: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL` |
 | Engine keys, each with a monthly limit set in the provider's account | Q-006, Q-021 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY` |
 | A development and pilot budget, and the daily caps | Q-006 | `SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD` |
 | A sending domain and Resend | Q-019 | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` |
@@ -29,22 +29,22 @@ The pilot cannot start until each item below exists. `docs/TEAM_ACTIONS.md` list
 
 Kyro never publishes for them (BR-15, BR-19), and nothing promises them a result (BR-27).
 
-## 1. Set up staging (week 0)
+## 1. Set up the main database (week 0)
 
-1. Apply the migrations to staging. The guard refuses a remote host unless it is named for this one command (D-104):
+1. Apply the migrations to the main database. The guard refuses a remote host unless it is named for this one command (D-104):
    ```
-   ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/migrate.py --dry-run
-   ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/migrate.py
+   ALLOW_REMOTE_DATABASE_HOST=<main database host> uv run python scripts/migrate.py --dry-run
+   ALLOW_REMOTE_DATABASE_HOST=<main database host> uv run python scripts/migrate.py
    ```
-   Roles and default rights on a hosted project may differ from the local image (Phase 0c). Before the first owner signs up, run the read-only access check against staging with the same opt-in: `ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/check_access.py` (D-106). It must print `access check: no problems`. Step by step: `docs/runbooks/staging-and-keys.md`, A4.
+   Roles and default rights on a hosted project may differ from the local image (Phase 0c). Before the first owner signs up, run the read-only access check against the main database with the same opt-in: `ALLOW_REMOTE_DATABASE_HOST=<main database host> uv run python scripts/check_access.py` (D-106). It must print `access check: no problems`. Step by step: `docs/runbooks/main-db-and-keys.md`, A4.
 2. Turn on Supabase backups and point-in-time recovery. Restore one backup into a scratch project and record the date and result in `docs/LAUNCH_CHECKLIST.md` ("Backups tested").
-3. Set `ENVIRONMENT=staging`, the keys above, and the spend caps the team chose. Leave `BILLING_LIVE_MODE` unset: the pilot uses Stripe test mode (CLAUDE.md Section 0.1). Leave `RETENTION_DELETE_ENABLED` unset unless Q-018 says otherwise.
+3. Set `ENVIRONMENT=production`, the keys above, and the spend caps the team chose. Leave `BILLING_LIVE_MODE` unset: the pilot uses Stripe test mode (CLAUDE.md Section 0.1). Leave `RETENTION_DELETE_ENABLED` unset unless Q-018 says otherwise.
 4. Run the live smoke test once by hand, with a budget of cents: `uv run python scripts/live_smoke.py`. Then set the repository variable `LIVE_SMOKE_ENABLED=true` so the nightly workflow runs it.
 5. Give the team their admin roles: `ALLOW_REMOTE_DATABASE_HOST=<host> uv run python scripts/grant_admin.py <email> owner`.
 
 ## 2. Enrol each business (week 0)
 
-For each business, on staging, as the team member running the pilot, with the owner present:
+For each business, on the main database, as the team member running the pilot, with the owner present:
 
 1. Sign up with the owner's own email, confirm it, and enter the website. Write down the time the URL was entered: evaluation 12 measures from it.
 2. Go through setup with the owner. Keep the suggested questions the owner agrees their customers ask; aim for the plan's full number. Add up to 5 competitors the owner names.

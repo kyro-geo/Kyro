@@ -18,7 +18,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 | Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2), including `weekly_email_failed`. They are not yet emailed to the team: that needs the sending domain (Q-019) and is in the backlog. |
 | Spend caps set | Built, not verified | Daily global and per-user caps exist (`SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`, BR-30) with development values ($1 and $0.50). Production values need the team's budget (Q-006). |
 | SSRF tests passing | Done | `apps/api/tests/test_network.py` and the crawler tests pass in CI on every pull request (Phase 1, reviewed in three rounds). |
-| Evaluation targets met | Blocked | `docs/EVALUATION.md` has all 12. On fixtures: evaluation 3 meets its targets on edits but not on articles (false alarms 0.154 against at most 0.10); 6 meets its target; 9 is calibrated on made-up pages. Evaluations 1, 2, 7, 8, 10, 11 and 12 are not run: they need engine keys, staging, labellers and pilot sites (Q-006, Q-009). The tools for 10 (cost per plan) and 12 (time to first value) are built (#128). |
+| Evaluation targets met | Blocked | `docs/EVALUATION.md` has all 12. On fixtures: evaluation 3 meets its targets on edits but not on articles (false alarms 0.154 against at most 0.10); 6 meets its target; 9 is calibrated on made-up pages. Evaluations 1, 2, 7, 8, 10, 11 and 12 are not run: they need engine keys, the main database, labellers and pilot sites (Q-006, Q-009). The tools for 10 (cost per plan) and 12 (time to first value) are built (#128). |
 | Pilot reviewed | Blocked | The runbook is ready (`docs/runbooks/pilot.md`, D-103). The pilot needs Q-006, Q-009 and Q-021. |
 | Tools cannot touch a hosted database by accident | Done | The tests, the migration check and the operator scripts refuse any non-local host unless one is named for one command (#127, D-104, reviewed independently). |
 
@@ -54,7 +54,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 
 By question, so the team can unblock them by name (in order of what each unblocks: `docs/TEAM_ACTIONS.md`):
 - Q-004: the legal entity that takes payments (Stripe live mode, Stripe Tax, Safepay merchant account).
-- Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
+- Q-006: engine keys, the main hosted Supabase project, the GitHub App and a development budget.
 - Q-009: pilot businesses and labellers.
 - Q-010: the legal review of the four legal pages.
 - Q-015: the Google OAuth client and a test property.

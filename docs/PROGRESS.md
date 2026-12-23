@@ -4,11 +4,13 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
+**D-108: the hosted Supabase project is the main database (`ENVIRONMENT=production`); there is no staging.** Older entries below that say "staging" mean this project.
+
 **Phase 14 (pilot and proof) is built as far as it can go without its inputs** (#127 to #131, D-103). The pilot itself has **not** run: no engine key, no pilot business and no labeller exist yet. Its exit check, "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`", is **not passed**: `docs/EVALUATION.md` lists all 12 evaluations at their real status, but margins need measured costs. `v0.14.0` and `v1.0.0` are not tagged. See the Phase 14 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), finished staging (Q-006) and named the pilot businesses and labellers (Q-009).** Start with `docs/runbooks/staging-and-keys.md` (finish staging, get the keys), then section 2 of the pilot runbook (enrolment). Before the first owner signs up, run the read-only access check on staging (`scripts/check_access.py`, D-106) and see `access check: no problems`. The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
+The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), set up the main database (Q-006) and named the pilot businesses and labellers (Q-009).** Start with `docs/runbooks/main-db-and-keys.md` (set up the main database, get the keys), then section 2 of the pilot runbook (enrolment). Before the first owner signs up, run the read-only access check on the main database (`scripts/check_access.py`, D-106) and see `access check: no problems`. The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
 
 Until then, everything the team must supply or decide is in one ordered list: `docs/TEAM_ACTIONS.md`. Not a question but still blocking the launch: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`).
 

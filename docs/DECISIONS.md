@@ -1548,3 +1548,11 @@ Customer effect: a restated price with its qualifier moved is no longer left out
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
+
+## D-108: One hosted database, no staging
+
+- **Date:** 23 December 2026
+- **Context:** The hosted Supabase project created on 19 December 2026 was planned as staging, with production to follow. The team wants one hosted database for the FYP demo and the pilot.
+- **Decision:** That project is the **main database**. It runs with `ENVIRONMENT=production`. There is no separate staging project. The runbook `docs/runbooks/staging-and-keys.md` is now `docs/runbooks/main-db-and-keys.md`, and the operational docs say "main database" instead of "staging". `BILLING_LIVE_MODE` stays off, so payments stay in test mode (CLAUDE.md Section 0.1).
+- **Unchanged:** the guards of D-104 and D-105. Local tools and a local API or worker still refuse a hosted address unless `ALLOW_REMOTE_DATABASE_HOST` names it for one command. The settings still accept `staging` as a value; nothing uses it.
+- **Risk accepted:** there is no place to try a migration on hosted Postgres before it reaches the main database. Mitigation: `migrate.py --dry-run`, a dump before every migration (runbook A2) and the read-only access check (D-106).

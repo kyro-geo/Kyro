@@ -2,7 +2,7 @@
 
 One list of everything that waits on the team, taken from every open question in `docs/QUESTIONS.md`, ordered by how much each item unblocks. The details, exact steps and defaults are in the question named on each line.
 
-Step by step, with the providers' sign-up and spend-limit pages: [`docs/runbooks/staging-and-keys.md`](runbooks/staging-and-keys.md) (finishing staging, and every engine key, the GitHub App and the Google OAuth client).
+Step by step, with the providers' sign-up and spend-limit pages: [`docs/runbooks/main-db-and-keys.md`](runbooks/main-db-and-keys.md) (finishing the main database, and every engine key, the GitHub App and the Google OAuth client).
 
 Give names only. Never paste a key, password or token into chat, an issue, a pull request or this repository: put it in the secret store and confirm here by variable name.
 
@@ -11,7 +11,7 @@ Last updated: 23 December 2026 (Phase 14).
 ## 1. Unblocks the most: measurement, the pilot and every evaluation
 
 1. **Engine keys and a budget** (Q-006, Q-021, Q-024). `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`, each from an account with a monthly limit set. Also the daily caps: `SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`. Unblocks: probing and scores, AI Queries, the Accuracy Check, competitors, Improve Pages rewrites, Blog Writer, Page Builder, the nightly live smoke test, evaluations 1, 2, 3 (on a real model), 7, 8 and 10, and the exit checks of Phases 1, 3 and 5.
-2. **Finish staging** (Q-006). A hosted Supabase project exists since 19 December 2026, with the first 25 of today's 40 migrations applied (`docs/PROGRESS.md`); its keys are in a developer's `.env` only. Still needed: decide that it is staging, move `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` and `DATABASE_URL` to the secret store, apply the other 15 migrations on purpose (`docs/runbooks/pilot.md`, section 1), and host the API and worker (Hetzner) with `SENTRY_DSN`. The web app is on Vercel. Unblocks: real sign-ups (evaluation 12), the pilot, the backup restore test.
+2. **Finish the main database** (Q-006). A hosted Supabase project exists since 19 December 2026, with the first 25 of today's 40 migrations applied (`docs/PROGRESS.md`); its keys are in a developer's `.env` only. Still needed: move `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` and `DATABASE_URL` to the secret store, apply the other 15 migrations on purpose (`docs/runbooks/pilot.md`, section 1), and host the API and worker (Hetzner) with `SENTRY_DSN`. The web app is on Vercel. Unblocks: real sign-ups (evaluation 12), the pilot, the backup restore test.
 3. **Pilot businesses and two labellers** (Q-009). 3 to 5 businesses for 4 to 6 weeks, with written consent (`docs/runbooks/pilot.md`, section 0). Unblocks: evaluations 1, 2, 8, 9 (real pages) and 11, real verdicts, and Phase 14's exit check.
 4. **The FYP submission date** (Q-001). The pilot needs 4 to 6 weeks and a verdict needs 3 weekly snapshots after a change; neither can be shortened.
 
@@ -25,7 +25,7 @@ Last updated: 23 December 2026 (Phase 14).
 10. **Google data** (Q-015). A Google Cloud project with the three APIs, `GOOGLE_DATA_CLIENT_ID`, `GOOGLE_DATA_CLIENT_SECRET`, `GOOGLE_TOKEN_KEYS`, a test property, and Google's OAuth verification before customers. Unblocks: the Phase 4 exit check and the dashboard's Google cards.
 11. **The GitHub App** (Q-006, Q-021). `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`; contents and pull requests only. Unblocks: the Phase 6 exit check and pull requests for fixes and articles.
 12. **Cloudflare Turnstile and sign-in apps** (Q-006). `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`; `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Turnstile and password reset must exist before sign-up opens to the public.
-13. **May the retention job delete?** (Q-018). `RETENTION_DELETE_ENABLED=true` on staging and production, or not.
+13. **May the retention job delete?** (Q-018). `RETENTION_DELETE_ENABLED=true` on production, or not.
 
 ## 3. Decisions on defaults already in place
 
@@ -48,4 +48,4 @@ Each runs on the stated default until the team says otherwise. They affect cost,
 
 ## 5. On the development computer
 
-25. **The local `.env` holds a hosted `DATABASE_URL`** (Q-024). The tools and tests now refuse it (D-104), but the API and the worker would still use it if started locally. Remove the hosted address from `.env` until staging exists, and keep staging's address in the secret store. The settings loader also warns that it cannot parse several lines of that `.env` (lines 29, 36, 44, 50 and 56 on 23 December 2026); check their format.
+25. **The local `.env` holds a hosted `DATABASE_URL`** (Q-024). The tools and tests now refuse it (D-104), but the API and the worker would still use it if started locally. Remove the hosted address from `.env` until the main database is set up, and keep the main database address in the secret store. The settings loader also warns that it cannot parse several lines of that `.env` (lines 29, 36, 44, 50 and 56 on 23 December 2026); check their format.

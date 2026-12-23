@@ -10,7 +10,7 @@ Writes to `eval/work/` (never committed), with accounts and brands replaced by a
 
 Then run `uv run python eval/harness.py costs ttfv`. Reads only; calls no provider. A database
 that is not local needs ALLOW_REMOTE_DATABASE_HOST set to its host for this one command
-(kyro_api/dbguard.py), for example on staging during the pilot (docs/runbooks/pilot.md).
+(kyro_api/dbguard.py), for example on the main database during the pilot (docs/runbooks/pilot.md).
 
 Usage: uv run python eval/export_pilot.py [--days 30]
 """

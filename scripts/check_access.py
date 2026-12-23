@@ -6,7 +6,7 @@ database in DATABASE_URL in a read-only session, and also says how many migratio
     uv run python scripts/check_access.py
 
 It refuses a database that is not on this computer unless ALLOW_REMOTE_DATABASE_HOST names its
-host for this one command (kyro_api/dbguard.py), for example to check staging before the first
+host for this one command (kyro_api/dbguard.py), for example to check the main database before the first
 owner signs up. It never writes: every statement runs in a read-only transaction, rolled back.
 Exit status: 0 when there is no problem, 1 when there are problems, 2 when it refuses to run.
 """

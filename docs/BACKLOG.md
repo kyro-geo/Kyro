@@ -170,7 +170,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Fact guard, held-out false alarms (D-107, 0.479 on set 2): paraphrased prices ("is priced at", "with X-rays included", "the Rs 4,800 price of"), reworded negations ("not included", "no more than 18"), a number paired with a different noun ("40 strength and cardio machines"); consider a meaning-level check (the accuracy judge) for articles rather than more word rules
 - [ ] Fact guard: Roman Urdu qualifiers ("pehli dafa", "naye clients") are not read; "first" inside "first-time" or as a discourse word counts as a first-time price (review of #136)
 - [ ] A person reviews the fact-guard labels rev4-c3, rev4-c5 and the 192 held-out cases (Q-025)
-- [ ] A staging deploy file for the VPS (API, worker, one beat, Redis with a password, HTTPS proxy); today only the local Compose file exists (`docs/runbooks/staging-and-keys.md`, A7)
+- [ ] A production deploy file for the VPS (API, worker, one beat, Redis with a password, HTTPS proxy); today only the local Compose file exists (`docs/runbooks/main-db-and-keys.md`, A7)
 - [ ] A read-only database role for the staging access check (D-106, option C), once the team agrees to create a role on staging
 - [ ] The evaluation harness writes its reports with CRLF line endings on Windows; write them with `newline="\n"`
 

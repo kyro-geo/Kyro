@@ -21,7 +21,7 @@ Run everything with `make eval` (or `uv run python eval/harness.py <name>`). The
 | 9 | Page Builder thresholds | Fixture only | Calibrated on 48 made-up pages; held-out accuracy 0.812 | `eval/reports/page_builder.md` |
 | 10 | Cost per task and per customer | Not run | No `llm_calls` rows; the comparison with the pricing model is built | `eval/reports/costs.md` |
 | 11 | Held-out study | Not run | Needs pilot sites; the method is checked by simulation and by hand | `eval/reports/w01_verdict.md` |
-| 12 | Time to first value | Not run | Needs 10 real sign-ups on staging | `eval/reports/ttfv.md` |
+| 12 | Time to first value | Not run | Needs 10 real sign-ups on the main database | `eval/reports/ttfv.md` |
 
 **Phase 14 exit check:** "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`." **Not passed.** This file lists every evaluation, but margins cannot be judged without measured costs (evaluation 10), and no pricing proposal is made on estimates alone.
 
@@ -106,7 +106,7 @@ Run everything with `make eval` (or `uv run python eval/harness.py <name>`). The
 
 ## 12. Time to first value
 
-- **Status:** Not run. No real sign-up exists. A hosted Supabase project exists (19 December 2026), but its migrations are behind and the API and worker are not hosted, so it is not a working staging yet (Q-006).
+- **Status:** Not run. No real sign-up exists. A hosted Supabase project exists (19 December 2026), but its migrations are behind and the API and worker are not hosted, so it is not a working main database yet (Q-006).
 - **Built:** `harness.py ttfv`: p50 and p90 minutes from URL to the readiness score and to the first measured snapshot, and how many arrived within 10 minutes. Brands without a snapshot count as not reached, so they are not hidden.
 - **Only earlier measurement:** in Phase 1, one public site (python.org) on a local computer showed readiness after 21 seconds. That run had no engine key, so no snapshot, and it is not a customer sign-up.
 

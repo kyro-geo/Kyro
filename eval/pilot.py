@@ -211,7 +211,7 @@ def ttfv_report(rows: Sequence[FirstValue]) -> tuple[str, list[str]]:
     ]
     if len(done) < MIN_BRANDS:
         return title, [
-            f"**Not run.** It needs at least {MIN_BRANDS} real sign-ups on staging that entered a "
+            f"**Not run.** It needs at least {MIN_BRANDS} real sign-ups on the main database that entered a "
             f"URL more than an hour before the export, or reached a snapshot; {len(done)} so far."
         ]
     snapshot = [_minutes(r.url_at, r.snapshot_at) for r in done]

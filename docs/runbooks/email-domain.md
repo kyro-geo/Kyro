@@ -20,7 +20,7 @@ v=DMARC1; p=none; rua=mailto:<team address for reports>; adkim=r; aspf=r
 
 After two weeks of clean reports with no failures from Kyro's mail, change `p=none` to `p=quarantine`. Gmail and Yahoo require SPF, DKIM, DMARC and one-click unsubscribe for bulk senders; Kyro sends the `List-Unsubscribe` and `List-Unsubscribe-Post` headers on every weekly email.
 
-## 3. Store the values (server and staging environments only)
+## 3. Store the values (server and Vercel only)
 | Name | Value |
 |---|---|
 | `RESEND_API_KEY` | A Resend API key with **sending access** only, limited to the verified domain. |
@@ -29,7 +29,7 @@ After two weeks of clean reports with no failures from Kyro's mail, change `p=no
 | `RESEND_WEBHOOK_SECRET` | The signing secret of the webhook in step 4 (`whsec_...`). |
 | `SITE_URL` | The public address of the web app. The links in emails point there. |
 
-Use different keys for staging and production.
+Keep local and production keys separate.
 
 ## 4. Bounces and complaints webhook
 In Resend, open Webhooks > Add endpoint:
@@ -39,7 +39,7 @@ In Resend, open Webhooks > Add endpoint:
 Copy the signing secret into `RESEND_WEBHOOK_SECRET`. A permanent bounce or a spam complaint stops every non-billing email to that address until the customer changes it. A temporary bounce changes nothing.
 
 ## 5. Check it works
-1. Sign in on staging with a test account on a paid plan or the trial.
+1. Sign in on the main database with a test account on a paid plan or the trial.
 2. Confirm the email: a payment in Stripe test mode sends a receipt.
 3. Look at the received email's headers: `spf=pass`, `dkim=pass` and `dmarc=pass` must be shown.
 4. In Resend, send a test to `bounced@resend.dev`. The webhook must answer 200, and the account's Settings > Notifications must show the bounce notice.

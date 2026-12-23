@@ -3,7 +3,7 @@
 Usage: uv run python scripts/migrate.py [--dry-run]
 
 Refuses a database that is not on this computer unless ALLOW_REMOTE_DATABASE_HOST names its
-host for this one command (kyro_api/dbguard.py), for example when applying them to staging.
+host for this one command (kyro_api/dbguard.py), for example when applying them to the main database.
 
 Each file runs in its own transaction and is recorded in the table that the Supabase CLI also
 uses, so either tool can continue after the other. Safe to run again, and by two people at once.

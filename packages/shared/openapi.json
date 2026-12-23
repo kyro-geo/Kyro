@@ -8725,6 +8725,293 @@
         }
       }
     },
+    "/api/brands/{brand_id}/offsite/allowance": {
+      "get": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Get Allowance",
+        "description": "FR-7.4: the drafts left this month, shown in every workspace.",
+        "operationId": "getOffsiteAllowance",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftAllowance"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/offsite/drafts": {
+      "post": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Create Draft",
+        "description": "API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,\nor 429 where no plan has more (FT-104). The draft asked for again this cycle is returned\nuncounted, even after its source stopped being a gap.",
+        "operationId": "createOffsiteDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOffsiteDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffsiteDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/offsite/drafts/{draft_id}": {
+      "put": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Edit Draft",
+        "description": "The owner's edit, checked again for free. The text is kept as the owner wrote it.",
+        "operationId": "editOffsiteDraft",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Draft Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditedOffsiteDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffsiteDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -13093,6 +13380,96 @@
         ],
         "title": "Draft"
       },
+      "DraftAllowance": {
+        "properties": {
+          "drafts_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafts Limit"
+          },
+          "drafts_used": {
+            "type": "integer",
+            "title": "Drafts Used"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "required_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Plan"
+          },
+          "required_plan_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Plan Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "drafts_limit",
+          "drafts_used",
+          "period_start",
+          "required_plan",
+          "required_plan_name"
+        ],
+        "title": "DraftAllowance"
+      },
+      "DraftCheck": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "passed",
+          "detail"
+        ],
+        "title": "DraftCheck"
+      },
       "EditOut": {
         "properties": {
           "id": {
@@ -13262,6 +13639,22 @@
           "created_at"
         ],
         "title": "EditOut"
+      },
+      "EditedOffsiteDraft": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "EditedOffsiteDraft"
       },
       "EngineScore": {
         "properties": {
@@ -15140,6 +15533,44 @@
         ],
         "title": "NewFact"
       },
+      "NewOffsiteDraft": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "const": "gap",
+            "title": "Section"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Target"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur-Latn",
+              "ur"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "paste": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Paste",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section",
+          "target"
+        ],
+        "title": "NewOffsiteDraft"
+      },
       "Notifications": {
         "properties": {
           "preferences": {
@@ -15249,6 +15680,73 @@
           "note"
         ],
         "title": "Observation"
+      },
+      "OffsiteDraft": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "outreach",
+              "reddit_reply",
+              "review_request"
+            ],
+            "title": "Kind"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ur-Latn",
+              "ur"
+            ],
+            "title": "Language"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCheck"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "reused": {
+            "type": "boolean",
+            "title": "Reused"
+          },
+          "allowance": {
+            "$ref": "#/components/schemas/DraftAllowance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "language",
+          "body",
+          "checks",
+          "ready",
+          "reused",
+          "allowance"
+        ],
+        "title": "OffsiteDraft"
       },
       "PageDiagnosis": {
         "properties": {

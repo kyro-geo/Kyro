@@ -2,23 +2,42 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Shell } from "@/components/shell";
-import { api, type Brand, type CitationGaps } from "@/lib/api";
+import { api, type Brand, type CitationGaps, type OffsiteAllowance } from "@/lib/api";
 
 import { OffsiteView } from "./view";
 
 export const metadata: Metadata = { title: "Off-Site · Kyro" };
 
 /** S-11 Off-Site (FR-7.1 to FR-7.9). The API decides every lock and every number. */
-export default async function OffsitePage() {
+export default async function OffsitePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gap?: string }>;
+}) {
   const brands = await api<Brand[]>("GET", "/brands");
   const brand = brands.ok ? brands.data[0] : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="offsite">{null}</Shell>;
   const path = `/brands/${brand.id}/offsite`;
-  const gaps = await api<CitationGaps>("GET", `${path}/gaps`);
+  const [gaps, allowance] = await Promise.all([
+    api<CitationGaps>("GET", `${path}/gaps`),
+    api<OffsiteAllowance>("GET", `${path}/allowance`),
+  ]);
+  const { gap } = await searchParams;
+  // The server refuses every draft on a plan with no Off-Site drafts (BR-46); the page mirrors it.
+  const draftLock =
+    allowance.ok && allowance.data.drafts_limit === 0
+      ? { id: allowance.data.required_plan, name: allowance.data.required_plan_name }
+      : null;
   return (
     <Shell brand={brand} current="offsite">
-      <OffsiteView brand={brand} gaps={gaps.ok ? gaps.data : "error"} />
+      <OffsiteView
+        brand={brand}
+        gaps={gaps.ok ? gaps.data : "error"}
+        allowance={allowance.ok ? allowance.data : "error"}
+        open={gap}
+        draftLock={draftLock}
+      />
     </Shell>
   );
 }

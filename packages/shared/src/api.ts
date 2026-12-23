@@ -1590,6 +1590,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/offsite/allowance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Allowance
+         * @description FR-7.4: the drafts left this month, shown in every workspace.
+         */
+        get: operations["getOffsiteAllowance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/offsite/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Draft
+         * @description API-37. Free: 402 with the plan that drafts. At the monthly cap: 402 with the next plan,
+         *     or 429 where no plan has more (FT-104). The draft asked for again this cycle is returned
+         *     uncounted, even after its source stopped being a gap.
+         */
+        post: operations["createOffsiteDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/offsite/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Draft
+         * @description The owner's edit, checked again for free. The text is kept as the owner wrote it.
+         */
+        put: operations["editOffsiteDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -2926,6 +2988,33 @@ export interface components {
             /** Versions */
             versions: components["schemas"]["Version"][];
         };
+        /** DraftAllowance */
+        DraftAllowance: {
+            /** Drafts Limit */
+            drafts_limit: number | null;
+            /** Drafts Used */
+            drafts_used: number;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Required Plan */
+            required_plan: string | null;
+            /** Required Plan Name */
+            required_plan_name: string | null;
+        };
+        /** DraftCheck */
+        DraftCheck: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Passed */
+            passed: boolean;
+            /** Detail */
+            detail: string | null;
+        };
         /** EditOut */
         EditOut: {
             /**
@@ -2980,6 +3069,11 @@ export interface components {
             question?: string | null;
             /** Answers */
             answers?: string | null;
+        };
+        /** EditedOffsiteDraft */
+        EditedOffsiteDraft: {
+            /** Body */
+            body: string;
         };
         /**
          * EngineScore
@@ -3643,6 +3737,27 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** NewOffsiteDraft */
+        NewOffsiteDraft: {
+            /**
+             * Section
+             * @constant
+             */
+            section: "gap";
+            /** Target */
+            target: string;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "ur-Latn" | "ur";
+            /**
+             * Paste
+             * @default
+             */
+            paste: string;
+        };
         /** Notifications */
         Notifications: {
             /** Preferences */
@@ -3676,6 +3791,35 @@ export interface components {
             weekly: components["schemas"]["WeekPoint"][];
             /** Note */
             note: string;
+        };
+        /** OffsiteDraft */
+        OffsiteDraft: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "listing" | "outreach" | "reddit_reply" | "review_request";
+            /** Target */
+            target: string;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "ur-Latn" | "ur";
+            /** Body */
+            body: string;
+            /** Checks */
+            checks: components["schemas"]["DraftCheck"][];
+            /** Ready */
+            ready: boolean;
+            /** Reused */
+            reused: boolean;
+            allowance: components["schemas"]["DraftAllowance"];
         };
         /** PageDiagnosis */
         PageDiagnosis: {
@@ -11146,6 +11290,207 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getOffsiteAllowance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftAllowance"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createOffsiteDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOffsiteDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffsiteDraft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    editOffsiteDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditedOffsiteDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffsiteDraft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

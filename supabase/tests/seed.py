@@ -357,7 +357,17 @@ def seed_content(
         kind="rewrite",
         body="We are open on Sundays.",
     )
-    insert(connection, "drafts", brand_id=brand, task_id=task, kind="listing", body="A small shop.")
+    insert(
+        connection,
+        "drafts",
+        brand_id=brand,
+        task_id=task,
+        kind="listing",
+        body="A small shop.",
+        source_key="directory.example",
+        input_hash="seed",
+        period_start="2026-12-01",
+    )
     article = insert(
         connection, "article_drafts", brand_id=brand, task_id=task, job_id=job, mode="own"
     )

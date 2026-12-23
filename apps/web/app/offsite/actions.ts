@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { api } from "@/lib/api";
+import { api, type OffsiteDraft } from "@/lib/api";
 
 export type ActionState = { error?: string; done?: string; upgrade?: boolean };
 
@@ -18,4 +18,39 @@ export async function setGapStatus(_: ActionState, form: FormData): Promise<Acti
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/offsite");
   return {};
+}
+
+export type DraftState = { draft?: OffsiteDraft; error?: string; upgrade?: boolean };
+
+/** FR-7.4, API-37: one draft, counted against the plan's monthly drafts; no credit. */
+export async function createDraft(
+  brand: string,
+  section: "gap",
+  target: string,
+  language = "en",
+  paste = "",
+): Promise<DraftState> {
+  const reply = await api<OffsiteDraft>(
+    "POST",
+    `/brands/${encodeURIComponent(brand)}/offsite/drafts`,
+    {
+      section,
+      target,
+      language,
+      paste,
+    },
+  );
+  if (!reply.ok) return { error: reply.problem.message, upgrade: reply.status === 402 };
+  return { draft: reply.data };
+}
+
+/** The owner's edit, checked again for free. */
+export async function editDraft(brand: string, id: string, body: string): Promise<DraftState> {
+  const reply = await api<OffsiteDraft>(
+    "PUT",
+    `/brands/${encodeURIComponent(brand)}/offsite/drafts/${encodeURIComponent(id)}`,
+    { body },
+  );
+  if (!reply.ok) return { error: reply.problem.message };
+  return { draft: reply.data };
 }

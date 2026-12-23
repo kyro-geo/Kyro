@@ -22,6 +22,7 @@ from typing import Any
 import psycopg
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
+from pydantic import ValidationError
 
 HERE = Path(__file__).parent
 
@@ -61,10 +62,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=100)
     limit = parser.parse_args().limit
-    url = get_settings().database_url.get_secret_value()
     try:
+        url = get_settings().database_url.get_secret_value()
         require_local_database(url, purpose="export_answers")
-    except RemoteDatabaseError as error:
+    except (RemoteDatabaseError, ValidationError) as error:
         raise SystemExit(str(error)) from error
     with psycopg.connect(url) as connection:
         answers = connection.execute(ANSWERS, (limit,)).fetchall()

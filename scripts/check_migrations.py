@@ -17,6 +17,7 @@ from check_access import access_problems
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
 from psycopg.pq import TransactionStatus
+from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parent.parent
 MIGRATIONS = "supabase/migrations"
@@ -55,7 +56,10 @@ def git(*args: str) -> str:
 
 
 def apply_and_roll_back(files: list[Path]) -> list[str]:
-    settings = get_settings()
+    try:
+        settings = get_settings()
+    except ValidationError as error:  # D-105: a remote address with ENVIRONMENT=local
+        return [str(error)]
     url = settings.database_url.get_secret_value()
     if settings.environment != "local":
         return ["refusing to run against a database that is not local"]

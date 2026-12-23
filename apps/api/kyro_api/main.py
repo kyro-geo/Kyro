@@ -52,6 +52,7 @@ from kyro_api.offsite import progress as offsite_progress
 from kyro_api.offsite import reddit as offsite_reddit
 from kyro_api.offsite import reviews as offsite_reviews
 from kyro_api.offsite import routes as offsite
+from kyro_api.page_builder import batches as page_batches
 from kyro_api.page_builder import routes as page_builder
 from kyro_api.settings import get_settings
 
@@ -116,6 +117,7 @@ def create_app() -> FastAPI:
     app.include_router(offsite_reviews.router)
     app.include_router(offsite_progress.router)
     app.include_router(page_builder.router)
+    app.include_router(page_batches.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)

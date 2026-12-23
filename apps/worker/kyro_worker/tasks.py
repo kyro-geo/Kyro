@@ -33,6 +33,7 @@ from kyro_api.measure.run import score_week
 from kyro_api.measure.schedule import plan_due, plan_rerun
 from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
+from kyro_api.offsite import progress as offsite_progress
 from kyro_api.settings import get_settings
 from kyro_api.topic_gaps import count_gaps
 
@@ -230,6 +231,12 @@ def compute_verdicts() -> int:
                 blog_live.verify(connection, brand)
             except Exception:
                 log.exception("article_verify_failed", brand_id=str(brand))
+        # Off-Site actions marked Done, observed in later answers (FR-7.5, BR-34).
+        for brand in offsite_progress.to_verify(connection):
+            try:
+                offsite_progress.verify(connection, brand)
+            except Exception:
+                log.exception("offsite_verify_failed", brand_id=str(brand))
     return written
 
 

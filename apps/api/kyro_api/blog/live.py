@@ -140,15 +140,11 @@ class Observation(BaseModel):
     note: str  # Plain words; never a cause.
 
 
-def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Observation:
-    row = connection.execute(
-        "select detected_at, prompt_ids from article_drafts where brand_id = %s and id = %s "
-        "and discarded_at is null",
-        (brand_id, draft_id),
-    ).fetchone()
-    if row is None:
-        raise problem(404, "draft_not_found", "We can't find this draft.")
-    detected, prompt_ids = row
+def weekly_points(
+    connection: Connection, brand_id: UUID, prompt_ids: list[UUID], detected: datetime | None
+) -> tuple[list[str], list[WeekPoint]]:
+    """The target questions, and their weekly mention counts on the engines measured both
+    before and after `detected`. Shared with Page Builder (FR-6.8)."""
     # Only engines measured both before and after it went live count: a plan change that adds
     # or drops an engine must not read as a change in mentions.
     engines = [e for (e,) in connection.execute(
@@ -174,6 +170,19 @@ def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Obser
             (brand_id, prompt_ids, engines),
         )
     ]
+    return questions, weekly
+
+
+def observation(connection: Connection, brand_id: UUID, draft_id: UUID) -> Observation:
+    row = connection.execute(
+        "select detected_at, prompt_ids from article_drafts where brand_id = %s and id = %s "
+        "and discarded_at is null",
+        (brand_id, draft_id),
+    ).fetchone()
+    if row is None:
+        raise problem(404, "draft_not_found", "We can't find this draft.")
+    detected, prompt_ids = row
+    questions, weekly = weekly_points(connection, brand_id, prompt_ids, detected)
     if detected is None:
         state: State = "not_live"
         note = "Not found on your site yet. We look after every crawl, or paste its address."

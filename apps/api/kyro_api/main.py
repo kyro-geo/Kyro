@@ -54,6 +54,7 @@ from kyro_api.offsite import reviews as offsite_reviews
 from kyro_api.offsite import routes as offsite
 from kyro_api.page_builder import batches as page_batches
 from kyro_api.page_builder import generation as page_generation
+from kyro_api.page_builder import live as page_live
 from kyro_api.page_builder import output as page_output
 from kyro_api.page_builder import routes as page_builder
 from kyro_api.settings import get_settings
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(page_batches.router)
     app.include_router(page_generation.router)
     app.include_router(page_output.router)
+    app.include_router(page_live.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)

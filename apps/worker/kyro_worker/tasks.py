@@ -39,6 +39,7 @@ from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.offsite import progress as offsite_progress
 from kyro_api.page_builder import checks as page_checks
 from kyro_api.page_builder import generation as page_generation
+from kyro_api.page_builder import live as page_live
 from kyro_api.settings import get_settings
 from kyro_api.topic_gaps import count_gaps
 
@@ -112,6 +113,8 @@ def crawl(crawl_id: str) -> None:
             live.detect(connection, own[0])
             # Exported articles now on the site: "Applied detected" (FR-5.6).
             blog_live.detect(connection, own[0])
+            # Downloaded Page Builder pages now on the site, by slug pattern (FR-6.8).
+            page_live.detect(connection, own[0])
     if own is not None:
         # New pages: diagnose them again and update the tasks (FR-4.10, FR-4.13).
         diagnose.delay(str(own[0]))
@@ -265,6 +268,12 @@ def compute_verdicts() -> int:
                 blog_live.verify(connection, brand)
             except Exception:
                 log.exception("article_verify_failed", brand_id=str(brand))
+        # Page Builder patterns marked Done, observed on their prompts (FR-6.8, BR-45).
+        for brand in page_live.to_verify(connection):
+            try:
+                page_live.verify(connection, brand)
+            except Exception:
+                log.exception("pattern_verify_failed", brand_id=str(brand))
         # Off-Site actions marked Done, observed in later answers (FR-7.5, BR-34).
         for brand in offsite_progress.to_verify(connection):
             try:

@@ -57,6 +57,10 @@ def test_preview_shows_metadata_counts_schema_and_placeholders(
     found = api.get(f"{path}/page-builder/batches/{batch}/preview", headers=headers)
     assert found.status_code == 200, found.text
     preview = found.json()
+    template = db.execute("select template_id from pb_batches where id = %s", (batch,)).fetchone()
+    assert template is not None
+    shown = api.get(f"{path}/page-builder/templates/{template[0]}", headers=headers).json()
+    assert shown["latest_batch_id"] == batch
     assert preview["can_export"] and preview["blocked"] is None and preview["not_written"] == 0
     pages = {p["slug"]: p for p in preview["pages"]}
     assert set(pages) == {"plumber-in-lahore", "plumber-in-karachi", "plumber-in-multan"}
@@ -92,6 +96,7 @@ def test_the_zip_holds_every_page_and_tells_the_owner_what_to_fix(
     assert "does not publish" in readme and "[DESCRIBE HOW YOU WORK WITH CLIENTS]" in readme
     html = package.read("pages/plumber-in-lahore.html").decode()
     assert "<h1>Plumber in Lahore</h1>" in html and "Van based in Gulberg" in html
+    assert '<meta property="og:url" content="https://' in html
     blocks = re.findall(r'<script type="application/ld\+json">\n(.*?)\n</script>', html, re.S)
     assert [json.loads(b)["@type"] for b in blocks] == ["FAQPage", "LocalBusiness"]
     assert all(jsonld.check(b, ("FAQPage", "LocalBusiness")).valid for b in blocks)

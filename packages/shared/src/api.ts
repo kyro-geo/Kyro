@@ -2105,6 +2105,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Measure */
+        get: operations["getPatternMeasure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/confirm-applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Applied
+         * @description The owner confirms the pages are live: the pattern's task is Done. Never Verified.
+         */
+        post: operations["confirmPatternApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -4643,6 +4680,43 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** PatternConfirmed */
+        PatternConfirmed: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Status */
+            status: string;
+        };
+        /** PatternObservation */
+        PatternObservation: {
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /** Detected At */
+            detected_at: string | null;
+            /** Live Pages */
+            live_pages: number;
+            /** Questions */
+            questions: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_live" | "waiting" | "no_visible_change" | "higher_after" | "lower_after";
+            /** Weeks After */
+            weeks_after: number;
+            before: components["schemas"]["Rate"];
+            after: components["schemas"]["Rate"];
+            /** Weekly */
+            weekly: components["schemas"]["WeekPoint"][];
+            /** Note */
+            note: string;
+        };
         /** PatternRow */
         PatternRow: {
             /** Key */
@@ -5654,6 +5728,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Latest Batch Id */
+            latest_batch_id: string | null;
         };
         /** TemplateEdit */
         TemplateEdit: {
@@ -14222,6 +14298,151 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPatternMeasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternObservation"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirmPatternApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatternConfirmed"];
+                };
             };
             /** @description Unauthorized */
             401: {

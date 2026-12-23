@@ -38,6 +38,7 @@ from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.offsite import progress as offsite_progress
 from kyro_api.page_builder import checks as page_checks
+from kyro_api.page_builder import generation as page_generation
 from kyro_api.settings import get_settings
 from kyro_api.topic_gaps import count_gaps
 
@@ -160,6 +161,23 @@ def check_page_batch(batch_id: str) -> str:
         return page_checks.run(
             connection, UUID(batch_id), embed=local_embedder(), settings=get_settings()
         )
+
+
+@app.task(name=jobs.GENERATE_PAGES, time_limit=1800)  # type: ignore[untyped-decorator]
+def generate_pages(job_id: str) -> str:
+    """One paid Page Builder batch: up to 50 pages in calls of five (FR-6.4, D-101). Without the
+    key the job fails and its credits are released; the API refuses new batches in that case."""
+    found = writer()
+    settings = get_settings()
+    with database() as connection:
+        if found is None:
+            generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            return "failed"
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        return page_generation.run(
+            connection, UUID(job_id), writer=found, guard=guard, embed=local_embedder(),
+            settings=settings,
+        )  # fmt: skip
 
 
 @app.task(name=jobs.DIAGNOSE_MEASURED, time_limit=120)  # type: ignore[untyped-decorator]

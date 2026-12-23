@@ -5,6 +5,8 @@ from typing import Any
 
 import psycopg
 from fastapi.testclient import TestClient
+from kyro_api import credits
+from kyro_api.entitlements import load
 from test_blog_output import on_pro
 from test_blog_topics import setup
 from test_brands_api import code, login
@@ -30,6 +32,8 @@ def ready(api: TestClient, db: Connection, *, pro: bool = True) -> tuple[str, di
     user = user_of(db, brand)
     if pro:
         on_pro(db, user)
+        # The Pro allowance now, as the first paid request would grant it.
+        credits.ensure_monthly_credits(db, load(db, user))
     add_prompts(db, brand, [f"Plumber in {city}" for city in CITIES[:3]])
     return path, headers, user
 

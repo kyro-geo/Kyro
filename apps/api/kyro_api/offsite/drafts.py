@@ -246,7 +246,7 @@ def _used(connection: Connection, rights: Entitlements, metric: str, scope: str)
     "/drafts",
     operation_id="createOffsiteDraft",
     status_code=201,
-    responses=responses(401, 402, 403, 404, 429),
+    responses=responses(401, 402, 403, 404, 409, 429),
 )
 def create_draft(
     body: NewOffsiteDraft,

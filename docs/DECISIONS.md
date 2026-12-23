@@ -1427,3 +1427,13 @@ Customer effect: one email when a score really moves, and a warning before a mon
 Cost effect: none (Resend sends within the current plan).
 SRS replacement text: FR-2.5 add: "The comparison uses ended weeks only, in the user's time zone." FR-10.18 add: "Near a usage limit: 80% of a monthly allowance, once per allowance and cycle."
 Reversible: yes (switches per account; `NEAR` and `LOOK_BACK` in `kyro_api/alerts.py`).
+
+## D-099: Phase 12 starts before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 5, 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 23 December 2026 the launch line (Phase 9's exit check) is still not met, and the exit checks of Phases 1, 3, 4, 5 and 6 are still open for the reasons D-085 and D-089 list. Keywords, Agency brands and the PDF are third, fifth and seventh after launch in CLAUDE.md Section 5. They can be built and tested on fixtures, with the keyword providers off until the team approves them (Section 3.4).
+Options: A) wait for the keys, sites, labels and providers; B) start Phase 12 and keep the open checks open, as D-053, D-057, D-069, D-073, D-081, D-085 and D-089 did.
+Decision: B, decided by the team: keep going without waiting for input. Phase 12's exit check is "pooled-limit tests; estimates labelled". `v0.12.0` may be tagged only if that check passes, and its release notes must say that the launch line is still not met.
+Customer effect: none until launch.
+Cost effect: none; no paid API is called.
+SRS replacement text: none.
+Reversible: yes.

@@ -96,7 +96,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
   - [ ] Weekly re-crawl of competitor sites (M1's weekly re-crawl)
   - [ ] Measured Score (`scores`): store only ended weeks, as Share of Voice does (same in-progress pattern)
   - [ ] Topic gaps: calibrate the 0.6 partial-coverage threshold and the 6-page minimum on labelled pages
-  - [ ] Keyword tables, keyword improvement and new competitor pages (Phase 12, needs DataForSEO and Serper approval)
+  - [x] Keyword tables, keyword improvement and new competitor pages (Phase 12, #115, #116; keyword rows wait for DataForSEO and Serper approval, Q-023)
 
 ## Phase 6: Improve Pages (built; the exit check waits for the GitHub App, Q-006)
 - [x] Diagnosis and Fix first; evidence store; context pack
@@ -148,11 +148,14 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 ## After launch
 - [x] Phase 10: Blog Writer (built on 23 December 2026, #97 to #104, `v0.10.0`)
 - [x] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012) (#105 to #110, `v0.11.0`)
-- [ ] Phase 12: keywords, new competitor pages, Agency brands, PDF
+- [x] Phase 12: keywords, new competitor pages, Agency brands, PDF, alerts (#112 to #118, `v0.12.0`)
 - [ ] Phase 13: Page Builder, with evaluation 9
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Turn on DataForSEO and Serper after the team's approval (Q-023), then check a real fetch against the recorded fixtures
+- [ ] Alerts: "A fix verified" and "A broken connection" emails (still listed as not available yet, D-098)
+- [ ] PDF report: check the page breaks in Chrome, Edge, Firefox and Safari, and add a printed-page footer with the page number
 - [ ] Agency: a sweep (retention job or admin console) for Google tokens left on archived brands when deleting a brand could not reach Google (review of #112)
 - [ ] Agency: a probe already being asked when its brand is deleted still saves its answer; skip saving for archived brands (review of #112)
 - [ ] Off-Site: the shared fact guard flags a capitalised word at the start of a sentence the owner types ("Yes, we…") as an unknown name; teach it sentence openers (review of #106)

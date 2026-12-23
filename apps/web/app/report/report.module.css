@@ -1,0 +1,48 @@
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.cover {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.toolbar {
+  margin-bottom: 16px;
+}
+
+.scores {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scores th,
+.scores td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+@media print {
+  .toolbar,
+  .page button,
+  .page form {
+    display: none !important;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .page details > summary {
+    list-style: none;
+  }
+
+  .page :global(.card) {
+    break-inside: avoid;
+  }
+}

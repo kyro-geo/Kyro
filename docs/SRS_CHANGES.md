@@ -115,3 +115,9 @@ Replace Algorithm 10, lines 2 to 7, with: "for each question q of each group: d_
 In BR-36, replace "correction when many changes are tested at once" with "a Bonferroni correction over the brand's changes under test in the same week".
 
 In FR-8.8, add: "Without held-out pages the row says Higher after you published, Lower after you published or No visible change yet, and is never called Helped or Lower."
+
+## SC-41 (D-090): Off-Site citation gaps and drafts
+
+In FR-7.1, add: "A citation gap is a directory, review, media or video source cited in the latest week's answers that name another business and not the brand, and in none that name the brand."
+
+In FR-7.4, replace "writes drafts only from the evidence store through the fact guard" with "builds drafts from the evidence store and fixed templates, without a model call, and checks them with the fact guard".

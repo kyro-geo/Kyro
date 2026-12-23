@@ -185,4 +185,39 @@ describe("Reddit panel", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText(/No Reddit threads cited for your prompts yet/)).toBeTruthy();
   });
+
+  it("drafts a reply only on click, with the note and the checks, and never a post button", async () => {
+    const reddit = { ...noReddit, threads: [thread] };
+    actions.createDraft.mockResolvedValue({
+      draft: {
+        ...draft,
+        id: "r1",
+        kind: "reddit_reply",
+        target: thread.key,
+        body: "Disclosure: I work with Zafar & Co. in Lahore.",
+        note: "Based on the thread title and your question: read the thread before you post.",
+        ready: true,
+        checks: [{ id: "link", label: "No link included", passed: true, detail: null }],
+      },
+    });
+    render(<OffsiteView {...base} reddit={reddit} thread={thread.key} />);
+    expect(actions.createDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Draft reply" }));
+    await waitFor(() =>
+      expect(actions.createDraft).toHaveBeenCalledWith("b", "thread", thread.key, "en", ""),
+    );
+    expect(await screen.findByText(/read the thread before you post/)).toBeTruthy();
+    expect(screen.getByText("No link included")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^post|submit|send/i })).toBeNull();
+  });
+
+  it("locks drafting on Free", () => {
+    const reddit = { ...noReddit, threads: [thread] };
+    render(
+      <OffsiteView {...base} reddit={reddit} draftLock={{ id: "starter", name: "Starter" }} />,
+    );
+    const links = screen.queryAllByRole("link").map((a) => a.getAttribute("href") ?? "");
+    expect(links.some((href) => href.includes("thread="))).toBe(false);
+    expect(screen.getByRole("link", { name: /^Draft reply\. / })).toBeTruthy();
+  });
 });

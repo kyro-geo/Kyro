@@ -17,6 +17,8 @@ export type OffsiteProps = {
   reddit: Loaded<RedditPanel>;
   /** The gap whose workspace is open, from the address. */
   open?: string;
+  /** The Reddit thread whose reply workspace is open, from the address. */
+  thread?: string;
   /** Drafting is not on this plan (Free): the plan that has it. */
   draftLock: Lock | null;
 };
@@ -60,7 +62,13 @@ export function OffsiteView(props: OffsiteProps) {
           experiment and weaker evidence.
         </p>
       </section>
-      <RedditSection brand={props.brand.id} reddit={props.reddit} />
+      <RedditSection
+        brand={props.brand.id}
+        reddit={props.reddit}
+        allowance={props.allowance === "error" ? null : props.allowance}
+        draftLock={props.draftLock}
+        open={props.thread}
+      />
       <GapsSection {...props} />
     </div>
   );

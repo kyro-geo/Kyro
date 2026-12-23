@@ -36,8 +36,13 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
 
   // FR-8.3: the report needs Starter; on Agency its white-label option removes Kyro's name
   // (FT-44). The white-label refusal off Agency is tested in supabase/tests/test_report.py.
+  // A new account is on Free or on the Starter trial, depending on the environment's settings:
+  // Free sees the lock; Starter's white-label request shows the standard report with a note.
   await page.goto("/report?white_label=1");
-  await expect(page.getByRole("link", { name: "See Starter" })).toBeVisible();
+  const locked = page.getByRole("link", { name: "See Starter" });
+  const refused = page.getByText(/White label is on the Agency plan/);
+  await expect(locked.or(refused)).toBeVisible();
+  if (await refused.isVisible()) await expect(page.getByText("Prepared with Kyro")).toBeVisible();
 
   execFileSync(
     "docker",

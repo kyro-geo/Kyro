@@ -7,7 +7,7 @@ import type { Brand, CitationGaps } from "@/lib/api";
 vi.mock("@/app/offsite/actions", () => ({ setGapStatus: vi.fn() }));
 
 const brand = { id: "b", name: "Zafar & Co.", domain: "a.example", crawl: null } as Brand;
-const row = {
+const row: CitationGaps["rows"][number] = {
   source: "icap-directory.example",
   kind: "directory",
   example_url: "https://icap-directory.example/firms",
@@ -20,7 +20,7 @@ const row = {
   status: "open",
   task_id: null,
   current: true,
-} as const;
+};
 const gaps: CitationGaps = {
   week: "2026-12-14",
   tracked_answers: 50,

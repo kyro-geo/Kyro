@@ -4,11 +4,11 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 11 (Off-Site) is built** (#105 to #110, `v0.11.0`). Its exit check, "No Reddit fetch anywhere in the code; all draft checks enforced", passes: a CI test scans the shipped code and dependencies, the crawler refuses every Reddit host, and every draft and edit runs its checks on the server. Off-Site reads only stored answers, so it shows real rows once engines run with real keys (Q-006). See the Phase 11 log below.
+**Phase 12 (keywords, alerts, Agency) is built** (#112 to #118, `v0.12.0`). Its exit check, "Pooled-limit tests; estimates labelled", passes: questions and credits are one pool across Agency brands, also under concurrent requests, and every keyword volume is labelled "estimate" with its source and date, or hidden when the provider is off. DataForSEO and Serper are built but off until the team approves them (Q-023). See the Phase 12 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is below and in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 12 (keywords, alerts, Agency)**, in a new session, starting with "Phase 12" in `BACKLOG.md`: the Agency brands with the switcher and pooled limits first, since DataForSEO and Serper wait for the team's approval (Section 3.4). This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085, D-089). Otherwise the next work is unblocking the launch line, by name:
+The exact next task: **Phase 13 (Page Builder)**, in a new session, starting with "Phase 13" in `BACKLOG.md`: patterns, the template, row validation, the quality checks with evaluation 9 (calibrate the thresholds on labelled sets, CLAUDE.md Section 3.5), output and verification by slug pattern. This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085, D-089, D-099). Otherwise the next work is unblocking the launch line, by name:
 - Q-004: the legal entity that takes payments.
 - Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
 - Q-009: pilot businesses and labellers.
@@ -154,14 +154,14 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 |---|---|---|---|
 | M1 Web Crawler | demo-ready: up to the plan's page cap, without a browser for JavaScript pages (K-09 open) | 1 | 3 |
 | M2 Query Simulator (measurement) | demo-ready on recorded answers: four engine adapters, weekly schedule with re-runs, shared cache (off), AI Queries, spot-checks, Accuracy Check, Website Scan. Never run with a real key | 1 | 3 |
-| M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh. Keyword tables and new competitor pages wait for Phase 12 | 5 | 12 |
+| M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh, new competitor pages from a daily sitemap diff with an alert email. Keyword tables built on recorded provider fixtures; off until DataForSEO and Serper are approved (Q-023) | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | demo-ready on recorded model answers: diagnosis and Fix first (free), evidence store and context packs, rewrite with the fact guard and key-point check, reserve and charge on delivery, JSON-LD, change sets with the stale-edit check, text, HTML and Word export, GitHub pull requests (off until the App exists), applied detection, the Measure tab, the screen. FAQ pairs and heading suggestions by the model are open | 6 | 7 |
 | M5 Blog Writer | demo-ready on recorded model replies: topics, the free brief, metered generation (3 credits, charged on delivery) with the fact guard on every passage, Write my own with free checks, the editor with versions, SEO, Schema, Links and Checks, Suggest metadata (1 credit), copy, downloads and the Pro pull request, detection of the published article and before/after verification. Needs `ANTHROPIC_API_KEY` for real articles (Q-021) | 10 | 10 |
 | M6 Page Builder | not started | 13 | 13 |
-| M7 Off-Site | not started | 11 | 11 |
-| M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF and assistant not started | 1 | 14 |
+| M7 Off-Site | demo-ready on made-up answers: citation gaps, listing workspace, Reddit panel from citations only, reply workspace, reviews, weekly changes, caps (Phase 11) | 11 | 11 |
+| M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF report from a print page, white label on Agency (D-097); score-change and usage alerts (D-098). The assistant is not started | 1 | 14 |
 | M9 Public site | demo-ready: landing, pricing from the plans configuration, 20 Documentation pages, 9 Learn GEO articles, four legal drafts (to be reviewed, Q-010), friendly 404; not indexed until `PUBLIC_INDEXING=true` | 9 | 9 |
-| M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, the 14-day trial, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay built but off and unverified; Google and GitHub sign-in built but off | 1 | 12 |
+| M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, the 14-day trial, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay built but off and unverified; Google and GitHub sign-in built but off; Agency brands with the switcher, Settings > Brands and pooled questions and credits | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
 ## Status of phases
@@ -181,9 +181,53 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 8 Billing and account | done on 22 December 2026 (#84 to #89), `v0.8.0`; exit check passes on recorded fixtures; test mode only. Started before the earlier exit checks passed (D-073) |
 | 9 Public site, email, legal | built on 23 December 2026 (#91 to #95), `v0.9.0`; the exit check "Launch line met" is NOT met (see above). Started before the earlier exit checks passed (D-081) |
 | 10 Blog Writer | built on 23 December 2026 (#97 to #104), `v0.10.0`; exit check passes on fixtures (catch rate on articles 0.981; credit charging tested). Started before the launch line and earlier exit checks (D-085) |
-| 11 to 14 | not started |
+| 11 Off-Site | built on 23 December 2026 (#105 to #110), `v0.11.0`; exit check passes. Started before the launch line and earlier exit checks (D-089) |
+| 12 Keywords, alerts, Agency | built on 23 December 2026 (#112 to #118), `v0.12.0`; exit check passes; keyword providers off until Q-023. Started before the launch line and earlier exit checks (D-099) |
+| 13 to 14 | not started |
 
 ## Session log
+
+### Phase 12, 23 December 2026
+
+Started before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-099). No paid API was called: DataForSEO and Serper are tested on recorded fixtures only.
+
+**What now works for a real user**, on a local computer, on made-up data:
+
+- **Agency brands (#112, #114):** up to 5 brands from the plans table; a brand switcher in the top bar; Settings > Brands lists each brand with its status and deletes one only after the domain is typed. Adding a brand goes through setup without replacing the current one. Questions (75) and credits (200) are one pool for the account, enforced on the server under the account lock. Row Level Security is by brand ownership.
+- **Keyword data adapters (#113):** DataForSEO (Labs "Ranked Keywords") and Serper (Google top 10) behind `DATAFORSEO_ENABLED` and `SERPER_ENABLED`, off by default, with contract tests on recorded responses and cost logging in `llm_calls` (D-094).
+- **Keyword tables (#115):** a weekly fetch, cached 7 days, for the brand and its competitors; Keyword opportunities (competitors in the top 20 where the brand is not), Keyword improvement (Search Console queries where the brand is weak), Top 20 and Top 10 tabs, search, and Optimize, which routes a keyword to Improve Pages. Every volume says "(estimate)" with its source and date; with the provider off the tables say "Not available yet" and show no number. Starter sees 10 rows (D-095).
+- **New competitor pages (#116):** a daily sitemap read per competitor (robots-aware, SSRF-safe, size-capped); new pages since the first read are listed on Pro and Agency, with an alert email and its own unsubscribe. The first read is a baseline and alerts nothing (D-096).
+- **PDF report (#117):** `/report` shows the dashboard on a print page with every engine's Measured Score and 95% range; "Save as PDF" uses the browser. Starter and above; white label (no Kyro name) on Agency; a white-label request on another plan gets the standard report with a note (D-097).
+- **Alerts (#118):** an email when an engine's Measured Score for an ended week moves outside the band of the week before (BR-10), naming a model change; an email at 80% of a monthly allowance (credits, spot-checks, Off-Site drafts). Each has a switch in Settings > Notifications and a one-click unsubscribe (D-098). Nothing is sent until Q-019.
+
+**Exit check: "Pooled-limit tests; estimates labelled".** Status: **passes.**
+- **Pooled limits:** `supabase/tests/test_agency.py` (`test_questions_are_one_pool_across_brands`, `test_two_brands_cannot_fill_the_pool_at_the_same_moment`, `test_credits_are_one_pool_across_brands`), with `test_plan_limits.py` and `test_ledger.py`. FT-100 and FT-113 pass.
+- **Estimates labelled:** `supabase/tests/test_keywords.py` (the API says `estimate: true` with its source and date when the provider is on, and returns no number when it is off), `apps/web/tests/competitors.test.tsx` ("Volume (estimate)", the empty states). FT-79 passes.
+- **Not shown:** keyword rows from the real providers. They wait for the team's approval (Q-023).
+
+**Tests:**
+- FT-12 (the email part), FT-16, FT-44, FT-79, FT-100 and FT-113 now pass.
+- New suites: `test_agency`, `test_keywords`, `test_new_pages`, `test_report`, `test_alerts` (DB); `test_sitemaps`, `test_keyword_providers` (API); `e2e/agency.spec.ts` (browser, with the white-label report).
+- The full DB suite passes locally (913 tests); CI is green on every pull request. The Vercel preview was rate-limited on #117 and #118 ("retry in 24 hours"); that is a preview deploy limit, not a CI check.
+
+**Independent reviews,** by subagents that did not write the code:
+- **#112 (Agency, pooled limits):** no blocking problem; two follow-ups in `BACKLOG.md` (Google tokens on archived brands, a probe saving for a deleted brand).
+- **#116 (new competitor pages, crawler network use):** blocking: an empty batch insert, and the email queued after the loop instead of in each competitor's transaction. Both fixed; the re-review found no blocking problem.
+- #117 and #118 only read entitlements and the ledger, so they are not high-risk work under Section 10.
+
+**Decisions:** D-093 to D-099.
+
+**Measured costs:** none. No paid call was made; keyword fetches log their cost in `llm_calls` once the providers are on (Q-023 has the published prices).
+
+**Known gaps** (in `BACKLOG.md`):
+- keyword rows need DataForSEO and Serper approval (Q-023);
+- "A fix verified" and "A broken connection" alerts are not built;
+- the PDF is saved by the browser, so its page breaks depend on the browser;
+- the two Agency follow-ups from the review of #112, and the two from #116.
+
+**The launch line is not met** (see Phase 9).
+
+**Next task:** Phase 13 (Page Builder), in a new session, starting from this file.
 
 ### Phase 11, 23 December 2026
 

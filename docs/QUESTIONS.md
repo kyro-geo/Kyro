@@ -181,6 +181,8 @@ Off-Site is built and runs on stored answers only, so it needs no key of its own
   - Until then, the keyword tables show "Keyword data is not connected yet" and no number.
 - **Agency deletion:** a deleted brand is archived at once and its Google data deleted; the rest of its history waits for the retention answer (Q-018). Say if a deleted brand should be removed sooner.
 - **Check the plan limits used:** 5 brands, 75 pooled questions and 200 pooled credits on Agency; keyword rows 10 on Starter and full on Pro and Agency; new competitor pages on Pro and Agency; white-label PDF on Agency only. All come from the plans table, as CLAUDE.md Section 11 says. Say if any should change.
+- **Alerts:** a score-change email only when the bands do not overlap, on ended weeks; a usage email at 80% of a monthly allowance (D-098). Say if 80% should be different. Nothing is sent until Q-019.
+- **FT-44 in the SRS:** it says white label is on Pro with 403 for Starter, but FR-8.3 and the plans table say Agency and 402. Kyro follows FR-8.3 (D-097); please correct FT-44 in the Word file (Q-008).
 
 ## Report and study
 

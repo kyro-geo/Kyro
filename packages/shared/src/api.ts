@@ -1995,6 +1995,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/page-builder/batches/{batch_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Batch
+         * @description Queues the free check again, for a batch whose check could not be queued.
+         */
+        post: operations["checkPageBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/page-builder/batches/{batch_id}": {
         parameters: {
             query?: never;
@@ -2827,12 +2847,39 @@ export interface components {
             status: "draft" | "checking" | "checked" | "generating" | "generated" | "failed";
             /** Rows */
             rows: components["schemas"]["BatchRow"][];
+            /** Pages */
+            pages: components["schemas"]["BatchPage"][];
+            /** Warning */
+            warning: string | null;
+            /** Thresholds */
+            thresholds: {
+                [key: string]: number | string;
+            } | null;
             estimate: components["schemas"]["Estimate"];
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+        };
+        /** BatchPage */
+        BatchPage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Flagged */
+            flagged: boolean;
+            checks: components["schemas"]["PageChecks"];
+            /** Generated */
+            generated: boolean;
         };
         /** BatchRow */
         BatchRow: {
@@ -4430,6 +4477,24 @@ export interface components {
             kind: "opportunity" | "improvement";
             /** Keyword */
             keyword: string;
+        };
+        /**
+         * PageChecks
+         * @description Algorithm 13 for one page, and the address check of FR-6.8.
+         */
+        PageChecks: {
+            /** Similarity */
+            similarity: number;
+            /** Most Similar */
+            most_similar: number | null;
+            /** Unique Share */
+            unique_share: number;
+            /** Facts */
+            facts: number;
+            /** Flags */
+            flags: ("similar" | "low_unique_share" | "few_facts")[];
+            /** Slug Problem */
+            slug_problem: ("collision" | "exists") | null;
         };
         /** PageDiagnosis */
         PageDiagnosis: {
@@ -13616,6 +13681,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkPageBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
         };

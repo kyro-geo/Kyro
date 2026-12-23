@@ -15,11 +15,13 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+from kyro_api import jobs
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import Input, OwnBrand, limits
+from kyro_api.brands import Input, OwnBrand, Queue, limits
 from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import Entitlements
 from kyro_api.errors import problem, responses
+from kyro_api.page_builder import quality
 from kyro_api.page_builder import rows as data
 from kyro_api.page_builder import template as templates
 from kyro_api.page_builder.patterns import Prompt, detect
@@ -94,11 +96,35 @@ class Estimate(BaseModel):
     credits_left: int
 
 
+class PageChecks(BaseModel):
+    """Algorithm 13 for one page, and the address check of FR-6.8."""
+
+    similarity: float
+    most_similar: int | None  # Index into `pages`.
+    unique_share: float
+    facts: int
+    flags: list[Literal["similar", "low_unique_share", "few_facts"]]
+    slug_problem: Literal["collision", "exists"] | None
+
+
+class BatchPage(BaseModel):
+    id: UUID
+    position: int  # The row it comes from.
+    slug: str
+    title: str
+    flagged: bool
+    checks: PageChecks
+    generated: bool
+
+
 class Batch(BaseModel):
     id: UUID
     template_id: UUID
     status: Literal["draft", "checking", "checked", "generating", "generated", "failed"]
     rows: list[BatchRow]
+    pages: list[BatchPage]  # After the free check.
+    warning: str | None  # When a page is flagged: many thin pages can harm the whole site.
+    thresholds: dict[str, float | int | str] | None  # The values the checks used.
     estimate: Estimate
     created_at: datetime
 
@@ -267,7 +293,7 @@ def get_batch(
 ) -> Batch:
     with connection.cursor(row_factory=dict_row) as cursor:
         batch = cursor.execute(
-            "select id, template_id, status, created_at from pb_batches "
+            "select id, template_id, status, thresholds, created_at from pb_batches "
             "where brand_id = %s and id = %s",
             (brand_id, batch_id),
         ).fetchone()
@@ -283,9 +309,34 @@ def get_batch(
                  serves_place=r["serves_place"], validation=r["validation"], reason=r["reason"])
         for r in rows
     ]  # fmt: skip
+    with connection.cursor(row_factory=dict_row) as cursor:
+        pages = cursor.execute(
+            "select g.id, r.position, g.slug, g.title, g.flagged, g.checks, "
+            "g.generated_at is not null as generated from pb_pages g "
+            "join pb_rows r on r.id = g.row_id where g.batch_id = %s order by r.position",
+            (batch_id,),
+        ).fetchall()
     ok = sum(r.validation == "ok" for r in found)
     cost = estimate(connection, rights, ok)
-    return Batch.model_validate(batch | {"rows": found, "estimate": cost})
+    warning = quality.WARNING if any(p["flagged"] for p in pages) else None
+    return Batch.model_validate(
+        batch | {"rows": found, "pages": pages, "warning": warning, "estimate": cost}
+    )
+
+
+def queue_check(connection: Connection, queue: Queue, brand_id: UUID, batch_id: UUID) -> None:
+    moved = connection.execute(
+        "update pb_batches set status = 'checking' where brand_id = %s and id = %s "
+        "and status in ('draft', 'checking') returning id",
+        (brand_id, batch_id),
+    ).fetchone()
+    if moved is None:
+        return  # Already checked: nothing to do.
+    try:
+        queue(jobs.CHECK_PAGE_BATCH, str(batch_id))
+    except jobs.QueueUnavailableError:
+        connection.execute("update pb_batches set status = 'draft' where id = %s", (batch_id,))
+        raise problem(503, "queue_unavailable", "Try the check again in a minute.") from None
 
 
 @router.post(
@@ -295,7 +346,12 @@ def get_batch(
     responses=responses(400, 401, 402, 403, 404),
 )
 def create_batch(
-    template_id: UUID, body: NewBatch, brand: OwnBrand, user: CurrentUser, connection: Database
+    template_id: UUID,
+    body: NewBatch,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    queue: Queue,
 ) -> Batch:
     """FR-6.3, FT-69: every row is validated now, before any credit is used."""
     rights = limits(connection, user)
@@ -315,7 +371,25 @@ def create_batch(
                 (brand.id, batch[0], position, Jsonb({"values": row.values, **row.extra}),
                  row.facts, row.serves_place, row.validation, row.reason),
             )  # fmt: skip
+    if any(row.validation == "ok" for row in rows):
+        queue_check(connection, queue, brand.id, batch[0])
     return get_batch(connection, rights, brand.id, batch[0])
+
+
+@router.post(
+    "/batches/{batch_id}/check",
+    operation_id="checkPageBatch",
+    responses=responses(401, 402, 403, 404, 503),
+)
+def check_batch(
+    batch_id: UUID, brand: OwnBrand, user: CurrentUser, connection: Database, queue: Queue
+) -> Batch:
+    """Queues the free check again, for a batch whose check could not be queued."""
+    rights = limits(connection, user)
+    rights.require("page_builder")
+    get_batch(connection, rights, brand.id, batch_id)
+    queue_check(connection, queue, brand.id, batch_id)
+    return get_batch(connection, rights, brand.id, batch_id)
 
 
 @router.get("/batches/{batch_id}", operation_id="getPageBatch", responses=responses(401, 403, 404))

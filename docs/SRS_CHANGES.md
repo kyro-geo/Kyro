@@ -130,3 +130,9 @@ In FR-6.1, add: "A pattern is a frame of fixed words shared by three or more tra
 In FR-6.3, add: "A row holds the variable values, one to ten facts separated by semicolons, the 'we really serve this place' tick for location patterns, and optional address and phone. A row whose facts are the same as an earlier row's only changes a name and is rejected (BR-41)."
 
 In FR-6.4, replace "charge 2 credits per generated page" with "reserve 2 credits for each validated row, and charge them only for the pages delivered; the writing model writes only the opening, the metadata and FAQ answers of each page, from the row's facts".
+
+## SC-43 (D-102): Algorithm 13 compares the text that changes per page
+
+In Algorithm 13, replace line 2 with: "sim(p) ← max cosine similarity of the variable text of p (its values, facts and written parts) to that of the other pages in P".
+
+In FR-6.7, replace "all are configurable and shall be calibrated on known good and known thin page sets before they are fixed" with "all are configurable. Evaluation 9 checked them on 48 labelled pages (accuracy 0.812, no good page flagged, 59% of thin pages flagged), and they are re-calibrated on pilot pages".

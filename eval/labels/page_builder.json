@@ -1,0 +1,585 @@
+{
+  "definition": "A page is good when a reader looking for its own value (place, service or audience) learns at least three things specific to that value that the other pages of the batch do not say. A page is thin when it mostly repeats the other pages with the name changed, when its facts are generic claims that would fit any business or any page, or when it has fewer than three specific facts. Labelled by reading each rendered page next to the others of its batch, before any check was run.",
+  "labeller": "Kyro build team (one labeller), 23 December 2026. Fictional businesses: no real data.",
+  "batches": [
+    {
+      "id": "audit-areas",
+      "brand": "Rauf & Iqbal Chartered Accountants",
+      "variables": ["area"],
+      "template": {
+        "title": "Audit services in {{ area }}, Lahore",
+        "facts_heading": "Working with companies in {{ area }}",
+        "sections": [
+          {
+            "heading": "How we work",
+            "text": "We agree the scope in writing, review your books and records, test the controls that matter and explain every finding before sign-off. Partners review each file."
+          },
+          {
+            "heading": "What to prepare",
+            "text": "Trial balance, bank statements, fixed asset register, tax returns of the last two years and board minutes."
+          }
+        ],
+        "faq": true,
+        "faq_question": "Do you audit companies in {{ area }}?",
+        "meta_title": "Audit services in {{ area }}, Lahore | {{ brand }}",
+        "hub_title": "All our audit areas"
+      },
+      "rows": [
+        {
+          "values": { "area": "Gulberg III" },
+          "facts": [
+            "Our head office is on Main Boulevard, Gulberg III",
+            "Walk-in meetings by appointment on weekdays",
+            "Most of our Gulberg clients are textile buying houses",
+            "Document handover within the same day"
+          ],
+          "label": "good",
+          "why": "Office, client mix and handover specific to Gulberg"
+        },
+        {
+          "values": { "area": "DHA Phase 5" },
+          "facts": [
+            "Visits to DHA offices on Tuesdays and Thursdays",
+            "We audit several clinics and private schools in DHA",
+            "Year-end stock counts attended in person",
+            "Parking at the client's office arranged in advance"
+          ],
+          "label": "good",
+          "why": "Visit days, client types and stock counts specific to DHA"
+        },
+        {
+          "values": { "area": "Johar Town" },
+          "facts": [
+            "Remote onboarding for audit documents",
+            "Scheduled visits for sign-off",
+            "Shared checklist for year-end",
+            "Software houses near Emporium are a large share of our Johar Town clients"
+          ],
+          "label": "good",
+          "why": "Software-house client base and process specific to the area"
+        },
+        {
+          "values": { "area": "Model Town" },
+          "facts": [
+            "Remote onboarding for audit documents",
+            "Scheduled visits for sign-off",
+            "Shared checklist for year end"
+          ],
+          "label": "thin",
+          "why": "Repeats Johar Town's process facts with the name changed"
+        },
+        {
+          "values": { "area": "Township" },
+          "facts": ["Experienced team", "Quality service", "Competitive fees"],
+          "label": "thin",
+          "why": "Generic claims that fit any page"
+        },
+        {
+          "values": { "area": "Cantt" },
+          "facts": [
+            "We audit trusts and welfare organisations registered in Cantt",
+            "Sign-off meetings at the client's premises",
+            "Familiar with the cantonment board's records requirements",
+            "Audit reports in English and Urdu"
+          ],
+          "label": "good",
+          "why": "Cantonment-specific requirements and client type"
+        },
+        {
+          "values": { "area": "Bahria Town" },
+          "facts": ["We serve Bahria Town"],
+          "label": "thin",
+          "why": "One fact that only restates the place"
+        },
+        {
+          "values": { "area": "Iqbal Town" },
+          "facts": [
+            "Audit services available in Iqbal Town",
+            "Clients in Iqbal Town welcome",
+            "Contact us for Iqbal Town audits"
+          ],
+          "label": "thin",
+          "why": "Three facts that only restate the place"
+        }
+      ]
+    },
+    {
+      "id": "dental-services",
+      "brand": "Smile Line Dental, Karachi",
+      "variables": ["service"],
+      "template": {
+        "title": "{{ service }} in Karachi",
+        "facts_heading": "About {{ service }} at our clinic",
+        "sections": [
+          {
+            "heading": "Your first visit",
+            "text": "A dentist examines your teeth, takes an X-ray if needed and explains the options and their costs before any treatment starts."
+          }
+        ],
+        "faq": true,
+        "faq_question": "How long does {{ service }} take?",
+        "meta_title": "{{ service }} in Karachi | {{ brand }}",
+        "hub_title": "All our treatments"
+      },
+      "rows": [
+        {
+          "values": { "service": "Teeth whitening" },
+          "facts": [
+            "In-chair whitening takes about one hour",
+            "Take-home trays are made from a mould of your teeth",
+            "Sensitivity usually settles within two days",
+            "Not offered during pregnancy"
+          ],
+          "label": "good",
+          "why": "Duration, method, after-care and exclusion specific to whitening"
+        },
+        {
+          "values": { "service": "Root canal treatment" },
+          "facts": [
+            "Usually done in one or two visits",
+            "Done under local anaesthetic",
+            "A crown is often advised afterwards on back teeth",
+            "Rotary instruments shorten the procedure"
+          ],
+          "label": "good",
+          "why": "Visits, anaesthetic and crown advice specific to root canals"
+        },
+        {
+          "values": { "service": "Braces" },
+          "facts": [
+            "Metal and ceramic braces are both offered",
+            "Treatment usually lasts 12 to 24 months",
+            "Adjustment visits every four to six weeks",
+            "An orthodontist assesses every case first"
+          ],
+          "label": "good",
+          "why": "Types, duration and visit schedule for braces"
+        },
+        {
+          "values": { "service": "Dental implants" },
+          "facts": [
+            "A 3D scan checks the bone before an implant",
+            "Healing takes three to six months before the crown",
+            "Not suitable for heavy smokers without a review"
+          ],
+          "label": "good",
+          "why": "Scan, healing time and suitability specific to implants"
+        },
+        {
+          "values": { "service": "Scaling and polishing" },
+          "facts": ["Friendly staff", "Modern equipment", "Clean and comfortable clinic"],
+          "label": "thin",
+          "why": "Generic clinic claims, nothing about scaling"
+        },
+        {
+          "values": { "service": "Veneers" },
+          "facts": [
+            "Friendly staff",
+            "Modern equipment",
+            "Clean and comfortable clinic",
+            "Veneers available"
+          ],
+          "label": "thin",
+          "why": "Generic claims copied from another page plus a restatement"
+        },
+        {
+          "values": { "service": "Children's dentistry" },
+          "facts": [
+            "Fluoride varnish for children from age three",
+            "Fissure sealants on new back teeth",
+            "A parent can stay in the room",
+            "Short visits planned around school hours"
+          ],
+          "label": "good",
+          "why": "Treatments and arrangements specific to children"
+        },
+        {
+          "values": { "service": "Wisdom tooth removal" },
+          "facts": ["Done under local anaesthetic", "A crown is often advised afterwards"],
+          "label": "thin",
+          "why": "Two facts, one of them copied and wrong for this service"
+        }
+      ]
+    },
+    {
+      "id": "school-cities",
+      "brand": "Crescent Grammar Schools",
+      "variables": ["city"],
+      "template": {
+        "title": "O Level school in {{ city }}",
+        "facts_heading": "Our {{ city }} campus",
+        "sections": [
+          {
+            "heading": "Admissions",
+            "text": "Admission tests are held in spring. Families meet the principal before a place is offered. Scholarships are means-tested."
+          },
+          {
+            "heading": "Curriculum",
+            "text": "Cambridge O Level from Class 8, with English, Mathematics, Urdu, Islamiyat and Pakistan Studies as core subjects."
+          }
+        ],
+        "faq": true,
+        "faq_question": "Is there transport to the {{ city }} campus?",
+        "meta_title": "O Level school in {{ city }} | {{ brand }}",
+        "hub_title": "All our campuses"
+      },
+      "rows": [
+        {
+          "values": { "city": "Lahore" },
+          "facts": [
+            "The Lahore campus is on Canal Road near Thokar Niaz Baig",
+            "Separate science labs for physics, chemistry and biology",
+            "Bus routes cover DHA, Johar Town and Bahria Town",
+            "A cricket ground and an indoor basketball court"
+          ],
+          "label": "good",
+          "why": "Address, labs, routes and sports for this campus"
+        },
+        {
+          "values": { "city": "Islamabad" },
+          "facts": [
+            "The Islamabad campus is in sector F-11",
+            "Computer science offered as an O Level elective",
+            "Bus routes cover G-11, E-11 and F-10",
+            "A Model United Nations society meets weekly"
+          ],
+          "label": "good",
+          "why": "Sector, elective, routes and society for this campus"
+        },
+        {
+          "values": { "city": "Multan" },
+          "facts": [
+            "The Multan campus is on Bosan Road",
+            "Boarding for boys from Class 8",
+            "Bus routes cover Gulgasht and Shah Rukn-e-Alam colony"
+          ],
+          "label": "good",
+          "why": "Address, boarding and routes for this campus"
+        },
+        {
+          "values": { "city": "Faisalabad" },
+          "facts": [
+            "Highly qualified teachers",
+            "Excellent results",
+            "Safe and caring environment"
+          ],
+          "label": "thin",
+          "why": "Generic claims that fit any school"
+        },
+        {
+          "values": { "city": "Sialkot" },
+          "facts": ["Highly qualified teachers", "Excellent results", "Safe environment"],
+          "label": "thin",
+          "why": "The same generic claims as Faisalabad"
+        },
+        {
+          "values": { "city": "Peshawar" },
+          "facts": [
+            "The Peshawar campus is on University Road",
+            "Pashto offered as an extra language",
+            "A girls' wing with its own entrance",
+            "Bus routes cover Hayatabad and University Town"
+          ],
+          "label": "good",
+          "why": "Address, language, wing and routes specific to Peshawar"
+        },
+        {
+          "values": { "city": "Gujranwala" },
+          "facts": ["Admissions open in Gujranwala"],
+          "label": "thin",
+          "why": "One fact that restates the place"
+        },
+        {
+          "values": { "city": "Quetta" },
+          "facts": [
+            "The Quetta campus is on Jinnah Road",
+            "Separate science labs for physics, chemistry and biology",
+            "A cricket ground"
+          ],
+          "label": "thin",
+          "why": "Address plus two facts copied from Lahore"
+        }
+      ]
+    },
+    {
+      "id": "plumber-areas",
+      "brand": "Pipe Pro Plumbing Islamabad",
+      "variables": ["area"],
+      "template": {
+        "title": "Plumber in {{ area }}, Islamabad",
+        "facts_heading": "Plumbing jobs in {{ area }}",
+        "sections": [
+          {
+            "heading": "How a visit works",
+            "text": "Call or message us, and a plumber confirms a time. The plumber checks the problem, tells you the price before starting and cleans up after the job."
+          }
+        ],
+        "faq": true,
+        "faq_question": "How fast can a plumber reach {{ area }}?",
+        "meta_title": "Plumber in {{ area }}, Islamabad | {{ brand }}",
+        "hub_title": "All the areas we cover"
+      },
+      "rows": [
+        {
+          "values": { "area": "G-11" },
+          "facts": [
+            "Our van is based in G-11 Markaz",
+            "Many G-11 flats share water tanks on the roof, which we clean",
+            "Usual arrival within 45 minutes",
+            "Geyser repairs are most of our winter calls here"
+          ],
+          "label": "good",
+          "why": "Base, building type, arrival and season specific to G-11"
+        },
+        {
+          "values": { "area": "F-7" },
+          "facts": [
+            "Older houses in F-7 often have galvanised pipes that we replace with PPR",
+            "Usual arrival within one hour",
+            "Sunday visits by booking",
+            "Water pressure pumps installed and serviced"
+          ],
+          "label": "good",
+          "why": "Old pipe stock, arrival and services specific to F-7"
+        },
+        {
+          "values": { "area": "E-11" },
+          "facts": ["24/7 service", "Expert plumbers", "Affordable rates"],
+          "label": "thin",
+          "why": "Generic claims"
+        },
+        {
+          "values": { "area": "Bahria Enclave" },
+          "facts": ["We cover Bahria Enclave", "Plumbers available in Bahria Enclave"],
+          "label": "thin",
+          "why": "Two facts that restate the place"
+        },
+        {
+          "values": { "area": "DHA Phase 2" },
+          "facts": [
+            "Many DHA Phase 2 houses use underground tanks with electric pumps, which we service",
+            "Gate passes arranged with the security office",
+            "Usual arrival within one hour and a half"
+          ],
+          "label": "good",
+          "why": "Tank type, access and arrival specific to the area"
+        },
+        {
+          "values": { "area": "I-8" },
+          "facts": [
+            "Our van is based in G-11 Markaz",
+            "Usual arrival within 45 minutes",
+            "Geyser repairs are most of our winter calls"
+          ],
+          "label": "thin",
+          "why": "G-11's facts with the name changed"
+        },
+        {
+          "values": { "area": "Gulberg Greens" },
+          "facts": [
+            "Farmhouses in Gulberg Greens often need bore pump repairs",
+            "Long pipe runs to outbuildings fitted and tested",
+            "Visits by appointment only",
+            "A second plumber joins for larger jobs"
+          ],
+          "label": "good",
+          "why": "Farmhouse-specific jobs and arrangements"
+        },
+        {
+          "values": { "area": "Bani Gala" },
+          "facts": ["24/7 service", "Expert plumbers", "Affordable prices", "Bani Gala covered"],
+          "label": "thin",
+          "why": "Generic claims plus a restatement"
+        }
+      ]
+    },
+    {
+      "id": "agency-audiences",
+      "brand": "Northlight Digital",
+      "variables": ["audience"],
+      "template": {
+        "title": "Digital marketing for {{ audience }}",
+        "facts_heading": "What we do for {{ audience }}",
+        "sections": [
+          {
+            "heading": "How we work",
+            "text": "A monthly plan agreed in advance, a report at the end of each month and one person who answers your questions."
+          }
+        ],
+        "faq": false,
+        "faq_question": "",
+        "meta_title": "Digital marketing for {{ audience }} | {{ brand }}",
+        "hub_title": "Who we work with"
+      },
+      "rows": [
+        {
+          "values": { "audience": "restaurants" },
+          "facts": [
+            "Food photography shot at your restaurant",
+            "Google Business Profile posts for weekly specials",
+            "Foodpanda listing photos and menu text",
+            "Ramadan iftar deal campaigns planned a month ahead"
+          ],
+          "label": "good",
+          "why": "Work specific to restaurants"
+        },
+        {
+          "values": { "audience": "clinics" },
+          "facts": [
+            "Appointment booking links on Google and Instagram",
+            "Patient education posts reviewed by your doctor before posting",
+            "No before-and-after photos without written consent"
+          ],
+          "label": "good",
+          "why": "Clinic-specific practices and limits"
+        },
+        {
+          "values": { "audience": "schools" },
+          "facts": [
+            "Admission season campaigns from January to April",
+            "Open day event pages and reminders",
+            "Parent testimonials only with written permission",
+            "Results day posts in English and Urdu"
+          ],
+          "label": "good",
+          "why": "School calendar and practices"
+        },
+        {
+          "values": { "audience": "real estate agents" },
+          "facts": ["Social media management", "Content creation", "Paid ads"],
+          "label": "thin",
+          "why": "Generic service list"
+        },
+        {
+          "values": { "audience": "law firms" },
+          "facts": ["Social media management", "Content creation", "Paid advertising"],
+          "label": "thin",
+          "why": "The same generic list as real estate agents"
+        },
+        {
+          "values": { "audience": "boutiques" },
+          "facts": [
+            "Instagram shop setup with product tags",
+            "Lookbook shoots for each new collection",
+            "WhatsApp catalogue kept in step with the website",
+            "Eid and wedding season campaigns"
+          ],
+          "label": "good",
+          "why": "Fashion-retail-specific work"
+        },
+        {
+          "values": { "audience": "gyms" },
+          "facts": ["We help gyms grow"],
+          "label": "thin",
+          "why": "One generic fact"
+        },
+        {
+          "values": { "audience": "software houses" },
+          "facts": [
+            "LinkedIn posts for hiring and for clients",
+            "Case study pages written with your engineers",
+            "Clutch profile set up and kept current"
+          ],
+          "label": "good",
+          "why": "B2B tech-specific work"
+        }
+      ]
+    },
+    {
+      "id": "cake-cities",
+      "brand": "Butter Lane Bakers",
+      "variables": ["city"],
+      "template": {
+        "title": "Same-day cake delivery in {{ city }}",
+        "facts_heading": "Delivery in {{ city }}",
+        "sections": [
+          {
+            "heading": "How to order",
+            "text": "Choose a cake on our website or on WhatsApp, pick a delivery slot and pay online or on delivery. Orders are confirmed by message."
+          },
+          {
+            "heading": "Our cakes",
+            "text": "Chocolate fudge, red velvet, lotus, carrot and fresh cream cakes, from one pound to five pounds. Sugar-free options on request."
+          }
+        ],
+        "faq": true,
+        "faq_question": "What is the last order time in {{ city }}?",
+        "meta_title": "Same-day cake delivery in {{ city }} | {{ brand }}",
+        "hub_title": "All delivery cities"
+      },
+      "rows": [
+        {
+          "values": { "city": "Lahore" },
+          "facts": [
+            "Baked at our Gulberg kitchen every morning",
+            "Orders before 2 pm arrive the same day",
+            "Delivery to DHA, Johar Town and Model Town in refrigerated vans",
+            "Midnight delivery on birthdays for an extra fee"
+          ],
+          "label": "good",
+          "why": "Kitchen, cut-off, areas and midnight option for Lahore"
+        },
+        {
+          "values": { "city": "Karachi" },
+          "facts": [
+            "Baked at our Clifton kitchen",
+            "Orders before noon arrive the same day because of traffic",
+            "Delivery to Clifton, DHA and Gulshan only"
+          ],
+          "label": "good",
+          "why": "Kitchen, earlier cut-off and limited areas for Karachi"
+        },
+        {
+          "values": { "city": "Islamabad" },
+          "facts": [
+            "Baked at our F-10 kitchen",
+            "Orders before 3 pm arrive the same day",
+            "Rawalpindi delivery on weekends only",
+            "Cakes for office events delivered to Blue Area by 11 am"
+          ],
+          "label": "good",
+          "why": "Kitchen, cut-off, Rawalpindi rule and office deliveries"
+        },
+        {
+          "values": { "city": "Faisalabad" },
+          "facts": ["Fresh cakes", "Fast delivery", "Best taste in town"],
+          "label": "thin",
+          "why": "Generic claims"
+        },
+        {
+          "values": { "city": "Multan" },
+          "facts": ["Cakes delivered in Multan"],
+          "label": "thin",
+          "why": "One fact restating the place"
+        },
+        {
+          "values": { "city": "Rawalpindi" },
+          "facts": [
+            "Baked at our F-10 kitchen",
+            "Orders before 3 pm arrive the same day",
+            "Rawalpindi delivery on weekends only"
+          ],
+          "label": "thin",
+          "why": "Islamabad's facts with the name changed"
+        },
+        {
+          "values": { "city": "Sialkot" },
+          "facts": ["Fresh cakes", "Fast delivery", "Best taste"],
+          "label": "thin",
+          "why": "Generic claims copied from Faisalabad"
+        },
+        {
+          "values": { "city": "Peshawar" },
+          "facts": [
+            "Baked by our partner bakery on University Road",
+            "Orders before 1 pm arrive the same day",
+            "Delivery to Hayatabad and University Town",
+            "Cash on delivery only"
+          ],
+          "label": "good",
+          "why": "Partner, cut-off, areas and payment for Peshawar"
+        }
+      ]
+    }
+  ]
+}

@@ -37,6 +37,7 @@ from kyro_api.measure.schedule import plan_due, plan_rerun
 from kyro_api.measure.sov import recent_weeks, snapshot_week, unsnapshotted
 from kyro_api.measure.spend import SpendGuard, settle_abandoned_calls
 from kyro_api.offsite import progress as offsite_progress
+from kyro_api.page_builder import checks as page_checks
 from kyro_api.settings import get_settings
 from kyro_api.topic_gaps import count_gaps
 
@@ -150,6 +151,15 @@ def generate_article(job_id: str) -> str:
             return "failed"
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         return blog_generation.run(connection, UUID(job_id), writer=found, guard=guard)
+
+
+@app.task(name=jobs.CHECK_PAGE_BATCH, time_limit=300)  # type: ignore[untyped-decorator]
+def check_page_batch(batch_id: str) -> str:
+    """The free quality check of a Page Builder batch (FR-6.7, D-102)."""
+    with database() as connection:
+        return page_checks.run(
+            connection, UUID(batch_id), embed=local_embedder(), settings=get_settings()
+        )
 
 
 @app.task(name=jobs.DIAGNOSE_MEASURED, time_limit=120)  # type: ignore[untyped-decorator]

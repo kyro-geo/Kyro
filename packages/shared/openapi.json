@@ -3500,6 +3500,94 @@
         }
       }
     },
+    "/api/brands/{brand_id}/new-competitor-pages": {
+      "get": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Get New Pages",
+        "operationId": "getNewCompetitorPages",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewPages"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/google": {
       "get": {
         "tags": [
@@ -16861,6 +16949,67 @@
         ],
         "title": "NewOffsiteDraft"
       },
+      "NewPage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "competitor": {
+            "type": "string",
+            "title": "Competitor"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "competitor",
+          "first_seen_at"
+        ],
+        "title": "NewPage"
+      },
+      "NewPages": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/NewPage"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "sitemaps": {
+            "items": {
+              "$ref": "#/components/schemas/SitemapStatus"
+            },
+            "type": "array",
+            "title": "Sitemaps"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "sitemaps",
+          "data_as_of"
+        ],
+        "title": "NewPages"
+      },
       "Notifications": {
         "properties": {
           "preferences": {
@@ -18934,6 +19083,54 @@
         ],
         "title": "SiteReadiness"
       },
+      "SitemapStatus": {
+        "properties": {
+          "competitor": {
+            "type": "string",
+            "title": "Competitor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "skipped",
+              "not_checked"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competitor",
+          "status",
+          "reason",
+          "checked_at"
+        ],
+        "title": "SitemapStatus"
+      },
       "Source": {
         "properties": {
           "url": {
@@ -20285,6 +20482,7 @@
             "type": "string",
             "enum": [
               "weekly_email",
+              "alert_new_competitor_page",
               "all"
             ],
             "title": "Scope"

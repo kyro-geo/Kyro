@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 75 | 0 | 44 |
+| Functional | 120 | 76 | 0 | 43 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -65,7 +65,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-13 | Accuracy Check | 3 | Passing | With a fake model: `supabase/tests/test_accuracy.py`, `apps/web/tests/queries.test.tsx`. Not run with a real model (no key) |
 | FT-14 | Competitor analysis | 5 | Passing | Statuses shared across modules: `supabase/tests/test_topic_gaps.py` |
 | FT-15 | Citation gaps | 5 | Not written |  |
-| FT-16 | Sitemap diff alert | 12 | Not written |  |
+| FT-16 | Sitemap diff alert | 12 | Passing | `supabase/tests/test_new_pages.py` (baseline, one email per brand and day, skipped sitemap reason, Pro only, the alert switch, the email's own unsubscribe); `apps/api/tests/test_sitemaps.py` (robots.txt, index, gzip and bomb, soft 404, own site only) |
 | FT-17 | Page rewrite with edit validation | 6 | Passing | On recorded model answers: `apps/api/tests/test_factguard.py`, `apps/api/tests/test_writer.py`, `supabase/tests/test_generation.py` (placeholder for an unsupported number; each edit accepted, flagged or rejected with a reason); split view in `apps/web/tests/improve.test.tsx` and the browser test |
 | FT-18 | Export and GitHub PR | 6 | Passing | Files: `supabase/tests/test_export.py` (text, HTML, Word). Pull request on a recorded fake GitHub: `apps/api/tests/test_github.py`, `supabase/tests/test_github_api.py` (branch `kyro/change-<id>`, diff, default branch unchanged, no merge call). Not yet on a real repository (Q-006: GitHub App) |
 | FT-19 | Article generation | 10 | Passing | Recorded model replies: `supabase/tests/test_blog_generation.py` (reserve, charge on delivery, release on every failure, one draft per topic); `apps/api/tests/test_blog_review.py`; evaluation 3, articles. A real model run needs `ANTHROPIC_API_KEY` (Q-006) |

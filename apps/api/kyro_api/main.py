@@ -14,6 +14,7 @@ from kyro_api import (
     email_events,
     health,
     method,
+    new_pages,
     notifications,
     outcomes,
     profile,
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(share_of_voice.router)
     app.include_router(topic_gaps.router)
     app.include_router(keyword_routes.router)
+    app.include_router(new_pages.router)
     app.include_router(google.router)
     app.include_router(google_summary.router)
     app.include_router(improve.router)

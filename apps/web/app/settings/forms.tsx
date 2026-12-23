@@ -10,6 +10,7 @@ import {
   changeEmail,
   changePassword,
   deleteAccount,
+  saveAlert,
   saveNotifications,
   saveProfile,
   type SettingsState,
@@ -245,6 +246,23 @@ export function DeleteBrandForm({
 }
 
 /** The weekly email switch (FR-10.18, FT-118). */
+export function AlertForm({ id, on, title }: { id: string; on: boolean; title: string }) {
+  const [state, action, pending] = useActionState(saveAlert, {});
+  return (
+    <form action={action} className={styles.fields}>
+      <input type="hidden" name="id" value={id} />
+      <label>
+        <input type="checkbox" name="on" defaultChecked={on} />
+        Email me: {title.toLowerCase()}
+      </label>
+      <button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <Outcome state={state} />
+    </form>
+  );
+}
+
 export function WeeklyEmailForm({ on }: { on: boolean }) {
   const [state, action, pending] = useActionState(saveNotifications, {});
   return (

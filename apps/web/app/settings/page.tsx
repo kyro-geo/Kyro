@@ -42,6 +42,7 @@ import {
   EmailForm,
   PasswordForm,
   ProfileForm,
+  AlertForm,
   WeeklyEmailForm,
 } from "./forms";
 import styles from "./settings.module.css";
@@ -712,17 +713,23 @@ async function NotificationsTab({
       <Card title="Alerts and reports">
         {preferences
           .filter((p) => p.id !== "weekly_email")
-          .map((p) => (
-            <Line
-              key={p.id}
-              title={ALERT_NAMES[p.id] ?? p.id}
-              detail={
-                p.required_plan
-                  ? `Not available yet. It will need the ${planName(p.required_plan)} plan.`
-                  : "Not available yet."
-              }
-            />
-          ))}
+          .map((p) =>
+            p.available && !p.required_plan ? (
+              <AlertForm key={p.id} id={p.id} on={p.on} title={ALERT_NAMES[p.id] ?? p.id} />
+            ) : (
+              <Line
+                key={p.id}
+                title={ALERT_NAMES[p.id] ?? p.id}
+                detail={
+                  !p.required_plan
+                    ? "Not available yet."
+                    : p.available
+                      ? `Starts on the ${planName(p.required_plan)} plan.`
+                      : `Not available yet. It will need the ${planName(p.required_plan)} plan.`
+                }
+              />
+            ),
+          )}
       </Card>
       <Card title="Billing emails">
         <Line

@@ -24,6 +24,7 @@ import {
   TrendToggle,
 } from "./forms";
 import { type KeywordTable, KeywordSection } from "./keywords";
+import { NewPagesSection, type NewPagesData } from "./new-pages";
 
 type Loaded<T> = T | "error";
 type Props = {
@@ -33,6 +34,7 @@ type Props = {
   sov: Loaded<ShareOfVoice>;
   wins: Loaded<WhereTheyWin>;
   gaps: Loaded<TopicGaps> | Lock;
+  newPages: NewPagesData;
   keywords: {
     opportunity: KeywordTable;
     improvement: KeywordTable;
@@ -92,13 +94,7 @@ export function CompetitorsView(props: Props) {
         top={props.keywords.filters.i_top}
         q={props.keywords.filters.i_q}
       />
-      <section className="card" aria-labelledby="later">
-        <h2 id="later">New competitor pages</h2>
-        <p className="muted">
-          Alerts for new competitor pages come in a later version. Kyro shows nothing here until
-          then.
-        </p>
-      </section>
+      <NewPagesSection data={props.newPages} />
     </div>
   );
 }

@@ -34,7 +34,9 @@ STALE = timedelta(days=3)
 MOST_ATTEMPTS = 8
 WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the subscription event.
 REMINDER_AHEAD = timedelta(days=7)
-KINDS = ("receipt", "payment_failed", "renewal_reminder", "weekly")
+KINDS = ("receipt", "payment_failed", "renewal_reminder", "weekly", "new_competitor_pages")
+# Alert emails and the notification switch that controls each (FR-10.18, D-096).
+ALERTS = {"new_competitor_pages": "alert_new_competitor_page"}
 BILLING = ("receipt", "payment_failed", "renewal_reminder")
 
 
@@ -94,6 +96,8 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
             return None
         subject, text, headers = made
         return Message(to, subject, text, "weekly", tuple(headers.items()))
+    if kind in ALERTS:
+        return _alert(connection, row, to, settings)
     billing = f"{settings.site_url}/settings?tab=billing"
     if kind in ("receipt", "payment_failed"):
         invoice = connection.execute(
@@ -240,10 +244,41 @@ def _give_up(connection: Connection, row: dict[str, Any], code: str) -> None:
         "update email_log set status = 'failed', error_code = %s where id = %s", (code, row["id"])
     )
     with connection.transaction():  # A failed alert insert never undoes the update above.
-        what = "weekly" if row["kind"] == "weekly" else "billing"
+        what = row["kind"] if row["kind"] in ("weekly", *ALERTS) else "billing"
         raise_alert(connection, f"{what}_email_failed", f"{row['kind']}:{code}",
                     f"A {what} email could not be sent.", email=row["kind"],
                     code=code)  # fmt: skip
+
+
+def _alert(
+    connection: Connection, row: dict[str, Any], to: str, settings: Settings
+) -> Message | None:
+    """An alert email, with a one-click unsubscribe for its own switch (RFC 8058, D-083)."""
+    from kyro_api import new_pages  # Here: those modules import this one.
+    from kyro_api.notifications import unsubscribe_token
+
+    key = settings.email_token_key.get_secret_value()
+    if not key:
+        return None  # No unsubscribe link can be made: send nothing (D-083).
+    made = new_pages.compose(connection, row["user_id"], row["ref"], settings.site_url)
+    if made is None:
+        return None
+    subject, lines = made
+    switch = ALERTS[row["kind"]]
+    token = unsubscribe_token(key, row["user_id"], switch)  # type: ignore[arg-type]
+    site = settings.site_url
+    lines += [
+        "",
+        "--",
+        "You get this because this alert is on for your Kyro account.",
+        f"Turn off this alert in one click: {site}/unsubscribe?token={token}",
+        f"Email settings: {site}/settings?tab=notifications",
+    ]
+    headers = (
+        ("List-Unsubscribe", f"<{site}/unsubscribe/one-click?token={token}>"),
+        ("List-Unsubscribe-Post", "List-Unsubscribe=One-Click"),
+    )
+    return Message(to, subject, "\n".join(lines) + "\n", "alert", headers)
 
 
 def configured(settings: Settings) -> bool:

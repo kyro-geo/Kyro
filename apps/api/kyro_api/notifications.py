@@ -13,7 +13,7 @@ import base64
 import hashlib
 import hmac
 import re
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from uuid import UUID
 
 import psycopg
@@ -57,7 +57,7 @@ GATE: dict[Switch, str | None] = {
 }
 # Emails that exist today (kyro_api.weekly). The others are stored, so they start right when they
 # are built; no switch may promise an email that is never sent (D-080).
-BUILT: frozenset[Switch] = frozenset({"weekly_email"})
+BUILT: frozenset[Switch] = frozenset({"weekly_email", "alert_new_competitor_page"})
 
 
 class Preference(BaseModel):
@@ -151,7 +151,7 @@ def set_notifications(body: Change, user: CurrentUser, connection: Database) -> 
 
 # One-click unsubscribe (RFC 8058) ---------------------------------------------------------------
 
-Scope = Literal["weekly_email", "all"]
+Scope = Literal["weekly_email", "alert_new_competitor_page", "all"]
 _VERSION = "u1"
 _HEX = re.compile(r"[0-9a-f]{32}")
 _SIGNATURE = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -173,7 +173,7 @@ def read_token(key: str, token: str) -> tuple[UUID, Scope] | None:
     if not key or len(token) > 200:
         return None
     parts = token.split(".")
-    if len(parts) != 4 or parts[0] != _VERSION or parts[2] not in ("weekly_email", "all"):
+    if len(parts) != 4 or parts[0] != _VERSION or parts[2] not in get_args(Scope):
         return None
     # One spelling only, and ASCII before compare_digest (it raises on other text).
     if not _HEX.fullmatch(parts[1]) or not _SIGNATURE.fullmatch(parts[3]):
@@ -205,7 +205,7 @@ def unsubscribe(body: Unsubscribe, connection: Database, settings: SettingsDep) 
     if found is None:
         raise problem(400, "invalid_link", "This unsubscribe link is not valid.")
     user, scope = found
-    columns: list[str] = list(SWITCHES) if scope == "all" else ["weekly_email"]
+    columns: list[str] = list(SWITCHES) if scope == "all" else [scope]
     with connection.transaction():
         # A deleted account has no profile: nothing to change, and the answer says nothing more.
         connection.execute(

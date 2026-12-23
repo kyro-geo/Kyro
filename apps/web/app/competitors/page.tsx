@@ -11,6 +11,7 @@ import {
   type Catalog,
   type CompetitorList,
   type Keywords,
+  type NewPages,
   type ShareOfVoice,
   type TopicGaps,
   type WhereTheyWin,
@@ -74,13 +75,15 @@ export default async function CompetitorsPage({
   const path = `/brands/${brand.id}`;
   const query = engine === "all" ? "" : `?engine=${engine}`;
   const gapsLock = rights.ok ? lockFor(plans, features, "topic_gaps") : null;
-  const [competitors, sov, wins, gaps, opportunity, improvement] = await Promise.all([
+  const pagesLock = rights.ok ? lockFor(plans, features, "new_competitor_pages") : null;
+  const [competitors, sov, wins, gaps, opportunity, improvement, newPages] = await Promise.all([
     api<CompetitorList>("GET", `${path}/competitors`),
     api<ShareOfVoice>("GET", `${path}/sov${query}`),
     api<WhereTheyWin>("GET", `${path}/where-they-win${query}`),
     gapsLock ? Promise.resolve(null) : api<TopicGaps>("GET", `${path}/topic-gaps`),
     api<Keywords>("GET", keywordPath("opportunity", filters.o_top, filters.o_q)),
     api<Keywords>("GET", keywordPath("improvement", filters.i_top, filters.i_q)),
+    pagesLock ? Promise.resolve(null) : api<NewPages>("GET", `${path}/new-competitor-pages`),
   ]);
   // A 402 is the plan's lock: the first plan that shows keyword rows (FR-3.6).
   const rowsLock = () => {
@@ -107,6 +110,7 @@ export default async function CompetitorsPage({
         sov={sov.ok ? sov.data : "error"}
         wins={wins.ok ? wins.data : "error"}
         gaps={gapsLock ?? (gaps?.ok ? gaps.data : "error")}
+        newPages={pagesLock ?? (newPages?.ok ? newPages.data : "error")}
         keywords={{
           opportunity: table(opportunity),
           improvement: table(improvement),

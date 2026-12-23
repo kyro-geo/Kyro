@@ -13,10 +13,17 @@ export const metadata: Metadata = {
 
 type Shown = { title: string; text: string; error?: boolean };
 
-const RESULTS: Record<"weekly_email" | "all" | "invalid" | "failed", Shown> = {
+const RESULTS: Record<
+  "weekly_email" | "alert_new_competitor_page" | "all" | "invalid" | "failed",
+  Shown
+> = {
   weekly_email: {
     title: "You are unsubscribed from the weekly email",
     text: "Kyro will not send you the weekly email again. Billing emails about payments still arrive while you are on a paid plan. You can turn the weekly email back on in Settings, Notifications.",
+  },
+  alert_new_competitor_page: {
+    title: "You will not get new competitor page alerts",
+    text: "Kyro will not email you when a competitor adds pages. The pages still appear on the Competitors page. You can turn the alert back on in Settings, Notifications.",
   },
   all: {
     title: "You are unsubscribed from Kyro emails",

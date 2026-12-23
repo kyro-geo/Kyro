@@ -235,3 +235,15 @@ export async function saveNotifications(_: SettingsState, form: FormData): Promi
   revalidatePath("/settings");
   return { done: "Saved." };
 }
+
+/** API-52: one alert switch (FR-10.18). Only switches the server lists as available are shown. */
+export async function saveAlert(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const id = String(form.get("id") ?? "");
+  if (!/^alert_[a-z_]+$/.test(id)) return { error: "This setting cannot be changed." };
+  const reply = await api<Notifications>("PUT", "/account/notifications", {
+    [id]: form.get("on") === "on",
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/settings");
+  return { done: "Saved." };
+}

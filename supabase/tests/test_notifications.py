@@ -42,8 +42,11 @@ def test_everything_is_on_until_changed_and_billing_stays_on(
     shown = prefs(body)
     assert all(p["on"] for p in shown.values())
     assert body["billing_always_on"] is True and body["undeliverable"] is None
-    # Only the weekly email exists today (D-080): the others are listed, not offered as switches.
-    assert [p for p, v in shown.items() if v["available"]] == ["weekly_email"]
+    # Built emails are offered; the others are listed, not offered as switches (D-080, D-096).
+    assert [p for p, v in shown.items() if v["available"]] == [
+        "weekly_email",
+        "alert_new_competitor_page",
+    ]
     assert shown["weekly_email"]["required_plan"] is None
     assert shown["alert_new_competitor_page"]["required_plan"] == "pro"
 

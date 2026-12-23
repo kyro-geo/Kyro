@@ -387,10 +387,8 @@ def seed_content(
            label="started")  # fmt: skip
     insert(connection, "github_connections", brand_id=brand, installation_id=7,
            repository="shop/site", repositories=["shop/site"])  # fmt: skip
-    pattern = insert(connection, "tasks", brand_id=brand, module="page_builder", source="prompt",
-                     title="plumber in {city}", priority="medium",
-                     dedupe_key="pattern:plumber in {}")  # fmt: skip
-    template = insert(connection, "pb_templates", brand_id=brand, task_id=pattern,
+    # The task above stands for the pattern: one task per account keeps the other tests simple.
+    template = insert(connection, "pb_templates", brand_id=brand, task_id=task,
                       pattern="plumber in {city}", variables=["city"], body=Jsonb({}),
                       slug_pattern="plumber-in-{city}")  # fmt: skip
     batch = insert(connection, "pb_batches", brand_id=brand, template_id=template)

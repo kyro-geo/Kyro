@@ -114,18 +114,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - name: Get the images, trying again if the registry is busy
-        # The images come from ECR Public without a login, which limits how fast one runner may
-        # pull. Pulling all of them at once kept hitting "toomanyrequests", so pull one at a time.
-        env:
-          COMPOSE_PARALLEL_LIMIT: "1"
-        run: |
-          for wait in 20 60 120 0; do
-            docker compose -f infra/docker-compose.yml pull --ignore-buildable &&
-              docker compose -f infra/docker-compose.yml build && exit 0
-            sleep "$wait"
-          done
-          exit 1
+      - name: Get the images, from Docker Hub first
+        run: bash scripts/pull_images.sh
       - name: Start Postgres, Redis, the API and the worker
         run: docker compose -f infra/docker-compose.yml up --build --wait --wait-timeout 240
       - run: uv sync --locked
@@ -162,14 +152,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - name: Get the images, trying again if the registry is busy
-        run: |
-          for wait in 20 60 120 0; do
-            COMPOSE_PARALLEL_LIMIT=1 docker compose -f infra/docker-compose.yml pull db db-test &&
-              exit 0
-            sleep "$wait"
-          done
-          exit 1
+      - name: Get the images, from Docker Hub first
+        run: bash scripts/pull_images.sh supabase/postgres
       - name: Start two empty databases
         run: docker compose -f infra/docker-compose.yml up --wait --wait-timeout 180 db db-test
       - run: uv sync --locked

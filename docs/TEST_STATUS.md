@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 74 | 0 | 45 |
+| Functional | 120 | 75 | 0 | 44 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |

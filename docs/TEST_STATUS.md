@@ -227,3 +227,9 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | NF-18 | Fault-injection test | 6 | Not written |  |
 | NF-19 | Run the same prompt set twice for the test brands under the same configuration | 3 | Not written |  |
 | NF-20 | Run an Urdu and Roman Urdu prompt set through storage, probing, display, and matching | 3 | Not written |  |
+
+## Tests added after Phase 14 (23 December 2026)
+
+- **D-105, settings guard:** `apps/api/tests/test_settings.py`: local, Compose (only with `KYRO_IN_COMPOSE=1`), hosted, private and unreadable database addresses; Redis schemes, hosts and failover lists; the exact-host opt-ins, never read from `.env`; staging not held to local hosts; no password or host in the error. Passing.
+- **D-106, access check command:** `supabase/tests/test_check_access_command.py` (local db-test only): the command on the local database, writes refused inside the check, a writable session refused, migration history complete, missing and unknown, the remote-host refusal and the exact-host opt-in. Passing.
+- **D-107, fact guard:** `apps/api/tests/test_factguard.py`: qualifiers moved to the front or behind the price, fronted or dropped qualifiers not accepted, and the review's cross-clause and cross-price leak cases. Passing. Evaluation 3 now reports two held-out sets apart (`eval/reports/factguard.md`); on them the catch and false-alarm targets are **not met**.

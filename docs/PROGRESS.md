@@ -8,7 +8,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **The launch line (Phase 9) is still NOT met**; the status is in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), finished staging (Q-006) and named the pilot businesses and labellers (Q-009).** Start at section 1 of the runbook (staging), then section 2 (enrolment). Before the first owner signs up, add the staging access check (`BACKLOG.md`, Phase 14). The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
+The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), finished staging (Q-006) and named the pilot businesses and labellers (Q-009).** Start with `docs/runbooks/staging-and-keys.md` (finish staging, get the keys), then section 2 of the pilot runbook (enrolment). Before the first owner signs up, run the read-only access check on staging (`scripts/check_access.py`, D-106) and see `access check: no problems`. The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
 
 Until then, everything the team must supply or decide is in one ordered list: `docs/TEAM_ACTIONS.md`. Not a question but still blocking the launch: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`).
 
@@ -50,7 +50,7 @@ The launch line is still not met, for these reasons:
 
 "Fact-guard catch rate and schema validity meet their targets, and the pull request never touches the default branch." Status:
 
-- **Fact-guard catch rate (evaluation 3):** met. Catch rate 1.000 on 95 planted cases (target at least 0.95); false alarms 0.095 on 42 clean cases (target at most 0.10); no planted fact in an accepted edit (`eval/reports/factguard.md`, `uv run python -m eval.harness factguard`). The guard is code, so this is its real behaviour. The writing model itself has not run with a real key (Q-006), so its own rate of unsupported claims is not measured yet.
+- **Fact-guard catch rate (evaluation 3):** met on the original cases, **not met on held-out cases** (D-107). Original: catch rate 1.000 on 95 planted cases (target at least 0.95); false alarms 0.071 on 42 clean cases (target at most 0.10); no planted fact in an accepted edit. Held-out set 2, written after the last change and never used to tune it: catch 0.917, false alarms 0.479, and 4 planted qualifiers in accepted edits (`eval/reports/factguard.md`, `uv run python -m eval.harness factguard`). The guard is code, so this is its real behaviour. The writing model itself has not run with a real key (Q-006), so its own rate of unsupported claims is not measured yet.
 - **Schema validity (evaluation 6):** met. 28 of 28 generated JSON-LD blocks pass the schema.org type check (`eval/reports/jsonld.md`).
 - **The pull request never touches the default branch:** shown on a recorded fake of GitHub's API (`apps/api/tests/test_github.py`): the default branch's head never changes, every write checks for a `kyro/` branch, and merge endpoints are refused in the client. Not yet on a real repository, because the GitHub App is not registered.
 
@@ -180,6 +180,20 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 14 Pilot and proof | built on 23 December 2026 (#127 to #131) without its inputs (D-103); the pilot has not run and the exit check is NOT passed |
 
 ## Session log
+
+### After Phase 14, 23 December 2026
+
+Four follow-up tasks on `main`, with no paid or live API called and no database but the local Docker ones touched. No release tagged.
+
+**Settings check (task 1).** The API's and the worker's settings load from this computer's `.env` with no line python-dotenv cannot parse. `DATABASE_URL`, `REDIS_URL` and Celery's broker and result backend all name loopback hosts. But nothing stopped a local API or worker from using a hosted address, so **#133 (D-105)** makes the settings refuse, while `ENVIRONMENT` is `local`, any database or Redis host that is not loopback (or `db`/`redis` inside Compose), unless `ALLOW_REMOTE_DATABASE_HOST` or `ALLOW_REMOTE_REDIS_HOST` in the process environment names that exact host. The independent review found a Redis failover list (`a;b`) that got past the first version; fixed before merging.
+
+**Staging access check (task 2).** **#134 (D-106):** `uv run python scripts/check_access.py` checks Row Level Security and access in a read-only session and says how many migrations are applied, behind the D-104 opt-in. On the local development database: 39 of 40 applied, no access problem.
+
+**Fact guard (task 3).** **#136 (D-107).** Root causes of the two article false alarms: review5 was a bug (a qualifier moved to the front of a sentence was lost), now fixed; review4 adds "same-day" and "from home", which the evidence lacks, so its label is in doubt (Q-025) and was not changed. Old set after the fix: edits catch 1.000, false alarms 0.071 (was 0.095); articles catch 0.981 (unchanged), false alarms 0.077 (was 0.154). Two held-out sets of 96 cases, written by an AI reviewer that did not see the code: on set 2 (never used to change anything) edits catch 0.917 and false alarms 0.479, articles catch 0.938 and false alarms 1.000, the same before and after the fix. **The guard meets its targets only on the cases it was built against.** The independent review found two leaks in earlier versions of the fix (a qualifier of one price reaching the next); both were fixed before merging.
+
+**Checklist (task 4).** **#135:** `docs/runbooks/staging-and-keys.md`, linked from `docs/TEAM_ACTIONS.md`, checked against each provider's documentation on 23 December 2026.
+
+**Next task:** unchanged (the pilot, above). The fact guard's held-out misses are the top engineering follow-up (`BACKLOG.md`, "After Phase 14").
 
 ### Phase 14, 23 December 2026
 

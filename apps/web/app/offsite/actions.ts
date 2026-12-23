@@ -37,7 +37,7 @@ export type DraftState = { draft?: OffsiteDraft; error?: string; upgrade?: boole
 /** FR-7.4, API-37: one draft, counted against the plan's monthly drafts; no credit. */
 export async function createDraft(
   brand: string,
-  section: "gap",
+  section: "gap" | "thread",
   target: string,
   language = "en",
   paste = "",

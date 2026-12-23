@@ -11,7 +11,7 @@ type Gap = CitationGaps["rows"][number];
 const LISTING = new Set(["directory", "review"]);
 
 /** Copy to the clipboard, or select the text when the browser refuses. */
-async function copy(area: HTMLTextAreaElement | null): Promise<string> {
+export async function copy(area: HTMLTextAreaElement | null): Promise<string> {
   if (!area) return "";
   try {
     await navigator.clipboard.writeText(area.value);

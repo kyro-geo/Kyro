@@ -1,7 +1,10 @@
-import type { RedditPanel } from "@/lib/api";
+import { LockedButton } from "@/components/locks";
+import type { OffsiteAllowance, RedditPanel } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
+import type { Lock } from "@/lib/locks";
 
 import { ThreadStatus } from "./forms";
+import { ReplyWorkspace } from "./reply";
 import styles from "./offsite.module.css";
 import { failed, Section, STATUS } from "./section";
 
@@ -14,7 +17,14 @@ const RULES = [
 ];
 
 /** FR-7.3, FR-7.7, Algorithm 11: threads from stored citations only. Kyro never opens Reddit. */
-export function RedditSection(props: { brand: string; reddit: RedditPanel | "error" }) {
+export function RedditSection(props: {
+  brand: string;
+  reddit: RedditPanel | "error";
+  allowance: OffsiteAllowance | null;
+  draftLock: Lock | null;
+  /** The thread whose reply workspace is open, from the address. */
+  open?: string;
+}) {
   const { reddit } = props;
   const head = {
     id: "reddit",
@@ -82,6 +92,17 @@ export function RedditSection(props: { brand: string; reddit: RedditPanel | "err
                   )}
                 </td>
                 <td className={styles.actions}>
+                  {props.draftLock ? (
+                    <LockedButton lock={props.draftLock}>Draft reply</LockedButton>
+                  ) : (
+                    <a
+                      className="button"
+                      href={`/offsite?thread=${encodeURIComponent(t.key)}#reply`}
+                      aria-label={`Draft reply: ${t.title}`}
+                    >
+                      Draft reply
+                    </a>
+                  )}
                   <ThreadStatus brand={props.brand} thread={t.key} status={t.status} />
                 </td>
               </tr>
@@ -89,6 +110,19 @@ export function RedditSection(props: { brand: string; reddit: RedditPanel | "err
           </tbody>
         </table>
       </div>
+      {(() => {
+        const open = reddit.threads.find((t) => t.key === props.open);
+        return open && !props.draftLock ? (
+          <div id="reply">
+            <ReplyWorkspace
+              key={open.key}
+              brand={props.brand}
+              thread={open}
+              allowance={props.allowance}
+            />
+          </div>
+        ) : null;
+      })()}
       <p className="muted">
         Score rule: 1 point each for {RULES.join(", ")}. Votes, comments and thread age are not
         shown because Kyro reads Reddit only through the citations in its own AI answers.

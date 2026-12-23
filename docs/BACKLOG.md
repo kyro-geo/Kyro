@@ -141,7 +141,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Free audit for visitors (D-016): needs Turnstile and the per-domain limit (BR-51) first
 - [ ] The in-app assistant and its support tickets (FR-8.5 to FR-8.7, FT-23): not built
 - [ ] Email the team's alerts (Section 8) once the sending domain exists (Q-019)
-- [ ] Sources section of the weekly email: a fixture with citations in two weeks
+- [x] Sources section of the weekly email: a fixture with citations in two weeks (Phase 14)
 - [ ] Password reset, and Turnstile on sign-up (launch line)
 - [ ] Restore test of the backups (needs the hosted project, Q-006)
 
@@ -175,14 +175,14 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Agency: a probe already being asked when its brand is deleted still saves its answer; skip saving for archived brands (review of #112)
 - [ ] Off-Site: the shared fact guard flags a capitalised word at the start of a sentence the owner types ("Yes, we…") as an unknown name; teach it sentence openers (review of #106)
 - [ ] Off-Site: a rate limit on `PUT /offsite/drafts/{id}` (re-checks are free and unbounded)
-- [ ] Off-Site: the entitlement service's fallback refusal uses the code `limit_reached`, not the caller's code; pass the code through
+- [x] Off-Site: the entitlement service's fallback refusal uses the code `limit_reached`, not the caller's code; pass the code through (Phase 14: `Entitlements.use(code=...)`)
 - [ ] Off-Site: forums other than Reddit (Quora, PakWheels) are classified but not shown; decide whether they get a section
 - [ ] Off-Site: names for more review platforms than the eight in `reviews.py`; others show their domain
 - [ ] Off-Site: a model-written draft option, once the writer is measured (D-090), with its own cost decision
 - [ ] Blog Writer with a real model: 20 generated articles checked by hand, after `ANTHROPIC_API_KEY` (Q-021)
 - [ ] Blog Writer verification: Wilson bands treat repeated answers to the same questions as independent; consider a cluster-aware interval, for Improve's Measure tab too
 - [ ] Fact guard: claims without a number ("affordable", "long-term contracts") pass it; consider the accuracy judge for articles
-- [ ] `Input.storable` (`kyro_api/brands.py`) refuses the zero-width non-joiner, which Urdu text uses; check the effect on Urdu drafts and allow it if safe
+- [x] `Input.storable` (`kyro_api/brands.py`) refuses the zero-width non-joiner, which Urdu text uses; check the effect on Urdu drafts and allow it if safe (Phase 14: `kyro_api.text.is_plain` allows the joiner and zero-width joiner everywhere typed text is checked, and exports and emails keep them; bidi overrides stay refused)
 - [ ] Blog Writer: the analytics events for exported, detected and Verified articles (the PR's "how we will know")
 - [ ] Password reset (the change of email address is done, in Settings)
 - [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist

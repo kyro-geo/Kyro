@@ -32,6 +32,7 @@ from kyro_api.blog.topics import Format, Language, _load
 from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
+from kyro_api.text import is_plain
 
 router = APIRouter(prefix="/api/brands/{brand_id}/blog", tags=["blog"])
 Connection = psycopg.Connection[Any]
@@ -85,9 +86,9 @@ class Text(Input):
             return value
         if info.field_name == "body":
             value = value.replace("\r\n", "\n")
-            if not value.replace("\n", "").replace("\t", "").isprintable():
+            if not is_plain(value, lines=True):
                 raise ValueError("Use plain text.")
-        elif not value.isprintable():
+        elif not is_plain(value):
             raise ValueError("Use one line of plain text.")
         return value
 

@@ -41,6 +41,7 @@ from kyro_api.improve.writer import Writer
 from kyro_api.measure.provider import ProviderError
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
 from kyro_api.settings import Settings, get_settings
+from kyro_api.text import is_plain
 
 log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
@@ -437,7 +438,7 @@ class DecisionRequest(Input):
         control characters."""
         if isinstance(value, str):
             value = value.replace("\r\n", "\n")
-        if isinstance(value, str) and not value.replace("\n", "").replace("\t", "").isprintable():
+        if isinstance(value, str) and not is_plain(value, lines=True):
             raise ValueError("Use plain text.")
         return value
 

@@ -41,7 +41,7 @@ class SitemapUnreadable(Exception):
 @dataclass(frozen=True)
 class Sitemap:
     urls: list[str]  # Page addresses on the competitor's site, in the order found, no repeats.
-    truncated: bool  # More than MAX_URLS were listed.
+    truncated: bool  # More than MAX_URLS were listed, or index files were left unread.
 
 
 def on_site(url: str, domain: str) -> bool:
@@ -85,7 +85,10 @@ def read(fetcher: Fetcher, domain: str) -> Sitemap:
         if file in seen_files:
             continue
         seen_files.add(file)
-        if not robots.rules(file).allows(file):
+        file_rules = robots.rules(file)
+        if not file_rules.reachable:
+            continue  # FR-1.9: an origin whose robots.txt failed is not read beyond its home.
+        if not file_rules.allows(file):
             blocked = True
             continue
         try:
@@ -116,6 +119,8 @@ def read(fetcher: Fetcher, domain: str) -> Sitemap:
         elif body.lstrip()[:5].lower() in (b"<?xml", b"<urls", b"<site"):
             invalid = True  # XML, but not a sitemap: the other files may still be good.
         # Anything else is usually a "not found" page sent with status 200.
+    if queue:
+        truncated = True  # Files left unread: the list is incomplete.
     if not read_any:
         if blocked:
             raise SitemapUnreadable("blocked_by_robots")

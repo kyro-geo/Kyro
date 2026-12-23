@@ -115,3 +115,24 @@ def test_only_the_competitors_own_site_counts() -> None:
     assert not on_site("https://notrival.example/x", "rival.example")
     assert not on_site("ftp://rival.example/x", "rival.example")
     assert not on_site("https://rival.example.evil.test/x", "rival.example")
+
+
+def test_unread_index_files_mark_the_list_incomplete() -> None:
+    files = [f"https://rival.example/s{n}.xml" for n in range(10)]
+    pages: dict[str, Any] = {"https://rival.example/robots.txt": 404,
+                             "https://rival.example/sitemap.xml": index(*files)}  # fmt: skip
+    pages.update({f: urlset(f"https://rival.example/p{n}") for n, f in enumerate(files)})
+    found = read(FakeFetcher(pages), "rival.example")
+    assert found.truncated
+    assert 0 < len(found.urls) < len(files)
+
+
+def test_an_origin_whose_robots_failed_is_not_read() -> None:
+    fetcher = FakeFetcher({
+        "https://rival.example/robots.txt": "Sitemap: https://cdn.rival.example/s.xml\n",
+        "https://cdn.rival.example/robots.txt": 503,
+        "https://cdn.rival.example/s.xml": urlset("https://rival.example/x"),
+    })  # fmt: skip
+    with pytest.raises(SitemapUnreadable):
+        read(fetcher, "rival.example")
+    assert "https://cdn.rival.example/s.xml" not in fetcher.requests

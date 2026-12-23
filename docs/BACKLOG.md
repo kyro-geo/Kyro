@@ -184,3 +184,4 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] CI: confirm that pulling images one at a time (#29) stopped the "toomanyrequests" failures; if not, log in to ECR or cache the images
 - [ ] Settings: keep what was typed after an error; ask for the password again before a password change, and offer to sign out other sessions after one (review of Phase 2)
 - [ ] Upgrade Pillow and remove the time-boxed ignore of GHSA-rr9w-vmjp-9cg9 in the CI audit (D-068; CI fails after 2027-01-21 or once a fix ships)
+- [ ] New competitor pages: a competitor removed and added again keeps its old sitemap rows, so pages added in the gap show as new in one burst; reset its baseline on re-add. A competitor on a shared host (github.io, blogspot.com) lets its sitemap list other tenants' subdomains (review of #116)

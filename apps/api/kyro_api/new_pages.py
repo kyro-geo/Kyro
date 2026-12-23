@@ -97,31 +97,42 @@ def check_brand(
             _record(connection, brand, competitor, status="skipped", error="fetch_failed", now=now)
             continue
         with connection.transaction():
-            baseline = not connection.execute(
+            first = not connection.execute(
                 "select exists (select from competitor_pages_seen where brand_id = %s "
                 "and competitor_id = %s)",
                 (brand, competitor),
             ).fetchone()[0]  # type: ignore[index]
-            with connection.cursor() as cursor:
-                cursor.executemany(
-                    "insert into competitor_pages_seen (brand_id, competitor_id, url, baseline, "
-                    "first_seen_at) values (%s, %s, %s, %s, %s) on conflict do nothing "
-                    "returning url",
-                    [(brand, competitor, url, baseline, now) for url in sitemap.urls],
-                    returning=True,
-                )
-                added = 0
-                while True:
-                    added += len(cursor.fetchall())
-                    if not cursor.nextset():
-                        break
-            new = 0 if baseline else added
+            # An incomplete list is recorded but announces nothing: a later, fuller read would
+            # otherwise call old pages new (D-096).
+            quiet = first or sitemap.truncated
+            added = 0
+            if sitemap.urls:
+                with connection.cursor() as cursor:
+                    cursor.executemany(
+                        "insert into competitor_pages_seen (brand_id, competitor_id, url, "
+                        "baseline, first_seen_at) values (%s, %s, %s, %s, %s) "
+                        "on conflict do nothing returning url",
+                        [(brand, competitor, url, quiet, now) for url in sitemap.urls],
+                        returning=True,
+                    )
+                    while True:
+                        added += len(cursor.fetchall())
+                        if not cursor.nextset():
+                            break
+            new = 0 if quiet else added
             _record(connection, brand, competitor, status="succeeded", urls=len(sitemap.urls),
                     new=new, truncated=sitemap.truncated, now=now)  # fmt: skip
+            # Queued with the pages it reports, so a crash later in the loop cannot lose it.
+            if new and _alert_on(connection, found[0]):
+                mail.queue(connection, found[0], KIND, ref(brand, now))
         new_total += new
-    if new_total and _alert_on(connection, found[0]):
-        mail.queue(connection, found[0], KIND, f"{brand}:{now.date().isoformat()}")
     return new_total
+
+
+def ref(brand: UUID, now: datetime) -> str:
+    """One email per brand and check: every page a check finds has the check's time, to the
+    hour, and checks are 20 hours apart."""
+    return f"{brand}:{now.astimezone(UTC):%Y-%m-%dT%H}"
 
 
 def _alert_on(connection: Connection, user: UUID) -> bool:
@@ -206,11 +217,11 @@ def get_new_pages(brand: OwnBrand, user: CurrentUser, connection: Database) -> N
 
 
 def compose(
-    connection: Connection, user: UUID, ref: str, site: str
+    connection: Connection, user: UUID, key: str, site: str
 ) -> tuple[str, list[str]] | None:
     """The alert's subject and lines, from the stored pages; None when nothing is left to say
     (the feature, the switch or the competitor went away since it was queued)."""
-    brand_text, _, day = ref.partition(":")
+    brand_text, _, hour = key.partition(":")
     found = connection.execute(
         "select id, name, domain from brands where id::text = %s and user_id = %s "
         "and status = 'active'",
@@ -225,10 +236,11 @@ def compose(
         """
         select coalesce(c.name, c.domain), p.url from competitor_pages_seen p
         join competitors c on c.id = p.competitor_id and c.status = 'active'
-        where p.brand_id = %s and not p.baseline and (p.first_seen_at at time zone 'UTC')::date = %s
+        where p.brand_id = %s and not p.baseline
+          and to_char(p.first_seen_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24') = %s
         order by c.name, p.url
         """,
-        (brand, day),
+        (brand, hour),
     ).fetchall()
     if not rows:
         return None

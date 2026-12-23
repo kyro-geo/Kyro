@@ -6,12 +6,14 @@ Sites are held in memory: no request leaves the test.
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from kyro_api import mail, new_pages
+from kyro_api.crawler.sitemaps import Sitemap
 from kyro_api.notifications import unsubscribe_token
 from kyro_api.settings import Settings
 from pydantic import SecretStr
@@ -73,7 +75,7 @@ def test_the_first_check_is_a_baseline_and_a_new_page_sends_one_email(db: Connec
     assert new_pages.check_brand(db, site, brand, now=DAY + timedelta(hours=10)) == 0
     later = DAY + timedelta(days=1)
     assert new_pages.check_brand(db, site, brand, now=later) == 1
-    assert emails(db, user) == [f"{brand}:{later.date().isoformat()}"]
+    assert emails(db, user) == [new_pages.ref(brand, later)]
     # A replayed job finds nothing new and queues nothing more.
     assert new_pages.check_brand(db, site, brand, now=later + timedelta(hours=21)) == 0
     assert len(emails(db, user)) == 1
@@ -93,6 +95,51 @@ def test_a_missing_sitemap_is_skipped_with_its_reason(db: Connection) -> None:
         "select status, error_code from sitemap_checks where brand_id = %s", (brand,)
     ).fetchone()
     assert check == ("skipped", "no_sitemap")
+
+
+def test_an_empty_or_cut_sitemap_is_recorded_and_announces_nothing(db: Connection) -> None:
+    user, brand, competitor, domain, _ = setup(db)
+    site = Site(domain)  # A valid sitemap with no page on the site.
+    assert new_pages.check_brand(db, site, brand, now=DAY) == 0
+    check = db.execute(
+        "select status, urls from sitemap_checks where competitor_id = %s", (competitor,)
+    ).fetchone()
+    assert check == ("succeeded", 0)
+
+    # A list cut by the caps records its pages quietly: a fuller read later finds no "new" ones.
+    site.publish("/a", "/b")
+    later = DAY + timedelta(days=1)
+    with patch.object(new_pages, "read", return_value=Sitemap([f"https://{domain}/a"], True)):
+        assert new_pages.check_brand(db, site, brand, now=later) == 0
+    assert new_pages.check_brand(db, site, brand, now=later + timedelta(days=1)) == 1
+    assert len(emails(db, user)) == 1
+
+
+def test_the_email_is_queued_with_its_pages_before_a_later_competitor_fails(
+    db: Connection,
+) -> None:
+    user, brand, _, domain, _ = setup(db)
+    other = f"second-{uuid4().hex[:8]}.example"
+    insert(db, "competitors", brand_id=brand, domain=other, name="Second")
+    site = Site(domain, "/")
+    site.pages[f"https://{other}/robots.txt"] = "User-agent: *\n"
+    site.pages[f"https://{other}/sitemap.xml"] = urlset("/", domain=other)
+    new_pages.check_brand(db, site, brand, now=DAY)
+    site.publish("/", "/new")
+    real = new_pages.read
+
+    def crash_on_second(fetcher: Any, name: str) -> Sitemap:
+        if name == other:
+            raise KeyboardInterrupt  # The worker dies here, after the first competitor.
+        return real(fetcher, name)
+
+    later = DAY + timedelta(days=1)
+    with (
+        patch.object(new_pages, "read", side_effect=crash_on_second),
+        pytest.raises(KeyboardInterrupt),
+    ):
+        new_pages.check_brand(db, site, brand, now=later)
+    assert emails(db, user) == [new_pages.ref(brand, later)]
 
 
 def test_plans_without_the_feature_are_never_checked(db: Connection) -> None:
@@ -129,7 +176,7 @@ def test_the_email_lists_the_pages_and_has_its_own_unsubscribe(
     later = DAY + timedelta(days=1)
     new_pages.check_brand(db, site, brand, now=later)
     row = {"user_id": user, "kind": "new_competitor_pages",
-           "ref": f"{brand}:{later.date().isoformat()}", "created_at": later}  # fmt: skip
+           "ref": new_pages.ref(brand, later), "created_at": later}  # fmt: skip
 
     message = mail.compose(db, row, settings)
     assert message is not None

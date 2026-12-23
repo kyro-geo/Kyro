@@ -3588,6 +3588,105 @@
         }
       }
     },
+    "/api/brands/{brand_id}/report": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Get Report",
+        "description": "402 without the report on the plan, and 402 for a white-label request off Agency: the\npage then shows the standard report (FR-8.3).",
+        "operationId": "getReport",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "white_label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "White Label"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/google": {
       "get": {
         "tags": [
@@ -18304,6 +18403,30 @@
         ],
         "title": "RelatedPage"
       },
+      "Report": {
+        "properties": {
+          "white_label": {
+            "type": "boolean",
+            "title": "White Label"
+          },
+          "white_label_available": {
+            "type": "boolean",
+            "title": "White Label Available"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "white_label",
+          "white_label_available",
+          "generated_at"
+        ],
+        "title": "Report"
+      },
       "RepositoryChoice": {
         "properties": {
           "repository": {
@@ -20483,6 +20606,8 @@
             "enum": [
               "weekly_email",
               "alert_new_competitor_page",
+              "alert_real_change",
+              "alert_usage_limit",
               "all"
             ],
             "title": "Scope"

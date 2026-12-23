@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 76 | 0 | 43 |
+| Functional | 120 | 77 | 0 | 42 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -93,7 +93,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-41 | Batch limit, estimate and ZIP (FR-6.4–FR-6.6) | 13 | Not written |  |
 | FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Passing | On made-up answers: `supabase/tests/test_offsite_reviews.py` (platforms from cited review pages, a request in the chosen language, no send action), `test_offsite_reddit.py` (cited communities), `test_offsite_drafts.py` (copy-ready listing text) |
 | FT-43 | Reddit monitor flag (FR-7.6) | 11 | Passing | Reduced to "no Reddit call is made" (D-012): `scripts/tests/test_no_reddit_fetch.py` scans shipped code and dependencies; `apps/api/tests/test_network.py` refuses every Reddit host, also after a redirect. The monitor itself is future work (FR-7.6) |
-| FT-44 | PDF report and white label (FR-8.3) | 12 | Not written | White-label on Agency only; gated request returns 402 |
+| FT-44 | PDF report and white label (FR-8.3) | 12 | Passing | `supabase/tests/test_report.py` (Free 402, Starter and Pro standard, white label 402 off Agency, Agency white label); `apps/web/e2e/agency.spec.ts` (Starter's request shows the standard report with a note; Agency hides Kyro's name). D-097 |
 | FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Passing | `apps/web/tests/landing.test.tsx`, `e2e/public.spec.ts` (logged out, title and meta, pricing, friendly 404, articles). The "sample score" is a labelled walk-through with no invented number (D-082, SC-42) |
 | FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
 | FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |

@@ -235,3 +235,4 @@ export async function api<T>(
 }
 export type Keywords = Schemas["Keywords"];
 export type NewPages = Schemas["NewPages"];
+export type Report = Schemas["Report"];

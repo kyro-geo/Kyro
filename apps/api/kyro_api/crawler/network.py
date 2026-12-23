@@ -22,6 +22,8 @@ import dns.resolver
 import httpcore2
 import idna
 
+from kyro_api.offsite.sources import REDDIT
+
 ErrorCode = Literal[
     "invalid_url",
     "blocked_address",
@@ -87,6 +89,11 @@ class Page:
     status: int
     headers: dict[str, str]  # Lower-case names.
     body: bytes
+
+
+def _under_reddit(url: str) -> bool:
+    host = urlsplit(url).hostname or ""
+    return any(host == d or host.endswith(f".{d}") for d in REDDIT)
 
 
 def public_url(raw: str) -> str:
@@ -365,7 +372,8 @@ class Fetcher:
         ]
         for _ in range(MAX_REDIRECTS + 1):
             url = public_url(url)
-            if not allow(url):
+            # BR-16, BR-39, D-012: Kyro never requests Reddit, even after a redirect.
+            if _under_reddit(url) or not allow(url):
                 raise FetchError("not_allowed")
             page = self._request(url, headers, max_bytes, deadline)
             location = page.headers.get("location")

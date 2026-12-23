@@ -60,7 +60,7 @@ services:
 
   # Sign-in. Supabase's own service, as in a hosted project, with made-up local secrets.
   auth:
-    image: public.ecr.aws/supabase/gotrue:v2.199.0
+    image: public.ecr.aws/supabase/gotrue:v2.200.0
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999

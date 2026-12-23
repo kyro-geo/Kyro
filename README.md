@@ -76,7 +76,9 @@ docker compose -f infra/docker-compose.yml up --wait --force-recreate db-test
 uv run pytest supabase/tests
 ```
 
-`uv run python scripts/migrate.py` applies the new files to the database in `DATABASE_URL`, local or hosted. It records them in the same table as the Supabase command-line tool.
+`uv run python scripts/migrate.py` applies the new files to the database in `DATABASE_URL`. It records them in the same table as the Supabase command-line tool.
+
+Tools that reach a database (the database tests, the migration check, `migrate.py`, `grant_admin.py` and `eval/export_answers.py`) refuse any host that is not on this computer, because a local `.env` may hold a hosted address (D-104). To run one on purpose against staging, set `ALLOW_REMOTE_DATABASE_HOST` to that exact host for that one command. The database tests ignore it: they run only on a local database.
 
 Every table needs Row Level Security and a policy, or a reason in `scripts/check_access.py` (D-023). `uv run python scripts/check_migrations.py` checks that, and needs the empty `db` service.
 

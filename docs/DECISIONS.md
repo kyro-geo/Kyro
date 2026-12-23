@@ -1481,3 +1481,24 @@ Customer effect: fewer false warnings on good pages of long templates.
 Cost effect: none; the checks run locally in the worker.
 SRS replacement text: see SC-43.
 Reversible: yes (`PAGE_BUILDER_SIMILARITY_ON=page` and the three `PAGE_BUILDER_*` thresholds).
+
+## D-103: Phase 14 starts without the pilot inputs
+Affects: Phase 14 (CLAUDE.md Section 7), evaluations 1 to 12 (Section 9), Q-006, Q-009, Q-021
+Problem and evidence: Phase 14's deliverable is a real pilot: 3 to 5 business sites for 4 to 6 weeks, measured costs per plan and real verdicts. On 23 December 2026 none of its inputs exist: no engine key has been supplied (Q-006, Q-021), no pilot site or labeller has been named (Q-009), and there is no hosted project or staging. No paid or live API may be called without them, and no result may be invented (BR-42).
+Options: A) wait for the inputs; B) start now and build everything that makes the pilot runnable the day the inputs arrive, and report every evaluation with its real status; C) run a pilot on made-up sites.
+Decision: B, as the team chose. Phase 14 delivers: a pilot runbook with exact steps (`docs/runbooks/pilot.md`); the cost report from `llm_calls` per plan, compared with the CLAUDE.md Section 11 cost model (evaluation 10); the time-to-first-value measurement (evaluation 12); `docs/EVALUATION.md` with every evaluation from 1 to 12 at its real status ("Not run" with the reason, or the fixture-only result); backlog fixes that need no team input; the README, CHANGELOG, launch checklist and one list of team actions (`docs/TEAM_ACTIONS.md`). C is refused: a made-up pilot would be a fabricated result.
+Exit check: "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`" cannot pass without the pilot, because margins need measured `llm_calls` rows. No `v0.14.0` or `v1.0.0` tag is made until it passes.
+Customer effect: none yet; the pilot can start without new code once the inputs exist.
+Cost effect: none; no paid API is called.
+SRS replacement text: none.
+Reversible: yes.
+
+## D-104: Tools and tests refuse a database that is not local unless one host is named for one command
+Affects: NFR security, CLAUDE.md Sections 2.9 and 6 (environments), `scripts/check_migrations.py`, `scripts/migrate.py`, `scripts/grant_admin.py`, `eval/export_answers.py`, `supabase/tests/conftest.py`
+Problem and evidence: On the development computer, `.env` holds a `DATABASE_URL` for the hosted Supabase project. The settings read `.env`, and `ENVIRONMENT` defaults to `local`, so the migration check's only guard (`environment != "local"`) let a hosted address through. A run on 23 December 2026 stopped only because the address failed to parse (Q-024). `migrate.py`, `grant_admin.py` and `export_answers.py` had no guard at all. The database tests already refused non-local hosts, but by a narrow check that missed `hostaddr`, which libpq prefers over `host`.
+Options: A) rely on people not running the tools with that `.env`; B) a single guard, `kyro_api/dbguard.py`, called by every tool before it connects, that refuses any host that is not loopback; C) B with an opt-in for the operator scripts that must reach staging.
+Decision: C. `require_local_database(url, purpose=...)` reads every place libpq could connect to: each host in a host list, each `hostaddr`, and the `PGHOSTADDR`, `PGSERVICE` and `PGSERVICEFILE` variables. It allows only `localhost` and loopback addresses. It refuses what it cannot check: an address that does not parse, no host, a socket path, `service`, `servicefile` or `passfile`. A remote host is allowed only when the process environment (never `.env`) sets `ALLOW_REMOTE_DATABASE_HOST` to that exact host, so `true` or a domain suffix opens nothing. The database tests pass `opt_in=False`: they write test rows and never run anywhere but a throwaway local database. The error names neither the address nor its password.
+Customer effect: none.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (one function; each caller can be changed alone).

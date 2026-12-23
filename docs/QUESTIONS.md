@@ -184,6 +184,14 @@ Off-Site is built and runs on stored answers only, so it needs no key of its own
 - **Alerts:** a score-change email only when the bands do not overlap, on ended weeks; a usage email at 80% of a monthly allowance (D-098). Say if 80% should be different. Nothing is sent until Q-019.
 - **FT-44 in the SRS:** it says white label is on Pro with 403 for Starter, but FR-8.3 and the plans table say Agency and 402. Kyro follows FR-8.3 (D-097); please correct FT-44 in the Word file (Q-008).
 
+### Q-024: What Page Builder needs from the team (Phase 13)
+Page Builder is built and tested on recorded model replies. It writes nothing for real until the key exists.
+- **`ANTHROPIC_API_KEY`** (Q-006, Q-021). The writer is `claude-sonnet-5-5`. Without the key, "Generate pages" answers "not available" and reserves nothing.
+- **Labelled real pages for evaluation 9** (Q-009). The thresholds (similarity 0.85, unique share 0.18, 3 facts) are calibrated on 48 made-up pages from 6 batches (D-102). Please have two people label about 50 real generated pilot pages as good or thin, then re-run `uv run python -m eval.harness page_builder`.
+- **Check the plan limits used:** Page Builder on Pro and Agency only; 20 pages a batch on Pro and 50 on Agency; 2 credits a page. All come from the plans table and `credit_costs`, as CLAUDE.md Section 11 says. Say if any should change.
+- **The GitHub pull request for a batch (FR-6.6)** is not built; the owner downloads a ZIP. It is in `BACKLOG.md`. Say if it must come before the pilot.
+- **A local hazard, for whoever runs the tools:** `scripts/check_migrations.py` reads `DATABASE_URL` from the local `.env`, which on this machine points at a hosted Supabase pooler. A run on 23 December 2026 stopped while parsing that address, before connecting, so nothing ran against the hosted database. Run the migration check only in CI, or set a local `DATABASE_URL` first. Consider removing the hosted address from `.env` until staging exists.
+
 ## Report and study
 
 ### Q-008: Corrections to the SRS document

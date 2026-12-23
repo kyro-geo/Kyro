@@ -251,8 +251,16 @@ export const DOCS: Doc[] = [
     group: "Improve",
     title: "Page Builder",
     body: () => [
-      "p:Page Builder will create pages you do not have yet, such as a service page for each location, and flag pages that would be near-duplicates.",
-      LATER,
+      "p:Page Builder makes a set of pages you do not have yet, such as a service page for each city you serve, from one template and your own facts. It is on Pro and Agency. Kyro never publishes the pages: you download them, check them and add them to your site yourself.",
+      "h:How it works",
+      'l:Patterns: when three or more of your tracked questions differ only in a place, a service or an audience, Kyro proposes a pattern, such as "dentist in {city}".',
+      "l:Template: Kyro drafts the fixed text of every page. Only marked parts like {{ city }} change per page. Replace every [DESCRIBE …] with your own words.",
+      "l:Data: one row per page, with real facts that differ from the other rows. Rows without unique facts, rows that only change a name and places you do not really serve are rejected before any credit is used.",
+      "l:Checks: before you pay, each page is checked for free for similarity to the other pages, unique text and unique facts. Flagged pages can still be written, but publishing many thin pages can harm your whole site in search.",
+      "l:Writing: the estimate shows the credits before you confirm. Credits are charged only for pages delivered; a page whose opening fails the fact check is not charged.",
+      "l:Download: one ZIP with an HTML and a text file per page, the list of addresses, a sitemap snippet, a hub page and a README of what to fix. FAQ schema is added only for pages with a FAQ, and local business schema only where you gave an address.",
+      "h:Verification",
+      'p:After a crawl finds your new pages by their address pattern, confirm they are live. Kyro then compares how often the pattern\'s questions mention you before and after, with ranges. Verified is shown only when the ranges do not overlap after at least two weekly snapshots; otherwise you see "No visible change yet". It is an observation, not proof of cause.',
     ],
   },
   {

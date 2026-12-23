@@ -86,11 +86,18 @@ test("without the API, no number is invented", async () => {
 });
 
 test("features that are not built say so", async () => {
-  for (const slug of ["blog-writer", "page-builder", "off-site"]) {
+  for (const slug of ["blog-writer", "off-site"]) {
     await doc(slug);
     expect(document.body.textContent).toContain("Not available yet");
     cleanup();
   }
+});
+
+test("Page Builder says Kyro never publishes and charges only delivered pages", async () => {
+  await doc("page-builder");
+  expect(document.body.textContent).toContain("Kyro never publishes the pages");
+  expect(document.body.textContent).toContain("charged only for pages delivered");
+  expect(document.body.textContent).not.toContain("Not available yet");
 });
 
 test("an unknown documentation page is the 404 page", async () => {

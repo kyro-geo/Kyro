@@ -117,7 +117,9 @@ class JsonApi:
         self._breaker = breaker or CircuitBreaker()
         self._rate_limited = rate_limited
 
-    def post(self, payload: dict[str, Any], *, timeout: float | None = None) -> dict[str, Any]:
+    def post(
+        self, payload: dict[str, Any] | list[Any], *, timeout: float | None = None
+    ) -> dict[str, Any]:
         """One attempt. The caller reserves the money before each one. `timeout` (seconds) is
         for calls known to take longer than the default, such as a whole article."""
         self._breaker.check()
@@ -131,7 +133,7 @@ class JsonApi:
         self._breaker.record(ok=True)
         return raw
 
-    def _send(self, payload: dict[str, Any], timeout: float | None) -> dict[str, Any]:
+    def _send(self, payload: dict[str, Any] | list[Any], timeout: float | None) -> dict[str, Any]:
         extra: dict[str, Any] = {"timeout": httpx2.Timeout(timeout, connect=10)} if timeout else {}
         try:
             response = self._client.post(self.url, json=payload, **extra)

@@ -1401,3 +1401,16 @@ Customer effect: Pro and Agency see competitors' new pages within a day and get 
 Cost effect: no paid call. One robots.txt and up to 6 sitemap requests per competitor per day.
 SRS replacement text: FR-3.5 add: "The first check of a competitor records its existing pages and sends nothing. Afterwards, one email per brand and day lists the new pages, with a one-click link that turns off this alert."
 Reversible: yes (the feature `new_competitor_pages` in the plans table; the switch per account; limits in `kyro_api/crawler/sitemaps.py`).
+
+## D-097: The PDF report is the dashboard on a print page, saved by the browser
+Affects: FR-8.3, FT-44, M8
+Problem and evidence: FR-8.3 asks for a PDF "rendered from a print page", with white label on Agency. Rendering PDFs on the server needs a headless browser in the API image (about 400 MB, more memory per request, and the page would have to be fetched with the customer's session). FT-44's text ("white-label only for Pro, 403 for Starter") contradicts FR-8.3 and the plans table (white label on Agency, 402 for a gated request: BR-46).
+Options: A) server-side rendering with Playwright; B) a print page that the browser saves as a PDF; C) a PDF library drawing the report by hand (a second copy of every dashboard section to keep in step).
+Decision: B.
+- `/report` draws the same dashboard sections from the same loader as the dashboard, plus a table of every engine's Measured Score with its 95% range, a cover line with the brand and date, and the standing note on API answers. Print styles hide buttons and forms and keep cards whole. "Save as PDF" opens the browser's print dialog.
+- `GET /api/brands/{id}/report` decides on the server: 402 without `pdf_report` (Free), 402 with `required_plan` for a white-label request without `white_label`. The page then shows the standard report with a note, as FR-8.3 requires. White label removes Kyro's name from the report.
+- FT-44 is read as FR-8.3 says: white label on Agency only, 402 elsewhere.
+Customer effect: Starter and above export the dashboard as a PDF from any browser; Agency can hide Kyro's name for client reports.
+Cost effect: none.
+SRS replacement text: FR-8.3 add: "The browser saves the print page as a PDF." FT-44 expected result: "PDF for Starter, Pro and Agency; the white-label option only on Agency; a white-label request on another plan returns 402 and the standard PDF."
+Reversible: yes (features `pdf_report` and `white_label` in the plans table).

@@ -21,6 +21,10 @@ type Props = {
   googleDetails?: ReactNode;
   /** "Did the changes work?" (FR-8.1, FR-8.8); null on plans without Results. */
   changes?: ReactNode;
+  /** The heading: "Dashboard", or the report's title (FR-8.3). */
+  title?: string;
+  /** Buttons beside the heading, such as Export PDF. */
+  actions?: ReactNode;
 };
 
 type Engine = { name: string; provider: string };
@@ -37,17 +41,22 @@ export function DashboardView({
   googleCards,
   googleDetails,
   changes,
+  title = "Dashboard",
+  actions,
 }: Props) {
   const { name, provider } = engine ?? ANY_ENGINE;
   const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
   return (
     <>
-      <div>
-        <h1>Dashboard</h1>
-        <p className="muted">
-          How often {name} names you, and how ready your website is
-          {asOf && ` · data as of ${dateTime(asOf)}`}
-        </p>
+      <div className="row">
+        <div>
+          <h1>{title}</h1>
+          <p className="muted">
+            How often {name} names you, and how ready your website is
+            {asOf && ` · data as of ${dateTime(asOf)}`}
+          </p>
+        </div>
+        {actions && <div className="push">{actions}</div>}
       </div>
       <p className={`note info ${styles.flat}`}>
         {weekly === true && "Each question is asked once a week on every engine of your plan. "}

@@ -92,6 +92,7 @@ def test_the_zip_holds_every_page_and_tells_the_owner_what_to_fix(
     assert "does not publish" in readme and "[DESCRIBE HOW YOU WORK WITH CLIENTS]" in readme
     html = package.read("pages/plumber-in-lahore.html").decode()
     assert "<h1>Plumber in Lahore</h1>" in html and "Van based in Gulberg" in html
+    assert '<meta property="og:url" content="https://' in html
     blocks = re.findall(r'<script type="application/ld\+json">\n(.*?)\n</script>', html, re.S)
     assert [json.loads(b)["@type"] for b in blocks] == ["FAQPage", "LocalBusiness"]
     assert all(jsonld.check(b, ("FAQPage", "LocalBusiness")).valid for b in blocks)

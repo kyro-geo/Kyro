@@ -183,6 +183,11 @@ def as_html(page: Rendered, hub_title: str, hub_url: str) -> str:
         f"<title>{e(page.meta_title)}</title>",
         f'<meta name="description" content="{e(page.description)}">',
         f'<link rel="canonical" href="{e(page.url)}">',
+        # Social tags (FR-6.8) repeat the title and description the preview shows.
+        '<meta property="og:type" content="website">',
+        f'<meta property="og:title" content="{e(page.meta_title)}">',
+        f'<meta property="og:description" content="{e(page.description)}">',
+        f'<meta property="og:url" content="{e(page.url)}">',
         *(f'<script type="application/ld+json">\n{b.replace("</", "<\\/")}\n</script>'
           for b in page.blocks),
         "</head>", "<body>", f"<h1>{e(page.title)}</h1>", f"<p>{e(page.opening)}</p>",

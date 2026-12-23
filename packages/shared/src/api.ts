@@ -1891,6 +1891,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/page-builder/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Patterns
+         * @description FR-6.1: patterns of three or more similar tracked prompts, with their priority and
+         *     status. Free to read on every plan.
+         */
+        get: operations["listPagePatterns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -4246,6 +4267,50 @@ export interface components {
             verdict: "accepted" | "placeholder" | "flagged" | "rejected";
             /** Reasons */
             reasons: string[];
+        };
+        /** PatternRow */
+        PatternRow: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Variables */
+            variables: string[];
+            /** Location */
+            location: boolean;
+            /** Prompts */
+            prompts: string[];
+            /** Example */
+            example: string;
+            /**
+             * Priority
+             * @enum {string}
+             */
+            priority: "high" | "medium" | "low";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done" | "verified";
+            /** Why */
+            why: string[];
+            /** Existing Pages */
+            existing_pages: number;
+            /** Task Id */
+            task_id: string | null;
+            /** Template Id */
+            template_id: string | null;
+        };
+        /** Patterns */
+        Patterns: {
+            /** Patterns */
+            patterns: components["schemas"]["PatternRow"][];
+            /** Can Build */
+            can_build: boolean;
+            /** Single Location */
+            single_location: boolean;
+            /** Data As Of */
+            data_as_of: string | null;
         };
         /** Pin */
         Pin: {
@@ -12817,6 +12882,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OffsiteSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPagePatterns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Patterns"];
                 };
             };
             /** @description Unauthorized */

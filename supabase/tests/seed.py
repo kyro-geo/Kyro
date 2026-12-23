@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 
 @dataclass(frozen=True)
@@ -386,6 +387,16 @@ def seed_content(
            label="started")  # fmt: skip
     insert(connection, "github_connections", brand_id=brand, installation_id=7,
            repository="shop/site", repositories=["shop/site"])  # fmt: skip
+    # The task above stands for the pattern: one task per account keeps the other tests simple.
+    template = insert(connection, "pb_templates", brand_id=brand, task_id=task,
+                      pattern="plumber in {city}", variables=["city"], body=Jsonb({}),
+                      slug_pattern="plumber-in-{city}")  # fmt: skip
+    batch = insert(connection, "pb_batches", brand_id=brand, template_id=template)
+    row = insert(connection, "pb_rows", brand_id=brand, batch_id=batch, position=1,
+                 data=Jsonb({"values": {"city": "Lahore"}}), validation="ok")  # fmt: skip
+    insert(
+        connection, "pb_pages", brand_id=brand, batch_id=batch, row_id=row, slug="plumber-in-lahore"
+    )
 
 
 def seed_google(connection: psycopg.Connection[Any], label: str, brand: UUID) -> None:

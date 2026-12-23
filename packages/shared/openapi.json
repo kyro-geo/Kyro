@@ -10133,6 +10133,85 @@
         }
       }
     },
+    "/api/brands/{brand_id}/page-builder/patterns": {
+      "get": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "List Patterns",
+        "description": "FR-6.1: patterns of three or more similar tracked prompts, with their priority and\nstatus. Free to read on every plan.",
+        "operationId": "listPagePatterns",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patterns"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -17475,6 +17554,149 @@
           "reasons"
         ],
         "title": "PassageCheck"
+      },
+      "PatternRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "variables": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variables"
+          },
+          "location": {
+            "type": "boolean",
+            "title": "Location"
+          },
+          "prompts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prompts"
+          },
+          "example": {
+            "type": "string",
+            "title": "Example"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Priority"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified"
+            ],
+            "title": "Status"
+          },
+          "why": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Why"
+          },
+          "existing_pages": {
+            "type": "integer",
+            "title": "Existing Pages"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "variables",
+          "location",
+          "prompts",
+          "example",
+          "priority",
+          "status",
+          "why",
+          "existing_pages",
+          "task_id",
+          "template_id"
+        ],
+        "title": "PatternRow"
+      },
+      "Patterns": {
+        "properties": {
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/PatternRow"
+            },
+            "type": "array",
+            "title": "Patterns"
+          },
+          "can_build": {
+            "type": "boolean",
+            "title": "Can Build"
+          },
+          "single_location": {
+            "type": "boolean",
+            "title": "Single Location"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "patterns",
+          "can_build",
+          "single_location",
+          "data_as_of"
+        ],
+        "title": "Patterns"
       },
       "Pin": {
         "properties": {

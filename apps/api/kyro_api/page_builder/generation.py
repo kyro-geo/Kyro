@@ -82,14 +82,12 @@ def start(
     ).fetchone()
     if batch is None:
         raise problem(404, "batch_not_found", "We can't find this batch.")
-    retried = connection.execute(
-        "select j.id from opt_jobs j join credit_reservations r on r.id = j.reservation_id "
-        "where j.brand_id = %s and r.idempotency_key = %s and j.type = %s",
-        (brand_id, _key(batch_id, key), PAGE),
-    ).fetchone()
+    retried = _job_for_key(connection, brand_id, batch_id, key)
     if retried:
-        return UUID(str(retried[0]))
+        return retried
     status, task_id = batch
+    if status == "generating" and release_stuck(connection, batch_id):
+        status = "failed"  # Its job ended without settling the batch (a worker crash).
     if status == "generating":
         raise problem(409, "generation_in_progress", "Kyro is already writing these pages.")
     if status not in READY:
@@ -126,14 +124,52 @@ def start(
                 "update pb_batches set job_id = %s where id = %s", (row[0], batch_id)
             )
     except psycopg.errors.UniqueViolation:  # The pattern's other batch is being written.
+        mine = _job_for_reservation(connection, reservation.id)
+        if mine:
+            return mine
         _release_if_held(connection, reservation.id, "generation_in_progress")
         raise problem(
             409, "generation_in_progress", "Kyro is already writing pages for this pattern."
         ) from None
     except HTTPException:
+        # Two requests with one key share one reservation: the one that lost the race must not
+        # release the credits the winner's job is about to spend. It returns that job instead.
+        mine = _job_for_reservation(connection, reservation.id)
+        if mine:
+            return mine
         _release_if_held(connection, reservation.id, "generation_in_progress")
         raise
     return UUID(str(row[0]))
+
+
+def _job_for_key(connection: Connection, brand_id: UUID, batch_id: UUID, key: str) -> UUID | None:
+    row = connection.execute(
+        "select j.id from opt_jobs j join credit_reservations r on r.id = j.reservation_id "
+        "where j.brand_id = %s and r.idempotency_key = %s and j.type = %s",
+        (brand_id, _key(batch_id, key), PAGE),
+    ).fetchone()
+    return UUID(str(row[0])) if row else None
+
+
+def _job_for_reservation(connection: Connection, reservation_id: UUID) -> UUID | None:
+    row = connection.execute(
+        "select id from opt_jobs where reservation_id = %s and type = %s", (reservation_id, PAGE)
+    ).fetchone()
+    return UUID(str(row[0])) if row else None
+
+
+def release_stuck(connection: Connection, batch_id: UUID | None = None) -> int:
+    """Batches left 'generating' by a job that ended without settling them: a worker that died
+    (its job is then failed as abandoned) or one that had no key. Written when any page is,
+    else failed. Safe to run often; with a batch id, only that batch."""
+    return connection.execute(
+        "update pb_batches b set status = case when exists (select 1 from pb_pages g "
+        "where g.batch_id = b.id and g.generated_at is not null) then 'generated' "
+        "else 'failed' end, error_code = j.error_code from opt_jobs j "
+        "where j.id = b.job_id and b.status = 'generating' "
+        "and j.status in ('succeeded', 'failed') and (%s::uuid is null or b.id = %s)",
+        (batch_id, batch_id),
+    ).rowcount
 
 
 class Written(BaseModel):
@@ -285,17 +321,18 @@ def run(
         return written
 
     def save(transaction: Connection, written: list[Written]) -> int:
+        saved = 0  # Only rows this job really wrote are charged.
         for page in written:
-            transaction.execute(
+            saved += transaction.execute(
                 "update pb_pages set opening = %s, description = %s, faq = %s, passages = %s, "
                 "checks = %s, flagged = %s, generated_at = now() "
                 "where id = %s and generated_at is null",
                 (page.opening, page.description[:500], Jsonb(page.faq), Jsonb(page.passages),
                  Jsonb(page.checks), page.flagged, page.page_id),
-            )  # fmt: skip
-        if written:
+            ).rowcount  # fmt: skip
+        if saved:
             _settle(transaction, job_id, batch_id, None)
-        return len(written)
+        return saved
 
     error: str | None = None
     try:

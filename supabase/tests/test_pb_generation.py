@@ -14,8 +14,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from kyro_api import jobs
+from kyro_api.improve.generation import fail_abandoned, not_queued
 from kyro_api.improve.writer import Writer
 from kyro_api.measure.spend import SpendGuard
+from kyro_api.page_builder import generation
 from kyro_api.page_builder.checks import run as check
 from kyro_api.page_builder.generation import run
 from kyro_api.settings import Settings
@@ -131,7 +133,8 @@ def test_four_pages_reserve_eight_and_are_charged_on_delivery(
     pages = pages_of(db, batch)
     assert all(p["done"] for p in pages.values()) and len(pages) == 4
     lahore = pages["plumber-in-lahore"]
-    assert lahore["opening"] == "Plumber in Lahore: Van based in Gulberg. Arrival within 45 minutes."
+    expected = "Plumber in Lahore: Van based in Gulberg. Arrival within 45 minutes."
+    assert lahore["opening"] == expected
     assert lahore["faq"] == [{"question": "Do you serve clients in Lahore?",
                               "answer": "Yes. Geyser repairs in winter."}]  # fmt: skip
     found = api.get(f"{path}/page-builder/batches/{batch}", headers=headers).json()
@@ -187,8 +190,8 @@ def test_nothing_delivered_charges_nothing(
     state = api.get(f"{path}/page-builder/jobs/{job['id']}", headers=headers).json()
     assert state["credit_state"] == "released" and left(db, user) == before
     expected = {"rejected": "pages_not_delivered", "spend_cap": "spend_cap_reached"}
-    if failure in expected:
-        assert state["error_code"] == expected[failure]
+    assert state["error_code"] == expected.get(failure, state["error_code"])
+    assert state["error_code"]  # A provider failure names its own code.
     assert not any(p["done"] for p in pages_of(db, batch).values())
     after = api.get(f"{path}/page-builder/batches/{batch}", headers=headers).json()
     assert after["status"] == "failed"
@@ -200,7 +203,8 @@ def test_plan_size_and_credits_are_checked_before_anything_is_held(
     """FT-41: above the plan's batch size the batch is refused with 402 and the bigger plan;
     Starter is locked; cancelling at the estimate uses nothing."""
     rows = "".join(f"Town {i},Fact {i} one; Fact {i} two; Fact {i} three,yes\n" for i in range(21))
-    path, headers, user, batch = checked_batch(api, db, settings, "city,facts,serves_place\n" + rows)
+    header = "city,facts,serves_place\n"
+    path, headers, user, batch = checked_batch(api, db, settings, header + rows)
     before = left(db, user)
     refused = generate(api, path, batch, headers)
     assert code(refused) == (402, "batch_too_large")
@@ -244,3 +248,57 @@ def test_without_the_writing_key_nothing_starts(
     finally:
         api.app.dependency_overrides[get_settings] = lambda: settings  # type: ignore[attr-defined]
     assert left(db, user) == before
+
+
+@pytest.mark.parametrize("ending", ["crash", "no_key"])
+def test_a_job_that_ends_without_settling_frees_the_batch(
+    api: TestClient, db: Connection, settings: Settings, ending: str
+) -> None:
+    """A worker that dies (its hold runs out, the job is failed as abandoned) or one without the
+    writing key must not leave the batch 'generating' for ever."""
+    path, headers, user, batch = checked_batch(api, db, settings)
+    before = left(db, user)
+    job = generate(api, path, batch, headers).json()
+    if ending == "crash":
+        db.execute("update opt_jobs set status = 'running' where id = %s", (job["id"],))
+        db.execute("update credit_reservations set expires_at = now() - interval '1 minute' "
+                   "where id = (select reservation_id from opt_jobs where id = %s)",
+                   (job["id"],))  # fmt: skip
+        from kyro_api import credits
+
+        credits.release_expired(db)
+        assert fail_abandoned(db) == 1
+    else:
+        assert not_queued(db, UUID(job["id"]), "writer_unavailable")
+    assert left(db, user) == before
+    assert generation.release_stuck(db) == 1
+    found = api.get(f"{path}/page-builder/batches/{batch}", headers=headers).json()
+    assert found["status"] == "failed"
+    again = generate(api, path, batch, headers, key="key-0002")
+    assert again.status_code == 202, again.text
+
+
+def test_a_stuck_batch_is_freed_when_the_owner_tries_again(
+    api: TestClient, db: Connection, settings: Settings
+) -> None:
+    path, headers, _user, batch = checked_batch(api, db, settings)
+    job = generate(api, path, batch, headers).json()
+    assert not_queued(db, UUID(job["id"]), "writer_unavailable")  # No sweep has run yet.
+    assert generate(api, path, batch, headers, key="key-0002").status_code == 202
+
+
+def test_two_requests_with_one_key_share_one_job_and_keep_its_credits(
+    api: TestClient, db: Connection, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second request read the batch before the first committed: it gets the same
+    reservation, loses the race, and must return the first job without releasing its hold."""
+    path, headers, user, batch = checked_batch(api, db, settings)
+    before = left(db, user)
+    first = generate(api, path, batch, headers).json()
+    db.execute("update pb_batches set status = 'checked' where id = %s", (batch,))  # Stale read.
+    monkeypatch.setattr(generation, "_job_for_key", lambda *args: None)
+    second = generate(api, path, batch, headers)
+    assert second.status_code == 202, second.text
+    assert second.json()["id"] == first["id"]
+    assert second.json()["credit_state"] == "reserved"
+    assert left(db, user) == before - 8

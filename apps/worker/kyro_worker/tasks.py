@@ -133,6 +133,7 @@ def generate_edits(job_id: str) -> str:
     with database() as connection:
         if found is None:
             generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            page_generation.release_stuck(connection)
             return "failed"
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         return generation.run(
@@ -149,6 +150,7 @@ def generate_article(job_id: str) -> str:
     with database() as connection:
         if found is None:
             generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            page_generation.release_stuck(connection)
             return "failed"
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         return blog_generation.run(connection, UUID(job_id), writer=found, guard=guard)
@@ -172,6 +174,7 @@ def generate_pages(job_id: str) -> str:
     with database() as connection:
         if found is None:
             generation.not_queued(connection, UUID(job_id), "writer_unavailable")
+            page_generation.release_stuck(connection)
             return "failed"
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         return page_generation.run(
@@ -303,6 +306,7 @@ def release_expired_credits() -> int:
     with database() as connection:
         released = credits.release_expired(connection)
         generation.fail_abandoned(connection)
+        page_generation.release_stuck(connection)
     if released:
         log.warning("credits_released_after_expiry", count=released)
     return released

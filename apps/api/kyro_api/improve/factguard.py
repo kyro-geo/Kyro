@@ -526,10 +526,11 @@ def claims(text: str) -> list[Claim]:
         if kind == "currency":
             following = kept[i + 1][0] if i + 1 < len(kept) else finish
             rest = text[end : max(end, min(finish, following))]
-            since = max(begin, previous_price_end, start - WINDOW_CHARS)
-            frame = _frame(_clause_end(before), _clause_start(rest)) | _fronted_frame(
-                text[since:start], sentence_start=since == begin
-            )
+            frame = _frame(_clause_end(before), _clause_start(rest))
+            # D-107: only for the first price of a sentence, so the words after one price can
+            # never count for the next one ("Rs 3,000 for new patients plus Rs 2,000 for X-rays").
+            if previous_price_end <= begin and start - begin <= WINDOW_CHARS:
+                frame |= _fronted_frame(text[begin:start])
             previous_price_end = end
             # Text that runs into the next number is that number's clause: mark it with a digit.
             window = _window(text[begin:start], rest + (" 0" if following < finish else ""))
@@ -588,17 +589,15 @@ _QUALIFIERS = (
 
 
 @lru_cache(maxsize=4096)
-def _fronted_frame(segment: str, *, sentence_start: bool) -> frozenset[str]:
-    """Frame tokens from the words before a price in its own clause: who or when the price is
-    for anywhere in them ("A first check-up for new patients costs"), and, for the first price
-    of a sentence, a fronted phrase ("For the first year, ...") read as words after the price
-    when the price is in the clause right after it. `segment` is the sentence's text since the
-    previous price, so words after that price ("Rs 3,000 for new patients, and a cleaning
-    costs") never reach this one: the clause cut drops them."""
+def _fronted_frame(segment: str) -> frozenset[str]:
+    """Frame tokens from the words of a sentence before its first price, in the price's own
+    clause: who or when the price is for anywhere in them ("A first check-up for new patients
+    costs"), and a fronted phrase ("For the first year, ...") read as words after the price
+    when the price is in the clause right after it."""
     cuts = [m.end() for m in _CLAUSE.finditer(segment)]
     clause = segment[cuts[-1] if cuts else 0 :]
     out: set[str] = {token for pattern, token in _QUALIFIERS if pattern.search(fold(clause))}
-    match = _FRONTED.match(segment) if sentence_start else None
+    match = _FRONTED.match(segment)
     if match and not _has_digit(match.group(1)) and not _CLAUSE.search(segment[match.end() :]):
         out |= _frame("", _clause_start(match.group(1)))
     return frozenset(out)

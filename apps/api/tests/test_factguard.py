@@ -854,6 +854,19 @@ def test_a_qualifier_before_the_price_is_read_wherever_it_stands(
             "For new clients, we sign quickly, and a tax return costs Rs 5,000.",
             "A tax return costs Rs 5,000 for new clients.",
         ),
+        # Second review: prices joined without a clause break.
+        (
+            "A check-up is Rs 3,000 for new patients plus Rs 2,000 for X-rays.",
+            "X-rays cost Rs 2,000 for new patients.",
+        ),
+        (
+            "Fees: Rs 3,000 for new students with Rs 1,000 for books.",
+            "Books cost Rs 1,000 for new students.",
+        ),
+        (
+            "Check-ups are Rs 3,000 for new patients then cleanings Rs 2,000.",
+            "Cleanings are Rs 2,000 for new patients.",
+        ),
     ],
 )
 def test_a_qualifier_of_another_clause_is_not_this_price_s(source: str, proposed: str) -> None:

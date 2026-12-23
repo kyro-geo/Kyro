@@ -32,12 +32,23 @@ export async function setThreadStatus(_: ActionState, form: FormData): Promise<A
   return {};
 }
 
+/** FR-7.2: the owner's status for a review platform. Kyro asks no one (BR-38). */
+export async function setReviewStatus(_: ActionState, form: FormData): Promise<ActionState> {
+  const platform = encodeURIComponent(text(form, "platform"));
+  const reply = await api<unknown>("PUT", `${brandPath(form)}/offsite/reviews/${platform}/status`, {
+    status: text(form, "status"),
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/offsite");
+  return {};
+}
+
 export type DraftState = { draft?: OffsiteDraft; error?: string; upgrade?: boolean };
 
 /** FR-7.4, API-37: one draft, counted against the plan's monthly drafts; no credit. */
 export async function createDraft(
   brand: string,
-  section: "gap" | "thread",
+  section: "gap" | "thread" | "review",
   target: string,
   language = "en",
   paste = "",

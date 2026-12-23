@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { type ActionState, setGapStatus, setThreadStatus } from "./actions";
+import { type ActionState, setGapStatus, setReviewStatus, setThreadStatus } from "./actions";
 
 /** BR-34: Open, In progress (submitted), Done (listed). Only a later probe sets Verified. */
 export function GapStatus(props: { brand: string; source: string; status: string }) {
@@ -93,6 +93,42 @@ export function ThreadStatus(props: { brand: string; thread: string; status: str
           </button>
         </>
       )}
+      {state.error && (
+        <p className="note error" role="alert">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** FR-7.2: Not started, Requested, Done, set by the owner. Only a later probe sets Verified. */
+export function ReviewStatus(props: { brand: string; platform: string; status: string }) {
+  const [state, submit, pending] = useActionState<ActionState, FormData>(setReviewStatus, {});
+  if (props.status === "verified") return null;
+  const moves: [string, string][] = [
+    ["open", "Not started"],
+    ["in_progress", "Requested"],
+    ["done", "Done"],
+  ];
+  return (
+    <form action={submit} className="row">
+      <input type="hidden" name="brand" value={props.brand} />
+      <input type="hidden" name="platform" value={props.platform} />
+      {moves
+        .filter(([status]) => status !== props.status)
+        .map(([status, label]) => (
+          <button
+            key={status}
+            className="button"
+            name="status"
+            value={status}
+            disabled={pending}
+            aria-label={`Mark as ${label}: ${props.platform}`}
+          >
+            {label}
+          </button>
+        ))}
       {state.error && (
         <p className="note error" role="alert">
           {state.error}

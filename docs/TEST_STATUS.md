@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 74 | 0 | 45 |
+| Functional | 120 | 75 | 0 | 44 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -128,7 +128,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-76 | Google and GitHub sign-in | 2 | Written, not run | Needs the OAuth apps (Q-006). Checked locally with a dummy GitHub app: only switched-on buttons show, the redirect carries a PKCE challenge, state and scope `user:email`, and a cancelled or failed return lands on a clear notice. The browser test checks that no button shows while sign-in is off. Linking by verified email is GoTrue behaviour (D-036), not yet seen with a real provider |
 | FT-77 | Setup resume | 3 | Not written |  |
 | FT-78 | Website Scan order | 3 | Not written |  |
-| FT-79 | Keyword tables | 12 | Not written |  |
+| FT-79 | Keyword tables | 12 | Passing | `supabase/tests/test_keywords.py` (7-day fetch through the spend guard, opportunities, improvement from Search Console, Starter's 10 rows, Free 402, provider off shows nothing, Optimize); `apps/web/tests/competitors.test.tsx` (estimate labels, lock line, empty states). Recorded replies only: no provider key yet (Q-023) |
 | FT-80 | Optimize statuses | 5 | Passing | `supabase/tests/test_topic_gaps.py` |
 | FT-81 | Refresh cooldown | 5 | Passing | Two a day per section: `supabase/tests/test_topic_gaps.py` |
 | FT-82 | Free Diagnostics | 6 | Passing | `supabase/tests/test_improve_diagnosis.py::test_free_sees_the_diagnosis_with_zero_credits`; the rewrite is locked on screen (`apps/web/tests/improve.test.tsx`) |

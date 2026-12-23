@@ -6,6 +6,7 @@ import {
   type ActionState,
   addCompetitor,
   optimizeGap,
+  optimizeKeyword,
   refreshSection,
   rejectSuggestion,
   removeCompetitor,
@@ -154,6 +155,18 @@ export function OptimizeButton(props: { brand: string; gap: string; topic: strin
       act={optimizeGap}
       fields={{ brand: props.brand, gap: props.gap }}
       label={`Optimize: ${props.topic}`}
+    >
+      Optimize
+    </Action>
+  );
+}
+
+export function OptimizeKeyword(props: { brand: string; kind: string; keyword: string }) {
+  return (
+    <Action
+      act={optimizeKeyword}
+      fields={{ brand: props.brand, kind: props.kind, keyword: props.keyword }}
+      label={`Optimize: ${props.keyword}`}
     >
       Optimize
     </Action>

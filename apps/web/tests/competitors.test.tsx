@@ -2,7 +2,14 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CompetitorsView } from "@/app/competitors/view";
-import type { Brand, CompetitorList, ShareOfVoice, TopicGaps, WhereTheyWin } from "@/lib/api";
+import type {
+  Brand,
+  CompetitorList,
+  Keywords,
+  ShareOfVoice,
+  TopicGaps,
+  WhereTheyWin,
+} from "@/lib/api";
 import { changeText, percent, scaleTop, weekLabel } from "@/lib/competitors";
 
 vi.mock("@/app/competitors/actions", () => ({
@@ -11,6 +18,7 @@ vi.mock("@/app/competitors/actions", () => ({
   rejectSuggestion: vi.fn(),
   refreshSection: vi.fn(),
   optimizeGap: vi.fn(),
+  optimizeKeyword: vi.fn(),
   setTaskStatus: vi.fn(),
 }));
 
@@ -108,6 +116,43 @@ const gaps: TopicGaps = {
   data_as_of: "2026-12-14T10:00:00Z",
 };
 
+const offTable: Keywords = {
+  kind: "opportunity",
+  state: "provider_off",
+  rows: [],
+  total: 0,
+  plan_limit: 10,
+  locked: 0,
+  source: "Estimate from DataForSEO. Data cached for 7 days.",
+  estimate: true,
+  data_as_of: null,
+};
+const opportunities: Keywords = {
+  ...offTable,
+  state: "ready",
+  rows: [
+    {
+      keyword: "tax consultant lahore",
+      volume: 1900,
+      intent: "commercial",
+      competitor: "Lahore Tax Advisors",
+      their_position: 3,
+      our_position: null,
+      url: null,
+      task_id: null,
+      status: null,
+    },
+  ],
+  total: 13,
+  locked: 3,
+  data_as_of: "2026-12-14T10:00:00Z",
+};
+const keywords = {
+  opportunity: offTable,
+  improvement: { ...offTable, kind: "improvement", state: "connect_search_console" } as Keywords,
+  filters: { o_top: null, o_q: "", i_top: null, i_q: "" },
+};
+
 const show = (changes: Partial<Parameters<typeof CompetitorsView>[0]> = {}) =>
   render(
     <CompetitorsView
@@ -117,6 +162,7 @@ const show = (changes: Partial<Parameters<typeof CompetitorsView>[0]> = {}) =>
       sov={sov}
       wins={wins}
       gaps={gaps}
+      keywords={keywords}
       engine="all"
       showCompleted={false}
       keys={keys}
@@ -180,5 +226,27 @@ describe("Competitors screen", () => {
     show({ gaps: { ...gaps, gaps: [{ ...gaps.gaps[0]!, task_id: "t", status: "done" }] } });
     expect(screen.queryByText("Payroll Services")).toBeNull();
     expect(screen.getByText("Show completed (1)")).toBeTruthy();
+  });
+
+  it("hides keyword estimates while the provider is off", () => {
+    show();
+    expect(screen.getByText(/shows nothing rather than guesses/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Connect Search Console" })).toBeTruthy();
+  });
+
+  it("labels keyword volumes as estimates and locks rows beyond the plan", () => {
+    show({ keywords: { ...keywords, opportunity: opportunities } });
+    expect(screen.getByText("Volume (estimate)")).toBeTruthy();
+    expect(screen.getByText("1,900")).toBeTruthy();
+    expect(screen.getByText(/3 more keywords: your plan shows 10/)).toBeTruthy();
+    expect(screen.getByText(/Estimate from DataForSEO/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Optimize: tax consultant lahore" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "All (13)" })).toBeTruthy();
+    expect(screen.getByText(/1 of 13 shown/)).toBeTruthy();
+  });
+
+  it("locks keyword tables on Free", () => {
+    show({ keywords: { ...keywords, opportunity: { id: "starter", name: "Starter" } } });
+    expect(screen.getByText(/Keyword tables start on Starter/)).toBeTruthy();
   });
 });

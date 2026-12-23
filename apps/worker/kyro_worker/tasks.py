@@ -21,6 +21,8 @@ from kyro_api.improve import generation, live
 from kyro_api.improve.evidence import refresh_crawled_facts
 from kyro_api.improve.store import diagnose_brand, measured_since_diagnosis
 from kyro_api.improve.writer import Writer
+from kyro_api.keywords import store as keyword_store
+from kyro_api.keywords.providers import DataForSEO
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure import registry
 from kyro_api.measure.accuracy import Checker
@@ -353,3 +355,39 @@ def apply_retention() -> int:
     with database() as connection:
         swept = retention.run(connection, delete=get_settings().retention_delete_enabled)
         return sum(swept.rows.values())
+
+
+@lru_cache
+def keyword_provider() -> DataForSEO | None:
+    """None while DataForSEO is switched off or has no login: nothing is fetched (D-094)."""
+    settings = get_settings()
+    if not settings.dataforseo_enabled or not settings.dataforseo_login:
+        return None
+    return DataForSEO(
+        settings.dataforseo_login,
+        settings.dataforseo_password.get_secret_value(),
+        rows=settings.dataforseo_rows,
+    )
+
+
+@app.task(name=jobs.PLAN_KEYWORD_FETCHES, time_limit=120)  # type: ignore[untyped-decorator]
+def plan_keyword_fetches() -> int:
+    """Hourly: brands with a domain whose keyword rows are older than 7 days (FR-3.6)."""
+    if keyword_provider() is None:
+        return 0
+    with database() as connection:
+        brands = keyword_store.due_brands(connection)
+    for brand in brands:
+        fetch_keywords.delay(str(brand))
+    return len(brands)
+
+
+@app.task(name=jobs.FETCH_KEYWORDS, time_limit=600)  # type: ignore[untyped-decorator]
+def fetch_keywords(brand_id: str) -> int:
+    provider = keyword_provider()
+    if provider is None:
+        return 0
+    settings = get_settings()
+    with database() as connection:
+        guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
+        return keyword_store.fetch_brand(connection, provider, guard, UUID(brand_id))

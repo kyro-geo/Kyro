@@ -408,6 +408,22 @@ def seed_google(connection: psycopg.Connection[Any], label: str, brand: UUID) ->
         clicks=3,
         impressions=40,
     )
+    insert(
+        connection,
+        "keyword_fetches",
+        brand_id=brand,
+        provider="dataforseo",
+        domain="shop.example",
+        status="succeeded",
+    )
+    insert(
+        connection,
+        "keyword_ranks",
+        brand_id=brand,
+        domain="shop.example",
+        keyword=f"keyword of account {label}",
+        position=4,
+    )
     insert(connection, "ga4_daily", brand_id=brand, date=day, sessions=12)
     insert(
         connection,

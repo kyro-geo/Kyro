@@ -75,3 +75,14 @@ export async function setTaskStatus(_: ActionState, form: FormData): Promise<Act
   revalidatePath("/competitors");
   return {};
 }
+
+/** FR-3.8: a keyword row goes to Blog Writer or Improve Pages, pre-filled. */
+export async function optimizeKeyword(_: ActionState, form: FormData): Promise<ActionState> {
+  const reply = await api<{ target: string }>("POST", `${brandPath(form)}/keywords/optimize`, {
+    kind: text(form, "kind"),
+    keyword: text(form, "keyword"),
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/competitors");
+  redirect(reply.data.target);
+}

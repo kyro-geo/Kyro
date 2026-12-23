@@ -710,6 +710,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Keywords */
+        get: operations["getKeywords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/keywords/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Optimize Keyword
+         * @description FR-3.8: a keyword the brand does not rank for goes to Blog Writer; a weak query goes to
+         *     Improve Pages for the page Search Console names. Only keywords in the table can be sent, and
+         *     repeating it returns the same task.
+         */
+        post: operations["optimizeKeyword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/google": {
         parameters: {
             query?: never;
@@ -3783,6 +3822,54 @@ export interface components {
             /** Faqs */
             faqs?: components["schemas"]["FaqIn"][];
         };
+        /** KeywordRow */
+        KeywordRow: {
+            /** Keyword */
+            keyword: string;
+            /** Volume */
+            volume: number | null;
+            /** Intent */
+            intent: string | null;
+            /** Competitor */
+            competitor: string | null;
+            /** Their Position */
+            their_position: number | null;
+            /** Our Position */
+            our_position: number | null;
+            /** Url */
+            url: string | null;
+            /** Task Id */
+            task_id: string | null;
+            /** Status */
+            status: string | null;
+        };
+        /** Keywords */
+        Keywords: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opportunity" | "improvement";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "provider_off" | "country_not_covered" | "not_fetched" | "connect_search_console";
+            /** Rows */
+            rows: components["schemas"]["KeywordRow"][];
+            /** Total */
+            total: number;
+            /** Plan Limit */
+            plan_limit: number | null;
+            /** Locked */
+            locked: number;
+            /** Source */
+            source: string;
+            /** Estimate */
+            estimate: boolean;
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** Live */
         Live: {
             /**
@@ -4054,6 +4141,16 @@ export interface components {
             percent_done: number | null;
             /** Data As Of */
             data_as_of: string | null;
+        };
+        /** OptimizeKeyword */
+        OptimizeKeyword: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "opportunity" | "improvement";
+            /** Keyword */
+            keyword: string;
         };
         /** PageDiagnosis */
         PageDiagnosis: {
@@ -7780,6 +7877,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getKeywords: {
+        parameters: {
+            query?: {
+                kind?: "opportunity" | "improvement";
+                top?: number | null;
+                q?: string;
+            };
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Keywords"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    optimizeKeyword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizeKeyword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

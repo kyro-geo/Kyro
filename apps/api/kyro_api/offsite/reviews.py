@@ -27,11 +27,13 @@ PlatformKey = Annotated[str, Path(min_length=3, max_length=253, pattern=r"^[a-z0
 GOOGLE = "google-business-profile"
 # Several addresses are one platform; the rest are named by their domain.
 _GROUPS = {"g.page": GOOGLE, "maps.app.goo.gl": GOOGLE, "maps.google.com": GOOGLE,
-           "google.com": GOOGLE}  # fmt: skip
+           "google.com": GOOGLE, "google.com.pk": GOOGLE}  # fmt: skip
 NAMES = {GOOGLE: "Google Business Profile", "trustpilot.com": "Trustpilot",
          "tripadvisor.com": "Tripadvisor", "yelp.com": "Yelp", "glassdoor.com": "Glassdoor",
          "sitejabber.com": "Sitejabber", "marham.pk": "Marham", "oladoc.com": "oladoc"}  # fmt: skip
-DOMAINS = {GOOGLE: ("google.com", "g.page", "goo.gl")}
+# Where the owner's review link may point. Only Maps paths of google.com: not its redirects.
+DOMAINS = {GOOGLE: ("g.page", "maps.app.goo.gl", "maps.google.com", "google.com/maps",
+                    "google.com.pk/maps")}  # fmt: skip
 
 
 def review_key(platform: str) -> str:

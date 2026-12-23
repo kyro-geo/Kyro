@@ -352,7 +352,7 @@ def create_draft(
     assert existing is not None  # noqa: S101  A request at the same moment saved it first.
     response.status_code = 200
     with user_transaction(connection, user):
-        checks = _checks(connection, brand, existing[1], existing[4], planned.context,
+        checks = _checks(connection, brand, existing[1], existing[4], existing[5] or {},
                          existing[0])  # fmt: skip
     return _out(existing, checks, True, allowance(connection, rights))
 

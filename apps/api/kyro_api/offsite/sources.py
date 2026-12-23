@@ -25,8 +25,8 @@ FORUMS = ("quora.com", "stackexchange.com", "stackoverflow.com", "pakwheels.com/
 VIDEO = ("youtube.com", "youtu.be", "vimeo.com", "tiktok.com", "dailymotion.com")
 REVIEW = (
     "trustpilot.com", "tripadvisor.com", "yelp.com", "g.page", "maps.app.goo.gl",
-    "google.com/maps", "maps.google.com", "glassdoor.com", "sitejabber.com", "marham.pk",
-    "oladoc.com",
+    "google.com/maps", "google.com.pk/maps", "maps.google.com", "glassdoor.com",
+    "sitejabber.com", "marham.pk", "oladoc.com",
 )  # fmt: skip
 DIRECTORY = (
     "yellowpages", "businesslist.pk", "pakbiz.com", "clutch.co", "goodfirms.co",

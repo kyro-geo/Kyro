@@ -6,6 +6,7 @@ honest review, offers nothing in return, and leaves the review link to the owner
 
 import re
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 from kyro_api.improve.pack import Evidence
 from kyro_api.offsite.drafting import (
@@ -15,6 +16,7 @@ from kyro_api.offsite.drafting import (
     _folded,
     listing_checks,
 )
+from kyro_api.offsite.sources import domain_of
 
 LINK_PLACEHOLDER = "[ADD REVIEW LINK]"
 
@@ -44,22 +46,40 @@ _TEMPLATE = {
 
 # BR-39: nothing in exchange for a review, and no asking for a good one.
 _INCENTIVE = re.compile(
-    r"(?i)\b(?:discount|gift|voucher|coupon|cash ?back|reward|prize|free (?:service|session|"
-    r"consultation|month|gift|item)|in exchange|in return|% ?off|off your next|"
-    r"inaam|tohfa|riayat|muft)\b|\d+ ?% ?off|"
+    r"(?i)\b(?:discounts?|gifts?|vouchers?|coupons?|cash ?backs?|rewards?|prizes?|free|"
+    r"complimentary|in exchange|in return|off your next|chance to win|win (?:a|an)\b|"
+    r"lucky draw|draw|giveaway|(?:we(?:'ll| will)|i(?:'ll| will)) pay you|"
+    r"inaam|tohfa|riayat|muft|qur(?:r)?a andazi)\b|"
+    r"(?:\d+ ?(?:%|percent|per cent)|rs\.? ?\d[\d,]*|\$ ?\d+) ?off\b|% ?off\b|"
     "\u062a\u062d\u0641\u06c1|\u0627\u0646\u0639\u0627\u0645|\u0631\u0639\u0627\u06cc\u062a|"
-    "\u0645\u0641\u062a"
+    "\u0645\u0641\u062a|\u0642\u0631\u0639\u06c1 \u0627\u0646\u062f\u0627\u0632\u06cc"
 )
 _ONLY_GOOD = re.compile(
-    r"(?i)\b(?:5|five)[ -]?stars?\b|\b(?:positive|good|great|glowing) (?:review|rating)s?\b|"
-    r"\bachha review\b"
+    r"(?i)\b(?:5|five)[ -]?stars?\b|\brate us (?:5|five)\b|"
+    r"\b(?:positive|good|great|glowing|excellent) (?:review|rating|feedback)s?\b|"
+    r"\bach+h?a (?:review|rating|feedback)\b|"
+    "(?:5|\u06f5) ?\u0633\u062a\u0627\u0631\u06d2|"
+    "\u0627\u0686\u06be\u0627 \u0631\u06cc\u0648\u06cc\u0648"
 )
 _URL = re.compile(r"(?i)https?://\S+")
-_GREETING = re.compile(
-    r"(?i)^\s*(?:hello|hi|dear|assalam o alaikum|salam|"
-    r"\u0627\u0644\u0633\u0644\u0627\u0645)"
-    r"\b[^\n]{0,60}$"
+# "Hello Ali," : the customer's name, up to the comma, is the owner's to write.
+_GREETING_NAME = re.compile(
+    r"(?im)^(\s*(?:hello|hi|dear|assalam o alaikum|salam|"
+    "\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u06cc\u06a9\u0645"
+    r")\s+)([^\s,\u060c]+(?:\s[^\s,\u060c]+){0,2})(\s*[,\u060c])"
 )
+
+
+def on_platform(url: str, platform_domains: Sequence[str]) -> bool:
+    """True when the address is on the platform itself: the same host or a subdomain of it,
+    and under its path when the entry has one ("google.com/maps")."""
+    host = domain_of(url)
+    path = urlsplit(url).path.lower() or "/"
+    for entry in platform_domains:
+        domain, _, prefix = entry.lower().partition("/")
+        if (host == domain or host.endswith(f".{domain}")) and path.startswith(f"/{prefix}"):
+            return True
+    return False
 
 
 def request(brand: BrandFacts, platform: str, language: Language) -> str:
@@ -74,11 +94,11 @@ def request_checks(
     platform_domains: Sequence[str],
 ) -> list[Check]:
     """FT-42. The review link the owner pastes is the one link allowed: it is on the platform."""
-    own = [u for u in _URL.findall(body) if any(d in u.lower() for d in platform_domains)]
-    # The greeting names the customer the owner writes to: that name is not a claim.
-    lines = body.strip().split("\n", 1)
-    greeting = _GREETING.match(lines[0])
-    checked = lines[1] if greeting and len(lines) > 1 else ("" if greeting else body)
+    own = [u for u in _URL.findall(body) if on_platform(u, platform_domains)]
+    # The customer's name in the greeting is not a claim; the rest of that line is checked.
+    checked = _GREETING_NAME.sub(lambda m: m.group(1) + m.group(3), body, count=1)
+    if "[ADD CUSTOMER NAME]" in body:
+        checked = body
     for url in own:
         checked = checked.replace(url, " ")
     facts, claims, placeholders = listing_checks(checked, evidence, brand, [platform, *_FIXED])

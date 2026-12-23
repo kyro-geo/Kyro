@@ -65,6 +65,18 @@ def test_incentives_and_asking_for_good_reviews_are_refused() -> None:
         ("\u0631\u06cc\u0648\u06cc\u0648 \u067e\u0631 \u062a\u062d\u0641\u06c1", "incentive"),
         ("Please leave us a 5-star rating.", "honest"),
         ("A positive review would mean a lot.", "honest"),
+        ("Get discounts on your next visit.", "incentive"),
+        ("Enjoy a free month.", "incentive"),
+        ("A complimentary check-up for you.", "incentive"),
+        ("Rs 500 off your bill.", "incentive"),
+        ("10 percent off.", "incentive"),
+        ("Every review enters a lucky draw.", "incentive"),
+        ("A chance to win a phone.", "incentive"),
+        ("We will pay you for it.", "incentive"),
+        ("Acha review dein.", "honest"),
+        ("Rate us 5 please.", "honest"),
+        ("Positive feedback helps.", "honest"),
+        ("\u0627\u0686\u06be\u0627 \u0631\u06cc\u0648\u06cc\u0648 \u062f\u06cc\u06ba", "honest"),
     ]:
         found = {
             c.id: c.passed
@@ -77,3 +89,22 @@ def test_incentives_and_asking_for_good_reviews_are_refused() -> None:
         c.id: c.passed
         for c in request_checks(other, EVIDENCE, BRAND, "Trustpilot", ["trustpilot.com"])
     }["facts"] is False
+
+
+def test_the_greeting_and_the_review_link_exempt_nothing_else() -> None:
+    body = request(BRAND, "Trustpilot", "en").replace("[ADD CUSTOMER NAME]", "Ali Raza")
+    body = body.replace(LINK_PLACEHOLDER, "https://www.trustpilot.com/evaluate/zafar.example")
+    assert ready(request_checks(body, EVIDENCE, BRAND, "Trustpilot", ["trustpilot.com"]))
+    boast = body.replace(
+        "Hello Ali Raza,", "Hello Ali, we are the #1 award winning firm, 5000 clients"
+    )
+    found = {c.id: c.passed for c in request_checks(boast, EVIDENCE, BRAND, "Trustpilot",
+                                                     ["trustpilot.com"])}  # fmt: skip
+    assert found["claims"] is False and found["facts"] is False
+    for foreign in ("https://evil.example/?trustpilot.com", "https://trustpilot.com.evil.example/x",
+                    "https://www.google.com/url?q=https://evil.example"):  # fmt: skip
+        other = body.replace("https://www.trustpilot.com/evaluate/zafar.example", foreign)
+        domains = ["trustpilot.com", "google.com/maps", "g.page"]
+        found = {c.id: c.passed for c in request_checks(other, EVIDENCE, BRAND, "Trustpilot",
+                                                         domains)}  # fmt: skip
+        assert found["facts"] is False, foreign

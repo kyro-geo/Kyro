@@ -1308,3 +1308,18 @@ Customer effect: every Off-Site row traces to stored answers; drafts are short a
 Cost effect: none. Off-Site makes no paid call; reading stored data and drafting cost only server time.
 SRS replacement text: FR-7.1 (add): "A citation gap is a directory, review, media or video source cited in the latest week's answers that name another business and not the brand, and in none that name the brand." FR-7.4 (replace "writes drafts only from the evidence store through the fact guard" with): "builds drafts from the evidence store and fixed templates, without a model call, and checks them with the fact guard."
 Reversible: yes (the lists, the priority rule and the window are constants in `kyro_api/offsite`; the caps are plan configuration).
+
+## D-091: Off-Site draft checks and progress, as built
+Affects: FR-7.2, FR-7.5, FR-7.8, BR-34, BR-38, BR-39, FT-21, FT-42, FT-89, FT-104
+Problem and evidence: D-090 set the design. Building it and three independent reviews (#107, #108, #109) found rules that D-090 leaves open, and holes in the first versions of the checks: a disclosure anywhere in the reply passed, a link such as "bit.ly/x" passed, a foreign link that contained the review site's name passed, a greeting line hid a "#1" claim, and two threads with the same facts gave the same reply and used a draft each.
+Options: A: keep the D-090 text and let the code decide; B: record the rules as built.
+Decision: B.
+- **Reddit replies:** the disclosure must be the first paragraph, name the business and not deny the tie. No link of any form (a scheme, "www.", any dotted name ending in letters, a spelled-out "dot com"). The duplicate check compares with the 50 most recent replies of the last 90 days. A new reply that would repeat an earlier one is refused with 409 `duplicate_reply` before anything is counted.
+- **Review requests:** only the customer's name between the greeting word and the comma is exempt from the fact guard. The review link the owner pastes is the one link allowed: its host must be the platform's domain or a subdomain, and under the platform's path where one is set (Google: g.page, maps.app.goo.gl, maps.google.com and the Maps paths of google.com and google.com.pk). Nothing may be offered in return, and the message may not ask for a good or 5-star review, in English, Roman Urdu or Urdu. Review requests count against the monthly drafts, not the Reddit daily pace.
+- **Kyro never requests Reddit:** the crawler refuses every host Reddit serves from (`REDDIT_HOSTS`), on every hop, before any connection; CI scans shipped code, SQL, scripts, workflows and dependencies for a Reddit host or client.
+- **The summary's percentage** is the share of Done or Verified among the current gaps the plan shows, the threads cited, the review platforms cited, and every past action the owner moved from Open.
+- **Verified** is set by the hourly verdict job: a Done action becomes Verified when an answer given after the owner marked it Done cites its source and names the brand. It is labelled as an observation before and after, not proof of cause.
+Customer effect: honest, disclosed drafts; a check that fails says why; the summary moves at once when the owner marks an action.
+Cost effect: none.
+SRS replacement text: FR-7.8 (add): "The disclosure line comes first and names the business. A reply that would repeat an earlier one is refused without counting." FR-7.2 (add): "The only link allowed is the owner's review link on the platform itself."
+Reversible: yes (constants in `kyro_api/offsite/replies.py`, `review_requests.py`, `reviews.py` and `progress.py`).

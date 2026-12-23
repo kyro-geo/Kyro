@@ -147,12 +147,18 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 
 ## After launch
 - [x] Phase 10: Blog Writer (built on 23 December 2026, #97 to #104, `v0.10.0`)
-- [ ] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012)
+- [x] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012) (#105 to #110, `v0.11.0`)
 - [ ] Phase 12: keywords, new competitor pages, Agency brands, PDF
 - [ ] Phase 13: Page Builder, with evaluation 9
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Off-Site: the shared fact guard flags a capitalised word at the start of a sentence the owner types ("Yes, we…") as an unknown name; teach it sentence openers (review of #106)
+- [ ] Off-Site: a rate limit on `PUT /offsite/drafts/{id}` (re-checks are free and unbounded)
+- [ ] Off-Site: the entitlement service's fallback refusal uses the code `limit_reached`, not the caller's code; pass the code through
+- [ ] Off-Site: forums other than Reddit (Quora, PakWheels) are classified but not shown; decide whether they get a section
+- [ ] Off-Site: names for more review platforms than the eight in `reviews.py`; others show their domain
+- [ ] Off-Site: a model-written draft option, once the writer is measured (D-090), with its own cost decision
 - [ ] Blog Writer with a real model: 20 generated articles checked by hand, after `ANTHROPIC_API_KEY` (Q-021)
 - [ ] Blog Writer verification: Wilson bands treat repeated answers to the same questions as independent; consider a cluster-aware interval, for Improve's Measure tab too
 - [ ] Fact guard: claims without a number ("affordable", "long-term contracts") pass it; consider the accuracy judge for articles

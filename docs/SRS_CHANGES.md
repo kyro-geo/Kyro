@@ -62,6 +62,7 @@ Text to copy into the Word document. `inputs/` is never edited by development. S
 | SC-45 | FR-5.2, FR-5.6 | In FR-5.2 replace "external facts are off by default and carry a source URL when on" with "external facts are off by default; when on, only facts the owner added with a source URL are used". In FR-5.6 add: "Verification compares the target prompts' weekly mention rate in the 4 full weeks before and after the live week, on the engines measured on both sides, with 95% bands, after at least two full weekly snapshots; an article is not part of the held-out comparison in this version." | D-086 |
 | SC-46 | FR-5.3 | Add: "Discarding a generated draft before any copy, download or pull request refunds its credits, at most twice per account in 30 days." | D-087 |
 | SC-47 | FR-5.3 | Add: "In generated text, a number the evidence states but with other words beside it (what, who, when or how often) is not replaced by a placeholder: the passage is left out and listed in Checks." | D-088 |
+| SC-48 | FR-7.2, FR-7.8 | FR-7.8, add: "The disclosure line comes first and names the business. A reply that would repeat an earlier one is refused without counting." FR-7.2, add: "The only link allowed is the owner's review link on the platform itself. The message offers nothing in return and asks for an honest review, not a good one." | D-091 |
 
 ## SC-09: corrected test references
 

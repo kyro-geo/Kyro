@@ -167,6 +167,13 @@ Blog Writer is built and tested on recorded model replies and a fake GitHub. To 
 - **Q-020:** the number of refunded discards a month (default 2).
 - **Check the plan features:** the article pull request is Pro and Agency only (`article_pull_request`), and the article costs 3 credits, as `credit_costs` says. Both follow CLAUDE.md Section 11. Say if either should change.
 
+### Q-022: What Off-Site needs from the team (Phase 11)
+Off-Site is built and runs on stored answers only, so it needs no key of its own. It shows real rows once engines run (Q-006). Please check:
+- **The daily pace of Reddit reply drafts:** 5 a day per brand on paid plans (`reddit_drafts_per_brand_day`, a Q-005 default). Say if it should change.
+- **The monthly Off-Site draft caps:** 30, 150 and 500 (`offsite_drafts_month`), as CLAUDE.md Section 11 says. Say if they should change.
+- **The Urdu and Roman Urdu templates** in `kyro_api/offsite/replies.py` and `review_requests.py`: a native speaker should read them before launch.
+- **The source lists** in `kyro_api/offsite/sources.py` (directories, review sites and media): add the Pakistani sites your customers know, so fewer cited sources fall into "other".
+
 ## Report and study
 
 ### Q-008: Corrections to the SRS document
@@ -176,6 +183,7 @@ Please make these in the Word file; `inputs/` is read-only for development. Exac
 - Replace the screenshots. They come from an older prototype and show "+N pts projected", which the SRS itself forbids (BR-27).
 - Fill the empty test and deployment placeholders only with real results.
 - Correct the chapter summaries: 36 use cases, 53 business rules and 16 algorithms, not 26, 33 and 9.
+- FT-43 tests the Reddit monitor (FR-7.6, future work), but FR-7.5 names FT-43 as its test. Give FR-7.5 its own test, or point it at FT-21, which also checks the progress percentage.
 
 ### Q-009: Pilot businesses and labellers
 Evaluation needs 3 to 5 real business sites for four to six weeks, with owners willing to publish changes and connect Google data. It also needs two people to label claims and answers.

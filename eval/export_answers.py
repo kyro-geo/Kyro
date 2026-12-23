@@ -9,7 +9,9 @@ Writes, from the database in DATABASE_URL:
 - `eval/labels/repeatability.jsonl`: pairs of answers to one question on one engine in one week.
   Measured pairs, not labels by hand; `planned` is false for a re-run after a flip (D-044).
 
-Calls no provider. Usage: uv run python eval/export_answers.py [--limit 100]
+A database that is not local needs ALLOW_REMOTE_DATABASE_HOST set to its host for this one
+command (kyro_api/dbguard.py). Calls no provider.
+Usage: uv run python eval/export_answers.py [--limit 100]
 """
 
 import argparse
@@ -18,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
 
 HERE = Path(__file__).parent
@@ -59,6 +62,10 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=100)
     limit = parser.parse_args().limit
     url = get_settings().database_url.get_secret_value()
+    try:
+        require_local_database(url, purpose="export_answers")
+    except RemoteDatabaseError as error:
+        raise SystemExit(str(error)) from error
     with psycopg.connect(url) as connection:
         answers = connection.execute(ANSWERS, (limit,)).fetchall()
         pairs = connection.execute(PAIRS).fetchall()

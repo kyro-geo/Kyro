@@ -122,3 +122,11 @@ In FR-8.8, add: "Without held-out pages the row says Higher after you published,
 In FR-7.1, add: "A citation gap is a directory, review, media or video source cited in the latest week's answers that name another business and not the brand, and in none that name the brand."
 
 In FR-7.4, replace "writes drafts only from the evidence store through the fact guard" with "builds drafts from the evidence store and fixed templates, without a model call, and checks them with the fact guard".
+
+## SC-42 (D-101): Page Builder patterns, rows and what credits pay for
+
+In FR-6.1, add: "A pattern is a frame of fixed words shared by three or more tracked prompts that differ only in one or two places of one to three words each. A word that every matching prompt shares stays fixed. On Starter the patterns are listed and the batch is locked."
+
+In FR-6.3, add: "A row holds the variable values, one to ten facts separated by semicolons, the 'we really serve this place' tick for location patterns, and optional address and phone. A row whose facts are the same as an earlier row's only changes a name and is rejected (BR-41)."
+
+In FR-6.4, replace "charge 2 credits per generated page" with "reserve 2 credits for each validated row, and charge them only for the pages delivered; the writing model writes only the opening, the metadata and FAQ answers of each page, from the row's facts".

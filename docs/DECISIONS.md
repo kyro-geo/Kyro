@@ -1437,3 +1437,31 @@ Customer effect: none until launch.
 Cost effect: none; no paid API is called.
 SRS replacement text: none.
 Reversible: yes.
+
+## D-100: Phase 13 starts before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 5, 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 23 December 2026 the launch line (Phase 9's exit check) is still not met, and the exit checks of Phases 1, 3, 4, 5 and 6 are still open for the reasons D-085, D-089 and D-099 list (no engine keys, no pilot sites, no labellers, no payment or email accounts). Page Builder is sixth after launch in CLAUDE.md Section 5. It can be built and tested on fixtures and recorded model replies, and its thresholds can be calibrated on hand-labelled page sets without any paid call.
+Options: A) wait for the keys, sites, labels and accounts; B) start Phase 13 and keep the open checks open, as D-053, D-057, D-069, D-073, D-081, D-085, D-089 and D-099 did.
+Decision: B, decided by the team: keep going without waiting for input. Phase 13's exit check is "thresholds calibrated on labelled sets". `v0.13.0` may be tagged only if that check passes, and its release notes must say that the launch line is still not met.
+Customer effect: none until launch.
+Cost effect: none; no paid API is called.
+SRS replacement text: none.
+Reversible: yes.
+
+## D-101: Page Builder as built: deterministic patterns and templates, owner facts per row, one model call per few pages
+Affects: FR-6.1 to FR-6.8, BR-7, BR-8, BR-19, BR-25, BR-34, BR-41, BR-45, UC-12, API-15, S-10, Algorithm 13
+Problem and evidence: The SRS says what Page Builder must do, but not how a pattern is found, how the template is stored, what a row must hold, or what the 2 credits a page pay for. CLAUDE.md Section 11 says credits pay only for AI writing, and Section 2.4 says every number in generated text must trace to the evidence store. The prototype (`inputs/Kyro_product.html`, Page Builder) fills each page only from the row's facts, with an answer-first opening, and marks the per-page parts.
+Options:
+- Patterns: A) cluster prompt embeddings; B) align the words of every pair of tracked prompts and keep the frames that three or more prompts share. B is exact, explainable ("6 prompts follow this pattern") and needs no model; A finds loose groups that make poor templates.
+- Template: A) the writing model drafts free text; B) Kyro drafts a fixed, editable structure (title, answer-first opening, the row's facts, "How we work", optional FAQ, hub link) with marked `{{ variable }}` placeholders, rendered by a sandboxed Jinja2 environment with escaping. B is free, cannot invent facts and cannot run code.
+- What the model writes: A) whole pages; B) only the per-page variable text: the answer-first opening, the meta title and description and one FAQ answer, from that row's facts only, checked by the fact guard. B keeps the owner's facts verbatim and limits what can go wrong to a few sentences per page.
+Decision: B in each case.
+- A pattern needs three or more tracked prompts (not removed) whose words differ only in one or two places of one to three words each, with at least two fixed words and no fewer fixed words than variables. A word that every matching prompt shares stays fixed ("plumber in {city}"). Variables are named from the values: Pakistani city names give `city`, a variable after "in", "near" or "around" gives `area`, after "for" gives `audience`, otherwise `service` (then `topic`). Priority: High when five or more prompts match and the brand was named in under half of their measured answers of the last four weeks (the evidence is shown in "Why this pattern"); Medium otherwise; Low when the site already has a page for most of the values, and those patterns are listed first (FR-6.1).
+- A pattern becomes a shared task (module `page_builder`, BR-34) when the owner creates its template. Free sees the lock page. Starter sees the pattern list with the lock on "Create template" (FR-6.1 failure case and FT-68); FR-6.4's "on Free and Starter the page is locked" is read as "the batch is locked".
+- A row holds the variable values, one to ten facts separated by semicolons, the "we really serve this place" tick for location patterns, and optional address and phone for LocalBusiness. Every fact is owner-provided evidence (source `user`).
+- Each page costs `credit_costs.page_builder_page` (2). The batch reserves the price of every page that passed row validation, the model writes the variable text of up to five pages per call, and the batch is charged only for the pages delivered, in the same transaction that saves them; the rest is released (D-017, D-026). A page is delivered when its opening survives the fact guard.
+- Kyro never publishes (BR-19): the owner downloads a ZIP. The optional GitHub pull request of FR-6.6 is not built in Phase 13; it is in `BACKLOG.md`.
+Customer effect: patterns, templates, row checks, quality checks and the estimate are free; only delivered pages use credits.
+Cost effect: about one writing call per five pages. With Claude Sonnet 5.5 at $2 / $10 per million tokens, a call of about 3,000 input and 2,500 output tokens costs about $0.031, so about $0.006 a page against 2 credits (about $0.10 at the top-up price).
+SRS replacement text: see SC-42.
+Reversible: yes (each rule is in `kyro_api.page_builder`; the price is in `credit_costs`).

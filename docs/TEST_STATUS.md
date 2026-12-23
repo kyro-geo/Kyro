@@ -89,7 +89,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-37 | Heading and entity suggestions (FR-4.4) | 6 | Passing | `apps/api/tests/test_structure.py` (outline for a page with no headings, placeholders, no repeats), `supabase/tests/test_improve_diagnosis.py` (on Free; another account gets 404). Accept, edit and dismiss are by copying; dismissals are not stored |
 | FT-38 | JSON-LD generation (FR-4.5) | 6 | Passing | `apps/api/tests/test_jsonld.py`, `supabase/tests/test_jsonld_api.py`; evaluation 6: 28 of 28 blocks pass the schema.org type check (`eval/reports/jsonld.md`) |
 | FT-39 | Content gap topics (FR-5.1) | 10 | Passing | `supabase/tests/test_blog_topics.py`; topic gaps route here (`test_topic_gaps.py`) |
-| FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Not written |  |
+| FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Passing in part | Detection: "plumber in Lahore/Karachi/Islamabad" gives "plumber in {city}" (the shared word stays fixed, D-101), `apps/api/tests/test_pb_patterns.py`. The template part is tested with the template endpoints |
 | FT-41 | Batch limit, estimate and ZIP (FR-6.4–FR-6.6) | 13 | Not written |  |
 | FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Passing | On made-up answers: `supabase/tests/test_offsite_reviews.py` (platforms from cited review pages, a request in the chosen language, no send action), `test_offsite_reddit.py` (cited communities), `test_offsite_drafts.py` (copy-ready listing text) |
 | FT-43 | Reddit monitor flag (FR-7.6) | 11 | Passing | Reduced to "no Reddit call is made" (D-012): `scripts/tests/test_no_reddit_fetch.py` scans shipped code and dependencies; `apps/api/tests/test_network.py` refuses every Reddit host, also after a redirect. The monitor itself is future work (FR-7.6) |
@@ -117,7 +117,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-65 | Brief and existing-page check | 10 | Passing | `supabase/tests/test_blog_topics.py` (brief, target questions, existing page) |
 | FT-66 | Article editor | 10 | Passing | `supabase/tests/test_blog_drafts.py` (versions, conflict, restore, discard and its refund cap); `apps/web/tests/blog.test.tsx`; `e2e/first-value.spec.ts` (light, dark, 360 px) |
 | FT-67 | Article pull request | 10 | Passing | Recorded GitHub fake: `supabase/tests/test_blog_output.py` (adds only the article file on a `kyro/` branch, never overwrites, Pro only). A real repository needs the GitHub App (Q-006) |
-| FT-68 | Page Builder patterns | 13 | Not written |  |
+| FT-68 | Page Builder patterns | 13 | Passing in part | Patterns with priority: `apps/api/tests/test_pb_patterns.py`, `supabase/tests/test_pb_patterns.py` (Starter sees the list, `can_build` false). "Starter cannot batch" is tested with the batch endpoints |
 | FT-69 | Row validation | 13 | Not written |  |
 | FT-70 | Quality checks | 13 | Not written |  |
 | FT-71 | Listing workspace | 11 | Passing | `supabase/tests/test_offsite_drafts.py` and `apps/api/tests/test_offsite_drafting.py`: "#1" fails the claims check; edits are re-checked free |

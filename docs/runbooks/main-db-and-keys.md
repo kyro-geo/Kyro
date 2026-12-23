@@ -19,7 +19,7 @@ Provider steps were checked against each provider's official documentation on 23
 
 ### A2. Back up before changing anything
 
-The project has 25 of the 40 migrations in `supabase/migrations` (up to `20261219130000_github.sql`). The other 15 must be applied on purpose, after a backup.
+**Done on 23 December 2026:** a dump (schema, data, roles) was taken outside the repository, the 15 missing migrations (`20261222100000_faq_edits.sql` to `20261226100000_page_builder.sql`) were applied with `migrate.py`, and `check_access.py` reported 40 of 40 migrations and `access check: no problems`. Steps A2 to A4 below are kept for future migrations.
 
 1. Check the project's plan in the Supabase dashboard. Daily backups exist only on Pro, Team and Enterprise (7, 14 and up to 30 days kept). On the Free plan there are no automatic backups. <https://supabase.com/docs/guides/platform/backups>
 2. If the project is on the Free plan, take a manual dump before step A3: `supabase db dump` with the Supabase CLI (the backups page above recommends it). Store the file outside this repository.

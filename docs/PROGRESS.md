@@ -6,6 +6,8 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **D-108: the hosted Supabase project is the main database (`ENVIRONMENT=production`); there is no staging.** Older entries below that say "staging" mean this project.
 
+**Main database migrated, 23 December 2026:** backup taken (schema, data, roles; stored outside the repository), the 15 missing migrations applied with `scripts/migrate.py`, and `scripts/check_access.py` reported `40 of 40 migrations applied` and `access check: no problems`. Still open for the main database: Auth URLs, hosting the API and worker, and moving its keys to the secret store (`docs/TEAM_ACTIONS.md`, item 2).
+
 **Phase 14 (pilot and proof) is built as far as it can go without its inputs** (#127 to #131, D-103). The pilot itself has **not** run: no engine key, no pilot business and no labeller exist yet. Its exit check, "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`", is **not passed**: `docs/EVALUATION.md` lists all 12 evaluations at their real status, but margins need measured costs. `v0.14.0` and `v1.0.0` are not tagged. See the Phase 14 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.

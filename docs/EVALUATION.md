@@ -106,7 +106,7 @@ Run everything with `make eval` (or `uv run python eval/harness.py <name>`). The
 
 ## 12. Time to first value
 
-- **Status:** Not run. No real sign-up exists. A hosted Supabase project exists (19 December 2026), but its migrations are behind and the API and worker are not hosted, so it is not a working main database yet (Q-006).
+- **Status:** Not run. No real sign-up exists. A hosted Supabase project exists (19 December 2026), its 40 migrations are applied (23 December 2026), but the API and worker are not hosted, so it is not a working main database yet (Q-006).
 - **Built:** `harness.py ttfv`: p50 and p90 minutes from URL to the readiness score and to the first measured snapshot, and how many arrived within 10 minutes. Brands without a snapshot count as not reached, so they are not hidden.
 - **Only earlier measurement:** in Phase 1, one public site (python.org) on a local computer showed readiness after 21 seconds. That run had no engine key, so no snapshot, and it is not a customer sign-up.
 

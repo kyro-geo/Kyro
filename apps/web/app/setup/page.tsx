@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { Refresh } from "@/components/refresh";
 import { api, type Brand, type CrawlStatus, type QuestionList } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import { siteHint } from "@/lib/site-hint";
 import { countries, scanError } from "@/lib/words";
 
@@ -31,7 +32,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
         </Link>
       </Frame>
     );
-  const brand = brands.data[0];
+  const brand = await chooseBrand(brands.data);
   if (brand && brand.status !== "setup") redirect("/dashboard");
 
   if (!brand || step === "website")

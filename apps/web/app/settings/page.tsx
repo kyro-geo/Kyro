@@ -10,6 +10,7 @@ import {
   type AccountSecurity,
   type Billing,
   type Brand,
+  type BrandOverview,
   type Catalog,
   type GitHubStatus,
   type GoogleChoices,
@@ -17,6 +18,8 @@ import {
   type Notifications,
   type Usage,
 } from "@/lib/api";
+import { switchBrand } from "@/app/brands/actions";
+import { chooseBrand } from "@/lib/brand";
 import { lockFor, type Lock } from "@/lib/locks";
 import { PROVIDER_NAMES, PROVIDERS } from "@/lib/providers";
 import { enabledProviders } from "@/lib/sign-in-options";
@@ -33,7 +36,10 @@ import {
   startGoogle,
 } from "./actions";
 import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billing";
-import { DeleteAccountForm, EmailForm, PasswordForm, ProfileForm, WeeklyEmailForm } from "./forms";
+import {
+  DeleteAccountForm,
+  DeleteBrandForm,
+  EmailForm, PasswordForm, ProfileForm, WeeklyEmailForm } from "./forms";
 import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
@@ -62,6 +68,7 @@ const NOTICES: Record<string, string> = {
   "google-no-access":
     "Google gave no access to Analytics or Search Console. Connect again and tick both boxes.",
   "google-plan": "Google data starts on Starter.",
+  "brand-deleted": "The brand is deleted. Its Google and GitHub connections have ended.",
   "google-busy": "Finish the Google window you opened first, or wait ten minutes.",
   "google-disconnected": "Google is disconnected, and Kyro's access at Google is removed.",
   "google-disconnected-here":
@@ -97,6 +104,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     api<AccountRights>("GET", "/account/entitlements"),
     api<Catalog>("GET", "/plans"),
   ]);
+  const current = brands.ok ? await chooseBrand(brands.data) : undefined;
   const lock = (feature: string): Lock | null =>
     rights.ok && catalog.ok ? lockFor(catalog.data.plans, rights.data.features, feature) : null;
   const planName = (id: string): string =>
@@ -105,7 +113,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     typeof notice === "string" ? (NOTICES[notice] ?? BILLING_NOTICES[notice]) : undefined;
   const failed = FAILURES.has(String(notice)) || BILLING_FAILURES.has(String(notice));
   return (
-    <Shell brand={brands.ok ? brands.data[0] : undefined} current="settings">
+    <Shell brand={current} current="settings">
       <div>
         <h1>Settings</h1>
         <p className="muted">
@@ -129,7 +137,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </p>
       )}
       {tab === "profile" && <ProfileTab />}
-      {tab === "brands" && <BrandsTab brands={brands} rights={rights} catalog={catalog} />}
+      {tab === "brands" && <BrandsTab current={current} catalog={catalog} />}
       {tab === "billing" && (
         <BillingSection
           rights={rights}
@@ -207,17 +215,19 @@ async function ProfileTab() {
   );
 }
 
-function BrandsTab({
-  brands,
-  rights,
+async function BrandsTab({
+  current,
   catalog,
 }: {
-  brands: Awaited<ReturnType<typeof api<Brand[]>>>;
-  rights: Awaited<ReturnType<typeof api<AccountRights>>>;
+  current: Brand | undefined;
   catalog: Awaited<ReturnType<typeof api<Catalog>>>;
 }) {
-  if (!brands.ok) return <Failed message={brands.problem.message} />;
-  const limit = rights.ok ? rights.data.limits.brands : null;
+  const overview = await api<BrandOverview>("GET", "/account/brands");
+  if (!overview.ok) return <Failed message={overview.problem.message} />;
+  const { brands, brand_slots: slots, questions } = overview.data;
+  const live = brands.filter((b) => b.status !== "archived");
+  const archived = brands.filter((b) => b.returns_on_upgrade);
+  const limit = slots.limit;
   // The plan with the most brands, from the plans configuration.
   const most = catalog.ok
     ? catalog.data.plans.reduce<Catalog["plans"][number] | undefined>(
@@ -225,32 +235,111 @@ function BrandsTab({
         undefined,
       )
     : undefined;
+  const room = limit === null || slots.used < limit;
   return (
     <Card title="Brands">
       <p className="muted">
         {limit === 1
           ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
-          : "Each brand has its own questions, scores and connections."}{" "}
-        {limit !== null && limit !== undefined && (
+          : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}{" "}
+        {limit !== null && (
           <span className="tag">
-            {brands.data.length} of {limit}
+            {slots.used} of {limit}
           </span>
         )}
       </p>
-      {brands.data.length === 0 ? (
+      {live.length > 1 && questions.limit !== null && (
+        <p className="muted">
+          Tracked questions in use across brands: {questions.used} of {questions.limit}.
+        </p>
+      )}
+      {live.length === 0 ? (
         <p>
           No brand yet. <a href="/setup">Add your website</a>.
         </p>
       ) : (
-        brands.data.map((brand) => (
-          <Line key={brand.id} title={brand.name ?? brand.domain} detail={brand.domain}>
-            <span className={brand.status === "active" ? "tag success" : "tag warning"}>
-              {brand.status === "active" ? "Active" : "Setting up"}
-            </span>
-          </Line>
-        ))
+        <div className={styles.wide}>
+          <table className={styles.table}>
+            <caption className="hidden-text">Your brands</caption>
+            <thead>
+              <tr>
+                <th scope="col">Brand</th>
+                <th scope="col">Status</th>
+                <th scope="col">Questions</th>
+                <th scope="col">Competitors</th>
+                <th scope="col">
+                  <span className="hidden-text">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {live.map((b) => (
+                <tr key={b.id}>
+                  <td>
+                    <strong>{b.name ?? b.domain}</strong>
+                    <br />
+                    <small className="muted">{b.domain}</small>
+                  </td>
+                  <td>
+                    <span className={b.measured ? "tag success" : "tag warning"}>
+                      {b.measured ? "Measured weekly" : "First measurement"}
+                    </span>{" "}
+                    {b.id === current?.id && <span className="tag">Active</span>}
+                  </td>
+                  <td>{b.questions}</td>
+                  <td>{b.competitors}</td>
+                  <td>
+                    {b.id !== current?.id && (
+                      <form action={switchBrand}>
+                        <input type="hidden" name="brand" value={b.id} />
+                        <button type="submit">Switch</button>
+                      </form>
+                    )}
+                    {live.length > 1 && <DeleteBrandForm brand={b.id} domain={b.domain} name={b.name ?? b.domain} />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-      <p className="muted">Switching and deleting brands arrives with Agency brands (Phase 12).</p>
+      <div className="row">
+        {room ? (
+          <>
+            <a className="button primary" href="/setup?step=website&add=1">
+              + Add brand
+            </a>
+            {limit !== null && (
+              <span className="muted">
+                {limit - slots.used} more on your plan. Adding a brand runs the setup for it.
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+      {limit === 1 ? (
+              <a className="button" href="/settings?tab=billing">
+                <span aria-hidden="true">🔒</span> Add brand
+              </a>
+            ) : (
+              <button type="button" disabled>
+                <span aria-hidden="true">🔒</span> Add brand
+              </button>
+            )}
+            <span className="muted">
+              {limit === 1
+                ? `Upgrade${most ? ` to ${most.name}` : ""} to manage more client brands.`
+                : `You are using all ${limit} brands. Delete one to add another.`}
+            </span>
+          </>
+        )}
+      </div>
+      {archived.length > 0 && (
+        <p className="note info">
+          Archived after a downgrade, history kept: {archived.map((b) => b.name ?? b.domain).join(", ")}.
+          They return if you move back to a plan with more brands.
+        </p>
+      )}
     </Card>
   );
 }

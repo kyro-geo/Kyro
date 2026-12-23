@@ -15,6 +15,7 @@ import {
   type Result,
   type SiteReadiness,
 } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 
 import { lockFor } from "@/lib/locks";
 
@@ -36,7 +37,7 @@ const PROVIDERS: Record<string, string> = {
 export default async function DashboardPage() {
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok) return <Unavailable message={brands.problem.message} />;
-  const brand = brands.data[0];
+  const brand = await chooseBrand(brands.data);
   if (!brand?.name || !brand.category) redirect("/setup");
 
   const path = `/brands/${brand.id}`;

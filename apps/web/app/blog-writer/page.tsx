@@ -16,6 +16,7 @@ import {
   type Catalog,
   type GitHubStatus,
 } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
 
 import { BlogView } from "./view";
@@ -33,7 +34,7 @@ export default async function BlogWriterPage({
   searchParams: Promise<{ topic?: string; draft?: string; job?: string; notice?: string }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? brands.data[0] : undefined;
+  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="blog">{null}</Shell>;
   const path = `/brands/${brand.id}`;

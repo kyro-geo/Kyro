@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { LockedPage } from "@/components/locks";
 import { Shell } from "@/components/shell";
 import { type AccountRights, api, type Brand, type Catalog, type ChangeResults } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
 
 import { ResultsView } from "./view";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Results · Kyro" };
 /** S-16 Results (FR-8.8, BR-36). The API decides the lock and every verdict. */
 export default async function ResultsPage() {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? brands.data[0] : undefined;
+  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="results">{null}</Shell>;
   const [rights, catalog] = await Promise.all([

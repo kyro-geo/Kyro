@@ -210,7 +210,15 @@ export function DeleteAccountForm({ hint }: { hint: string }) {
 }
 
 /** Delete one brand after typing its domain (FR-10.13, FT-113). The server checks the domain. */
-export function DeleteBrandForm({ brand, domain, name }: { brand: string; domain: string; name: string }) {
+export function DeleteBrandForm({
+  brand,
+  domain,
+  name,
+}: {
+  brand: string;
+  domain: string;
+  name: string;
+}) {
   const [state, action, pending] = useActionState(deleteBrand, {});
   const id = `delete-${brand}`;
   return (

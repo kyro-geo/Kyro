@@ -18,7 +18,7 @@ const STEPS = ["Website", "Scan", "Questions", "Results"];
 
 /** Every step is drawn from what is stored, so the setup continues after a reload (FR-2.1). */
 export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
-  const { step, site } = await searchParams;
+  const { step, site, add } = await searchParams;
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok)
     return (
@@ -32,6 +32,18 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
         </Link>
       </Frame>
     );
+  // "+ Add brand" (FR-10.13): a new address, whatever brand is chosen. The server checks the plan.
+  if (step === "website" && add === "1" && brands.data.length > 0)
+    return (
+      <Frame current={0}>
+        <h1>Add a brand</h1>
+        <p className="muted">
+          Enter the client&apos;s website. Kyro reads its public pages and respects its robots.txt.
+          The brand shares your plan&apos;s questions and credits.
+        </p>
+        <WebsiteForm back="/settings?tab=brands" />
+      </Frame>
+    );
   const brand = await chooseBrand(brands.data);
   if (brand && brand.status !== "setup") redirect("/dashboard");
 
@@ -43,7 +55,11 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           The address is all we need to start. Kyro reads up to 10 public pages and respects your
           robots.txt.
         </p>
-        <WebsiteForm domain={brand?.domain} typed={brand ? undefined : siteHint(site)} />
+        <WebsiteForm
+          domain={brand?.domain}
+          replaces={brand?.id}
+          typed={brand ? undefined : siteHint(site)}
+        />
       </Frame>
     );
 

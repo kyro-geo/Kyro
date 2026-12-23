@@ -39,7 +39,11 @@ import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billi
 import {
   DeleteAccountForm,
   DeleteBrandForm,
-  EmailForm, PasswordForm, ProfileForm, WeeklyEmailForm } from "./forms";
+  EmailForm,
+  PasswordForm,
+  ProfileForm,
+  WeeklyEmailForm,
+} from "./forms";
 import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
@@ -258,8 +262,8 @@ async function BrandsTab({
           No brand yet. <a href="/setup">Add your website</a>.
         </p>
       ) : (
-        <div className={styles.wide}>
-          <table className={styles.table}>
+        <div>
+          <table className={`${styles.table} ${styles.stacked}`}>
             <caption className="hidden-text">Your brands</caption>
             <thead>
               <tr>
@@ -282,12 +286,16 @@ async function BrandsTab({
                   </td>
                   <td>
                     <span className={b.measured ? "tag success" : "tag warning"}>
-                      {b.measured ? "Measured weekly" : "First measurement"}
+                      {b.measured
+                        ? "Measured"
+                        : b.status === "setup"
+                          ? "Setting up"
+                          : "First measurement"}
                     </span>{" "}
                     {b.id === current?.id && <span className="tag">Active</span>}
                   </td>
-                  <td>{b.questions}</td>
-                  <td>{b.competitors}</td>
+                  <td data-label="Questions">{b.questions}</td>
+                  <td data-label="Competitors">{b.competitors}</td>
                   <td>
                     {b.id !== current?.id && (
                       <form action={switchBrand}>
@@ -295,7 +303,9 @@ async function BrandsTab({
                         <button type="submit">Switch</button>
                       </form>
                     )}
-                    {live.length > 1 && <DeleteBrandForm brand={b.id} domain={b.domain} name={b.name ?? b.domain} />}
+                    {live.length > 1 && (
+                      <DeleteBrandForm brand={b.id} domain={b.domain} name={b.name ?? b.domain} />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -317,7 +327,7 @@ async function BrandsTab({
           </>
         ) : (
           <>
-      {limit === 1 ? (
+            {limit === 1 ? (
               <a className="button" href="/settings?tab=billing">
                 <span aria-hidden="true">🔒</span> Add brand
               </a>
@@ -336,8 +346,9 @@ async function BrandsTab({
       </div>
       {archived.length > 0 && (
         <p className="note info">
-          Archived after a downgrade, history kept: {archived.map((b) => b.name ?? b.domain).join(", ")}.
-          They return if you move back to a plan with more brands.
+          Archived after a downgrade, history kept:{" "}
+          {archived.map((b) => b.name ?? b.domain).join(", ")}. They return if you move back to a
+          plan with more brands.
         </p>
       )}
     </Card>

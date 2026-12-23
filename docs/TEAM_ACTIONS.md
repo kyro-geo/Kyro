@@ -2,6 +2,8 @@
 
 One list of everything that waits on the team, taken from every open question in `docs/QUESTIONS.md`, ordered by how much each item unblocks. The details, exact steps and defaults are in the question named on each line.
 
+Step by step, with the providers' sign-up and spend-limit pages: [`docs/runbooks/staging-and-keys.md`](runbooks/staging-and-keys.md) (finishing staging, and every engine key, the GitHub App and the Google OAuth client).
+
 Give names only. Never paste a key, password or token into chat, an issue, a pull request or this repository: put it in the secret store and confirm here by variable name.
 
 Last updated: 23 December 2026 (Phase 14).

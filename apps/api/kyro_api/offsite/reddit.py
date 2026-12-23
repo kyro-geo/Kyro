@@ -7,11 +7,12 @@ they did, with the comment link they paste, which Kyro never opens.
 
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import Input, OwnBrand
@@ -124,6 +125,14 @@ class ThreadStatus(Input):
             raise ValueError("Paste the link to your comment on the thread.")
         return value
 
+    @model_validator(mode="after")
+    def on_this_thread(self) -> "ThreadStatus":
+        if self.comment_url and not urlsplit(self.comment_url).path.lower().startswith(
+            self.thread.lower().rstrip("/")
+        ):
+            raise ValueError("Paste the link to your comment on this thread.")
+        return self
+
 
 @router.put(
     "/reddit/status", operation_id="setRedditThreadStatus", responses=responses(401, 403, 404, 409)
@@ -136,10 +145,11 @@ def set_thread_status(
     thread = next((t for t in found if t.key == body.thread), None)
     with user_transaction(connection, user):
         existing = _tasks(connection, brand.id).get(body.thread)
-    if thread is None:
+    if thread is None and existing is None:
         raise problem(404, "thread_not_found", "AI did not cite this thread in the latest week.")
     with connection.transaction():
         if existing is None:
+            assert thread is not None  # noqa: S101
             why = [f"AI {thread.evidence}", f"Questions: {'; '.join(thread.questions[:3])}"]
             row = connection.execute(
                 "insert into tasks (brand_id, module, source, title, target_url, priority, why, "
@@ -169,4 +179,21 @@ def set_thread_status(
                 (brand.id, task_id, status, body.status, Jsonb(detail)),
             )
     comment = body.comment_url or (existing[2] if existing else None)
+    if thread is None:
+        # No longer cited: the owner can still undo or finish what they recorded.
+        return _uncited(connection, body.thread, (task_id, body.status, comment))
     return _row(thread, (task_id, body.status, comment))
+
+
+def _uncited(connection: Database, key: str, task: Task) -> ThreadRow:
+    found = connection.execute(
+        "select title, target_url from tasks where id = %s", (task[0],)
+    ).fetchone()
+    title, url = found if found else ("", "")
+    subreddit = classify(url or "").subreddit or ""
+    return ThreadRow(
+        key=key, url=url or "", title=title.split(": ", 1)[-1], subreddit=subreddit, score=0,
+        points=[False] * 5, evidence="not cited in the latest week", engines=[], times_cited=0,
+        brand_mentioned=False, questions=[], status=task[1], task_id=task[0],
+        comment_url=task[2],
+    )  # fmt: skip

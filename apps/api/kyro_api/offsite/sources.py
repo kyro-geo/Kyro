@@ -17,6 +17,10 @@ Kind = Literal["reddit", "forum", "directory", "review", "media", "video", "othe
 # Reddit is matched only as data, to put its threads in the Reddit panel. Kyro never requests a
 # Reddit address (BR-16, BR-39, D-012); tests/test_no_reddit_fetch.py checks the code for it.
 REDDIT = ("reddit.com", "redd.it")
+# Every host Reddit serves from, for the crawler's refusal (crawler/network.py): wider than the
+# panel's list, because a media or short-link host is still Reddit.
+REDDIT_HOSTS = (*REDDIT, "redditmedia.com", "redditstatic.com", "redditinc.com",
+                "reddit.app.link", "reddit.map.fastly.net")  # fmt: skip
 FORUMS = ("quora.com", "stackexchange.com", "stackoverflow.com", "pakwheels.com/forums")
 VIDEO = ("youtube.com", "youtu.be", "vimeo.com", "tiktok.com", "dailymotion.com")
 REVIEW = (

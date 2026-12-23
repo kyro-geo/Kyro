@@ -22,7 +22,7 @@ import dns.resolver
 import httpcore2
 import idna
 
-from kyro_api.offsite.sources import REDDIT
+from kyro_api.offsite.sources import REDDIT_HOSTS
 
 ErrorCode = Literal[
     "invalid_url",
@@ -93,7 +93,7 @@ class Page:
 
 def _under_reddit(url: str) -> bool:
     host = urlsplit(url).hostname or ""
-    return any(host == d or host.endswith(f".{d}") for d in REDDIT)
+    return any(host == d or host.endswith(f".{d}") for d in REDDIT_HOSTS)
 
 
 def public_url(raw: str) -> str:

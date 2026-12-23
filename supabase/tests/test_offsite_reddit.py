@@ -91,6 +91,24 @@ def test_mark_as_posted_records_the_owners_link(
         409,
         "already_verified",
     )
+    # A link to a comment on another thread is refused.
+    wrong = {"thread": KEY, "status": "done", "comment_url": OTHER + "/comment/x/"}
+    elsewhere = api.put(url, json=wrong, headers=headers)
+    assert elsewhere.status_code == 422
     missing = api.put(url, json={"thread": "/r/x/comments/nope/none", "status": "done"},
                       headers=headers)  # fmt: skip
     assert code(missing) == (404, "thread_not_found")
+
+
+def test_a_status_can_change_after_the_thread_stops_being_cited(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, headers = ready(api, db)
+    url = f"{path}/offsite/reddit/status"
+    assert api.put(url, json={"thread": KEY, "status": "in_progress"}, headers=headers).is_success
+    db.execute("delete from citations where brand_id = %s", (path.rsplit("/", 1)[1],))
+    undone = api.put(url, json={"thread": KEY, "status": "open"}, headers=headers)
+    assert undone.status_code == 200, undone.text
+    row = undone.json()
+    assert (row["status"], row["score"], row["subreddit"]) == ("open", 0, "r/lahore")
+    assert row["evidence"] == "not cited in the latest week"

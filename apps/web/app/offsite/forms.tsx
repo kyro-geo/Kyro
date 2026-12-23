@@ -74,7 +74,7 @@ export function ThreadStatus(props: { brand: string; thread: string; status: str
       {props.status === "open" && (
         <label>
           Link to your comment (optional)
-          <input type="url" name="comment_url" placeholder="https://www.reddit.com/r/…" />
+          <input type="url" name="comment_url" placeholder="Your comment's link on the thread" />
         </label>
       )}
       {props.status === "open" ? (

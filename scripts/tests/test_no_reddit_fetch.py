@@ -15,14 +15,16 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CODE = [ROOT / "apps", ROOT / "packages" / "shared" / "src", ROOT / "infra", ROOT / "scripts"]
-SUFFIXES = {".py", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml", ".toml"}
+CODE = [ROOT / "apps", ROOT / "packages" / "shared" / "src", ROOT / "infra", ROOT / "scripts",
+        ROOT / "supabase", ROOT / ".github"]  # fmt: skip
+SUFFIXES = {".py", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".yml", ".yaml", ".toml",
+            ".sql", ".sh", ".ps1", ".dockerfile"}  # fmt: skip
 SKIP_PARTS = {"node_modules", ".next", "tests", "e2e", "test-results", "__pycache__", ".venv"}
 ALLOWED = {ROOT / "apps" / "api" / "kyro_api" / "offsite" / "sources.py"}
 
 # Any mention of a Reddit host, with or without a scheme, and the "reddit.com" string literal.
 _HOST = re.compile(r"(?i)(?<![\w-])(?:[\w-]+\.)*(?:reddit\.com|redd\.it|redditmedia\.com|"
-                   r"redditstatic\.com)\b")  # fmt: skip
+                   r"redditstatic\.com|redditinc\.com|reddit\.app\.link)\b")  # fmt: skip
 # Reddit client libraries in Python and JavaScript.
 _CLIENTS = re.compile(r"(?i)\b(?:a?sync)?praw(?:core)?\b|\bsnoowrap\b|\breddit-?api\b|"
                       r"\bredditwarp\b|\bpmaw\b|\bpsaw\b")  # fmt: skip
@@ -34,7 +36,7 @@ def _shipped() -> list[Path]:
     files = []
     for top in CODE:
         for path in top.rglob("*"):
-            if (path.suffix in SUFFIXES and path.is_file()
+            if ((path.suffix in SUFFIXES or path.name == "Dockerfile") and path.is_file()
                     and not SKIP_PARTS & set(path.relative_to(ROOT).parts)):  # fmt: skip
                 files.append(path)
     return files
@@ -89,8 +91,8 @@ def test_no_reddit_client_is_a_dependency() -> None:
         assert not names & _CLIENT_NAMES, package
     pnpm_lock = ROOT / "pnpm-lock.yaml"
     if pnpm_lock.exists():
-        assert not re.search(r"(?im)^\s+/?(?:snoowrap|snoots|reddit-api)@", pnpm_lock.read_text(
-            encoding="utf-8"))  # fmt: skip
+        locked_js = re.findall(r"(?m)^\s+'?/?(@?[\w./-]+?)@\d", pnpm_lock.read_text("utf-8"))
+        assert not {n.lower() for n in locked_js} & _CLIENT_NAMES
 
 
 def test_the_scan_would_catch_a_reddit_request(tmp_path: Path) -> None:

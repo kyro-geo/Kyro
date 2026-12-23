@@ -104,6 +104,12 @@ class Settings(BaseSettings):
     # US dollars for one Serper credit: the dearest pack on serper.dev on 23 December 2026, so the
     # logged cost is never below the real one. Replace it with the pack the team buys.
     serper_usd_per_credit: Decimal = Field(default=Decimal("0.001"), ge=0)
+    # Page Builder quality checks (FR-6.7, Algorithm 13), calibrated by evaluation 9 (D-102).
+    # Similarity compares the text that changes per page ("variable") or whole pages ("page").
+    page_builder_similarity_max: float = Field(default=0.85, gt=0, le=1)
+    page_builder_unique_share_min: float = Field(default=0.18, ge=0, lt=1)
+    page_builder_facts_min: int = Field(default=3, ge=1, le=10)
+    page_builder_similarity_on: Literal["variable", "page"] = "variable"
     # BR-30. Every paid call is refused once either cap is reached. Days are in UTC.
     spend_cap_total_usd: Decimal = Field(default=Decimal("1"), ge=0)
     spend_cap_user_usd: Decimal = Field(default=Decimal("0.5"), ge=0)

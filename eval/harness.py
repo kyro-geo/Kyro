@@ -646,7 +646,17 @@ EVALUATIONS: dict[str, Callable[[], Report]] = {
         load(HERE / "labels" / "repeatability.jsonl", RepeatPair)
     ),
     "api_gap": lambda: api_gap_report(load(HERE / "labels" / "api_gap.jsonl", AppComparison)),
+    "page_builder": lambda: page_builder_report(),
 }
+
+
+def page_builder_report() -> Report:
+    """Evaluation 9. Loads the embedding model (about 220 MB on first use)."""
+    from kyro_api.crawler.embed import local_embedder
+    from page_builder import run
+
+    lines, _ = run(local_embedder())
+    return Report("Evaluation 9: Page Builder quality thresholds", lines)
 
 
 def main(names: list[str]) -> int:

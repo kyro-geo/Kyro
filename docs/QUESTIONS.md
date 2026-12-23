@@ -54,7 +54,7 @@ Please create these in the team's name. Add keys to the secret store, and confir
 | Phase 4 | Google verification for Analytics and Search Console access. Start early: it can take weeks and needs a live privacy policy and domain | none |
 | Phase 6 | GitHub App for pull requests (D-065). Permissions: contents and pull requests, read and write, nothing else. Setup URL `<SITE_URL>/settings/github/callback`, with "Request user authorization (OAuth) during installation" on. Until then, export is text or a file | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` |
 | Phase 8 | Stripe test mode; Safepay sandbox (Q-016, Q-017). `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SAFEPAY_API_KEY` reported present on 22 December 2026 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_IDS`, `SAFEPAY_API_KEY`, `SAFEPAY_SECRET_KEY`, `SAFEPAY_WEBHOOK_SECRET` |
-| Phase 12 | DataForSEO | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+| Phase 12 | DataForSEO; Serper (Q-023: approval first, then the flags) | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `SERPER_API_KEY`; flags `DATAFORSEO_ENABLED`, `SERPER_ENABLED` |
 
 The nightly live smoke test (`.github/workflows/nightly.yml`) stays off until the engine keys are added as GitHub Actions secrets with the names above. After Phase 1, switch it on with a repository variable named `LIVE_SMOKE_ENABLED` set to `true`.
 
@@ -173,6 +173,14 @@ Off-Site is built and runs on stored answers only, so it needs no key of its own
 - **The monthly Off-Site draft caps:** 30, 150 and 500 (`offsite_drafts_month`), as CLAUDE.md Section 11 says. Say if they should change.
 - **The Urdu and Roman Urdu templates** in `kyro_api/offsite/replies.py` and `review_requests.py`: a native speaker should read them before launch.
 - **The source lists** in `kyro_api/offsite/sources.py` (directories, review sites and media): add the Pakistani sites your customers know, so fewer cited sources fall into "other".
+
+### Q-023: What Phase 12 (keywords, alerts, Agency) needs from the team
+- **Approve and pay for the keyword data providers, or say no** (CLAUDE.md Section 3.4). Kyro never signs up or pays. The adapters are built and off:
+  - **DataForSEO** (Labs "Ranked Keywords", Live mode). Its price page on 23 December 2026: $0.012 a request plus $0.00012 a row; the minimum top-up is $50. Store `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` (the API password from app.dataforseo.com/api-access, not the account password), then set `DATAFORSEO_ENABLED=true` on staging.
+  - **Serper** (Google top 10). Its home page lists credit packs from $1.00 per 1,000 credits. Its API documentation could not be reached on 23 December 2026, so check the request and response against the playground before turning it on. Store `SERPER_API_KEY`, then set `SERPER_ENABLED=true`.
+  - Until then, the keyword tables show "Keyword data is not connected yet" and no number.
+- **Agency deletion:** a deleted brand is archived at once and its Google data deleted; the rest of its history waits for the retention answer (Q-018). Say if a deleted brand should be removed sooner.
+- **Check the plan limits used:** 5 brands, 75 pooled questions and 200 pooled credits on Agency; keyword rows 10 on Starter and full on Pro and Agency; new competitor pages on Pro and Agency; white-label PDF on Agency only. All come from the plans table, as CLAUDE.md Section 11 says. Say if any should change.
 
 ## Report and study
 

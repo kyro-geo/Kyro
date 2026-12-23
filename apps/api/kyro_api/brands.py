@@ -49,6 +49,9 @@ class Input(BaseModel):
 
 class NewBrand(Input):
     url: str = Field(min_length=1, max_length=2048)
+    # "Back" in the setup of this brand: it is replaced while it was never measured. Without it,
+    # a one-brand plan replaces its brand in setup, and a plan with more brands adds one (D-093).
+    replaces: UUID | None = None
 
 
 class Profile(Input):
@@ -191,7 +194,12 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         brand_id = next((id for id, known, _ in live if known == domain), None)
         if brand_id is None:
             # "Back" in the setup: an address that was never measured can be replaced.
-            unused = [id for id, _, status in live if status == "setup"]
+            unused = [
+                id
+                for id, _, status in live
+                if status == "setup"
+                and (id == body.replaces if body.replaces else plan.limit("brands") == 1)
+            ]
             plan.require_room("brands", len(live) - len(unused), code="brand_limit")
             connection.execute(
                 "update brands set status = 'archived', archived_at = now() "

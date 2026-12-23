@@ -1483,6 +1483,145 @@
         }
       }
     },
+    "/api/account/brands": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Brand Overview",
+        "description": "Settings > Brands and the brand switcher. Read with the customer's rights (RLS).",
+        "operationId": "getBrandOverview",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandOverview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/brands/{brand_id}/delete": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Delete Brand",
+        "description": "FR-10.13: only after the owner types the brand's domain. The brand leaves the switcher and\nfrees its slot and its questions in the pool. Its history stays archived, never restored by an\nupgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for\nit ends now: the stored Google token and imported Google data are deleted.",
+        "operationId": "deleteBrand",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBrand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/scores": {
       "get": {
         "tags": [
@@ -12487,6 +12626,96 @@
         ],
         "title": "Brand"
       },
+      "BrandLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "setup",
+              "active",
+              "archived"
+            ],
+            "title": "Status"
+          },
+          "returns_on_upgrade": {
+            "type": "boolean",
+            "title": "Returns On Upgrade"
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "competitors": {
+            "type": "integer",
+            "title": "Competitors"
+          },
+          "measured": {
+            "type": "boolean",
+            "title": "Measured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "domain",
+          "name",
+          "status",
+          "returns_on_upgrade",
+          "questions",
+          "competitors",
+          "measured"
+        ],
+        "title": "BrandLine"
+      },
+      "BrandOverview": {
+        "properties": {
+          "brands": {
+            "items": {
+              "$ref": "#/components/schemas/BrandLine"
+            },
+            "type": "array",
+            "title": "Brands"
+          },
+          "brand_slots": {
+            "$ref": "#/components/schemas/Pool"
+          },
+          "questions": {
+            "$ref": "#/components/schemas/Pool"
+          },
+          "credits_pooled": {
+            "type": "boolean",
+            "title": "Credits Pooled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "brands",
+          "brand_slots",
+          "questions",
+          "credits_pooled"
+        ],
+        "title": "BrandOverview"
+      },
       "Brief": {
         "properties": {
           "task_id": {
@@ -13655,6 +13884,22 @@
           "decision"
         ],
         "title": "DecisionRequest"
+      },
+      "DeleteBrand": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Domain"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "title": "DeleteBrand"
       },
       "DeleteRequest": {
         "properties": {
@@ -15949,6 +16194,18 @@
             "maxLength": 2048,
             "minLength": 1,
             "title": "Url"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
           }
         },
         "additionalProperties": false,
@@ -16691,6 +16948,31 @@
           "high"
         ],
         "title": "Point"
+      },
+      "Pool": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "limit"
+        ],
+        "title": "Pool"
       },
       "Preference": {
         "properties": {

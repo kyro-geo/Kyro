@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 72 | 0 | 47 |
+| Functional | 120 | 73 | 0 | 46 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -149,7 +149,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-97 | Usage | 8 | Passing | `supabase/tests/test_account_api.py::test_usage_equals_the_ledger` (API); the Usage tab follows in Phase 2 |
 | FT-98 | Theme toggle | 1 | Not written |  |
 | FT-99 | AI Queries per plan | 3 | Not written |  |
-| FT-100 | Question pool | 3 | Not written | Agency part completes in Phase 12 |
+| FT-100 | Question pool | 3 | Passing | `supabase/tests/test_agency.py`: counted across brands, a pause frees a slot, two brands at once cannot pass the pool (D-093) |
 | FT-101 | Setup Back | 3 | Passing | `apps/web/e2e/first-value.spec.ts` |
 | FT-102 | Share of Voice trend | 5 | Passing on made-up answers | `apps/api/tests/test_sov.py`, `supabase/tests/test_share_of_voice.py`, `apps/web/tests/competitors.test.tsx`; shown as "+8 pts, within noise" (D-055, SC-32). Not yet run on real engine answers |
 | FT-103 | Page Builder credits | 13 | Not written |  |
@@ -157,7 +157,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-105 | Pricing toggles | 9 | Passing | `apps/web/tests/pricing.test.tsx` and `e2e/public.spec.ts`: every price equals the plans configuration in USD/PKR and Monthly/Yearly |
 | FT-106 | Email verification | 1 | Not written |  |
 | FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |
-| FT-108 | Usage ledger | 2 | Passing | `supabase/tests/test_account_api.py`, `supabase/tests/test_credits.py` (cycles, no rollover). Agency pooling: one pool per account |
+| FT-108 | Usage ledger | 2 | Passing | `supabase/tests/test_account_api.py`, `supabase/tests/test_credits.py` (cycles, no rollover). Agency pooling: one pool per account; credits for five brands at once draw on one balance (`supabase/tests/test_agency.py`) |
 | FT-109 | Payment webhooks | 8 | Passing | `supabase/tests/test_webhooks.py` (replay, double delivery, failed then retried, bad signature), `test_stripe_events.py`, `test_safepay.py` (Safepay unverified, D-075) |
 | FT-110 | Plan changes | 8 | Passing (single brand) | `supabase/tests/test_plan_limits.py` (questions above the limit paused newest first and back on upgrade; archived brands stay archived). Agency part completes in Phase 12 |
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |

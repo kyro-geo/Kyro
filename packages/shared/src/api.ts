@@ -1652,6 +1652,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/offsite/reddit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reddit Panel
+         * @description FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.
+         */
+        get: operations["getRedditPanel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/offsite/reddit/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Thread Status
+         * @description Mark as posted (In progress, FR-7.8), Done, or undo. Kyro never posts.
+         */
+        put: operations["setRedditThreadStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -4133,6 +4173,19 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** RedditPanel */
+        RedditPanel: {
+            /** Week */
+            week: string | null;
+            /** Tracked Answers */
+            tracked_answers: number;
+            /** Subreddits */
+            subreddits: components["schemas"]["Subreddit"][];
+            /** Threads */
+            threads: components["schemas"]["ThreadRow"][];
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** Redirect */
         Redirect: {
             /** Url */
@@ -4491,6 +4544,15 @@ export interface components {
                 string
             ][];
         };
+        /** Subreddit */
+        Subreddit: {
+            /** Name */
+            name: string;
+            /** Citations */
+            citations: number;
+            /** Threads */
+            threads: number;
+        };
         /** Subscription */
         Subscription: {
             /** Plan Id */
@@ -4606,6 +4668,55 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "in_progress" | "done";
+        };
+        /** ThreadRow */
+        ThreadRow: {
+            /** Key */
+            key: string;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
+            /** Subreddit */
+            subreddit: string;
+            /** Score */
+            score: number;
+            /** Points */
+            points: boolean[];
+            /** Evidence */
+            evidence: string;
+            /** Engines */
+            engines: string[];
+            /** Times Cited */
+            times_cited: number;
+            /** Brand Mentioned */
+            brand_mentioned: boolean;
+            /** Questions */
+            questions: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done" | "verified";
+            /** Task Id */
+            task_id: string | null;
+            /** Comment Url */
+            comment_url: string | null;
+        };
+        /** ThreadStatus */
+        ThreadStatus: {
+            /** Thread */
+            thread: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done";
+            /**
+             * Comment Url
+             * @default
+             */
+            comment_url: string;
         };
         /** Ticket */
         Ticket: {
@@ -11491,6 +11602,135 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getRedditPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedditPanel"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setRedditThreadStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThreadStatus"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadRow"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

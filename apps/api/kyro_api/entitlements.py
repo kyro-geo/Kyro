@@ -206,10 +206,12 @@ class Entitlements:
         key: str,
         amount: int = 1,
         scope: str = "",
+        code: str = "limit_reached",
     ) -> None:
         """Counts one action against a limit with a period (BR-44, FR-10.3). A retry with the same
         key counts once. Call it in the transaction that starts the action, and release it with
-        private.release_allowance if the action fails."""
+        private.release_allowance if the action fails. A refusal carries `code`, as
+        `require_room` does."""
         if connection.info.transaction_status != TransactionStatus.INTRANS:
             raise RuntimeError("count usage in the transaction that starts the action")
         start = self.period_start(metric)
@@ -228,7 +230,7 @@ class Entitlements:
         # use_allowance said no under the account's lock. The count is only for the message: a
         # release that committed since then must not turn the refusal into an error.
         counted = used[0] if used else 0
-        self.require_room(metric, max(counted, limit or 0), amount)
+        self.require_room(metric, max(counted, limit or 0), amount, code=code)
         raise RuntimeError("use_allowance refused an action without a limit")
 
 

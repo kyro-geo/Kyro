@@ -346,6 +346,16 @@ def test_a_counted_limit_refuses_the_action_after_the_last(db: Connection) -> No
     assert (refused.value.status_code, refused.value.detail["required_plan"]) == (402, "pro")
 
 
+def test_a_counted_refusal_carries_the_callers_code(db: Connection) -> None:
+    user = create_user(db)
+    subscribe(db, user, "starter")
+    for _ in range(4):
+        counted(db, user, "spot_checks_month")
+    with db.transaction(), pytest.raises(HTTPException) as refused:
+        plan_of(db, user).use(db, "spot_checks_month", key=str(uuid4()), code="spot_check_limit")
+    assert refused.value.detail["code"] == "spot_check_limit"
+
+
 def test_a_retry_counts_once(db: Connection) -> None:
     user = create_user(db)
     subscribe(db, user, "starter")

@@ -1323,3 +1323,22 @@ Customer effect: honest, disclosed drafts; a check that fails says why; the summ
 Cost effect: none.
 SRS replacement text: FR-7.8 (add): "The disclosure line comes first and names the business. A reply that would repeat an earlier one is refused without counting." FR-7.2 (add): "The only link allowed is the owner's review link on the platform itself."
 Reversible: yes (constants in `kyro_api/offsite/replies.py`, `review_requests.py`, `reviews.py` and `progress.py`).
+
+## D-094: Keyword data: DataForSEO and Serper behind flags, estimates labelled, cached 7 days
+Affects: FR-3.6, FR-3.7, FR-3.8, FR-2.10, BR-37, BR-42, SI-8, R-12, API-32, FT-79
+Problem and evidence: FR-3.6 needs competitors' keywords with volume and intent from "a keyword data provider (to be selected)"; FR-3.7 needs the brand's weak keywords from Search Console "plus search-result checks". CLAUDE.md names DataForSEO and Serper, which are paid sign-ups the team has not approved (Section 3.4, Q-023). Their official documents, read on 23 December 2026: DataForSEO Labs "Ranked Keywords" (Live) returns, for a target domain, its organic keywords with `search_volume`, `main_intent` and `rank_group`, for $0.012 a request plus $0.00012 a row. Serper's API documentation could not be reached (docs.serper.dev did not resolve; serper.dev/docs is 404); its request and reply are taken from serper.dev's sample replies and widely used client libraries, so they must be checked in its playground before use.
+Options:
+- A: wait for the team's approval before writing anything.
+- B: build both adapters behind flags that are off by default, with contract tests on documented replies, and build the tables so that they show Search Console data now and estimates only once a provider is on.
+- C: scrape Google results.
+Decision: B. C breaks non-negotiable 5.
+- **Off by default.** `DATAFORSEO_ENABLED` and `SERPER_ENABLED` are false; with a flag off or its key missing, nothing is called and the provider's data is hidden ("Keyword data is not connected yet"), never replaced by a number. CI uses mock transports only.
+- **Cost.** Every call runs through the spend guard, so it is logged in `llm_calls` with provider `dataforseo` or `serper` and a model id naming the endpoint, and counts against the daily caps (BR-30). A reply without its cost counts the highest cost: DataForSEO's task plus every row asked; two Serper credits at the configured price (`SERPER_USD_PER_CREDIT`, default the dearest pack, $0.001).
+- **Errors.** DataForSEO answers HTTP 200 and puts a five-digit code in the body. Only its classes are relied on (5xxxx: try again; others: refused), because the full list was not checked. A refused task may still be billed, so its cost is logged.
+- **Labels.** Volume, intent and competitors' positions are estimates and are labelled "Estimate from DataForSEO" with the date fetched. Positions from Search Console are the customer's own data and are labelled so. Search-result checks from Serper are labelled "Google top 10 from Serper" with the date.
+- **Cache.** Provider data is stored per brand and refetched at most once in 7 days (FR-3.6, R-12); a Refresh inside the 7 days re-reads the stored rows and calls nothing.
+- **Location.** DataForSEO takes `location_name` (the brand's country in English) and `language_code` `en`; Serper takes `gl` (the brand's ISO country code) and `hl` `en`. Pakistan's DataForSEO location code was not confirmed, so the name is used.
+Customer effect: none until the team turns a provider on. With Search Console connected, keyword improvement works without any paid provider.
+Cost effect: with DataForSEO on and 100 rows, about $0.024 a domain per fetch, at most once a week: about $0.62 a month for a Pro brand with 5 competitors (6 domains × 4.3 weeks). Serper: one credit per question checked, at most weekly. Both are measured in `llm_calls` before any price change is proposed.
+SRS replacement text: FR-3.6 (replace "Data comes from a keyword data provider (to be selected)" with): "Data comes from DataForSEO Labs, labelled as an estimate with its date, and cached for 7 days; without the provider the section shows an explanatory empty state."
+Reversible: yes (flags `DATAFORSEO_ENABLED`, `SERPER_ENABLED`).

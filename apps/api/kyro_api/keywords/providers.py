@@ -165,7 +165,7 @@ def _ranked(item: Any) -> RankedKeyword | None:
         keyword=" ".join(keyword.split())[:200],
         volume=volume if isinstance(volume, int) and not isinstance(volume, bool)
         and volume >= 0 else None,
-        intent=intent if intent in _INTENTS else None,  # type: ignore[arg-type]
+        intent=intent if intent in _INTENTS else None,
         position=position,
         url=url if isinstance(url, str) and url.startswith(("https://", "http://")) else None,
     )  # fmt: skip
@@ -197,7 +197,7 @@ class Serper:
         raw = self._api.post({"q": query, "gl": country.lower(), "hl": language, "num": 10})
         credits = raw.get("credits")
         known = isinstance(credits, int) and not isinstance(credits, bool) and credits >= 0
-        used = credits if known else SERPER_MOST_CREDITS
+        used = credits if isinstance(credits, int) and known else SERPER_MOST_CREDITS
         usage = Usage(self.model, searches=1, cost_usd=self._usd * used, known=known)
         organic = raw.get("organic")
         if not isinstance(organic, list):

@@ -17,8 +17,9 @@ def ranked_reply(items: list[dict[str, Any]] | None = None, **changes: Any) -> d
         "result": [{"target": "rival.example", "location_code": 2586, "language_code": "en",
                     "total_count": len(items), "items_count": len(items), "items": items}],
     }  # fmt: skip
-    return {"version": "0.1.20261201", "status_code": 20000, "status_message": "Ok.",
-            "cost": 0.01236, "tasks_count": 1, "tasks_error": 0, "tasks": [task]} | changes  # fmt: skip
+    reply = {"version": "0.1.20261201", "status_code": 20000, "status_message": "Ok.",
+             "cost": 0.01236, "tasks_count": 1, "tasks_error": 0, "tasks": [task]}  # fmt: skip
+    return reply | changes
 
 
 def ranked_item(

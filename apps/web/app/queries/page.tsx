@@ -14,6 +14,7 @@ import {
   type SpotCheck,
   type Usage,
 } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import type { Lock } from "@/lib/locks";
 
 import { QueriesView } from "./view";
@@ -26,7 +27,7 @@ export default async function QueriesPage({
   searchParams: Promise<{ engine?: string }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? brands.data[0] : undefined;
+  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="queries">{null}</Shell>;
   const path = `/brands/${brand.id}`;

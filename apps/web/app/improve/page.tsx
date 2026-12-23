@@ -16,6 +16,7 @@ import {
   type OptTask,
   type PageStructure,
 } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
 
 import { ImproveView } from "./view";
@@ -32,7 +33,7 @@ export default async function ImprovePage({
   searchParams: Promise<{ task?: string }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? brands.data[0] : undefined;
+  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="improve">{null}</Shell>;
   const path = `/brands/${brand.id}`;

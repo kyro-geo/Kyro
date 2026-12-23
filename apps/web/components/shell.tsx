@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
 import { logOut } from "@/app/(auth)/actions";
-import { api, type AccountRights, type Brand } from "@/lib/api";
+import { api, type AccountRights, type Brand, type BrandOverview } from "@/lib/api";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
+import { BrandSwitcher } from "./brand-switcher";
 import { ThemeButton } from "./theme-button";
 
 /** The order of the prototype. A name without a screen below is shown as coming soon. */
@@ -48,7 +49,11 @@ export async function Shell({
   current: Screen;
   children: ReactNode;
 }) {
-  const rights = await api<AccountRights>("GET", "/account/entitlements");
+  const [rights, overview] = await Promise.all([
+    api<AccountRights>("GET", "/account/entitlements"),
+    api<BrandOverview>("GET", "/account/brands"),
+  ]);
+  const line = overview.ok ? overview.data.brands.find((b) => b.id === brand?.id) : undefined;
   const links = (className?: string) =>
     SCREENS.map((screen) => (
       <a
@@ -81,10 +86,18 @@ export async function Shell({
       </aside>
       <div className={styles.body}>
         <header className={styles.top}>
-          <div className={styles.brand}>
-            <strong>{brand ? (brand.name ?? brand.domain) : "Kyro"}</strong>
-            {brand && <small>{place(brand.city, brand.country) || brand.domain}</small>}
-          </div>
+          {brand && overview.ok ? (
+            <BrandSwitcher
+              brand={brand}
+              overview={overview.data}
+              planName={rights.ok ? rights.data.plan.name : ""}
+            />
+          ) : (
+            <div className={styles.brand}>
+              <strong>{brand ? (brand.name ?? brand.domain) : "Kyro"}</strong>
+              {brand && <small>{place(brand.city, brand.country) || brand.domain}</small>}
+            </div>
+          )}
           <nav aria-label="Main, small screens" className={styles.phoneNav}>
             {links()}
           </nav>
@@ -96,7 +109,15 @@ export async function Shell({
             </form>
           </div>
         </header>
-        <main className={styles.content}>{children}</main>
+        <main className={styles.content}>
+          {line && line.status === "active" && !line.measured && current !== "settings" && (
+            <p className="note info" role="status">
+              First measurement in progress for {brand?.name ?? brand?.domain}. Numbers appear here
+              when its first answers arrive.
+            </p>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

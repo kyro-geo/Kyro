@@ -1,0 +1,86 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, test } from "@playwright/test";
+
+import { confirmationLink, noSidewaysScroll, signUp } from "./helpers";
+
+const ROOT = join(import.meta.dirname, "../../..");
+
+/** FT-113: an Agency account adds a second brand through setup, switches, and deletes one after
+ * typing its domain. Pro and the others see Add brand locked (FR-10.13). */
+test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const shot = (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
+  const email = `e2e-agency-${Date.now()}@example.test`;
+  await signUp(page, email, `local-${crypto.randomUUID()}`);
+  await page.goto(await confirmationLink(email));
+
+  // The first brand, set up far enough for the dashboard. These names never exist (RFC 2606).
+  await page.getByLabel("Website").fill("first-clinic.example");
+  await page.getByRole("button", { name: "Analyze" }).click();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByLabel("Business name").fill("First Clinic");
+  await page.getByLabel("What you are, in the plural").fill("clinics");
+  await page.getByRole("button", { name: "Looks right, continue" }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+
+  // The trial is Starter: one brand, so Add brand is locked.
+  await page.getByText("First Clinic", { exact: true }).first().click();
+  await expect(page.getByRole("link", { name: /Add brand.*bigger plan/ })).toBeVisible();
+
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "agency.sql")) },
+  );
+
+  await page.goto("/settings?tab=brands");
+  await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "+ Add brand" }).click();
+  await expect(page.getByRole("heading", { name: "Add a brand" })).toBeVisible();
+  await page.getByLabel("Website").fill("second-shop.example");
+  await page.getByRole("button", { name: "Analyze" }).click();
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByLabel("Business name").fill("Second Shop");
+  await page.getByLabel("What you are, in the plural").fill("shops");
+  await page.getByRole("button", { name: "Looks right, continue" }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+
+  // The switcher lists both and goes back to the first.
+  await page.getByText("Second Shop", { exact: true }).first().click();
+  await expect(page.getByText("Brands · 2 of 5")).toBeVisible();
+  await shot("switcher");
+  await page.getByRole("button", { name: /^First Clinic/ }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByText("First Clinic", { exact: true }).first()).toBeVisible();
+
+  await page.goto("/settings?tab=brands");
+  await expect(page.getByText("2 of 5", { exact: true })).toBeVisible();
+  await shot("brands");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await noSidewaysScroll(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Deleting needs the exact domain.
+  const row = page.getByRole("row", { name: /Second Shop/ });
+  await row.getByText("Delete", { exact: true }).click();
+  await row.getByLabel(/Type second-shop.example to confirm/).fill("wrong.example");
+  await row.getByRole("button", { name: "Delete brand" }).click();
+  await expect(row.getByRole("alert")).toContainText("second-shop.example");
+  await row.getByLabel(/Type second-shop.example to confirm/).fill("second-shop.example");
+  await row.getByRole("button", { name: "Delete brand" }).click();
+  await expect(page.getByText("The brand is deleted.")).toBeVisible();
+  await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Second Shop/ })).toHaveCount(0);
+});

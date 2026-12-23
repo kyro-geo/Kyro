@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 
+import { deleteBrand } from "@/app/brands/actions";
 import type { AccountProfile } from "@/lib/api";
 import type { Country } from "@/lib/words";
 
@@ -205,6 +206,41 @@ export function DeleteAccountForm({ hint }: { hint: string }) {
         {pending ? "Deleting…" : "Delete my account for good"}
       </button>
     </form>
+  );
+}
+
+/** Delete one brand after typing its domain (FR-10.13, FT-113). The server checks the domain. */
+export function DeleteBrandForm({
+  brand,
+  domain,
+  name,
+}: {
+  brand: string;
+  domain: string;
+  name: string;
+}) {
+  const [state, action, pending] = useActionState(deleteBrand, {});
+  const id = `delete-${brand}`;
+  return (
+    <details>
+      <summary>Delete</summary>
+      <form action={action} className="note error">
+        <p>
+          Deleting {name} removes it from your account, frees its questions and ends its Google and
+          GitHub connections. Its imported Google data is deleted now; its other history is deleted
+          on the retention schedule.
+        </p>
+        <input type="hidden" name="brand" value={brand} />
+        <label htmlFor={id}>
+          Type <b>{domain}</b> to confirm
+        </label>
+        <input id={id} name="domain" autoComplete="off" required />
+        <Outcome state={state} />
+        <button className="button" type="submit" disabled={pending}>
+          {pending ? "Deleting…" : "Delete brand"}
+        </button>
+      </form>
+    </details>
   );
 }
 

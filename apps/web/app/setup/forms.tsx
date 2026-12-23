@@ -57,9 +57,21 @@ function Step({
 }
 
 /** `typed` is the address from the landing page (FR-9.3): it pre-fills the box, nothing more. */
-export function WebsiteForm({ domain, typed }: { domain?: string; typed?: string }) {
+export function WebsiteForm({
+  domain,
+  typed,
+  replaces,
+  back,
+}: {
+  domain?: string;
+  typed?: string;
+  /** The brand in setup that a new address replaces ("Back"). None when adding a brand. */
+  replaces?: string;
+  back?: string;
+}) {
   return (
-    <Step action={addWebsite} back={domain ? "/setup" : undefined} next="Analyze">
+    <Step action={addWebsite} back={back ?? (domain ? "/setup" : undefined)} next="Analyze">
+      {replaces && <input type="hidden" name="replaces" value={replaces} />}
       <label htmlFor="url">Website</label>
       <input
         id="url"

@@ -18,7 +18,9 @@ export default function DocsIndex() {
       <article className={styles.page}>
         <p className={styles.meta}>Documentation</p>
         <h1>How Kyro works, and how to get the most from it</h1>
-        <p>Everything about what Kyro measures, what it writes for you, and what it will never do.</p>
+        <p>
+          Everything about what Kyro measures, what it writes for you, and what it will never do.
+        </p>
         <ul>
           {DOCS.map((d) => (
             <li key={d.slug}>

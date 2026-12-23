@@ -1513,3 +1513,13 @@ Cost effect: none.
 SRS replacement text: none.
 Reversible: yes (the `environment == "local"` branch of `Settings.require_real_services_outside_local`).
 Review notes (independent review of #133): a Redis address with `;` or `,` is refused, because Celery's kombu reads it as a failover list and could fall over to a remote host. The Compose names `db` and `redis` count as local only when `KYRO_IN_COMPOSE=1` is set, which `infra/docker-compose.yml` does; outside Compose a DNS search suffix could resolve them elsewhere. Setting `ENVIRONMENT=staging` or `production` (also in `.env`) turns this check off by design: those environments then require real service addresses, and a developer who sets it has chosen a hosted environment on purpose.
+
+## D-106: The access check runs on its own, read-only, against a database it is allowed to reach
+Affects: NFR-8, D-023, D-104, `scripts/check_access.py`, `docs/runbooks/pilot.md`
+Problem and evidence: `scripts/check_access.py` ran only inside the local migration check, which applies every migration in a transaction first. Staging has 25 of 40 migrations applied, and a hosted project's roles and default rights can differ from the local image, so its Row Level Security must be checked where it runs, before the first pilot owner signs up. The migration check cannot do that: it writes.
+Options: A) run the checks by hand in the Supabase SQL editor; B) a command that reads `DATABASE_URL` through the D-104 guard and runs the same checks in a read-only session; C) B, plus a role with read rights only.
+Decision: B. `uv run python scripts/check_access.py` refuses a non-local host unless `ALLOW_REMOTE_DATABASE_HOST` names it for that command (D-104, and D-105 for the settings). Every transaction is `BEGIN READ ONLY` (set by psycopg, so it also works through a pooler that ignores startup options); the command checks `transaction_read_only` before reading anything and rolls back at the end. It prints how many of the repository's migrations the database has, the versions not applied, versions without a file, and every access problem. Exit status 0 means no problem, 1 problems, 2 refused or not finished. A read-only role (option C) is safer still and is left for the team, since creating a role on staging is a change there.
+Customer effect: none directly; staging is checked before any owner's data reaches it.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (a command; nothing else calls its `main`).

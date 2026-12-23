@@ -30,9 +30,14 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Save and continue" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
-  // The trial is Starter: one brand, so Add brand is locked.
+  // A one-brand plan: Add brand is locked.
   await page.getByText("First Clinic", { exact: true }).first().click();
   await expect(page.getByRole("link", { name: /Add brand.*bigger plan/ })).toBeVisible();
+
+  // FR-8.3: the report needs Starter; on Agency its white-label option removes Kyro's name
+  // (FT-44). The white-label refusal off Agency is tested in supabase/tests/test_report.py.
+  await page.goto("/report?white_label=1");
+  await expect(page.getByRole("link", { name: "See Starter" })).toBeVisible();
 
   execFileSync(
     "docker",
@@ -41,6 +46,13 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "agency.sql")) },
   );
+
+  await page.goto("/report");
+  await expect(page.getByRole("button", { name: "Save as PDF" })).toBeVisible();
+  await page.getByRole("link", { name: "White label" }).click();
+  await expect(page.getByText("Prepared with Kyro")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /First Clinic/ })).toBeVisible();
+  await shot("report-white-label");
 
   await page.goto("/settings?tab=brands");
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();

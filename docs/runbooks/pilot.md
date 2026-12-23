@@ -36,7 +36,7 @@ Kyro never publishes for them (BR-15, BR-19), and nothing promises them a result
    ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/migrate.py --dry-run
    ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/migrate.py
    ```
-   Roles and default rights on a hosted project may differ from the local image (Phase 0c). `scripts/check_access.py` has no command of its own yet (it runs inside the local migration check); adding one that reads staging is in `BACKLOG.md` and must be done before the first owner signs up.
+   Roles and default rights on a hosted project may differ from the local image (Phase 0c). Before the first owner signs up, run the read-only access check against staging with the same opt-in: `ALLOW_REMOTE_DATABASE_HOST=<staging database host> uv run python scripts/check_access.py` (D-106). It must print `access check: no problems`. Step by step: `docs/runbooks/staging-and-keys.md`, A4.
 2. Turn on Supabase backups and point-in-time recovery. Restore one backup into a scratch project and record the date and result in `docs/LAUNCH_CHECKLIST.md` ("Backups tested").
 3. Set `ENVIRONMENT=staging`, the keys above, and the spend caps the team chose. Leave `BILLING_LIVE_MODE` unset: the pilot uses Stripe test mode (CLAUDE.md Section 0.1). Leave `RETENTION_DELETE_ENABLED` unset unless Q-018 says otherwise.
 4. Run the live smoke test once by hand, with a budget of cents: `uv run python scripts/live_smoke.py`. Then set the repository variable `LIVE_SMOKE_ENABLED=true` so the nightly workflow runs it.

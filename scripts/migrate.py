@@ -16,6 +16,7 @@ from pathlib import Path
 import psycopg
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
+from pydantic import ValidationError
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "supabase" / "migrations"
 LOCK = 5_201_017  # Any fixed number: it only has to be the same in every run.
@@ -75,11 +76,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="list the files, change nothing")
     dry_run = parser.parse_args().dry_run
-    url = get_settings().database_url.get_secret_value()
     try:
+        # The settings refuse a remote address with ENVIRONMENT=local before this guard (D-105).
+        url = get_settings().database_url.get_secret_value()
         require_local_database(url, purpose="migrations")
         names = migrate(url, dry_run=dry_run)
-    except (MigrationError, RemoteDatabaseError) as error:
+    except (MigrationError, RemoteDatabaseError, ValidationError) as error:
         print(error, file=sys.stderr)
         return 1
     verb = "would apply" if dry_run else "applied"

@@ -11,10 +11,13 @@ typed on purpose for one command. Anything the guard cannot read is refused.
 
 import ipaddress
 import os
+from urllib.parse import urlsplit
 
 import psycopg
 
 OPT_IN = "ALLOW_REMOTE_DATABASE_HOST"
+REDIS_OPT_IN = "ALLOW_REMOTE_REDIS_HOST"
+REDIS_SCHEMES = frozenset({"redis", "rediss"})
 LOCAL_NAMES = frozenset({"localhost"})
 # Connection settings that can send libpq somewhere other than `host` (or read a file that does).
 REDIRECTING_KEYS = ("service", "servicefile", "passfile")
@@ -61,14 +64,17 @@ def database_hosts(url: str) -> list[str]:
     return hosts + addresses
 
 
-def require_local_database(url: str, *, purpose: str, opt_in: bool = True) -> None:
+def require_local_database(
+    url: str, *, purpose: str, opt_in: bool = True, also_local: frozenset[str] = frozenset()
+) -> None:
     """Raise `RemoteDatabaseError` unless every host in `url` is local or explicitly allowed.
 
     `opt_in=False` ignores `ALLOW_REMOTE_DATABASE_HOST`: for the database tests, which write
-    test rows and must never run anywhere but a throwaway local database.
+    test rows and must never run anywhere but a throwaway local database. `also_local` names
+    extra hosts to treat as local, such as the service names of the local Docker Compose network.
     """
     allowed = os.environ.get(OPT_IN, "").strip().lower() if opt_in else ""
-    remote = [h for h in database_hosts(url) if not _is_local(h)]
+    remote = [h for h in database_hosts(url) if not _is_local(h) and h.lower() not in also_local]
     if not remote:
         return
     if allowed and all(h.lower() == allowed for h in remote):
@@ -80,4 +86,32 @@ def require_local_database(url: str, *, purpose: str, opt_in: bool = True) -> No
     )
     raise RemoteDatabaseError(
         f"refusing to run {purpose} against a database that is not local.{hint}"
+    )
+
+
+def require_local_redis(
+    url: str, *, purpose: str, also_local: frozenset[str] = frozenset()
+) -> None:
+    """Raise `RemoteDatabaseError` unless the Redis address in `url` is local or explicitly allowed.
+
+    A remote Redis is as dangerous as a remote database: jobs queued on it run on that system's
+    workers. `ALLOW_REMOTE_REDIS_HOST`, from the process environment only, may name one exact host.
+    """
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError as error:
+        raise RemoteDatabaseError("the Redis address cannot be read") from error
+    if parts.scheme.lower() not in REDIS_SCHEMES:
+        raise RemoteDatabaseError("the Redis address does not use redis:// or rediss://")
+    if not host:
+        raise RemoteDatabaseError("the Redis address names no host")
+    if _is_local(host) or host in also_local:
+        return
+    allowed = os.environ.get(REDIS_OPT_IN, "").strip().lower()
+    if allowed and host == allowed:
+        return
+    raise RemoteDatabaseError(
+        f"refusing to run {purpose} against a Redis that is not local. To allow one remote host"
+        f" for this command only, set {REDIS_OPT_IN} to that exact host name."
     )

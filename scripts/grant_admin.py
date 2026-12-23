@@ -16,6 +16,7 @@ import sys
 import psycopg
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
+from pydantic import ValidationError
 
 ROLES = ("viewer", "operator", "owner")
 
@@ -57,10 +58,10 @@ def main() -> None:
     args = parser.parse_args()
     if bool(args.role) == args.remove:
         parser.error("give a role, or --remove")
-    url = get_settings().database_url.get_secret_value()
     try:
+        url = get_settings().database_url.get_secret_value()
         require_local_database(url, purpose="grant_admin")
-    except RemoteDatabaseError as error:
+    except (RemoteDatabaseError, ValidationError) as error:
         raise SystemExit(str(error)) from error
     print(grant(url, args.email, args.role))
 

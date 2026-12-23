@@ -1502,3 +1502,13 @@ Customer effect: none.
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes (one function; each caller can be changed alone).
+
+## D-105: The API and worker refuse a remote database or Redis when ENVIRONMENT is local
+Affects: NFR security, CLAUDE.md Sections 2.9 and 6 (environments), D-104, `kyro_api/settings.py`, `kyro_api/dbguard.py`
+Problem and evidence: D-104 guards the tools and tests, but not the app itself. On 23 December 2026 a developer's `.env` held the hosted Supabase `DATABASE_URL`, and `ENVIRONMENT` defaults to `local`. `uv run uvicorn kyro_api.main:app` or `uv run celery -A kyro_worker.app worker`, started from the repository root, would have read that `.env` and connected to the hosted database without any warning. A remote `REDIS_URL` is as dangerous: jobs queued on it run on that system's workers.
+Options: A) rely on the team keeping `.env` local; B) the settings refuse, when `ENVIRONMENT` is `local`, any database or Redis host that is not loopback or a service of the local Docker Compose network (`db`, `redis`), with the D-104 opt-in for one exact host; C) refuse remote hosts with no opt-in at all.
+Decision: B. The check runs in the settings validator, so the API, the worker, beat and every script fail to start with such an address. The database is checked by D-104's `require_local_database` (every host and `hostaddr`, socket paths and `service` refused); Redis by `require_local_redis` (only `redis://` and `rediss://`, one host). `ALLOW_REMOTE_DATABASE_HOST` and `ALLOW_REMOTE_REDIS_HOST`, read from the process environment only and never from `.env`, may each name one exact host, so the operator scripts can still reach staging on purpose. Staging and production set `ENVIRONMENT` to `staging` or `production` and are not held to local hosts. The error names neither the address nor its password.
+Customer effect: none.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (the `environment == "local"` branch of `Settings.require_real_services_outside_local`).

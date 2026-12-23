@@ -1,5 +1,6 @@
 """Settings shared by the API and the worker, read from the environment or a local `.env` file."""
 
+import os
 from decimal import Decimal
 from functools import lru_cache
 from typing import Literal, Self
@@ -7,8 +8,15 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database, require_local_redis
+
 LOCAL_DATABASE_URL = "postgresql://postgres:kyro-local-only@127.0.0.1:5432/postgres"
 LOCAL_REDIS_URL = "redis://127.0.0.1:6379/0"
+# The service names of infra/docker-compose.yml: local to the Compose network. They are trusted
+# only inside it (KYRO_IN_COMPOSE, set there), since outside a DNS search suffix could resolve them.
+COMPOSE_DATABASE_HOSTS = frozenset({"db"})
+COMPOSE_REDIS_HOSTS = frozenset({"redis"})
+IN_COMPOSE = "KYRO_IN_COMPOSE"
 
 
 class Settings(BaseSettings):
@@ -116,7 +124,24 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def require_real_services_outside_local(self) -> Self:
-        if self.environment != "local":
+        if self.environment == "local":
+            # D-105: a hosted address in a developer's .env must not be used by a local API or
+            # worker. The opt-in variables are read from the process environment only.
+            in_compose = os.environ.get(IN_COMPOSE) == "1"
+            try:
+                require_local_database(
+                    self.database_url.get_secret_value(),
+                    purpose="Kyro with ENVIRONMENT=local",
+                    also_local=COMPOSE_DATABASE_HOSTS if in_compose else frozenset(),
+                )
+                require_local_redis(
+                    self.redis_url.get_secret_value(),
+                    purpose="Kyro with ENVIRONMENT=local",
+                    also_local=COMPOSE_REDIS_HOSTS if in_compose else frozenset(),
+                )
+            except RemoteDatabaseError as error:
+                raise ValueError(str(error)) from None
+        else:
             for name, default in (
                 ("database_url", LOCAL_DATABASE_URL),
                 ("redis_url", LOCAL_REDIS_URL),

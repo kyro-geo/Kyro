@@ -23,6 +23,7 @@ from typing import Any
 import psycopg
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
 from kyro_api.settings import get_settings
+from pydantic import ValidationError
 
 WORK = Path(__file__).parent / "work"
 # Each ID is replaced by encode(sha256(convert_to(id::text, 'UTF8')), 'hex').
@@ -66,10 +67,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--days", type=int, default=30)
     days = parser.parse_args().days
-    url = get_settings().database_url.get_secret_value()
     try:
+        url = get_settings().database_url.get_secret_value()
         require_local_database(url, purpose="export_pilot")
-    except RemoteDatabaseError as error:
+    except (RemoteDatabaseError, ValidationError) as error:
         raise SystemExit(str(error)) from error
     with psycopg.connect(url) as connection:
         accounts = connection.execute(ACCOUNTS).fetchall()

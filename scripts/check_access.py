@@ -1,11 +1,28 @@
 """Find tables and functions that the wrong role could reach (D-023, NFR-8).
 
-Used by check_migrations.py after it has applied every migration.
+Used by check_migrations.py after it has applied every migration. Run on its own, it checks the
+database in DATABASE_URL in a read-only session, and also says how many migrations it has:
+
+    uv run python scripts/check_access.py
+
+It refuses a database that is not on this computer unless ALLOW_REMOTE_DATABASE_HOST names its
+host for this one command (kyro_api/dbguard.py), for example to check staging before the first
+owner signs up. It never writes: every statement runs in a read-only transaction, rolled back.
+Exit status: 0 when there is no problem, 1 when there are problems, 2 when it refuses to run.
 """
 
+import argparse
+import sys
 from typing import Any
 
 import psycopg
+from kyro_api.dbguard import RemoteDatabaseError, require_local_database
+from kyro_api.settings import get_settings
+from migrate import MIGRATIONS, applied_versions
+from pydantic import ValidationError
+
+CONNECT_TIMEOUT_SECONDS = 10
+STATEMENT_TIMEOUT = "30s"
 
 # Tables that no customer request may read, with the reason. Any other table needs a policy,
 # so a new table without one fails the check.
@@ -160,3 +177,80 @@ def access_problems(connection: psycopg.Connection[Any]) -> list[str]:
         if unsafe:
             problems.append(f"{signature}: SECURITY DEFINER needs an empty search_path")
     return problems
+
+
+class NotReadOnlyError(RuntimeError):
+    """The session would accept writes, so the check does not run."""
+
+
+def connect_read_only(url: str) -> psycopg.Connection[Any]:
+    """A connection whose every transaction is read-only: `BEGIN READ ONLY`, which also works
+    through a connection pooler that ignores startup options."""
+    connection = psycopg.connect(url, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+    connection.read_only = True
+    return connection
+
+
+def migration_lines(connection: psycopg.Connection[Any]) -> tuple[list[str], list[str]]:
+    """What the database has of supabase/migrations: lines to show, and problems."""
+    files = sorted(file.name[:14] for file in MIGRATIONS.glob("*.sql"))
+    applied = applied_versions(connection)
+    if not applied:
+        return [f"0 of {len(files)} migrations applied (no migration history)"], [
+            "the database has no migration history: apply them with scripts/migrate.py"
+        ]
+    lines = [f"{len(applied & set(files))} of {len(files)} migrations applied"]
+    problems = [
+        f"the database has a version without a file: {v}" for v in sorted(applied - set(files))
+    ]
+    pending = [v for v in files if v not in applied]
+    if pending:
+        lines.append(f"not applied: {', '.join(pending)}")
+        problems.append(
+            f"{len(pending)} migration{'s are' if len(pending) > 1 else ' is'} not applied"
+        )
+    return lines, problems
+
+
+def check(connection: psycopg.Connection[Any]) -> tuple[list[str], list[str]]:
+    """Run every read in one read-only transaction and roll it back."""
+    try:
+        (state,) = connection.execute("show transaction_read_only").fetchone() or ("off",)
+        if state != "on":
+            raise NotReadOnlyError("the session is not read-only, so nothing was checked")
+        connection.execute("select set_config('statement_timeout', %s, true)", (STATEMENT_TIMEOUT,))
+        lines, problems = migration_lines(connection)
+        problems += access_problems(connection)
+    finally:
+        connection.rollback()
+    return lines, problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    try:
+        # The settings refuse a remote address with ENVIRONMENT=local first (D-105).
+        url = get_settings().database_url.get_secret_value()
+        require_local_database(url, purpose="the access check")
+    except (RemoteDatabaseError, ValidationError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    try:
+        with connect_read_only(url) as connection:
+            lines, problems = check(connection)
+    except NotReadOnlyError as error:
+        print(error, file=sys.stderr)
+        return 2
+    except psycopg.Error as error:
+        # The message of a failed connection or query; psycopg never puts the password in it.
+        print(
+            f"the access check could not finish: {type(error).__name__}: {error}", file=sys.stderr
+        )
+        return 2
+    print("\n".join(lines))
+    print("\n".join(f"- {p}" for p in problems) if problems else "access check: no problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

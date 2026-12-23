@@ -11,30 +11,14 @@
     "workshop": "Torque Point Auto Workshop on Ferozepur Road, Lahore, opened in 2010. An oil change with filter costs Rs 4,800 for cars up to 1300cc, including labour. A full car inspection is Rs 2,500 and takes about 90 minutes. The workshop is open Tuesday to Sunday, 9 am to 7 pm, with 6 trained mechanics."
   },
   "evidence": {
-    "dental": [
-      "Root canal treatment takes 2 visits of about 60 minutes each."
-    ],
-    "driving": [
-      "Female instructors are available for women learners."
-    ],
-    "bakery": [
-      "Eggless cakes are available on request."
-    ],
-    "solar": [
-      "We have completed 420 home installations."
-    ],
-    "law": [
-      "The chamber has 4 advocates."
-    ],
-    "tuition": [
-      "Weekly test har Sunday ko hota hai."
-    ],
-    "photo": [
-      "Drone coverage is available for Rs 15,000 per event."
-    ],
-    "workshop": [
-      "Pick-and-drop is offered within 10 km for Rs 1,000."
-    ]
+    "dental": ["Root canal treatment takes 2 visits of about 60 minutes each."],
+    "driving": ["Female instructors are available for women learners."],
+    "bakery": ["Eggless cakes are available on request."],
+    "solar": ["We have completed 420 home installations."],
+    "law": ["The chamber has 4 advocates."],
+    "tuition": ["Weekly test har Sunday ko hota hai."],
+    "photo": ["Drone coverage is available for Rs 15,000 per event."],
+    "workshop": ["Pick-and-drop is offered within 10 km for Rs 1,000."]
   },
   "cases": [
     {

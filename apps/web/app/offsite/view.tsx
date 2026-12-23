@@ -1,10 +1,19 @@
 import { LockedButton } from "@/components/locks";
-import type { Brand, CitationGaps, OffsiteAllowance, RedditPanel, Reviews } from "@/lib/api";
+import type {
+  Brand,
+  CitationGaps,
+  OffsiteAllowance,
+  RedditPanel,
+  Reviews,
+  OffsiteSummary,
+  OffsiteChanges,
+} from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import type { Lock } from "@/lib/locks";
 
-import { CollapseAll, GapStatus } from "./forms";
+import { CollapseAll, GapStatus, Refresh } from "./forms";
 import styles from "./offsite.module.css";
+import { ChangesSection, SummaryStrip } from "./progress";
 import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
 import { failed, Section, STATUS } from "./section";
@@ -17,6 +26,8 @@ export type OffsiteProps = {
   allowance: Loaded<OffsiteAllowance>;
   reddit: Loaded<RedditPanel>;
   reviews: Loaded<Reviews>;
+  summary: Loaded<OffsiteSummary>;
+  changes: Loaded<OffsiteChanges>;
   /** The review platform whose request workspace is open, from the address. */
   review?: string;
   /** The gap whose workspace is open, from the address. */
@@ -54,7 +65,8 @@ export function OffsiteView(props: OffsiteProps) {
             {asOf ? `data as of ${asOf}` : "not measured yet"} · citation-only mode
           </p>
         </div>
-        <div className="push">
+        <div className="push row">
+          <Refresh />
           <CollapseAll />
         </div>
       </div>
@@ -66,6 +78,7 @@ export function OffsiteView(props: OffsiteProps) {
           experiment and weaker evidence.
         </p>
       </section>
+      <SummaryStrip summary={props.summary} />
       <RedditSection
         brand={props.brand.id}
         reddit={props.reddit}
@@ -81,6 +94,7 @@ export function OffsiteView(props: OffsiteProps) {
         draftLock={props.draftLock}
         open={props.review}
       />
+      <ChangesSection changes={props.changes} />
     </div>
   );
 }

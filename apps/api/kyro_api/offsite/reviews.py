@@ -26,7 +26,7 @@ Status = Literal["open", "in_progress", "done", "verified"]
 PlatformKey = Annotated[str, Path(min_length=3, max_length=253, pattern=r"^[a-z0-9.-]+$")]
 GOOGLE = "google-business-profile"
 # Several addresses are one platform; the rest are named by their domain.
-_GROUPS = {"g.page": GOOGLE, "maps.app.goo.gl": GOOGLE, "maps.google.com": GOOGLE,
+GROUPS = {"g.page": GOOGLE, "maps.app.goo.gl": GOOGLE, "maps.google.com": GOOGLE,
            "google.com": GOOGLE, "google.com.pk": GOOGLE}  # fmt: skip
 NAMES = {GOOGLE: "Google Business Profile", "trustpilot.com": "Trustpilot",
          "tripadvisor.com": "Tripadvisor", "yelp.com": "Yelp", "glassdoor.com": "Glassdoor",
@@ -64,7 +64,7 @@ def platforms(window: answers.Window) -> list[Platform]:
             cited = classify(citation.url)
             if cited.kind != "review":
                 continue
-            key = _GROUPS.get(cited.key, cited.key)
+            key = GROUPS.get(cited.key, cited.key)
             if key not in seen:
                 seen.add(key)
                 found.setdefault(key, []).append((answer, citation.url))

@@ -252,7 +252,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Change"
+                "$ref": "#/components/schemas/Change-Input"
               }
             }
           },
@@ -9390,6 +9390,163 @@
         }
       }
     },
+    "/api/brands/{brand_id}/offsite/changes": {
+      "get": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Get Changes",
+        "operationId": "getOffsiteChanges",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeklyChanges"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/offsite/summary": {
+      "get": {
+        "tags": [
+          "offsite"
+        ],
+        "summary": "Get Summary",
+        "description": "FR-7.5: from the same stored data as the sections; marking Done moves it at once.",
+        "operationId": "getOffsiteSummary",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffsiteSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -12494,7 +12651,7 @@
         ],
         "title": "Catalog"
       },
-      "Change": {
+      "Change-Input": {
         "properties": {
           "weekly_email": {
             "anyOf": [
@@ -12576,6 +12733,49 @@
         },
         "additionalProperties": false,
         "type": "object",
+        "title": "Change"
+      },
+      "Change-Output": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reddit",
+              "directory",
+              "review",
+              "media",
+              "video",
+              "forum"
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "url",
+          "title"
+        ],
         "title": "Change"
       },
       "ChangeAccepted": {
@@ -16141,6 +16341,59 @@
         ],
         "title": "OffsiteDraft"
       },
+      "OffsiteSummary": {
+        "properties": {
+          "gaps_open": {
+            "type": "integer",
+            "title": "Gaps Open"
+          },
+          "threads_cited": {
+            "type": "integer",
+            "title": "Threads Cited"
+          },
+          "actions": {
+            "type": "integer",
+            "title": "Actions"
+          },
+          "done_or_verified": {
+            "type": "integer",
+            "title": "Done Or Verified"
+          },
+          "percent_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Done"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gaps_open",
+          "threads_cited",
+          "actions",
+          "done_or_verified",
+          "percent_done",
+          "data_as_of"
+        ],
+        "title": "OffsiteSummary"
+      },
       "PageDiagnosis": {
         "properties": {
           "id": {
@@ -19424,6 +19677,69 @@
           "mentioned"
         ],
         "title": "WeekPoint"
+      },
+      "WeeklyChanges": {
+        "properties": {
+          "week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week"
+          },
+          "previous_week": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Week"
+          },
+          "new": {
+            "items": {
+              "$ref": "#/components/schemas/Change-Output"
+            },
+            "type": "array",
+            "title": "New"
+          },
+          "lost": {
+            "items": {
+              "$ref": "#/components/schemas/Change-Output"
+            },
+            "type": "array",
+            "title": "Lost"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "previous_week",
+          "new",
+          "lost",
+          "data_as_of"
+        ],
+        "title": "WeeklyChanges"
       },
       "WhereTheyWin": {
         "properties": {

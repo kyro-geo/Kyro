@@ -6,7 +6,9 @@ import type {
   Brand,
   CitationGaps,
   OffsiteAllowance,
+  OffsiteChanges,
   OffsiteDraft,
+  OffsiteSummary,
   RedditPanel,
   Reviews,
 } from "@/lib/api";
@@ -17,6 +19,7 @@ const actions = vi.hoisted(() => ({
   editDraft: vi.fn(),
   setThreadStatus: vi.fn(),
   setReviewStatus: vi.fn(),
+  refreshOffsite: vi.fn(),
 }));
 vi.mock("@/app/offsite/actions", () => actions);
 
@@ -65,7 +68,31 @@ const noReviews: Reviews = {
   rows: [],
   data_as_of: "2026-12-15T10:00:00Z",
 };
-const base = { brand, gaps, allowance, draftLock: null, reddit: noReddit, reviews: noReviews };
+const summary: OffsiteSummary = {
+  gaps_open: 1,
+  threads_cited: 0,
+  actions: 4,
+  done_or_verified: 1,
+  percent_done: 25,
+  data_as_of: "2026-12-15T10:00:00Z",
+};
+const oneWeek: OffsiteChanges = {
+  week: "2026-12-14",
+  previous_week: null,
+  new: [],
+  lost: [],
+  data_as_of: "2026-12-15T10:00:00Z",
+};
+const base = {
+  brand,
+  gaps,
+  allowance,
+  draftLock: null,
+  reddit: noReddit,
+  reviews: noReviews,
+  summary,
+  changes: oneWeek,
+};
 const draft: OffsiteDraft = {
   id: "d1",
   kind: "listing",
@@ -285,5 +312,36 @@ describe("Reviews", () => {
   it("says when no review page is cited", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText("No review page is cited in the latest 50 answers.")).toBeTruthy();
+  });
+});
+
+describe("Progress", () => {
+  it("shows the summary strip from the API and waits for the second week", () => {
+    render(<OffsiteView {...base} />);
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.getByText("actions done or verified (1 of 4)")).toBeTruthy();
+    expect(screen.getByText("Changes appear after the second week of AI answers.")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Refresh: re-read stored data, no cost/ }),
+    ).toBeTruthy();
+  });
+
+  it("lists new and lost sources", () => {
+    const changes: OffsiteChanges = {
+      ...oneWeek,
+      previous_week: "2026-12-07",
+      new: [{ key: "dawn.com", kind: "media", url: "https://www.dawn.com/x", title: null }],
+      lost: [
+        {
+          key: "/r/lahore/comments/b2/audit_fees",
+          kind: "reddit",
+          url: "https://example.org/thread",
+          title: "Audit fees",
+        },
+      ],
+    };
+    render(<OffsiteView {...base} changes={changes} />);
+    expect(screen.getByRole("link", { name: "dawn.com" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Audit fees" })).toBeTruthy();
   });
 });

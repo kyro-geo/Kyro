@@ -44,6 +44,7 @@ from kyro_api.improve import routes as improve
 from kyro_api.logs import configure_logging
 from kyro_api.middleware import CorrelationMiddleware
 from kyro_api.offsite import drafts as offsite_drafts
+from kyro_api.offsite import progress as offsite_progress
 from kyro_api.offsite import reddit as offsite_reddit
 from kyro_api.offsite import reviews as offsite_reviews
 from kyro_api.offsite import routes as offsite
@@ -104,6 +105,7 @@ def create_app() -> FastAPI:
     app.include_router(offsite_drafts.router)
     app.include_router(offsite_reddit.router)
     app.include_router(offsite_reviews.router)
+    app.include_router(offsite_progress.router)
     app.include_router(outcomes.router)
     app.include_router(admin.router)
     app.include_router(billing.router)

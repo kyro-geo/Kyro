@@ -4,11 +4,11 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 10 (Blog Writer) is built** (#97 to #104, `v0.10.0`). Its exit check, "catch rate on articles; credit charging correct", passes on fixtures. The article catch rate is 0.981 on 105 planted articles. Credit charging is covered by passing tests. Real model articles need `ANTHROPIC_API_KEY` (Q-021). See the Phase 10 log below.
+**Phase 11 (Off-Site) is built** (#105 to #110, `v0.11.0`). Its exit check, "No Reddit fetch anywhere in the code; all draft checks enforced", passes: a CI test scans the shipped code and dependencies, the crawler refuses every Reddit host, and every draft and edit runs its checks on the server. Off-Site reads only stored answers, so it shows real rows once engines run with real keys (Q-006). See the Phase 11 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is below and in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 11 (Off-Site)**, in a new session, starting with "Phase 11: Off-Site" in `BACKLOG.md`. Build citation gaps and the listing workspace first, with a CI check that no code requests Reddit (D-012). This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085). Otherwise the next work is unblocking the launch line, by name:
+The exact next task: **Phase 12 (keywords, alerts, Agency)**, in a new session, starting with "Phase 12" in `BACKLOG.md`: the Agency brands with the switcher and pooled limits first, since DataForSEO and Serper wait for the team's approval (Section 3.4). This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085, D-089). Otherwise the next work is unblocking the launch line, by name:
 - Q-004: the legal entity that takes payments.
 - Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
 - Q-009: pilot businesses and labellers.
@@ -184,6 +184,52 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 11 to 14 | not started |
 
 ## Session log
+
+### Phase 11, 23 December 2026
+
+Started before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-089). No paid API was called; Off-Site makes no external call at all.
+
+**What now works for a real user**, on a local computer, on made-up stored answers:
+
+- **Citation gaps (#105):** directories, review sites, media and video cited for other businesses in the latest week and never with the brand, each with "cited for", the questions and engines behind it, and a priority. Free sees the top 3; drafting is locked. Statuses: Open, In progress, Done; Verified only by the system.
+- **Listing workspace (#106):** listing text or an outreach note, built from the brand's own evidence with typed placeholders, on the owner's click. Live checks: facts (the fact guard), claims (#1, best, award, guaranteed and similar), placeholders. Edits are re-checked for free. Copy, Copy anyway, Open source page; no submit action.
+- **Reddit panel (#107):** threads and communities only from citations in stored answers, with the Visibility Score (Algorithm 11) and its rule, "cited in x of N answers across e engines", and Mark as posted with the owner's comment link. Votes, comments and thread age are not shown, because Kyro never reads Reddit.
+- **No Reddit request, anywhere (#107):** the crawler refuses every Reddit host on every hop, before any connection, and a CI test fails on a Reddit host, client library or dependency in shipped code.
+- **Reply workspace (#108):** a reply in English, Roman Urdu or Urdu, from the thread title and question or a pasted comment (used only to pick the owner's facts). The disclosure comes first and names the business; no link; length; not a duplicate. A reply that would repeat an earlier one is refused before counting.
+- **Reviews (#109):** platforms only from cited review pages, "Cited in x of N answers", the owner's status (Not started, Requested, Done), and a request in three languages with `[ADD CUSTOMER NAME]` and `[ADD REVIEW LINK]`. Checks: facts, claims, placeholders, nothing offered in return, an honest review and not a good one. No send action.
+- **Progress (#110):** the summary strip (gaps open, threads cited, % done or verified), weekly changes (new and lost sources and threads between the last two weeks; "changes appear after the second week" before that), a free Refresh, and the hourly job that sets Verified when a later answer cites the source and names the brand.
+- **Caps:** every new draft counts 1 against `offsite_drafts_month` (30, 150, 500 from the plans table) under the account lock, in the transaction that saves it; Reddit replies also count against 5 a day per brand. The same draft again counts nothing. No credits are used.
+- **The screen:** both themes and 360 px in the e2e test (`e2e/first-value.spec.ts`, Off-Site step).
+
+**Exit check: "No Reddit fetch anywhere in the code; all draft checks enforced".** Status: **passes.**
+- **No Reddit fetch:** `scripts/tests/test_no_reddit_fetch.py` scans `apps`, `packages/shared/src`, `infra`, `scripts`, `supabase` and `.github` (Python, TypeScript, JSON, YAML, TOML, SQL, shell, PowerShell and Dockerfiles) and the Python and npm dependencies and lock files. Only `offsite/sources.py` may name Reddit's domains, to classify a cited address, and it may import nothing that makes a request. At run time `crawler/network.py` refuses every Reddit host, also after a redirect (`test_network.py`). An independent review found no other HTTP client that takes an address from outside.
+- **Draft checks enforced:** every draft, on creation and on every edit, runs its checks on the server and stores them; a draft is "ready" only when every check passes; the screen disables Copy until then and offers "Copy anyway" with the failed checks shown (UC-29). The caps are enforced by the entitlement service (402 with the plan that drafts, 429 for the daily pace). Tests: `test_offsite_drafts`, `test_offsite_replies`, `test_offsite_reviews` (DB and API), the concurrency test at 29 of 30, and the web tests.
+- **Not shown:** Off-Site rows on real engine answers. No real answer has been measured yet (Q-006).
+
+**Tests:**
+- FT-21, FT-42, FT-43 (reduced to "no Reddit call", D-012), FT-71, FT-72, FT-88, FT-89, FT-90 and FT-104 now pass on made-up answers.
+- New suites: `test_offsite`, `test_offsite_drafts`, `test_offsite_reddit`, `test_offsite_replies`, `test_offsite_reviews` and `test_offsite_progress` (DB); `test_offsite_gaps`, `test_offsite_drafting`, `test_offsite_threads`, `test_offsite_replies`, `test_offsite_reviews` and `test_offsite_progress` (API); `test_no_reddit_fetch` (scripts); the Reddit cases of `test_network`; `offsite.test.tsx` (web); the Off-Site step of the e2e test.
+
+**Independent reviews,** by subagents that did not write the code:
+- **#106:** no blocking problem; reopening a draft after its gap disappeared, English-only listings, a stronger claims check and a concurrency test.
+- **#107:** blocking: a placeholder named a Reddit host and failed the scan. Fixed, with every Reddit host refused and a wider scan.
+- **#108:** no blocking problem; the disclosure first and naming the business, a wider link check, a bounded duplicate check, repeats refused before counting.
+- **#109:** blocking: the greeting exemption hid the first line, and the review-link exemption was a substring match. Fixed, with wider incentive and honest-review checks.
+
+**Decisions:** D-089 to D-091. SRS changes SC-41 and SC-48.
+
+**Measured costs:** none. Off-Site makes no paid call.
+
+**Known gaps** (in `BACKLOG.md`):
+- real rows need real engine answers (Q-006);
+- the fact guard's sentence openers in owner text;
+- no rate limit on re-checks;
+- forums other than Reddit are not shown;
+- the Urdu templates need a native speaker's review (Q-022).
+
+**The launch line is not met** (see Phase 9).
+
+**Next task:** Phase 12, in a new session, starting from this file.
 
 ### Phase 10, 23 December 2026
 

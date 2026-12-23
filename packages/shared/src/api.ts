@@ -1733,6 +1733,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/offsite/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Changes */
+        get: operations["getOffsiteChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/offsite/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Summary
+         * @description FR-7.5: from the same stored data as the sections; marking Done moves it at once.
+         */
+        get: operations["getOffsiteSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -2625,7 +2662,7 @@ export interface components {
             test_mode: boolean;
         };
         /** Change */
-        Change: {
+        "Change-Input": {
             /** Weekly Email */
             weekly_email?: boolean | null;
             /** Pdf Report */
@@ -2640,6 +2677,20 @@ export interface components {
             alert_broken_connection?: boolean | null;
             /** Alert Usage Limit */
             alert_usage_limit?: boolean | null;
+        };
+        /** Change */
+        "Change-Output": {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reddit" | "directory" | "review" | "media" | "video" | "forum";
+            /** Url */
+            url: string;
+            /** Title */
+            title: string | null;
         };
         /** ChangeAccepted */
         ChangeAccepted: {
@@ -3904,6 +3955,21 @@ export interface components {
             note?: string | null;
             allowance: components["schemas"]["DraftAllowance"];
         };
+        /** OffsiteSummary */
+        OffsiteSummary: {
+            /** Gaps Open */
+            gaps_open: number;
+            /** Threads Cited */
+            threads_cited: number;
+            /** Actions */
+            actions: number;
+            /** Done Or Verified */
+            done_or_verified: number;
+            /** Percent Done */
+            percent_done: number | null;
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** PageDiagnosis */
         PageDiagnosis: {
             /**
@@ -5045,6 +5111,19 @@ export interface components {
             /** Mentioned */
             mentioned: number;
         };
+        /** WeeklyChanges */
+        WeeklyChanges: {
+            /** Week */
+            week: string | null;
+            /** Previous Week */
+            previous_week: string | null;
+            /** New */
+            new: components["schemas"]["Change-Output"][];
+            /** Lost */
+            lost: components["schemas"]["Change-Output"][];
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** WhereTheyWin */
         WhereTheyWin: {
             /** Engine */
@@ -5360,7 +5439,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Change"];
+                "application/json": components["schemas"]["Change-Input"];
             };
         };
         responses: {
@@ -11958,6 +12037,122 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getOffsiteChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyChanges"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getOffsiteSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffsiteSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,7 +9,7 @@ The "Phase" column is the phase in which the test must pass. `python scripts/che
 | Type | Total | Passing | Failing | Not written |
 |---|---|---|---|---|
 | Unit | 19 | 12 | 0 | 7 |
-| Functional | 120 | 63 | 0 | 56 |
+| Functional | 120 | 72 | 0 | 47 |
 | Business rules | 12 | 7 | 0 | 5 |
 | Integration | 10 | 0 | 0 | 10 |
 | Non-functional | 20 | 4 | 0 | 16 |
@@ -70,7 +70,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-18 | Export and GitHub PR | 6 | Passing | Files: `supabase/tests/test_export.py` (text, HTML, Word). Pull request on a recorded fake GitHub: `apps/api/tests/test_github.py`, `supabase/tests/test_github_api.py` (branch `kyro/change-<id>`, diff, default branch unchanged, no merge call). Not yet on a real repository (Q-006: GitHub App) |
 | FT-19 | Article generation | 10 | Passing | Recorded model replies: `supabase/tests/test_blog_generation.py` (reserve, charge on delivery, release on every failure, one draft per topic); `apps/api/tests/test_blog_review.py`; evaluation 3, articles. A real model run needs `ANTHROPIC_API_KEY` (Q-006) |
 | FT-20 | Programmatic batch | 13 | Not written | Similarity threshold is 0.85, not 0.9 |
-| FT-21 | Off-page targets | 11 | Not written |  |
+| FT-21 | Off-page targets | 11 | Passing | On made-up answers: `supabase/tests/test_offsite.py` (gaps from stored citations) and `test_offsite_progress.py` (the progress percentage moves on Done and back on undo) |
 | FT-22 | Dashboard and weekly email | 9 | Passing | Dashboard part from Phase 3; email content in `supabase/tests/test_weekly_email.py` (bands, within noise, not updated engines, fixes, Share of Voice, verdicts), on fixtures (D-084) |
 | FT-23 | Assistant | 9 | Not written |  |
 | FT-24 | Plan limits and upgrade | 2 | Passing | `supabase/tests/test_credits.py`: no credits gives 402 with the offer; a provider failure charges nothing. The upgrade prompt on screen comes with the first paid action (Phase 6) |
@@ -91,8 +91,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-39 | Content gap topics (FR-5.1) | 10 | Passing | `supabase/tests/test_blog_topics.py`; topic gaps route here (`test_topic_gaps.py`) |
 | FT-40 | Pattern detection and template (FR-6.1, FR-6.2) | 13 | Not written |  |
 | FT-41 | Batch limit, estimate and ZIP (FR-6.4–FR-6.6) | 13 | Not written |  |
-| FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Not written |  |
-| FT-43 | Reddit monitor flag (FR-7.6) | 11 | Not written | Reduced to "no Reddit call is made" (D-012) |
+| FT-42 | Off-page drafts and communities (FR-7.2–FR-7.4) | 11 | Passing | On made-up answers: `supabase/tests/test_offsite_reviews.py` (platforms from cited review pages, a request in the chosen language, no send action), `test_offsite_reddit.py` (cited communities), `test_offsite_drafts.py` (copy-ready listing text) |
+| FT-43 | Reddit monitor flag (FR-7.6) | 11 | Passing | Reduced to "no Reddit call is made" (D-012): `scripts/tests/test_no_reddit_fetch.py` scans shipped code and dependencies; `apps/api/tests/test_network.py` refuses every Reddit host, also after a redirect. The monitor itself is future work (FR-7.6) |
 | FT-44 | PDF report and white label (FR-8.3) | 12 | Not written | White-label on Agency only; gated request returns 402 |
 | FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Passing | `apps/web/tests/landing.test.tsx`, `e2e/public.spec.ts` (logged out, title and meta, pricing, friendly 404, articles). The "sample score" is a labelled walk-through with no invented number (D-082, SC-42) |
 | FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
@@ -120,8 +120,8 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-68 | Page Builder patterns | 13 | Not written |  |
 | FT-69 | Row validation | 13 | Not written |  |
 | FT-70 | Quality checks | 13 | Not written |  |
-| FT-71 | Listing workspace | 11 | Not written |  |
-| FT-72 | Subreddits cited | 11 | Not written |  |
+| FT-71 | Listing workspace | 11 | Passing | `supabase/tests/test_offsite_drafts.py` and `apps/api/tests/test_offsite_drafting.py`: "#1" fails the claims check; edits are re-checked free |
+| FT-72 | Subreddits cited | 11 | Passing | `supabase/tests/test_offsite_reddit.py`: only communities of cited threads |
 | FT-73 | Dashboard with and without Google | 4 | Passing | On recorded data: `supabase/tests/test_google_summary.py` (API, 402 on Free, no numbers without data), `apps/web/e2e/first-value.spec.ts` (Free lock, then cards and graphs on `e2e/google.sql`, light, dark, 360 px). Real property: IT-10 |
 | FT-74 | Before/after report | 7 | Passing | On recorded data: the Measure tab (`supabase/tests/test_live.py`, `apps/web/tests/improve.test.tsx`) shows probe before and after with bands, Search Console clicks and impressions when connected, and the Results verdict label (FR-8.4, #80) |
 | FT-75 | Assistant | 9 | Not written |  |
@@ -137,9 +137,9 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-85 | Write my own | 10 | Passing | `supabase/tests/test_blog_drafts.py` (free, checks flag but never change the owner's text) |
 | FT-86 | Article verification | 10 | Passing | `supabase/tests/test_blog_live.py` (detection after a crawl, pasted URL, confirm, before/after with bands, Verified by the system only) |
 | FT-87 | Page Builder schema | 13 | Not written |  |
-| FT-88 | Reddit panel | 11 | Not written |  |
-| FT-89 | Reply workspace | 11 | Not written |  |
-| FT-90 | Weekly changes | 11 | Not written |  |
+| FT-88 | Reddit panel | 11 | Passing | `apps/api/tests/test_offsite_threads.py` and `supabase/tests/test_offsite_reddit.py` (Algorithm 11 points); no Reddit call (FT-43 row) |
+| FT-89 | Reply workspace | 11 | Passing | `apps/api/tests/test_offsite_replies.py` and `supabase/tests/test_offsite_replies.py`: no disclosure fails the check; the web test asserts no post action |
+| FT-90 | Weekly changes | 11 | Passing | `apps/api/tests/test_offsite_progress.py` and `supabase/tests/test_offsite_progress.py`: new and lost lists from two weekly sets; one week says changes appear after the second |
 | FT-91 | Results verdict | 7 | Passing | `apps/api/tests/test_verdict.py`: the SRS fixture is Helped with the hand-computed band +3.0 to +57.0 points, and Unclear with two changes under test at once (D-070, `docs/results_hand_calculation.md`); through the weekly job, fixture 1 is stored as Helped with band 0.44214 to 1.21064 (`supabase/tests/test_outcomes.py`); the screen shows it (`apps/web/tests/results.test.tsx`, browser check) |
 | FT-92 | Results too early | 7 | Passing | `apps/api/tests/test_verdict.py`: 0, 1 and 2 snapshots give Too early with no band; `supabase/tests/test_outcomes.py::test_two_snapshots_are_too_early` through the weekly job; `apps/web/tests/results.test.tsx` draws no number for it |
 | FT-93 | Google connection | 4 | Passing | On recorded replies: `supabase/tests/test_google_api.py` (consent, choose, revoke shows Reconnect, history kept, disconnect), `supabase/tests/test_google_import.py`, `apps/api/tests/test_google_oauth.py`. The Measure tab part waits for Phase 6 |
@@ -153,7 +153,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-101 | Setup Back | 3 | Passing | `apps/web/e2e/first-value.spec.ts` |
 | FT-102 | Share of Voice trend | 5 | Passing on made-up answers | `apps/api/tests/test_sov.py`, `supabase/tests/test_share_of_voice.py`, `apps/web/tests/competitors.test.tsx`; shown as "+8 pts, within noise" (D-055, SC-32). Not yet run on real engine answers |
 | FT-103 | Page Builder credits | 13 | Not written |  |
-| FT-104 | Draft caps | 11 | Not written |  |
+| FT-104 | Draft caps | 11 | Passing | `supabase/tests/test_offsite_drafts.py`: Starter at 30 gets 402 naming Pro, nothing saved, no credit; two drafts at once never pass the cap |
 | FT-105 | Pricing toggles | 9 | Passing | `apps/web/tests/pricing.test.tsx` and `e2e/public.spec.ts`: every price equals the plans configuration in USD/PKR and Monthly/Yearly |
 | FT-106 | Email verification | 1 | Not written |  |
 | FT-107 | Entitlements | 2 | Passing | `supabase/tests/test_entitlements.py` checks every gate and limit of Table 3.3 per plan; `supabase/tests/test_account_api.py` calls the routes. Each later route adds its own case |

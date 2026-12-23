@@ -1512,3 +1512,4 @@ Customer effect: none.
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes (the `environment == "local"` branch of `Settings.require_real_services_outside_local`).
+Review notes (independent review of #133): a Redis address with `;` or `,` is refused, because Celery's kombu reads it as a failover list and could fall over to a remote host. The Compose names `db` and `redis` count as local only when `KYRO_IN_COMPOSE=1` is set, which `infra/docker-compose.yml` does; outside Compose a DNS search suffix could resolve them elsewhere. Setting `ENVIRONMENT=staging` or `production` (also in `.env`) turns this check off by design: those environments then require real service addresses, and a developer who sets it has chosen a hosted environment on purpose.

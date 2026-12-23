@@ -97,6 +97,9 @@ def require_local_redis(
     A remote Redis is as dangerous as a remote database: jobs queued on it run on that system's
     workers. `ALLOW_REMOTE_REDIS_HOST`, from the process environment only, may name one exact host.
     """
+    if ";" in url or "," in url:
+        # Celery's kombu reads "a;b" as failover addresses: one local address must not hide another.
+        raise RemoteDatabaseError("the Redis address lists more than one address")
     try:
         parts = urlsplit(url)
         host = parts.hostname or ""

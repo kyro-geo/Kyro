@@ -10,6 +10,8 @@ x-python: &python
   image: kyro-python:local
   environment:
     ENVIRONMENT: local
+    # D-105: the services below (db, redis) count as local only inside this network.
+    KYRO_IN_COMPOSE: "1"
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-kyro-local-only}@db:5432/postgres
     REDIS_URL: redis://redis:6379/0

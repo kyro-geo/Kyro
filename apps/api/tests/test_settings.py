@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from kyro_api.dbguard import OPT_IN, REDIS_OPT_IN
-from kyro_api.settings import Settings
+from kyro_api.settings import IN_COMPOSE, Settings
 from pydantic import ValidationError
 
 HOSTED_DB = "postgresql://postgres.abcd:secret@aws-0-eu-central-1.pooler.supabase.com:6543/postgres"
@@ -13,6 +13,7 @@ HOSTED_REDIS = "rediss://default:secret@eu1-example.upstash.io:6379"
 def no_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(OPT_IN, raising=False)
     monkeypatch.delenv(REDIS_OPT_IN, raising=False)
+    monkeypatch.delenv(IN_COMPOSE, raising=False)
 
 
 def test_local_defaults_need_no_configuration() -> None:
@@ -26,7 +27,7 @@ def test_other_environments_refuse_local_services(environment: str) -> None:
 
 
 def test_secrets_are_not_printed() -> None:
-    settings = Settings(_env_file=None, database_url="postgresql://u:hunter2@db/x")
+    settings = Settings(_env_file=None, database_url="postgresql://u:hunter2@127.0.0.1/x")
     assert "hunter2" not in repr(settings)
     # Nor does the error that refuses a remote database.
     with pytest.raises(ValidationError) as error:
@@ -54,12 +55,20 @@ def test_a_shared_login_secret_is_local_only(monkeypatch: pytest.MonkeyPatch) ->
     [
         ("postgresql://postgres:pw@127.0.0.1:5432/postgres", "redis://127.0.0.1:6379/0"),
         ("postgresql://postgres@localhost/postgres", "redis://localhost:6379/0"),
-        # The Docker Compose network (infra/docker-compose.yml).
-        ("postgresql://postgres:pw@db:5432/postgres", "redis://redis:6379/0"),
     ],
 )
 def test_local_services_load(database_url: str, redis_url: str) -> None:
     Settings(_env_file=None, database_url=database_url, redis_url=redis_url)
+
+
+def test_compose_names_are_local_only_inside_compose(monkeypatch: pytest.MonkeyPatch) -> None:
+    compose = {"database_url": "postgresql://postgres:pw@db:5432/postgres"}
+    with pytest.raises(ValidationError, match="not local"):
+        Settings(_env_file=None, **compose)
+    with pytest.raises(ValidationError, match="Redis"):
+        Settings(_env_file=None, redis_url="redis://redis:6379/0")
+    monkeypatch.setenv(IN_COMPOSE, "1")
+    Settings(_env_file=None, **compose, redis_url="redis://redis:6379/0")
 
 
 @pytest.mark.parametrize(
@@ -87,6 +96,9 @@ def test_a_local_environment_refuses_a_remote_database(database_url: str) -> Non
         "redis://redis.example.com:6379/0",
         "sentinel://localhost:26379",
         "redis:///0",
+        # kombu reads these as failover lists.
+        "redis://127.0.0.1:6379/0;redis://evil.example.com:6379/0",
+        "redis://127.0.0.1:6379/0,redis://evil.example.com:6379/0",
     ],
 )
 def test_a_local_environment_refuses_a_remote_redis(redis_url: str) -> None:

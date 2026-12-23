@@ -1,5 +1,6 @@
 """Settings shared by the API and the worker, read from the environment or a local `.env` file."""
 
+import os
 from decimal import Decimal
 from functools import lru_cache
 from typing import Literal, Self
@@ -11,9 +12,11 @@ from kyro_api.dbguard import RemoteDatabaseError, require_local_database, requir
 
 LOCAL_DATABASE_URL = "postgresql://postgres:kyro-local-only@127.0.0.1:5432/postgres"
 LOCAL_REDIS_URL = "redis://127.0.0.1:6379/0"
-# The service names of infra/docker-compose.yml: local to the Compose network.
+# The service names of infra/docker-compose.yml: local to the Compose network. They are trusted
+# only inside it (KYRO_IN_COMPOSE, set there), since outside a DNS search suffix could resolve them.
 COMPOSE_DATABASE_HOSTS = frozenset({"db"})
 COMPOSE_REDIS_HOSTS = frozenset({"redis"})
+IN_COMPOSE = "KYRO_IN_COMPOSE"
 
 
 class Settings(BaseSettings):
@@ -124,16 +127,17 @@ class Settings(BaseSettings):
         if self.environment == "local":
             # D-105: a hosted address in a developer's .env must not be used by a local API or
             # worker. The opt-in variables are read from the process environment only.
+            in_compose = os.environ.get(IN_COMPOSE) == "1"
             try:
                 require_local_database(
                     self.database_url.get_secret_value(),
                     purpose="Kyro with ENVIRONMENT=local",
-                    also_local=COMPOSE_DATABASE_HOSTS,
+                    also_local=COMPOSE_DATABASE_HOSTS if in_compose else frozenset(),
                 )
                 require_local_redis(
                     self.redis_url.get_secret_value(),
                     purpose="Kyro with ENVIRONMENT=local",
-                    also_local=COMPOSE_REDIS_HOSTS,
+                    also_local=COMPOSE_REDIS_HOSTS if in_compose else frozenset(),
                 )
             except RemoteDatabaseError as error:
                 raise ValueError(str(error)) from None

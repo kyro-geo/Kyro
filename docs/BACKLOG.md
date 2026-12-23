@@ -149,10 +149,17 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Phase 10: Blog Writer (built on 23 December 2026, #97 to #104, `v0.10.0`)
 - [x] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012) (#105 to #110, `v0.11.0`)
 - [x] Phase 12: keywords, new competitor pages, Agency brands, PDF, alerts (#112 to #118, `v0.12.0`)
-- [ ] Phase 13: Page Builder, with evaluation 9
+- [x] Phase 13: Page Builder, with evaluation 9 (#120 to #126, `v0.13.0`)
 - [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
 
 ## Follow-ups
+- [ ] Page Builder: the GitHub pull request for a batch (FR-6.6); today the owner downloads a ZIP (D-101, Q-024)
+- [ ] Page Builder: a fact-overlap check between rows and a generic-claim check; evaluation 9 still misses 9 of 22 thin pages (copied facts, generic text), D-102 option C
+- [ ] Page Builder: re-calibrate the thresholds on labelled real pilot pages (Q-009, Q-024)
+- [ ] Page Builder: edit a page's meta title and description in the preview (FR-6.8 says preview with counters; editing is optional)
+- [ ] Page Builder: a test that reaches the 409 branch of a same-key race directly (the `UniqueViolation` branch, with the same code, is tested; review of #123)
+- [ ] Page Builder: the analytics events for downloaded, detected and Verified patterns (the PR's "how we will know")
+- [ ] Page Builder: compare a live page's text with the written page, not only its address, before "Applied detected"
 - [ ] Turn on DataForSEO and Serper after the team's approval (Q-023), then check a real fetch against the recorded fixtures
 - [ ] Alerts: "A fix verified" and "A broken connection" emails (still listed as not available yet, D-098)
 - [ ] PDF report: check the page breaks in Chrome, Edge, Firefox and Safari, and add a printed-page footer with the page number

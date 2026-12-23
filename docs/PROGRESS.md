@@ -4,19 +4,20 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 ## Next task
 
-**Phase 12 (keywords, alerts, Agency) is built** (#112 to #118, `v0.12.0`). Its exit check, "Pooled-limit tests; estimates labelled", passes: questions and credits are one pool across Agency brands, also under concurrent requests, and every keyword volume is labelled "estimate" with its source and date, or hidden when the provider is off. DataForSEO and Serper are built but off until the team approves them (Q-023). See the Phase 12 log below.
+**Phase 13 (Page Builder) is built** (#120 to #126, `v0.13.0`). Its exit check, "Thresholds calibrated on labelled sets", passes: evaluation 9 labels 48 made-up pages from 6 batches. The checks compare the text that changes per page. The starting thresholds (0.85, 0.18, 3) are kept as calibrated values, because no fitted choice beat them with each batch held out. Held-out accuracy is 0.812, with 0 of 26 good pages flagged and 13 of 22 thin pages flagged (D-102). See the Phase 13 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is below and in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
 
-The exact next task: **Phase 13 (Page Builder)**, in a new session, starting with "Phase 13" in `BACKLOG.md`: patterns, the template, row validation, the quality checks with evaluation 9 (calibrate the thresholds on labelled sets, CLAUDE.md Section 3.5), output and verification by slug pattern. This holds only if the team again decides to go on before the launch line is met (D-053, D-057, D-069, D-073, D-081, D-085, D-089, D-099). Otherwise the next work is unblocking the launch line, by name:
+The exact next task: **Phase 14 (pilot and proof)**, in a new session, starting with "Phase 14" in `BACKLOG.md`. Phase 14 needs real engine keys and pilot sites, so it can start only when the team has answered Q-006 and Q-009. Until then, the next work is unblocking the launch line, by name:
 - Q-004: the legal entity that takes payments.
 - Q-006: engine keys, the hosted Supabase project, staging, the GitHub App and a development budget.
-- Q-009: pilot businesses and labellers.
+- Q-009: pilot businesses and labellers (also for re-calibrating Page Builder, Q-024).
 - Q-010: the legal review of the four drafts, and the placeholders `[COMPANY LEGAL NAME]`, `[REGISTERED ADDRESS]` and `[CONTACT EMAIL]`.
 - Q-015: the Google OAuth client and a test property.
 - Q-016 and Q-017: Stripe test-mode setup and a Safepay sandbox payment.
 - Q-018: whether the retention job may delete (`RETENTION_DELETE_ENABLED`).
 - Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY` and `RESEND_WEBHOOK_SECRET`, on a sending domain set up with `docs/runbooks/email-domain.md`.
+- Q-024: what Page Builder needs (the writing key, labelled real pages, the plan limits, the local `.env` hazard).
 - Not a question but still blocking: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`, Phase 9).
 
 ### The Phase 9 exit check
@@ -157,7 +158,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M3 Competitor Intelligence | demo-ready on made-up answers: chips with the plan counter, suggestions from answers, competitor crawl, Share of Voice with 95% bands and the 8-week trend, Where they win, topic gaps, Optimize routing, shared statuses, refresh, new competitor pages from a daily sitemap diff with an alert email. Keyword tables built on recorded provider fixtures; off until DataForSEO and Serper are approved (Q-023) | 5 | 12 |
 | M4 Content Optimizer (Improve Pages) | demo-ready on recorded model answers: diagnosis and Fix first (free), evidence store and context packs, rewrite with the fact guard and key-point check, reserve and charge on delivery, JSON-LD, change sets with the stale-edit check, text, HTML and Word export, GitHub pull requests (off until the App exists), applied detection, the Measure tab, the screen. FAQ pairs and heading suggestions by the model are open | 6 | 7 |
 | M5 Blog Writer | demo-ready on recorded model replies: topics, the free brief, metered generation (3 credits, charged on delivery) with the fact guard on every passage, Write my own with free checks, the editor with versions, SEO, Schema, Links and Checks, Suggest metadata (1 credit), copy, downloads and the Pro pull request, detection of the published article and before/after verification. Needs `ANTHROPIC_API_KEY` for real articles (Q-021) | 10 | 10 |
-| M6 Page Builder | not started | 13 | 13 |
+| M6 Page Builder | demo-ready on recorded model replies: patterns from tracked questions, the template with marked placeholders, CSV rows with validation, free quality checks calibrated by evaluation 9, the estimate, metered generation (2 credits a page, charged on delivery) with the fact guard on every passage, the preview with counters, the ZIP with checked JSON-LD, verification by slug pattern, the screen. Needs `ANTHROPIC_API_KEY` for real pages (Q-024); the batch pull request is not built | 13 | 13 |
 | M7 Off-Site | demo-ready on made-up answers: citation gaps, listing workspace, Reddit panel from citations only, reply workspace, reviews, weekly changes, caps (Phase 11) | 11 | 11 |
 | M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF report from a print page, white label on Agency (D-097); score-change and usage alerts (D-098). The assistant is not started | 1 | 14 |
 | M9 Public site | demo-ready: landing, pricing from the plans configuration, 20 Documentation pages, 9 Learn GEO articles, four legal drafts (to be reviewed, Q-010), friendly 404; not indexed until `PUBLIC_INDEXING=true` | 9 | 9 |
@@ -183,9 +184,63 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 10 Blog Writer | built on 23 December 2026 (#97 to #104), `v0.10.0`; exit check passes on fixtures (catch rate on articles 0.981; credit charging tested). Started before the launch line and earlier exit checks (D-085) |
 | 11 Off-Site | built on 23 December 2026 (#105 to #110), `v0.11.0`; exit check passes. Started before the launch line and earlier exit checks (D-089) |
 | 12 Keywords, alerts, Agency | built on 23 December 2026 (#112 to #118), `v0.12.0`; exit check passes; keyword providers off until Q-023. Started before the launch line and earlier exit checks (D-099) |
-| 13 to 14 | not started |
+| 13 Page Builder | built on 23 December 2026 (#120 to #126), `v0.13.0`; exit check passes on labelled made-up pages; re-calibration on real pages waits for Q-009. Started before the launch line and earlier exit checks (D-100) |
+| 14 | not started |
 
 ## Session log
+
+### Phase 13, 23 December 2026
+
+Started before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 passed, on the team's decision (D-100). No paid API was called: the writer is tested on recorded replies built from each request.
+
+**What now works for a real user**, on a local computer, on made-up data:
+- **Patterns (#120):** repeating tracked questions ("dentist in Lahore / Karachi / Multan") become patterns with one or two variables. Each pattern has a priority, the site's existing pages for it, and a status. Free sees the lock page; Starter sees the list with the template locked (D-101).
+- **Template and rows (#121):** Kyro drafts an editable template with marked `{{ city }}` placeholders and nothing else. Rendering is sandboxed and escaped. Rows come as CSV. Rows that are duplicates, have no real facts, change only a name, or are unticked places are rejected before any credit is used. The estimate shows pages × 2 credits and the plan's batch size.
+- **Quality checks (#122):** free checks in the worker: similarity to the most similar page, unique share and unique facts, plus address collisions, with the warning about thin pages. Evaluation 9 calibrates the thresholds (D-102).
+- **Generation (#123):** credits are reserved per page and charged only for pages whose opening passes the fact guard against that row's own facts. A failure releases everything. A retry or a same-key race reserves once, and a crashed job never leaves a batch stuck.
+- **Output (#124):** the preview with meta and social title and description and their counters; one ZIP with HTML and text per page, the addresses, a sitemap snippet, a hub page and a README of what to fix. FAQPage and LocalBusiness are built only from real data and checked. Colliding addresses refuse the whole ZIP.
+- **Verification (#125):** after a crawl, downloaded pages are found by their slug pattern ("Applied detected"); the owner confirms (Done); the weekly job sets Verified only when the pattern's questions are mentioned more often with the bands apart, after two weekly snapshots.
+- **The screen (#126):** `/page-builder` with the patterns, template, data, rows, estimate, checks, preview, download and verification, in both themes and at 360 px.
+
+**Exit check: "Thresholds calibrated on labelled sets".** Status: **passes.**
+- `eval/labels/page_builder.json`: 6 made-up batches, 48 pages labelled good or thin, with reasons. The report is `eval/reports/page_builder.md` (`uv run python -m eval.harness page_builder`).
+- Comparing the text that changes per page gives held-out accuracy 0.812, balanced 0.795, 0 good pages flagged and 13 of 22 thin pages flagged. Whole-page similarity does worse (0.729). A grid search fits better in-sample but does worse held out (balanced 0.748), so the starting values stay, now as calibrated values in configuration (D-102).
+- **Not shown:** the thresholds on real pages. The labels are made up; re-calibration on pilot pages waits for Q-009 (Q-024).
+
+**Tests:**
+- FT-20, FT-41, FT-68, FT-69, FT-70, FT-87 and FT-103 now pass; FT-40 passes in part.
+- New suites:
+  - DB: `test_pb_patterns`, `test_pb_batches`, `test_pb_checks`, `test_pb_generation`, `test_pb_output`, `test_pb_live`.
+  - API: `test_pb_patterns`, `test_pb_template_rows`, `test_pb_quality`.
+  - Eval: `test_page_builder_eval`.
+  - Web: `tests/page-builder.test.tsx`.
+  - Browser: the Starter check in `e2e/first-value.spec.ts`, in light, dark and at 360 px.
+- CI is green on every pull request. The Vercel preview is rate-limited ("retry in 24 hours"); that is a preview deploy limit, not a CI check.
+
+**Independent review** of #123 (credit charging), by a subagent that did not write the code:
+- First pass, two blocking problems:
+  - a batch stayed "generating" for ever after a worker crash or when the worker had no key;
+  - a same-key double submit released the winner's hold.
+- Both are fixed, with tests. The re-review found no blocking problem.
+- Non-blocking notes are in `BACKLOG.md` and D-101: Agency answers 429 above its batch size, and `save` now charges the real row count.
+
+**Also fixed:** `template.fill(html=True)` escaped only the values. It now escapes the owner's fixed text too, so no template can put markup into an exported page.
+
+**Decisions:** D-100 to D-102. **SRS changes:** SC-42, SC-43. **Questions:** Q-024.
+
+**Measured costs:** none, because no paid call was made. The expected cost is about one writing call per five pages, about $0.006 a page, against 2 credits (D-101). Every call goes through the spend guard and `llm_calls`.
+
+**Known gaps** (in `BACKLOG.md`):
+- the batch pull request (FR-6.6);
+- fact-overlap and generic-claim checks;
+- re-calibration on real pages;
+- editing metadata in the preview;
+- analytics events;
+- matching a live page by its text as well as its address.
+
+**The launch line is not met** (see Phase 9).
+
+**Next task:** Phase 14 (pilot and proof), in a new session, once Q-006 and Q-009 are answered; until then, the launch-line questions above.
 
 ### Phase 12, 23 December 2026
 

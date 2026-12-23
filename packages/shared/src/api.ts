@@ -395,7 +395,8 @@ export interface paths {
         put?: never;
         /**
          * Delete Brand
-         * @description FR-10.13: only after the owner types the brand's domain. The brand leaves the switcher and
+         * @description FR-10.13: on a plan with more than one brand, and only after the owner types the brand's
+         *     domain. The brand leaves the switcher and
          *     frees its slot and its questions in the pool. Its history stays archived, never restored by an
          *     upgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for
          *     it ends now: the stored Google token and imported Google data are deleted.
@@ -6437,6 +6438,15 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -6471,6 +6481,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
             /** @description Service Unavailable */
@@ -6555,6 +6574,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };

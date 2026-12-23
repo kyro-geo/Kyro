@@ -61,7 +61,10 @@ select b.id, b.domain, b.name, b.status,
   exists (select 1 from probe_runs r
      where r.brand_id = b.id and r.status = 'succeeded') as measured
 from brands b
-where b.archived_at is null or b.archive_reason = 'plan_limit'
+where b.archived_at is null or (b.archive_reason = 'plan_limit'
+  -- As billing.plans._fit_brands: a domain live again under another brand never returns.
+  and not exists (select 1 from brands o where o.user_id = b.user_id and o.domain = b.domain
+    and o.archived_at is null))
 order by b.archived_at nulls first, b.created_at
 """
 
@@ -96,7 +99,7 @@ def _typed(value: str) -> str:
     "/brands/{brand_id}/delete",
     status_code=204,
     operation_id="deleteBrand",
-    responses=responses(400, 401, 403, 404),
+    responses=responses(400, 401, 402, 403, 404),
 )
 def delete_brand(
     user: CurrentUser,
@@ -105,7 +108,8 @@ def delete_brand(
     body: DeleteBrand,
     brand_id: Annotated[UUID, Path()],
 ) -> None:
-    """FR-10.13: only after the owner types the brand's domain. The brand leaves the switcher and
+    """FR-10.13: on a plan with more than one brand, and only after the owner types the brand's
+    domain. The brand leaves the switcher and
     frees its slot and its questions in the pool. Its history stays archived, never restored by an
     upgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for
     it ends now: the stored Google token and imported Google data are deleted."""
@@ -115,6 +119,15 @@ def delete_brand(
         ).fetchone()
     if row is None:
         raise problem(404, "brand_not_found", "We can't find this brand.")
+    rights = load(connection, user)
+    if (rights.limit("brands") or 0) == 1:
+        # A one-brand plan keeps its measured brand: deleting it and adding another would start
+        # a new first measurement each time (D-093).
+        bigger = next((p for p in rights.catalog if (p.limits.get("brands") or 0) > 1), None)
+        raise problem(
+            402, "plan_required", "Deleting a brand starts on a plan with several brands.",
+            required_plan=bigger.id if bigger else None,
+        )  # fmt: skip
     if _typed(body.domain) != _typed(row[0]):
         raise problem(400, "domain_mismatch", f"Type {row[0]} to delete this brand.")
     with connection.transaction():
@@ -128,5 +141,21 @@ def delete_brand(
         if archived is None:
             raise problem(404, "brand_not_found", "We can't find this brand.")
         connection.execute("delete from github_connections where brand_id = %s", (brand_id,))
-    google_store.forget(connection, google, brand_id, delete_data=True)
+        # Work already queued for it stops here: a worker that picks it up finds it failed.
+        connection.execute(
+            "update probe_runs set status = 'failed', error_code = 'brand_deleted' "
+            "where brand_id = %s and status in ('queued', 'running')",
+            (brand_id,),
+        )
+        connection.execute(
+            "update crawls set status = 'failed', error_code = 'brand_deleted', "
+            "finished_at = now() where brand_id = %s and status in ('queued', 'running')",
+            (brand_id,),
+        )
     log.info("brand_deleted", brand_id=str(brand_id))
+    try:
+        google_store.forget(connection, google, brand_id, delete_data=True)
+    except Exception:
+        # The brand stays deleted. The token is found again by the retention job, which lists
+        # archived brands that still hold one (D-093).
+        log.exception("brand_deleted_google_not_forgotten", brand_id=str(brand_id))

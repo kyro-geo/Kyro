@@ -110,8 +110,7 @@ def test_a_sixth_brand_is_refused(api: TestClient, db: Connection) -> None:
     for _ in range(brands):
         assert add(api, headers).status_code == 201
     refused = add(api, headers)
-    assert refused.status_code in (402, 429)
-    assert refused.json()["detail"]["code"] == "brand_limit"
+    assert code(refused) == (429, "brand_limit")  # No plan has more brands.
     assert live(db, user) == brands
 
 
@@ -288,3 +287,76 @@ def test_nobody_deletes_another_accounts_brand(api: TestClient, db: Connection) 
     refused = api.post(f"/api/brands/{brand['id']}/delete", json={"domain": url}, headers=other)
     assert code(refused) == (404, "brand_not_found")
     assert live(db, owner) == 1
+
+
+def test_replaces_never_touches_another_accounts_brand(api: TestClient, db: Connection) -> None:
+    owner, headers = agency(db)
+    theirs = add(api, headers).json()
+    _, other = agency(db)
+    add(api, other, replaces=theirs["id"])
+    assert live(db, owner) == 1
+
+
+def test_a_one_brand_plan_cannot_delete_its_brand(api: TestClient, db: Connection) -> None:
+    """Deleting and adding again would start a new first measurement each time."""
+    for plan in ("pro", "starter"):
+        user, headers = agency(db, plan)
+        url = site()
+        brand = add(api, headers, url).json()
+        refused = api.post(f"/api/brands/{brand['id']}/delete", json={"domain": url},
+                           headers=headers)  # fmt: skip
+        assert code(refused) == (402, "plan_required")
+        assert refused.json()["detail"]["required_plan"] == "agency"
+        assert live(db, user) == 1
+
+
+def test_a_deleted_brand_stays_archived_after_a_downgrade_and_upgrade(db: Connection) -> None:
+    from kyro_api.billing import plans
+    from test_plan_limits import subscribe
+
+    user = create_user(db)
+    subscribe(db, user, "agency")
+    kept = insert(db, "brands", user_id=user, domain=site(), status="active")
+    deleted = insert(db, "brands", user_id=user, domain=site(), status="active")
+    db.execute(
+        "update brands set status = 'archived', archived_at = now(), archive_reason = 'user' "
+        "where id = %s",
+        (deleted,),
+    )
+    subscribe(db, user, "pro")
+    plans.reconcile(db, user, keep_brand=kept)
+    subscribe(db, user, "agency")
+    plans.reconcile(db, user, keep_brand=kept)
+    assert live(db, user) == 1
+
+
+def test_deleting_stops_queued_work(api: TestClient, db: Connection) -> None:
+    user, headers = agency(db)
+    url = site()
+    brand = add(api, headers, url).json()
+    assert api.post(f"/api/brands/{brand['id']}/delete", json={"domain": url},
+                    headers=headers).status_code == 204  # fmt: skip
+    crawl = db.execute("select status, error_code from crawls where brand_id = %s",
+                       (brand["id"],)).fetchone()  # fmt: skip
+    assert crawl == ("failed", "brand_deleted")
+    assert live(db, user) == 0
+
+
+def test_first_measurements_are_counted_for_the_account(api: TestClient, db: Connection) -> None:
+    """Agency: the month's first runs (plans table) bound how many new brands can be measured, so
+    deleting a measured brand and adding another cannot start first measurements without end."""
+    user, headers = agency(db)
+    # A smaller allowance than the plan's, as the team can set for one account.
+    insert(db, "entitlement_overrides", user_id=user, key="first_runs_month", value=Jsonb(3),
+           reason="test", expires_at=datetime.now(UTC) + timedelta(days=1))  # fmt: skip
+    first, second = _with_profile(api, headers), _with_profile(api, headers)
+    assert api.put(f"{first}/prompts", json={"questions": _questions(3, "a")},
+                   headers=headers).status_code == 200  # fmt: skip
+    assert api.post(f"{first}/measure", headers=headers).status_code == 202
+    assert api.post(f"{first}/measure", headers=headers).status_code == 202  # A retry counts once.
+    assert api.put(f"{second}/prompts", json={"questions": _questions(1, "b")},
+                   headers=headers).status_code == 200  # fmt: skip
+    refused = api.post(f"{second}/measure", headers=headers)
+    assert code(refused)[1] == "limit_reached"
+    still = db.execute("select status from brands where id = %s", (second.rsplit("/", 1)[1],))
+    assert still.fetchone() == ("setup",)

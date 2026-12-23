@@ -3,6 +3,7 @@ the owner posts. Each new draft counts against the monthly Off-Site drafts and a
 brand; no credit is used."""
 
 from typing import Any
+from uuid import uuid4
 
 import psycopg
 from conftest import Jobs
@@ -85,9 +86,19 @@ def test_reply_drafts_keep_a_daily_pace_per_brand(
 ) -> None:
     """BR-39: 5 reply drafts a day per brand on paid plans; the 6th waits, nothing counted."""
     path, headers = setup(api, db)
-    for i in range(5):
-        made = reply(api, path, headers, paste=f"A different comment to answer, number {i}.")
+    db.execute("update drafts set body = 'x'")  # Unused here; the pace is what is tested.
+    for i, language in enumerate(["en", "ur-Latn", "ur"]):
+        made = reply(api, path, headers, language=language, paste=f"A comment to answer {i}.")
         assert made.status_code == 201, made.text
+    # The same reply text again, for another comment: refused before anything is counted.
+    same = reply(api, path, headers, paste="Yet another comment to answer here.")
+    assert code(same) == (409, "duplicate_reply")
+    assert counted(db, headers, "offsite_drafts_month") == 3
+    for i in range(2):
+        db.execute("update drafts set body = %s where body <> 'x'", (f"edited {i} {uuid4()}",))
+        made = reply(api, path, headers, paste=f"A further comment to answer, number {i}.")
+        assert made.status_code == 201, made.text
+    db.execute("update drafts set body = %s where body <> 'x'", (f"edited {uuid4()}",))
     refused = reply(api, path, headers, paste="One more comment to answer, a sixth one here.")
     assert code(refused) == (429, "reddit_daily_limit")
     assert counted(db, headers, "offsite_drafts_month") == 5

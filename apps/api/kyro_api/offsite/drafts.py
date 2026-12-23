@@ -34,6 +34,7 @@ from kyro_api.offsite.routes import current_gaps
 router = APIRouter(prefix="/api/brands/{brand_id}/offsite", tags=["offsite"])
 Connection = psycopg.Connection[Any]
 METRIC = "offsite_drafts_month"
+RECENT_REPLIES = 50  # The duplicate check compares with this many recent replies (90 days).
 DAILY_REDDIT = "reddit_drafts_per_brand_day"  # Per brand (BR-39): a pace, not a quota.
 DraftId = Annotated[UUID, Path()]
 COUNTRY_NAMES = {"PK": "Pakistan", "AE": "United Arab Emirates", "SA": "Saudi Arabia",
@@ -143,7 +144,8 @@ def _checks(
         return drafting.listing_checks(body, evidence, _facts(brand), names)
     others = [r[0] for r in connection.execute(
         "select body from drafts where brand_id = %s and kind = 'reddit_reply' "
-        "and id is distinct from %s", (brand.id, draft_id),
+        "and id is distinct from %s and created_at > now() - interval '90 days' "
+        "order by created_at desc limit %s", (brand.id, draft_id, RECENT_REPLIES),
     ).fetchall()]  # fmt: skip
     return replies.reply_checks(body, evidence, _facts(brand), names, others)
 
@@ -280,6 +282,14 @@ def create_draft(
         planned = _plan_gap(connection, user, brand, body, rights.limit("offsite_gaps_shown"))
     else:
         planned = _plan_reply(connection, user, brand, body)
+    if any(c.id == "duplicate" and not c.passed for c in planned.checks):
+        # The same facts make the same reply: say so, and count nothing (BR-39).
+        raise problem(
+            409,
+            "duplicate_reply",
+            "This reply would repeat one you drafted already. "
+            "Paste the comment you are answering so the reply fits this thread.",
+        )
     saved: tuple[Any, ...] | None = None
     with connection.transaction():
         connection.execute("select private.lock_account(%s)", (user,))

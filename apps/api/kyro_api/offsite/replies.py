@@ -37,7 +37,17 @@ _DISCLOSED = re.compile(
     r"(?i)\b(?:disclosure|i work (?:with|at|for)|i(?:'|\u2019)?m (?:with|from)|i own|"
     r"affiliated|taalluq)\b|اعلان|میرا تعلق"
 )
-_LINK = re.compile(r"(?i)\bhttps?://|\bwww\.|\b[\w-]+\.(?:com|pk|net|org|io|co)(?:\.[a-z]{2})?\b")
+# A disclosure that denies the tie is not one.
+_DENIED = re.compile(
+    r"(?i)\b(?:not|never|no longer)\s+(?:affiliated|with|from|work)|"
+    r"\bno (?:affiliation|connection)\b|\bnahi\b|\u0646\u06c1\u06cc\u06ba"
+)
+# Any address: a scheme, "www.", a dotted name ending in letters ("bit.ly/x", "zafar.shop"), or
+# one spelled out ("zafar dot com"). Abbreviations such as "e.g." end in one letter.
+_LINK = re.compile(
+    r"(?i)\bhttps?://|\bwww\.|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,24}\b(?:/\S*)?|"
+    r"\b[\w-]+\s*(?:\(|\[)?\s*dot\s*(?:\)|\])?\s*(?:com|pk|net|org|io|co)\b"
+)
 
 
 def reply(brand: BrandFacts, facts: Sequence[str], language: Language) -> str:
@@ -62,17 +72,34 @@ def reply_checks(
     """FR-7.8, FT-89. `others` are the brand's other Reddit replies."""
     facts, claims, placeholders = listing_checks(body, evidence, brand, [*names, *_FIXED])
     # The link check is its own: a link is refused even when the site has it (no link by default).
-    no_link = not _LINK.search(body) and brand.domain.lower() not in body.lower()
-    same = next((o for o in others if SequenceMatcher(None, o.strip(), body.strip()).ratio()
-                 >= DUPLICATE_SIMILARITY), None)  # fmt: skip
+    domain = brand.domain.lower()
+    no_link = not _LINK.search(body) and not (domain and domain in body.lower())
     length = len(body.strip())
     return [
-        Check("disclosure", "Disclosure present", bool(_DISCLOSED.search(body))),
+        Check("disclosure", "Disclosure first, naming your business", disclosed(body, brand)),
         facts,
         claims,
         placeholders,
         Check("link", "No link included", no_link),
         Check("length", "Reasonable length", MIN_CHARS <= length <= MAX_CHARS,
               f"{length} characters" if not MIN_CHARS <= length <= MAX_CHARS else None),
-        Check("duplicate", "Not a duplicate of an earlier draft", same is None),
+        Check("duplicate", "Not a duplicate of an earlier draft", not duplicate(body, others)),
     ]  # fmt: skip
+
+
+def disclosed(body: str, brand: BrandFacts) -> bool:
+    """BR-39: the first paragraph says who the writer works with, and does not deny it."""
+    first = body.strip().split("\n\n", 1)[0]
+    named = brand.name.casefold() in first.casefold()
+    return bool(_DISCLOSED.search(first)) and named and not _DENIED.search(first)
+
+
+def duplicate(body: str, others: Sequence[str]) -> bool:
+    text = body.strip()
+    for other in others:
+        matcher = SequenceMatcher(None, other.strip(), text)
+        if matcher.quick_ratio() >= DUPLICATE_SIMILARITY and (
+            matcher.ratio() >= DUPLICATE_SIMILARITY
+        ):
+            return True
+    return False

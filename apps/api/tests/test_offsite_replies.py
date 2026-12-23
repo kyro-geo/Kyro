@@ -35,6 +35,12 @@ def test_without_facts_the_owner_writes_the_answer() -> None:
 def test_each_rule_is_checked() -> None:
     good = reply(BRAND, [FACT], "en")
     assert checks(good.replace("Disclosure: I work with", "Try"))["disclosure"] is False
+    assert checks("I am not affiliated with anyone.\n\n" + good)["disclosure"] is False
+    assert checks(good.replace("Zafar & Co. Accountants", "a firm"))["disclosure"] is False
+    for link in ("bit.ly/x", "zafar.shop", "zafarco.ae/fees", "x.biz", "zafar dot com",
+                 "zafar (dot) pk", "[fees](https://x.example)"):  # fmt: skip
+        assert checks(f"{good}\n\nSee {link}")["link"] is False, link
+    assert checks(good.replace("here.", "here, e.g. on fees."))["link"] is True
     assert checks(good + "\n\nSee zafar.example/fees")["link"] is False
     assert checks(good + "\n\nhttps://example.org")["link"] is False
     assert checks(good + "\n\nWe have 500 happy clients.")["facts"] is False

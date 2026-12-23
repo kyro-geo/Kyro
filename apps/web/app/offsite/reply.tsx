@@ -102,7 +102,7 @@ export function ReplyWorkspace({
         <span className="muted">
           {left === null
             ? "No credits used."
-            : `Uses 1 of your ${left} drafts left this month, unless you drafted the same one already · no credits used`}
+            : `Uses 1 of your ${left} drafts left this month (up to 5 Reddit drafts a day), unless you drafted the same one already · no credits used`}
         </span>
       </div>
       {said.error && (
@@ -152,7 +152,7 @@ export function ReplyWorkspace({
           <ThreadStatus brand={brand} thread={thread.key} status={thread.status} />
           <p className="note info">
             Kyro never posts for you. Read the thread and the community rules, post it yourself,
-            then mark it as posted.
+            then mark it as posted. Do not post the same text in several communities.
           </p>
         </>
       )}

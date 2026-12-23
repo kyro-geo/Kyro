@@ -65,7 +65,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 
 - [ ] Crawl pages that need JavaScript with a browser, behind a proxy that uses the network guard (D-029). K-09 measured in part on 18 Dec 2026: the embedding model alone takes about 610 MB in the worker. Playwright and Chromium are not installed, so the browser's memory is not measured yet. Measure it before building
 
-## Phase 4: Google data (built; the exit check waits for the team, Q-015)
+## Phase 4: Google data (built; the exit check waits for a test property with data, Q-015)
 - [x] OAuth per brand with read-only scopes, encrypted tokens (#46, #48, #49, D-052)
 - [x] Daily import, idempotent, with Reconnect state (#50)
 - [x] Dashboard cards and graphs (#51)
@@ -98,13 +98,14 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
   - [ ] Topic gaps: calibrate the 0.6 partial-coverage threshold and the 6-page minimum on labelled pages
   - [x] Keyword tables, keyword improvement and new competitor pages (Phase 12, #115, #116; keyword rows wait for DataForSEO and Serper approval, Q-023)
 
-## Phase 6: Improve Pages (built; the exit check waits for the GitHub App, Q-006)
+## Phase 6: Improve Pages (built; the exit check waits for a real pull request, Q-006)
 - [x] Diagnosis and Fix first; evidence store; context pack
 - [x] Fact guard (D-060), with evaluation 3 and independent review (nine passes)
 - [x] Rewrite with reserve, charge on delivery and refund (D-061, D-062), with independent review
 - [x] JSON-LD with evaluation 6 (D-063); change sets, stale-edit check and export (D-064)
 - [x] GitHub App pull requests (D-065), with independent review; applied detection and the Measure tab (D-066); the screen
-- [ ] Exit check on a real repository once the GitHub App exists (steps in `PROGRESS.md`)
+- [x] Register the GitHub App and connect it to a test repository (24 December 2026)
+- [ ] Exit check: open a real pull request on the test repository (needs `ANTHROPIC_API_KEY`; steps in `PROGRESS.md`)
 - [x] FAQ pairs with the rewrite (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37), D-067
 - [ ] Store dismissed heading suggestions (FR-4.4: accept, edit, dismiss)
 - [ ] The prototype's per-page tabs (Diagnostics, FAQs, Headings, JSON-LD, Evidence) on the screen: the API exists for diagnosis, JSON-LD and evidence; the screen shows the task, edits, export and Measure

@@ -159,7 +159,9 @@ For each engine: create a separate project or workspace called "Kyro", set a **m
 
 ### B5. GitHub App (pull requests for fixes): `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`
 
-No money is involved, but creating the app is a GitHub settings change: the team does it (CLAUDE.md Section 3.4).
+**Done on 24 December 2026 for local use** (redirect to `localhost:3000`). A hosted Kyro needs its own callback address added.
+
+No money is involved, but creating the app is a GitHub settings change: the team does it (CLAUDE.md Section 3.4). It is a **GitHub App** (`github.com/settings/apps/new`), not an OAuth app (`github.com/settings/applications/new`): an OAuth app has no App ID or private key.
 
 1. On the organization that owns Kyro, open **Settings > Developer settings > GitHub Apps > New GitHub App**. <https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app>
 2. Name it (34 characters at most), for example "Kyro". Set the homepage to `SITE_URL`.
@@ -169,8 +171,12 @@ No money is involved, but creating the app is a GitHub settings change: the team
 6. After creating it, note the **App ID** and **Client ID** shown on the app's page, and the slug in its address (`github.com/apps/<slug>`). Generate a **client secret**.
 7. Under **Private keys > Generate a private key**, download the PEM file. Put its contents in `GITHUB_APP_PRIVATE_KEY` in the VPS secret file, then delete the downloaded file. GitHub keeps only the public half. <https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps>
 8. These go in the hosting secrets only, not in GitHub Actions.
+9. In an environment file, put the whole key between double quotes, with its `BEGIN` and `END` lines. Without them only the first line is read.
+10. When you install the App, choose **Only select repositories** and pick the one repository Kyro should change.
 
 ### B6. Google OAuth client (read-only GA4 and Search Console): `GOOGLE_DATA_CLIENT_ID`, `GOOGLE_DATA_CLIENT_SECRET`
+
+**Done on 24 December 2026 for local use,** in testing mode with one test user.
 
 1. In the Google Cloud console, choose or create the project "Kyro". Enable three APIs: **Google Analytics Data API**, **Google Analytics Admin API** and **Google Search Console API**. <https://developers.google.com/analytics/devguides/reporting/data/v1/quickstart>, <https://developers.google.com/webmaster-tools/v1/how-tos/authorizing>
 2. Open **Google Auth Platform**. Set the branding (app name, support email, the Privacy Policy and Terms links) and the audience. Choose **External**. While the app is in **Testing**, add the pilot owners as test users (100 at most). Test users' authorizations expire after 7 days, so the pilot needs the app moved to **In production** and, if Google asks, verified. <https://support.google.com/cloud/answer/15549945>

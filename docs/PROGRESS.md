@@ -10,6 +10,22 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **Payments, 23 December 2026:** Stripe test mode is set up with the team's own test keys: all 8 prices match the `prices` table and open a real checkout, and signed events reach the API. Safepay's sandbox checkout opens with the right amount after four fixes to the adapter (D-109). Still to do by hand: one full test purchase with each provider. Older entries below that call Stripe's products missing or Safepay off predate this.
 
+**Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
+
+| Test | Result |
+|---|---|
+| Sign up, confirm and sign in | Passed: the account starts the 14-day Starter trial |
+| Set up a brand and scan its real website | Passed: the scan finished in 54 seconds without an error; it stored 1 page |
+| GitHub accepts the App's ID and private key | Passed: contents and pull requests (write), metadata (read), no events |
+| Connect GitHub in Settings, then choose a repository | Passed: Kyro shows "Pull requests go to kyro-geo/test" after a reload |
+| Google accepts the client ID, secret and redirect address | Passed; a wrong redirect address is refused |
+| Connect Google in Settings with a test user | Passed: "Google is connected" |
+| Choose a Search Console site and a GA4 property | **Not possible yet:** the connected Google account has none, so both lists are empty |
+| Buy a plan with a Stripe test card or in Safepay's sandbox | **Not run:** both checkout pages open, no purchase has been completed |
+| Open a pull request from Kyro | **Not run:** the rewrites need `ANTHROPIC_API_KEY`, and the brand's site must be the one in the repository |
+
+The exit checks of Phases 4 and 6 therefore stay open. Entries below that call the Google client or the GitHub App missing predate this.
+
 **Phase 14 (pilot and proof) is built as far as it can go without its inputs** (#127 to #131, D-103). The pilot itself has **not** run: no engine key, no pilot business and no labeller exist yet. Its exit check, "`docs/EVALUATION.md` complete; margins inside targets, or a pricing proposal in `QUESTIONS.md`", is **not passed**: `docs/EVALUATION.md` lists all 12 evaluations at their real status, but margins need measured costs. `v0.14.0` and `v1.0.0` are not tagged. See the Phase 14 log below.
 
 **The launch line (Phase 9) is still NOT met**; the status is in `docs/LAUNCH_CHECKLIST.md`. The exit checks of Phases 1, 3, 4, 5 and 6 are still open: do not tag `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` or `v0.6.0` until they pass.
@@ -58,9 +74,9 @@ The launch line is still not met, for these reasons:
 
 - **Fact-guard catch rate (evaluation 3):** met on the original cases, **not met on held-out cases** (D-107). Original: catch rate 1.000 on 95 planted cases (target at least 0.95); false alarms 0.071 on 42 clean cases (target at most 0.10); no planted fact in an accepted edit. Held-out set 2, written after the last change and never used to tune it: catch 0.917, false alarms 0.479, and 4 planted qualifiers in accepted edits (`eval/reports/factguard.md`, `uv run python -m eval.harness factguard`). The guard is code, so this is its real behaviour. The writing model itself has not run with a real key (Q-006), so its own rate of unsupported claims is not measured yet.
 - **Schema validity (evaluation 6):** met. 28 of 28 generated JSON-LD blocks pass the schema.org type check (`eval/reports/jsonld.md`).
-- **The pull request never touches the default branch:** shown on a recorded fake of GitHub's API (`apps/api/tests/test_github.py`): the default branch's head never changes, every write checks for a `kyro/` branch, and merge endpoints are refused in the client. Not yet on a real repository, because the GitHub App is not registered.
+- **The pull request never touches the default branch:** shown on a recorded fake of GitHub's API (`apps/api/tests/test_github.py`): the default branch's head never changes, every write checks for a `kyro/` branch, and merge endpoints are refused in the client. Not yet on a real repository. The GitHub App is registered and connected to a test repository (24 December 2026), but no pull request has been opened.
 
-Steps, when the team has registered the GitHub App (Q-006: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`; permissions contents and pull requests only):
+Steps (the GitHub App is registered since 24 December 2026; Q-006: `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`; permissions contents and pull requests only):
 
 1. Create a throwaway test repository holding one HTML page whose text Kyro has crawled, and note the default branch's head commit.
 2. In Kyro, connect GitHub for that repository, accept one rewrite edit, prepare the fixed page and open the pull request.
@@ -173,9 +189,9 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 1 Thin slice | built on 17 December 2026; exit check open (key and sites missing) |
 | 2 Foundations | done on 17 December 2026, `v0.2.0`; Phase 1's exit check is still open (D-032) |
 | 3 Measurement core | built on 18 December 2026 (#32 to #44); exit check open (keys and labels missing) |
-| 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client and test property missing, Q-015) |
+| 4 Google data | built on 18 December 2026 (#46 to #53); exit check open (Google client connected on 24 December 2026; a test property with data is missing, Q-015) |
 | 5 Competitors | built on 18 December 2026 (#54 to #58); exit check open (no real engine answers yet) |
-| 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App missing, Q-006) |
+| 6 Improve Pages | built on 18 to 19 December 2026 (#60 to #70); exit check open (GitHub App connected on 24 December 2026; no real pull request yet, Q-006) |
 | 7 Results | done on 22 December 2026 (#76 to #80), `v0.7.0`; exit check passes on fixtures. Started before the earlier exit checks passed (D-069) |
 | 8 Billing and account | done on 22 December 2026 (#84 to #89), `v0.8.0`; exit check passes on recorded fixtures; test mode only. Started before the earlier exit checks passed (D-073) |
 | 9 Public site, email, legal | built on 23 December 2026 (#91 to #95), `v0.9.0`; the exit check "Launch line met" is NOT met (see above). Started before the earlier exit checks passed (D-081) |

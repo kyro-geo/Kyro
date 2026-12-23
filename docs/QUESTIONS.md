@@ -38,6 +38,8 @@ Google's terms for Gemini answers grounded with Google Search appear to forbid c
 - **Answer (18 December 2026):** keep Gemini as specified. The team accepts the terms risk (D-039). Asking Google for written permission is still advised, and someone with legal knowledge should read the terms before launch.
 
 ### Q-006: Accounts, keys and a development budget
+**Partly answered, 24 December 2026:** the five `GITHUB_APP_*` values are set in a developer's `.env` and work. Open: the engine keys, the budget and hosting.
+
 Please create these in the team's name. Add keys to the secret store, and confirm here by name only.
 
 | Needed for | Account | Variable name |
@@ -72,6 +74,8 @@ Perplexity's API terms (updated 23 January 2026) let the customer own the output
 - **Needed by:** the first paying customer.
 
 ### Q-015: A Google OAuth client and a test property for Phase 4
+**Partly answered, 24 December 2026:** `GOOGLE_DATA_CLIENT_ID`, `GOOGLE_DATA_CLIENT_SECRET` and `GOOGLE_TOKEN_KEYS` are set in a developer's `.env`, and Connect Google works. Open: a test property with data, and verification.
+
 Phase 4's exit check compares Kyro's Google cards with Google's own screens on a test property. Please supply, by name only:
 1. In a Google Cloud project of the team, enable the **Google Analytics Data API**, the **Google Analytics Admin API** and the **Google Search Console API**.
 2. Create an OAuth client of type "Web application" with the redirect URI `<WEB_URL>/settings/google/callback` (locally `http://localhost:3000/settings/google/callback`). Store it as `GOOGLE_DATA_CLIENT_ID` and `GOOGLE_DATA_CLIENT_SECRET`. It may be the same client as Google sign-in (Q-006) if that redirect URI is added.

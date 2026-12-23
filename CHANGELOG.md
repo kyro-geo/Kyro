@@ -2,7 +2,7 @@
 
 What each release added. Pull request numbers refer to https://github.com/kyro-geo/Kyro/pulls. Decisions (D-numbers) are in `docs/DECISIONS.md`.
 
-Releases follow the phases of CLAUDE.md Section 7: `v0.<phase>.0` is tagged only when that phase's exit check passes. The exit checks of Phases 1, 3, 4, 5 and 6 need real engine keys, a Google test property or the GitHub App, so `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` do not exist yet. Their work is included in the next release that was tagged.
+Releases follow the phases of CLAUDE.md Section 7: `v0.<phase>.0` is tagged only when that phase's exit check passes. The exit checks of Phases 1, 3, 4, 5 and 6 need real engine keys, a Google test property with data or a real pull request, so `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` do not exist yet. Their work is included in the next release that was tagged.
 
 **The launch line is not met in any release below.** Every module is tested on fixtures and recorded provider replies; nothing has been measured with a real engine key, and payments run in test mode only.
 
@@ -14,6 +14,8 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - The pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`, against the pricing model) and evaluation 12 (time to first value), with their export (#128).
 - Urdu text with the zero-width non-joiner is no longer refused; refusals under a counted limit carry the caller's code; the weekly email's Sources section is tested (#129).
 - `docs/EVALUATION.md` with all 12 evaluations at their real status, `docs/TEAM_ACTIONS.md`, the launch checklist, this changelog and the README (#130 and the next pull requests).
+
+- Stripe test mode set up; Safepay sandbox checkout opens (D-109). The GitHub App and the Google client are connected and tested by hand (24 December 2026).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

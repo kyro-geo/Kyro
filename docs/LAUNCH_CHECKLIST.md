@@ -32,9 +32,9 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 | Setup flow with Back on every step | Done (fixtures) | Phase 3 browser tests. |
 | Probing and scoring with bands | Blocked | No engine has been called with a real key (Q-006). |
 | AI Queries and Accuracy Check | Blocked | Same as above. |
-| Dashboard with GA4 and Search Console | Blocked | Needs the Google OAuth client and a test property (Q-015). |
+| Dashboard with GA4 and Search Console | Blocked | Connect Google works (24 December 2026). Needs a test property with data (Q-015). |
 | Competitors | Blocked | Needs one real week of answers (Phase 5 exit check). |
-| Improve Pages | Built, not verified | The pull request on a real repository needs the GitHub App (Q-006). |
+| Improve Pages | Built, not verified | The GitHub App is connected to a test repository (24 December 2026). No real pull request yet: it needs `ANTHROPIC_API_KEY` (Q-006). |
 | Results with held-out verdicts | Done (fixtures) | Phase 7 hand calculation. No real answers yet. |
 | Weekly email | Built, not verified | Phase 9 (#95, D-084): composed from stored measurements with bands and "not updated" engines, queued after Monday 08:00 local time, checked again at send time (`supabase/tests/test_weekly_email.py`). The Sources section is tested with citations in two weeks (Phase 14). Sends nothing until Q-019 is answered; never run against Resend. |
 | Billing (Stripe, Safepay, trial, plan changes, top-ups) | Built, not verified | Phase 8 on recorded fixtures. On 23 December 2026 every Stripe test price opened a real checkout, signed Stripe events reached the API, and Safepay's sandbox page opened with the right amount. A full test purchase is still to be made by hand (Q-017). |
@@ -54,10 +54,10 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 
 By question, so the team can unblock them by name (in order of what each unblocks: `docs/TEAM_ACTIONS.md`):
 - Q-004: the legal entity that takes payments (Stripe live mode, Stripe Tax, Safepay merchant account).
-- Q-006: engine keys, the main hosted Supabase project, the GitHub App and a development budget.
+- Q-006: engine keys, hosting for the API and worker, and a development budget.
 - Q-009: pilot businesses and labellers.
 - Q-010: the legal review of the four legal pages.
-- Q-015: the Google OAuth client and a test property.
+- Q-015: a Google test property with data, and Google's verification.
 - Q-017: a completed Safepay sandbox payment and its webhook secret.
 - Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` and the sending domain.
 - Password reset and Turnstile on sign-up and the free scan (backlog).

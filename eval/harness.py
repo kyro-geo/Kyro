@@ -558,28 +558,39 @@ def factguard_all() -> Report:
     extra = load_article_set(HERE / "labels" / "factguard_articles.json").cases
     met, lines = article_lines(run_articles(data, article_cases(data, extra)))
     report.lines[0] += f" Articles: targets {'met' if met else 'not met'} (below)."
-    return Report(report.title, [*report.lines, "", *lines, *heldout_lines()])
+    held = [line for path, note in HELDOUT for line in heldout_lines(path, note)]
+    return Report(report.title, [*report.lines, "", *lines, *held])
 
 
-HELDOUT = HERE / "labels" / "factguard_heldout.json"
+# D-107: cases written after a fix, by a reviewer who did not see the guard's code, reported apart
+# so that a fix which only fits the cases above shows here. The first set was then used to refine
+# that fix, so only the second is still held out for it.
+HELDOUT = (
+    (
+        HERE / "labels" / "factguard_heldout.json",
+        "Written after the first version of the D-107 fix; its results were then used to refine "
+        "the fix, so this set is no longer held out for the final version.",
+    ),
+    (
+        HERE / "labels" / "factguard_heldout2.json",
+        "Written after the final version of the D-107 fix and never used to design or tune it.",
+    ),
+)
 
 
-def heldout_lines(path: Path = HELDOUT) -> list[str]:
-    """D-107: cases written after the fix, by someone who did not see it, and never used to
-    design or tune the guard. They are reported apart, so a fix that only fits the cases above
-    shows here."""
+def heldout_lines(path: Path, note: str) -> list[str]:
+    """One held-out set's results, for edits and for articles."""
     if not path.exists():
         return []
     data = load_guard_set(path)
-    passages = factguard_report(run_guard(data), "These cases are the held-out set above.")
+    passages = factguard_report(run_guard(data), "These are the held-out cases of this section.")
     _, articles = article_lines(run_articles(data, article_cases(data)))
     return [
         "",
-        "## Held-out cases (D-107)",
+        f"## Held-out cases: {path.relative_to(HERE.parent).as_posix()} (D-107)",
         "",
-        f"Cases in {path.relative_to(HERE.parent).as_posix()}, written by an independent",
-        "reviewer after the fix of D-107 and not used to design or tune it. They are invented",
-        "businesses; a person should still review their labels.",
+        "Written by an independent reviewer (an AI assistant, not a person) who did not see the",
+        f"guard's code, for invented businesses; a person should review the labels. {note}",
         "",
         "### Edits",
         "",

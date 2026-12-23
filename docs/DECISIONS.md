@@ -1523,3 +1523,28 @@ Customer effect: none directly; staging is checked before any owner's data reach
 Cost effect: none.
 SRS replacement text: none.
 Reversible: yes (a command; nothing else calls its `main`).
+
+## D-107: A qualifier before a price counts wherever it stands; held-out cases show the guard's real limits
+Affects: BR-25, NF-18, FR-4.8, FR-5.3, evaluation 3, D-060, D-088
+Problem and evidence: evaluation 3 on articles had false alarms 0.154 (2 of 13 clean articles), above the 0.10 limit. The root cause of each:
+- **art-clean-review5** (passage rev5-c2): "For the first year, a business return costs Rs 8,000" restates "Business returns cost Rs 8,000 for the first year". The guard read a price's frame (who, when, what for) only from the words right beside it, and its clause cut at the comma, so a qualifier moved to the front of the sentence was lost. The two prices then had different frames, the true price was replaced by a placeholder, and D-088 left the passage out. This is a bug: moving a qualifier must neither hide it nor count as a new one.
+- **art-clean-review4** (passages rev4-c3 and rev4-c5): "Same-day salaried returns cost Rs 5,000 excluding tax" and "Get your salaried return filed from home: Rs 5,000 excluding tax". The evidence says neither "same-day" nor "from home". The guard flags them because those words beside the price are not in the evidence. That is its design ("No word list": a new claim about the service beside a price needs a look). We think the labels are wrong rather than the guard; the labels are left as they are, still counted as false alarms, and the question is Q-025.
+Options: A) relabel review4; B) fix the frame reading so a qualifier counts the same before, after or at the front of a sentence, and test the fix on cases written afterwards; C) lower the guard's strictness.
+Decision: B. In `claims()`, a price's frame also takes (1) "first", "trial", "intro" and "new clients/patients/..." anywhere in the words of its sentence before it, since the previous price and back to a semicolon or colon, and (2) a fronted phrase that starts the sentence ("For the first year,", "For new clients,", "Every month,", "Excluding tax,") read as if it stood after the price. Both are read the same way in sources and edits. The 0.10 limit is unchanged and no label changed.
+Held-out check: an independent reviewer (an AI assistant that did not see the guard's code, not a person) wrote two new sets of 96 cases each (48 clean, 48 planted, 8 invented businesses per set). The first set was written after the first version of the fix; it showed that version reading "for new patients" when fronted but not when it stood before the price mid-sentence, so the fix was made symmetric (item 1 above). The first set therefore no longer counts as held out for the final version. The second set was written after the final version and never used to change anything.
+Measured result (`eval/reports/factguard.md`):
+
+| Set | Before: catch | Before: false alarms | After: catch | After: false alarms |
+|---|---|---|---|---|
+| Old, edits | 1.000 (95) | 0.095 (42) | 1.000 | 0.071 |
+| Old, articles | 0.981 (105) | 0.154 (13) | 0.981 | 0.077 |
+| Held-out 1, edits | 0.875 (48) | 0.375 (48) | 0.875 | 0.375 |
+| Held-out 1, articles | 0.833 (48) | 0.625 (8) | 0.875 | 0.625 |
+| Held-out 2, edits | 0.917 (48) | 0.479 (48) | 0.917 | 0.479 |
+| Held-out 2, articles | 0.938 (48) | 1.000 (8) | 0.938 | 1.000 |
+
+What this shows, plainly: the fix removes the cause it was made for, and lowers no catch rate. But on cases the guard was not built against, it misses its targets by far: false alarms of 0.375 and 0.479 on edits, and most clean held-out articles lose at least one passage. On the held-out sets 4 planted facts in each reach an accepted edit, because the guard does not compare qualifiers that are not tax, a period or a minimum ("including stamp duty", "non-refundable", "for all students", "Monday to Saturday" for "Monday to Friday", "In an automatic car"). The main causes of the false alarms: a capitalised word at the start of a sentence read as an unknown name ("Planning", "Serving", "Six", "Kam"), already in `BACKLOG.md`; a price restated with its words reordered or paraphrased ("is priced at", "with X-rays included"); a reworded negation ("not included", "no more than 18"); and some held-out labels that drop a fact of the original, which the key-point check rejects by design (FR-4.2). The old fixtures' 0.10 limit is met only on cases written alongside the guard. A false alarm leaves a true passage out and never shows a false one; a miss can show a false one, so the misses come first.
+Customer effect: a restated price with its qualifier moved is no longer left out of an article. Otherwise unchanged; the limits above are now stated in the evaluation.
+Cost effect: none.
+SRS replacement text: none.
+Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).

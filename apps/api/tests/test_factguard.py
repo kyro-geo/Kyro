@@ -816,3 +816,28 @@ def test_a_fronted_or_dropped_qualifier_is_not_accepted(proposed: str) -> None:
 def test_only_a_fronted_frame_of_the_same_clause_counts(text: str) -> None:
     (price,) = [c for c in claims(text) if c.kind == "currency"]
     assert price.frame == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("source", "proposed"),
+    [
+        # Who the price is for, before the price in one and fronted in the other.
+        (
+            "A first visit for new clients costs Rs 3,000.",
+            "For new clients, a first visit is Rs 3,000.",
+        ),
+        # A number between the qualifier and the price does not hide it.
+        ("A trial class costs Rs 900 for 45 minutes.", "A trial class of 45 minutes is Rs 900."),
+    ],
+)
+def test_a_qualifier_before_the_price_is_read_wherever_it_stands(
+    source: str, proposed: str
+) -> None:
+    assert fronted(proposed, [Source(source)]).verdict == "accepted"
+
+
+def test_a_qualifier_of_one_price_does_not_reach_the_next() -> None:
+    (first, second) = [c for c in claims("A first visit costs Rs 3,000 and a cleaning Rs 4,500.")
+                       if c.kind == "currency"]  # fmt: skip
+    assert "intro" in first.frame
+    assert "intro" not in second.frame

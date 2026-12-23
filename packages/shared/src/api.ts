@@ -364,6 +364,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Brand Overview
+         * @description Settings > Brands and the brand switcher. Read with the customer's rights (RLS).
+         */
+        get: operations["getBrandOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Brand
+         * @description FR-10.13: on a plan with more than one brand, and only after the owner types the brand's
+         *     domain. The brand leaves the switcher and
+         *     frees its slot and its questions in the pool. Its history stays archived, never restored by an
+         *     upgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for
+         *     it ends now: the stored Google token and imported Google data are deleted.
+         */
+        post: operations["deleteBrand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/scores": {
         parameters: {
             query?: never;
@@ -2615,6 +2659,40 @@ export interface components {
             status: "setup" | "active" | "archived";
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
+        /** BrandLine */
+        BrandLine: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Domain */
+            domain: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "setup" | "active" | "archived";
+            /** Returns On Upgrade */
+            returns_on_upgrade: boolean;
+            /** Questions */
+            questions: number;
+            /** Competitors */
+            competitors: number;
+            /** Measured */
+            measured: boolean;
+        };
+        /** BrandOverview */
+        BrandOverview: {
+            /** Brands */
+            brands: components["schemas"]["BrandLine"][];
+            brand_slots: components["schemas"]["Pool"];
+            questions: components["schemas"]["Pool"];
+            /** Credits Pooled */
+            credits_pooled: boolean;
+        };
         /** Brief */
         Brief: {
             /**
@@ -3014,6 +3092,11 @@ export interface components {
              * @default false
              */
             confirm: boolean;
+        };
+        /** DeleteBrand */
+        DeleteBrand: {
+            /** Domain */
+            domain: string;
         };
         /** DeleteRequest */
         DeleteRequest: {
@@ -3799,6 +3882,8 @@ export interface components {
         NewBrand: {
             /** Url */
             url: string;
+            /** Replaces */
+            replaces?: string | null;
         };
         /** NewCompetitor */
         NewCompetitor: {
@@ -4081,6 +4166,13 @@ export interface components {
             low: number;
             /** High */
             high: number;
+        };
+        /** Pool */
+        Pool: {
+            /** Used */
+            used: number;
+            /** Limit */
+            limit: number | null;
         };
         /** Preference */
         Preference: {
@@ -6346,6 +6438,15 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
             /** @description Forbidden */
             403: {
                 headers: {
@@ -6382,6 +6483,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
             /** @description Service Unavailable */
             503: {
                 headers: {
@@ -6389,6 +6499,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getBrandOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOverview"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    deleteBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBrand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

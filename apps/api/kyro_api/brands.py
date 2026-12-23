@@ -4,6 +4,7 @@ Plan limits come from the entitlement service (BR-46). Without billing (Phase 8)
 Free unless the team gives them a subscription or an override.
 """
 
+import hashlib
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -49,6 +50,9 @@ class Input(BaseModel):
 
 class NewBrand(Input):
     url: str = Field(min_length=1, max_length=2048)
+    # "Back" in the setup of this brand: it is replaced while it was never measured. Without it,
+    # a one-brand plan replaces its brand in setup, and a plan with more brands adds one (D-093).
+    replaces: UUID | None = None
 
 
 class Profile(Input):
@@ -191,7 +195,12 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         brand_id = next((id for id, known, _ in live if known == domain), None)
         if brand_id is None:
             # "Back" in the setup: an address that was never measured can be replaced.
-            unused = [id for id, _, status in live if status == "setup"]
+            unused = [
+                id
+                for id, _, status in live
+                if status == "setup"
+                and (id == body.replaces if body.replaces else plan.limit("brands") == 1)
+            ]
             plan.require_room("brands", len(live) - len(unused), code="brand_limit")
             connection.execute(
                 "update brands set status = 'archived', archived_at = now() "
@@ -457,7 +466,7 @@ def save_prompts(
     "/{brand_id}/measure",
     status_code=202,
     operation_id="startMeasurement",
-    responses=responses(401, 403, 404, 409, 503),
+    responses=responses(401, 402, 403, 404, 409, 429, 503),
 )
 def start_measurement(
     brand: OwnBrand,
@@ -488,11 +497,21 @@ def start_measurement(
             raise problem(404, "brand_not_found", "We can't find this brand.")
         if not all(row):
             raise problem(409, "profile_missing", "Check your business details first.")
-        connection.execute(
-            "update prompts set status = 'active', activated_at = now() "
-            "where brand_id = %s and status = 'suggested'",
-            (brand.id,),
-        )
+        activated = [
+            str(id)
+            for (id,) in connection.execute(
+                "update prompts set status = 'active', activated_at = now() "
+                "where brand_id = %s and status = 'suggested' returning id",
+                (brand.id,),
+            ).fetchall()
+        ]
+        if activated:
+            # First runs of new questions are counted for the account each month, so a brand that
+            # is deleted and added again cannot start a new first measurement each time (D-093).
+            # A retry for the same brand and questions counts once.
+            rights = limits(connection, user)
+            digest = hashlib.sha256(",".join(sorted(activated)).encode()).hexdigest()[:32]
+            rights.use(connection, "first_runs_month", key=f"first:{digest}", amount=len(activated))
         # The first measurement asks every question on every engine of the plan at once; then the
         # weekly schedule takes over (FR-2.8). Again: only what failed or was lost is sent.
         started = connection.execute(

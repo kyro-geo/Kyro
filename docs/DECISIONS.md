@@ -1323,3 +1323,31 @@ Customer effect: honest, disclosed drafts; a check that fails says why; the summ
 Cost effect: none.
 SRS replacement text: FR-7.8 (add): "The disclosure line comes first and names the business. A reply that would repeat an earlier one is refused without counting." FR-7.2 (add): "The only link allowed is the owner's review link on the platform itself."
 Reversible: yes (constants in `kyro_api/offsite/replies.py`, `review_requests.py`, `reviews.py` and `progress.py`).
+
+## D-092: Phase 12 starts before the launch line and the exit checks of Phases 1, 3, 4, 5 and 6 pass
+Affects: CLAUDE.md Sections 5, 7 and 14.2, `docs/PROGRESS.md`
+Problem and evidence: On 23 December 2026 the launch line (Phase 9's exit check) is still not met, and the exit checks of Phases 1, 3, 4, 5 and 6 are still open for the reasons D-085 lists (engine keys, labelled data, the Google client, the GitHub App, legal review, payment providers). DataForSEO and Serper are paid sign-ups that only the team can approve (CLAUDE.md Section 3.4).
+Options: A) wait for the keys, sites, labels, providers and the keyword-data approval; B) start Phase 12 and keep the open checks open, as D-053, D-057, D-069, D-073, D-081, D-085 and D-089 did.
+Decision: B, decided by the team: keep going without waiting for input. The DataForSEO and Serper adapters are built behind flags that are off by default, tested only on recorded fixtures, and never called in CI. `v0.1.0`, `v0.3.0`, `v0.4.0`, `v0.5.0` and `v0.6.0` stay untagged until their checks pass. Phase 12's exit check is "pooled-limit tests pass and estimates are labelled". `v0.12.0` may be tagged only if that check passes, and its release notes must say that the launch line is still not met.
+Customer effect: none yet. Keyword tables stay hidden until a provider is approved and turned on.
+Cost effect: none until the team turns a provider on (Q-023).
+SRS replacement text: none.
+Reversible: yes
+
+## D-093: Agency brands, as built
+Affects: FR-10.13, FR-10.3, FR-2.14, BR-47, UC-33, S-17, Algorithm 14, FT-100, FT-108, FT-113
+Problem and evidence: Phases 2 and 8 already count questions and credits for the account and archive extra brands on a downgrade. Three gaps remained for an Agency account: (1) adding a second brand while the first was still in setup archived the first, because "Back" in the setup replaced every brand in setup; (2) there was no way to delete a brand; (3) the screen had nothing to show the pools or to choose a brand.
+Options:
+- A: a separate "account" table that owns brands, with membership rows.
+- B: keep one account per user (BR-50, single-user) and make the existing per-account counting the pool; add only what is missing.
+Decision: B.
+- **The pools.** Tracked questions are counted over every live brand of the account under one advisory lock (`brands._questions_elsewhere`), so two brands cannot fill the pool together. Credits were always one balance per account (`private.available_credits`). Brands are counted under the account's lock (`private.lock_account`). All three limits come from the plans table through the entitlement service; nothing is in code.
+- **Adding a brand.** `POST /api/brands` takes an optional `replaces`: "Back" in the setup of one brand replaces only that brand, and only while it was never measured. Without it, a one-brand plan keeps the old behaviour (its brand in setup is replaced) and a plan with more brands adds one. A sixth brand on Agency is refused with `brand_limit` (429, because no plan has more); on Pro the second is refused with 402 and `required_plan: agency`.
+- **Deleting a brand** (`POST /api/brands/{id}/delete`) is for plans with more than one brand (402 with `required_plan` otherwise: on a one-brand plan, deleting and adding again would start a new first measurement each time). It needs the brand's domain typed exactly (scheme, "www." and a trailing slash are ignored). It archives the brand with `archive_reason = 'user'`, so it frees its slot and its questions, leaves the switcher and never returns on an upgrade. Kyro's GitHub connection for it is removed, its queued and running probe runs and crawls are marked failed (`brand_deleted`), and its Google token and imported Google data are deleted at once (if that step fails, the brand stays deleted and the error is logged; a sweep for tokens left on archived brands is in the backlog). The rest of its history stays archived until the retention job may delete (Q-018); a hard delete now would be irreversible, so it waits for that answer.
+- **First measurements are counted for the account.** The plans table's `first_runs_month` (10, 15, 40 and 75, a Q-005 default) was configured but not enforced. The first measurement of a brand now counts its newly activated questions against it, keyed by those questions so a retry counts once. On Agency this bounds how often a brand can be deleted and another measured in one month. The independent review of #112 found the gap.
+- **The overview** (`GET /api/account/brands`, read with the customer's rights) lists live brands and brands archived by a downgrade (marked "returns on upgrade"), each with its questions, competitors and whether it has been measured yet, plus the brand slots and the question pool. A downgraded brand whose domain is live again under another brand is not marked "returns on upgrade", as billing never restores it.
+- **RLS.** Unchanged: every brand table is keyed to the brand's owner; the tests check that another account sees, switches to and deletes nothing.
+Customer effect: an agency can add up to five client brands, set each up without losing another, see one pool of questions and credits, and delete a client after typing its domain. An account that has measured its month's first runs (75 new questions on Agency) measures a replacement client only in the next monthly cycle First runs stay counted when the queue is down at that moment: the retry sends them without counting again, so giving them back would let them be sent uncounted.
+Cost effect: none. Questions stay inside the plan's pool of 75, so probe cost is bounded as before.
+SRS replacement text: FR-10.13 (add): "Deleting a brand archives it at once and ends Kyro's Google and GitHub access for it; its history is deleted by the retention schedule."
+Reversible: yes (the `replaces` field and the delete route are additive).

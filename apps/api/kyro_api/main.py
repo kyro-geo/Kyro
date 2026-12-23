@@ -8,6 +8,7 @@ from kyro_api import (
     account,
     account_data,
     admin,
+    agency,
     brands,
     competitors,
     email_events,
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     app.include_router(notifications.router)
     app.include_router(profile.router)
     app.include_router(brands.router)
+    app.include_router(agency.router)
     app.include_router(results.router)
     app.include_router(spot_checks.router)
     app.include_router(competitors.router)

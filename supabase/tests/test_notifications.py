@@ -45,7 +45,9 @@ def test_everything_is_on_until_changed_and_billing_stays_on(
     # Built emails are offered; the others are listed, not offered as switches (D-080, D-096).
     assert [p for p, v in shown.items() if v["available"]] == [
         "weekly_email",
+        "alert_real_change",
         "alert_new_competitor_page",
+        "alert_usage_limit",
     ]
     assert shown["weekly_email"]["required_plan"] is None
     assert shown["alert_new_competitor_page"]["required_plan"] == "pro"

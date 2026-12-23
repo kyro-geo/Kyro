@@ -14,7 +14,13 @@ export const metadata: Metadata = {
 type Shown = { title: string; text: string; error?: boolean };
 
 const RESULTS: Record<
-  "weekly_email" | "alert_new_competitor_page" | "all" | "invalid" | "failed",
+  | "weekly_email"
+  | "alert_new_competitor_page"
+  | "alert_real_change"
+  | "alert_usage_limit"
+  | "all"
+  | "invalid"
+  | "failed",
   Shown
 > = {
   weekly_email: {
@@ -24,6 +30,14 @@ const RESULTS: Record<
   alert_new_competitor_page: {
     title: "You will not get new competitor page alerts",
     text: "Kyro will not email you when a competitor adds pages. The pages still appear on the Competitors page. You can turn the alert back on in Settings, Notifications.",
+  },
+  alert_real_change: {
+    title: "You will not get score change alerts",
+    text: "Kyro will not email you when a score moves beyond its noise band. The weekly email and the dashboard still show every change. You can turn the alert back on in Settings, Notifications.",
+  },
+  alert_usage_limit: {
+    title: "You will not get usage alerts",
+    text: "Kyro will not email you when you have used most of a monthly allowance. Settings, Usage still shows it. You can turn the alert back on in Settings, Notifications.",
   },
   all: {
     title: "You are unsubscribed from Kyro emails",

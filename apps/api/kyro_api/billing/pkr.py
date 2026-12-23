@@ -1,4 +1,4 @@
-"""PKR plans as prepaid periods through Safepay (FR-10.5, FR-10.6, BR-52, D-075). UNVERIFIED.
+"""PKR plans as prepaid periods through Safepay (FR-10.5, FR-10.6, BR-52, D-075, D-109).
 
 Each payment is an order that Kyro creates with its amount from the `prices` table. The order is
 applied once, when Safepay's own report says it is paid: a first period, the next period of the same

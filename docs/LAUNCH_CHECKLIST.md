@@ -13,7 +13,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 | Item | Status | Evidence or blocker |
 |---|---|---|
 | Legal pages live | Built, not verified | Terms, Privacy, Refund and Cookie pages are on the site, marked "Draft: to be reviewed by the team". They need the team's legal review and the company's legal name (Q-010, Q-004). |
-| Payment providers approved | Blocked | Stripe runs in test mode only and live mode needs a company in a supported country (Q-004). The Stripe test-mode products and webhook are not set up (Q-016). Safepay is off and unverified (Q-017). |
+| Payment providers approved | Blocked | Stripe runs in test mode only and live mode needs a company in a supported country (Q-004). Stripe test mode is set up (Q-016). Safepay opens its sandbox checkout, but no sandbox payment has been completed yet (Q-017, D-109). |
 | Backups tested | Not started | Supabase backups and point-in-time recovery need the hosted project (Q-006). No restore has been tested. |
 | Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2), including `weekly_email_failed`. They are not yet emailed to the team: that needs the sending domain (Q-019) and is in the backlog. |
 | Spend caps set | Built, not verified | Daily global and per-user caps exist (`SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`, BR-30) with development values ($1 and $0.50). Production values need the team's budget (Q-006). |
@@ -37,7 +37,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 | Improve Pages | Built, not verified | The pull request on a real repository needs the GitHub App (Q-006). |
 | Results with held-out verdicts | Done (fixtures) | Phase 7 hand calculation. No real answers yet. |
 | Weekly email | Built, not verified | Phase 9 (#95, D-084): composed from stored measurements with bands and "not updated" engines, queued after Monday 08:00 local time, checked again at send time (`supabase/tests/test_weekly_email.py`). The Sources section is tested with citations in two weeks (Phase 14). Sends nothing until Q-019 is answered; never run against Resend. |
-| Billing (Stripe, Safepay, trial, plan changes, top-ups) | Built, not verified | Phase 8 on recorded fixtures (Q-016, Q-017). |
+| Billing (Stripe, Safepay, trial, plan changes, top-ups) | Built, not verified | Phase 8 on recorded fixtures. On 23 December 2026 every Stripe test price opened a real checkout, signed Stripe events reached the API, and Safepay's sandbox page opened with the right amount. A full test purchase is still to be made by hand (Q-017). |
 | Settings, all tabs | Done (fixtures) | All seven tabs. Notifications in Phase 9 (#94, D-080, D-083): only the weekly email has a working switch; the others say "Not available yet". |
 | Public site: landing, pricing, Documentation, legal pages | Built, not verified | Phase 9 (#91 to #93): landing, pricing from the plans configuration (FT-45, FT-105), 20 Documentation pages, 9 articles, the four legal drafts. Not indexed until `PUBLIC_INDEXING=true` (D-082), which waits for the legal review (Q-010) and the launch line. |
 | Internal admin console | Done (fixtures) | Phase 2. |
@@ -58,6 +58,6 @@ By question, so the team can unblock them by name (in order of what each unblock
 - Q-009: pilot businesses and labellers.
 - Q-010: the legal review of the four legal pages.
 - Q-015: the Google OAuth client and a test property.
-- Q-016 and Q-017: Stripe test-mode setup and a Safepay sandbox payment.
+- Q-017: a completed Safepay sandbox payment and its webhook secret.
 - Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` and the sending domain.
 - Password reset and Turnstile on sign-up and the free scan (backlog).

@@ -2438,9 +2438,31 @@ export interface paths {
         put?: never;
         /**
          * Start Checkout
-         * @description API-42. Opens Stripe Checkout. Nothing changes until Stripe's signed event arrives.
+         * @description API-42. Opens Stripe Checkout, or Safepay's page for PKR. Nothing changes until the provider
+         *     confirms the payment.
          */
         post: operations["startCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/safepay/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Safepay
+         * @description D-109: the customer is back from Safepay's page. The tracker only says which order to look
+         *     at: Kyro reads the payment from Safepay and applies it once, as the webhook does.
+         */
+        post: operations["confirmSafepay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2540,7 +2562,7 @@ export interface paths {
         put?: never;
         /**
          * Buy Top Up
-         * @description API-44. 10 credits, valid 12 months, granted when Stripe confirms the payment.
+         * @description API-44. 10 credits, valid 12 months, granted when the provider confirms the payment.
          */
         post: operations["buyTopUp"];
         delete?: never;
@@ -5282,6 +5304,19 @@ export interface components {
             module: "blog_writer" | "improve_pages";
             /** Target */
             target: string;
+        };
+        /** SafepayOutcome */
+        SafepayOutcome: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paid" | "failed" | "reversed" | "stale";
+        };
+        /** SafepayReturn */
+        SafepayReturn: {
+            /** Tracker */
+            tracker: string;
         };
         /** Save */
         Save: {
@@ -15287,6 +15322,93 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    confirmSafepay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafepayReturn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafepayOutcome"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -36,7 +36,7 @@ The main areas of the API:
 - `measure/`: one adapter per engine (timeouts, retries, circuit breaker, cost per call in `llm_calls`), answer parsing, scores, Wilson bands, the weekly schedule and spend caps.
 - `improve/`, `blog/`, `page_builder/`, `offsite/`: the writing modules, with the fact guard (`improve/factguard.py`) and credits that are reserved, charged on delivery and released on failure (`credits.py`).
 - `verdict.py`, `held_out.py`, `results.py`: the held-out verdicts.
-- `billing/`: Stripe (USD) and Safepay (PKR, unverified and off), with webhooks verified and applied exactly once.
+- `billing/`: Stripe (USD) and Safepay (PKR, sandbox only, behind `SAFEPAY_ENABLED`), with webhooks verified and applied exactly once.
 - `entitlements.py`: every plan limit and feature gate.
 - `admin.py`: the internal admin console.
 

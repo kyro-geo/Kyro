@@ -34,6 +34,15 @@ export const BILLING_NOTICES: Record<string, string> = {
   pkr_not_open: "PKR payments are not open yet. Choose USD for now.",
   checkout_done:
     "Payment received by Stripe. Your plan changes as soon as Stripe confirms it, usually within a minute.",
+  already_subscribed: "You already have a plan paid in the other currency. Change it there.",
+  change_at_renewal: "Choose this when your paid period ends.",
+  safepay_paid: "Safepay confirmed your payment. Your account is updated.",
+  safepay_open: "Safepay has not received this payment. Nothing was charged.",
+  safepay_failed: "The Safepay payment did not go through. Your plan is unchanged.",
+  safepay_unconfirmed:
+    "We could not confirm this payment with Safepay yet. Reload this page in a minute.",
+  safepay_review:
+    "This payment did not change your plan, because your account changed meanwhile. Contact us for a refund.",
   top_up_done: "Payment received by Stripe. The credits appear as soon as Stripe confirms it.",
 };
 export const BILLING_FAILURES = new Set([
@@ -43,6 +52,11 @@ export const BILLING_FAILURES = new Set([
   "payment_declined",
   "payment_declined_schedule_cancelled",
   "pkr_not_open",
+  "already_subscribed",
+  "change_at_renewal",
+  "safepay_failed",
+  "safepay_unconfirmed",
+  "safepay_review",
 ]);
 
 export function money(minor: number, currency: string): string {
@@ -135,7 +149,11 @@ export function BillingTab({
   const current = plans.find((p) => p.id === rights.plan.id) ?? plans[0];
   if (!current) return <p className="note error">Plans could not be loaded.</p>;
   const scheduled = plans.find((p) => p.id === sub?.scheduled_plan_id);
-  const open = currency === "USD" ? billing.usd_open : billing.pkr_open;
+  // PKR plans are prepaid periods (D-075): no renewal, card or downgrade to manage at a provider.
+  const prepaid = paid && sub.provider === "safepay";
+  // A paid plan is changed only in the currency it was bought in.
+  const matches = !paid || prepaid === (currency === "PKR");
+  const open = (currency === "USD" ? billing.usd_open : billing.pkr_open) && matches;
   const href = (changes: Record<string, string>) => {
     const query = new URLSearchParams({ tab: "billing", currency, period, ...changes });
     return `/settings?${query.toString()}`;
@@ -158,14 +176,17 @@ export function BillingTab({
           ? "Free forever. Your data and history are kept."
           : sub?.cancel_at_period_end
             ? `Ends ${dateTime(sub.current_period_end)}, then Free. Your data is kept.`
-            : sub
-              ? `${sub.period === "year" ? "Yearly" : "Monthly"} · renews ${dateTime(sub.current_period_end)}`
-              : `Current period ends ${dateTime(rights.cycle_end)}.`;
+            : prepaid
+              ? `Paid until ${dateTime(sub.current_period_end)}. It does not renew by itself.`
+              : sub
+                ? `${sub.period === "year" ? "Yearly" : "Monthly"} · renews ${dateTime(sub.current_period_end)}`
+                : `Current period ends ${dateTime(rights.cycle_end)}.`;
   return (
     <>
       {billing.test_mode && (
         <p className="note info" role="note">
-          Test mode: no real payments. Stripe test cards only (for example 4242 4242 4242 4242).
+          Test mode: no real payments. Test cards only, for example 4242 4242 4242 4242 on Stripe.
+          PKR payments use Safepay&apos;s sandbox.
         </p>
       )}
       <div className={styles.toggles} role="group" aria-label="Currency and billing period">
@@ -186,8 +207,13 @@ export function BillingTab({
       </div>
       {currency === "PKR" && !billing.pkr_open && (
         <p className="note" role="note">
-          PKR payments are not open yet (Safepay is still being checked). Prices are shown; choose
-          USD to pay now.
+          PKR payments are not open yet. Prices are shown; choose USD to pay now.
+        </p>
+      )}
+
+      {!matches && (
+        <p className="note" role="note">
+          Your plan is paid in {prepaid ? "PKR" : "USD"}. Switch the currency above to change it.
         </p>
       )}
 
@@ -207,12 +233,22 @@ export function BillingTab({
             </form>
           </div>
         )}
-        {paid && !sub.cancel_at_period_end && !cancelling && (
+        {prepaid && (
+          <form action={startCheckout}>
+            <input type="hidden" name="plan" value={sub.plan_id} />
+            <input type="hidden" name="period" value={sub.period ?? "month"} />
+            <input type="hidden" name="currency" value="PKR" />
+            <button className="button" type="submit" disabled={!billing.pkr_open}>
+              Pay the next {sub.period ?? "month"}
+            </button>
+          </form>
+        )}
+        {paid && !prepaid && !sub.cancel_at_period_end && !cancelling && (
           <a className="button" href={href({ cancel: "1" })}>
             Cancel plan
           </a>
         )}
-        {paid && sub.cancel_at_period_end && (
+        {paid && !prepaid && sub.cancel_at_period_end && (
           <form action={cancelPlan}>
             <input type="hidden" name="keep" value="yes" />
             <button className="button primary" type="submit">
@@ -220,7 +256,7 @@ export function BillingTab({
             </button>
           </form>
         )}
-        {paid && cancelling && !sub.cancel_at_period_end && (
+        {paid && !prepaid && cancelling && !sub.cancel_at_period_end && (
           <div className="note" role="alert">
             Your plan stays active until {dateTime(sub.current_period_end)}, then moves to Free.
             Your data is kept, and history follows the Free limit of 30 days. No fee.
@@ -262,10 +298,15 @@ export function BillingTab({
                 <button className="button" type="button" disabled>
                   Your plan
                 </button>
-              ) : plan.rank === 0 ? null : up && !paid ? (
+              ) : plan.rank === 0 ? null : up && (!paid || prepaid) ? (
+                // An upgrade of a prepaid plan keeps the period it was paid for.
                 <form action={startCheckout}>
                   <input type="hidden" name="plan" value={plan.id} />
-                  <input type="hidden" name="period" value={period} />
+                  <input
+                    type="hidden"
+                    name="period"
+                    value={prepaid ? (sub.period ?? period) : period}
+                  />
                   <input type="hidden" name="currency" value={currency} />
                   <button className="button primary" type="submit" disabled={!open}>
                     Choose {plan.name}
@@ -279,7 +320,7 @@ export function BillingTab({
                     Upgrade
                   </button>
                 </form>
-              ) : paid ? (
+              ) : paid && !prepaid ? (
                 <a className="button" href={href({ downgrade: plan.id })}>
                   Downgrade
                 </a>
@@ -290,11 +331,12 @@ export function BillingTab({
       </div>
       {plans.some((p) => p.rank > current.rank) && (
         <p className="muted">
-          Upgrades apply at once with a prorated charge. Downgrades apply on the next billing date.
+          Upgrades apply at once with a prorated charge. Downgrades apply{" "}
+          {prepaid ? "when your paid period ends." : "on the next billing date."}
         </p>
       )}
 
-      {target && sub && (
+      {target && sub && !prepaid && (
         <section className="card" aria-label={`Downgrade to ${target.name}`}>
           <h2>Downgrade to {target.name}</h2>
           <ul className="muted">
@@ -365,13 +407,20 @@ export function BillingTab({
         >
           <form action={setExtraQuestions}>
             <input type="hidden" name="quantity" value={extraOn ? "0" : "1"} />
-            <button className="button" type="submit" disabled={!paid || !open}>
+            <button
+              className="button"
+              type="submit"
+              disabled={!paid || prepaid || currency === "PKR" || !open}
+            >
               {extraOn ? "Remove" : "Add"} ·{" "}
               {extraPrice ? `${money(extraPrice.amount_minor, currency)}/mo` : "not priced"}
             </button>
           </form>
         </Line>
         {!paid && <p className="muted">Add-ons start on a paid plan.</p>}
+        {currency === "PKR" && (
+          <p className="muted">Extra tracked questions are sold on USD plans only for now.</p>
+        )}
       </Card>
 
       <Card title="Payment">
@@ -397,7 +446,7 @@ export function BillingTab({
         ) : (
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <caption className="muted">Source: Stripe events stored by Kyro.</caption>
+              <caption className="muted">Source: payments confirmed by Stripe or Safepay.</caption>
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -438,7 +487,7 @@ export function BillingTab({
           </div>
         )}
         <p className="muted">
-          If a payment fails, Stripe retries for 7 days and your plan stays until then.
+          If a USD payment fails, Stripe retries for 7 days and your plan stays until then.
         </p>
       </Card>
     </>

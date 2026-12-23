@@ -1556,3 +1556,13 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Decision:** That project is the **main database**. It runs with `ENVIRONMENT=production`. There is no separate staging project. The runbook `docs/runbooks/staging-and-keys.md` is now `docs/runbooks/main-db-and-keys.md`, and the operational docs say "main database" instead of "staging". `BILLING_LIVE_MODE` stays off, so payments stay in test mode (CLAUDE.md Section 0.1).
 - **Unchanged:** the guards of D-104 and D-105. Local tools and a local API or worker still refuse a hosted address unless `ALLOW_REMOTE_DATABASE_HOST` names it for one command. The settings still accept `staging` as a value; nothing uses it.
 - **Risk accepted:** there is no place to try a migration on hosted Postgres before it reaches the main database. Mitigation: `migrate.py --dry-run`, a dump before every migration (runbook A2) and the read-only access check (D-106).
+
+## D-109: PKR checkout opens in Safepay's sandbox and is confirmed when the customer returns
+
+- **Date:** 23 December 2026
+- **Affects:** FR-10.5, API-42, API-44, API-47, D-075, Q-017
+- **Evidence:** calls to the real sandbox with the team's test keys, read next to the official Python SDK 0.1.0 (`github.com/getsafepay/safepay-python`). Four things in the adapter of D-075 did not match: the `sec_` key belongs in `merchant_api_key`; the hosted page is `https://sandbox.api.getsafepay.com/embedded/` with a one-hour token from `POST /client/passport/v1/token`; the reporter gives the amount in `purchase_totals.quote_amount`; and `data` is the tracker itself. Amounts are in paisa.
+- **Decision:** with `SAFEPAY_ENABLED=true`, PKR plans and top-ups can be bought in the sandbox. Safepay returns the customer to `/settings/safepay`; Kyro then reads the payment from Safepay and applies the order once, for its owner only. The webhook does the same when it arrives. Neither the return address nor the webhook's body is trusted for the state or the amount.
+- **Why not the webhook alone:** Safepay cannot reach a development computer, and a customer should not wait for it.
+- **Still open:** no real webhook has been seen (needs a public address and `SAFEPAY_WEBHOOK_SECRET`), so what its signature covers is unconfirmed. Without it, a customer who pays and closes the tab before returning is not upgraded until the order is checked again (the hourly job in `BACKLOG.md`). Live mode stays refused.
+- **Reversible:** yes (`SAFEPAY_ENABLED`).

@@ -144,10 +144,14 @@ export async function disconnectGitHub(form: FormData): Promise<void> {
   redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-disconnected" : "github-failed"}`);
 }
 
-// Plan & billing (FR-10.5, FR-10.6, FR-10.16, D-074). Each action only asks Stripe; the plan,
-// credits and add-ons change when Stripe's signed event arrives.
+// Plan & billing (FR-10.5, FR-10.6, FR-10.16, D-074). Each action only asks Stripe or
+// Safepay; the plan, credits and add-ons change when the provider confirms the payment.
 const BILLING = "/settings?tab=billing";
-const STRIPE_PAGES = ["https://checkout.stripe.com/", "https://billing.stripe.com/"];
+const PAYMENT_PAGES = [
+  "https://checkout.stripe.com/",
+  "https://billing.stripe.com/",
+  "https://sandbox.api.getsafepay.com/embedded/",
+];
 
 function billingNotice(reply: { ok: boolean; status?: number; problem?: { code: string } }) {
   if (reply.ok) return "billing-pending";
@@ -155,20 +159,20 @@ function billingNotice(reply: { ok: boolean; status?: number; problem?: { code: 
   if (code === "payment_declined" || code === "payment_declined_schedule_cancelled") return code;
   if (reply.status === 402) return "billing-plan";
   if (reply.status === 503) return "billing-not-set-up";
-  if (code === "pkr_not_open") return "pkr_not_open";
+  if (["pkr_not_open", "already_subscribed", "change_at_renewal"].includes(code)) return code;
   return "billing-failed";
 }
 
-async function toStripe(path: string, body: unknown): Promise<void> {
+async function toPayment(path: string, body: unknown): Promise<void> {
   const reply = await api<{ url: string }>("POST", path, body);
-  if (reply.ok && STRIPE_PAGES.some((page) => reply.data.url.startsWith(page))) {
+  if (reply.ok && PAYMENT_PAGES.some((page) => reply.data.url.startsWith(page))) {
     redirect(reply.data.url);
   }
   redirect(`${BILLING}&notice=${reply.ok ? "billing-failed" : billingNotice(reply)}`);
 }
 
 export async function startCheckout(form: FormData): Promise<void> {
-  await toStripe("/billing/checkout", {
+  await toPayment("/billing/checkout", {
     plan: text(form, "plan"),
     period: text(form, "period"),
     currency: text(form, "currency"),
@@ -203,11 +207,11 @@ export async function cancelPlan(form: FormData): Promise<void> {
 }
 
 export async function openPortal(): Promise<void> {
-  await toStripe("/billing/portal", undefined);
+  await toPayment("/billing/portal", undefined);
 }
 
 export async function buyTopUp(form: FormData): Promise<void> {
-  await toStripe("/billing/topup", { currency: text(form, "currency") || "USD" });
+  await toPayment("/billing/topup", { currency: text(form, "currency") || "USD" });
 }
 
 export async function setExtraQuestions(form: FormData): Promise<void> {

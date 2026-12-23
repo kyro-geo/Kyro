@@ -4,6 +4,8 @@ Kyro never creates, changes or deletes anything in the Stripe or Safepay dashboa
 
 Live mode stays off. The API refuses to start with a `sk_live_` or `rk_live_` key unless `BILLING_LIVE_MODE=true`, and that needs a legal entity first (Q-004).
 
+**Status, 23 December 2026:** Stripe steps 1 and 3 are done for the team's test account, and local events are forwarded with the Stripe CLI (step 2). Step 4 is a dashboard setting and is not confirmed. Safepay's keys are set and its sandbox checkout opens (D-109).
+
 ## Stripe (USD)
 
 ### 1. Products and prices
@@ -26,11 +28,7 @@ Store the eight price IDs as one JSON object on one line, for example:
 STRIPE_PRICE_IDS={"starter:month":"price_...","starter:year":"price_...","pro:month":"price_...","pro:year":"price_...","agency:month":"price_...","agency:year":"price_...","credits_10:once":"price_...","questions_25:month":"price_..."}
 ```
 
-Then check them against the table (this reads Stripe in test mode and changes nothing):
-
-```
-uv run python scripts/check_stripe_prices.py
-```
+Check each amount against the table by eye. A script for this is still in `BACKLOG.md` (`check_stripe_prices.py`).
 
 ### 2. Webhook endpoint
 Developers > Webhooks > Add endpoint:
@@ -40,7 +38,7 @@ Developers > Webhooks > Add endpoint:
 
 Reveal the signing secret (`whsec_...`) and store it as `STRIPE_WEBHOOK_SECRET`.
 
-On a development computer, the Stripe CLI forwards test events instead: `stripe listen --forward-to localhost:8000/api/webhooks/stripe`. It prints its own `whsec_` secret for that session.
+On a development computer, the Stripe CLI forwards test events instead: `stripe listen --latest --forward-to localhost:8000/api/webhooks/stripe` (`--latest` gives the API version above). It prints its own `whsec_` secret for that session.
 
 ### 3. Customer Portal
 Settings > Billing > Customer portal: allow updating payment methods and viewing invoices. Switch off plan changes and cancellation in the portal, because Kyro makes those itself (they must go through the entitlement rules).
@@ -54,15 +52,15 @@ Leave Stripe Tax off until the team has a legal entity and tax registrations (Q-
 ### 6. Check
 With the stack running and the variables set, buy Starter monthly in Settings > Plan & billing with the test card `4242 4242 4242 4242`. The plan must change only after the webhook arrives (watch the API log for `webhook_processed`). Then upgrade to Pro, schedule a downgrade, undo it, cancel, buy 10 credits, and use `4000 0000 0000 0341` (attaches but fails) to see the grace notice.
 
-## Safepay (PKR), unverified
+## Safepay (PKR), sandbox only
 
-The adapter is behind `SAFEPAY_ENABLED=false` and labelled "Unverified" (D-075).
+PKR checkout is open when `SAFEPAY_ENABLED=true`; live mode is refused (D-075, D-109).
 
 1. In the Safepay sandbox dashboard, copy the API key (`SAFEPAY_API_KEY`) and the secret key (`SAFEPAY_SECRET_KEY`).
 2. Developers > Endpoints: add `<API_URL>/api/webhooks/safepay` and copy its shared secret as `SAFEPAY_WEBHOOK_SECRET`.
-3. Set `SAFEPAY_ENABLED=true` on a development computer only, pay one Starter month with a sandbox card, and check:
+3. Set `SAFEPAY_ENABLED=true`, pay one Starter month with a sandbox card, and check that Safepay returns you to Settings > Plan & billing with "Safepay confirmed your payment". This works on a development computer, without a webhook. Once the API has a public address, also check:
    - the API log shows `webhook_processed` for `payment.succeeded`, not `webhook_signature_invalid`;
-   - the plan changed only after the webhook;
+   - the plan changed once, although both the return and the webhook confirm it;
    - the stored event has the `evt_` token and the tracker.
 4. Record the result in Q-017. If the signature fails, keep the flag off and record the raw header and the body length (never the body) for the fix.
 - Partial refunds (`charge.refunded` with `refunded` false) leave the top-up credits in place and are logged as `stripe_partial_refund`: decide by hand whether to adjust credits in the admin console.

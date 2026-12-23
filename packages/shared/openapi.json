@@ -12541,7 +12541,7 @@
           "billing"
         ],
         "summary": "Start Checkout",
-        "description": "API-42. Opens Stripe Checkout. Nothing changes until Stripe's signed event arrives.",
+        "description": "API-42. Opens Stripe Checkout, or Safepay's page for PKR. Nothing changes until the provider\nconfirms the payment.",
         "operationId": "startCheckout",
         "requestBody": {
           "content": {
@@ -12616,6 +12616,113 @@
           },
           "503": {
             "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/billing/safepay/confirm": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "summary": "Confirm Safepay",
+        "description": "D-109: the customer is back from Safepay's page. The tracker only says which order to look\nat: Kyro reads the payment from Safepay and applies it once, as the webhook does.",
+        "operationId": "confirmSafepay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SafepayReturn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafepayOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
             "content": {
               "application/json": {
                 "schema": {
@@ -13059,7 +13166,7 @@
           "billing"
         ],
         "summary": "Buy Top Up",
-        "description": "API-44. 10 credits, valid 12 months, granted when Stripe confirms the payment.",
+        "description": "API-44. 10 credits, valid 12 months, granted when the provider confirms the payment.",
         "operationId": "buyTopUp",
         "requestBody": {
           "content": {
@@ -21187,6 +21294,40 @@
           "target"
         ],
         "title": "Routed"
+      },
+      "SafepayOutcome": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "paid",
+              "failed",
+              "reversed",
+              "stale"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SafepayOutcome"
+      },
+      "SafepayReturn": {
+        "properties": {
+          "tracker": {
+            "type": "string",
+            "pattern": "^track_[A-Za-z0-9_-]{1,100}$",
+            "title": "Tracker"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tracker"
+        ],
+        "title": "SafepayReturn"
       },
       "Save": {
         "properties": {

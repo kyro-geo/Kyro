@@ -1,5 +1,5 @@
-"""Safepay (PKR), unverified and off by default (FR-10.5, D-075). Contract tests on recorded-shape
-answers: nothing here reaches Safepay."""
+"""Safepay (PKR), off by default (FR-10.5, D-075, D-109). Contract tests on the shapes that the real
+sandbox answered with on 23 December 2026: nothing here reaches Safepay."""
 
 import hashlib
 import hmac
@@ -7,6 +7,7 @@ import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
 import httpx2
@@ -21,6 +22,8 @@ from kyro_api.billing.stripe import BillingNotReadyError, SignatureError
 from kyro_api.settings import Settings
 from pydantic import SecretStr
 from seed import create_user
+from test_billing_api import user_of
+from test_brands_api import code, login
 
 Connection = psycopg.Connection[Any]
 START = datetime(2026, 12, 1, tzinfo=UTC)
@@ -121,7 +124,7 @@ def test_the_tracker_may_be_an_object() -> None:
 
 
 class FakeSafepay:
-    """Answers in the shapes the SDK documents; records requests."""
+    """Answers in the shapes the real sandbox used (D-109); records requests."""
 
     def __init__(self) -> None:
         self.states: dict[str, tuple[str, int]] = {}
@@ -132,15 +135,20 @@ class FakeSafepay:
         assert request.headers["x-sfpy-merchant-secret"] == "secret_test"
         if request.url.path == "/order/payments/v3/":
             body = json.loads(request.content)
+            assert body["merchant_api_key"] == "sec_test"
             tracker = f"track_{uuid4().hex[:12]}"
             self.states[tracker] = ("TRACKER_STARTED", body["amount"])
             return httpx2.Response(200, json={"data": {"tracker": {"token": tracker}}})
+        if request.url.path == "/client/passport/v1/token":
+            return httpx2.Response(200, json={"data": "tbt token/1"})
         tracker = request.url.path.rsplit("/", 1)[-1]
         if tracker not in self.states:
             return httpx2.Response(404, json={"error": "unknown"})
         state, amount = self.states[tracker]
-        return httpx2.Response(200, json={"data": {"tracker": {
-            "token": tracker, "state": state, "amount": amount, "currency": "PKR"}}})  # fmt: skip
+        total = {"currency": "PKR", "amount": amount}
+        return httpx2.Response(200, json={"ok": True, "data": {
+            "token": tracker, "state": state,
+            "purchase_totals": {"quote_amount": total, "base_amount": total}}})  # fmt: skip
 
     def pay(self, tracker: str, state: str = "TRACKER_ENDED", amount: int | None = None) -> None:
         self.states[tracker] = (state, self.states[tracker][1] if amount is None else amount)
@@ -450,3 +458,74 @@ def test_a_renewal_paid_after_the_plan_changed_cuts_no_paid_time(
     pkr.apply(db, client, renew, now=START + 2 * DAY)
     assert order_status(db, renew) == "stale"
     assert current(db, user)[0] == "pro" and current(db, user)[4] == START + 31 * DAY
+
+
+# The checkout and the return from Safepay's page (D-109) ------------------------------------
+
+
+@pytest.fixture
+def pkr_api(api: TestClient, client: safepay_api.SafepayClient) -> TestClient:
+    api.app.dependency_overrides[webhooks.get_safepay] = lambda: client  # type: ignore[attr-defined]
+    return api
+
+
+STARTER = {"plan": "starter", "period": "month", "currency": "PKR"}
+
+
+def checkout(api: TestClient, headers: dict[str, str]) -> dict[str, list[str]]:
+    response = api.post("/api/billing/checkout", json=STARTER, headers=headers)
+    assert response.status_code == 200, response.text
+    url = urlsplit(response.json()["url"])
+    assert (url.scheme, url.netloc, url.path) == (
+        "https",
+        "sandbox.api.getsafepay.com",
+        "/embedded/",
+    )
+    return parse_qs(url.query)
+
+
+def test_a_pkr_checkout_is_paid_on_safepays_page_and_confirmed_on_return(
+    pkr_api: TestClient, db: Connection, fake: FakeSafepay
+) -> None:
+    headers = login(db)
+    query = checkout(pkr_api, headers)
+    tracker = query["tracker"][0]
+    assert query["tbt"] == ["tbt token/1"]
+    assert query["redirect_url"][0].endswith("/settings/safepay")  # No query: Safepay adds one.
+    assert fake.states[tracker] == ("TRACKER_STARTED", 399900)  # The amount of the prices table.
+
+    def confirm() -> Any:
+        return pkr_api.post("/api/billing/safepay/confirm", json={"tracker": tracker},
+                            headers=headers)  # fmt: skip
+
+    assert confirm().json() == {"status": "open"}  # Coming back without paying buys nothing.
+    fake.pay(tracker)
+    assert confirm().json() == {"status": "paid"}
+    first = current(db, user_of(headers))
+    assert first[:3] == ("starter", "month", "active")
+    assert confirm().json() == {"status": "paid"}  # Reloading the page adds no second period.
+    assert current(db, user_of(headers)) == first
+    assert pkr_api.get("/api/billing", headers=headers).json()["pkr_open"] is True
+
+
+def test_a_payment_can_be_confirmed_only_by_its_owner(
+    pkr_api: TestClient, db: Connection, fake: FakeSafepay
+) -> None:
+    tracker = checkout(pkr_api, login(db))["tracker"][0]
+    fake.pay(tracker)
+    other = pkr_api.post("/api/billing/safepay/confirm", json={"tracker": tracker},
+                         headers=login(db))  # fmt: skip
+    assert other.status_code == 404
+    assert order_status(db, tracker) == "open"
+
+
+def test_a_wrong_amount_is_not_confirmed(
+    pkr_api: TestClient, db: Connection, fake: FakeSafepay
+) -> None:
+    headers = login(db)
+    tracker = checkout(pkr_api, headers)["tracker"][0]
+    fake.pay(tracker, amount=3999)
+    answer = pkr_api.post("/api/billing/safepay/confirm", json={"tracker": tracker},
+                          headers=headers)  # fmt: skip
+    assert code(answer) == (502, "safepay_unconfirmed")
+    assert order_status(db, tracker) == "open"

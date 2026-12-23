@@ -1,16 +1,17 @@
-"""Safepay for PKR payments, sandbox only. UNVERIFIED (D-075, Q-017).
+"""Safepay for PKR payments, sandbox only (D-075, D-109, Q-017).
 
 Read against Safepay's documentation and SDK READMEs of 22 December 2026
 (safepay-docs.netlify.app, github.com/getsafepay/safepay-python). They settle the webhook header
 (`X-SFPY-SIGNATURE`), its algorithm (HMAC-SHA512, hex), the event shape (`token` starting `evt_`,
-`type`, `data.tracker`) and the tracker states (`TRACKER_ENDED` means paid). They do not settle:
-- whether the signature covers the raw body (the Python SDK) or a re-serialised body (the docs
-  sample). Kyro checks the raw body, the stricter reading;
-- the full request of `POST /order/payments/v3/` and the reporter path used to read a payment;
-- the hosted checkout URL, so the PKR checkout stays closed on screen.
+`type`, `data.tracker`) and the tracker states (`TRACKER_ENDED` means paid).
 
-So the adapter is off (`SAFEPAY_ENABLED=false`) and refuses live mode. A payment counts only after
-Kyro reads its state from Safepay itself, never from the webhook's body.
+Checked against the real sandbox on 23 December 2026 (D-109): the request that opens a payment, the
+one-hour checkout token, the hosted page's address, and the shape of the reporter's answer. Not yet
+seen: a real webhook, so whether its signature covers the raw body (the Python SDK) or a
+re-serialised body (the docs sample) is open. Kyro checks the raw body, the stricter reading.
+
+The adapter is off unless `SAFEPAY_ENABLED=true` and refuses live mode. A payment counts only after
+Kyro reads its state from Safepay itself, never from the webhook's body or the return address.
 """
 
 import hashlib
@@ -19,6 +20,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Any, Literal
+from urllib.parse import urlencode
 
 import httpx2
 import structlog
@@ -106,10 +108,12 @@ def parse_event(body: bytes) -> Event:
 class SafepayClient:
     def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None) -> None:
         check_ready(settings)
+        self._api_key = settings.safepay_api_key.get_secret_value()
         self._secret = settings.safepay_secret_key.get_secret_value()
         self._http = httpx2.Client(base_url=SANDBOX, timeout=TIMEOUT, transport=transport)
 
-    def _call(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _call(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        """The `data` of Safepay's answer."""
         try:
             headers = {"X-SFPY-MERCHANT-SECRET": self._secret}
             response = self._http.request(method, path, json=body, headers=headers)
@@ -124,15 +128,21 @@ class SafepayClient:
             raise SafepayError("safepay_bad_answer") from None
         if not isinstance(answer, dict):
             raise SafepayError("safepay_bad_answer")
-        inner = answer.get("data")
-        return inner if isinstance(inner, dict) else answer
+        return answer.get("data")
+
+    def _object(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        data = self._call(method, path, body)
+        if not isinstance(data, dict):
+            raise SafepayError("safepay_bad_answer")
+        return data
 
     def create_tracker(self, amount_minor: int, order_id: str) -> str:
         """A payment session for `amount_minor` paisa ("the lowest denomination", per the Python
-        SDK; to confirm in the sandbox, Q-017). Returns its `track_` token."""
-        answer = self._call("POST", "/order/payments/v3/", {
-            "amount": amount_minor, "currency": "PKR", "intent": "CYBERSOURCE",
-            "mode": "payment", "metadata": {"order_id": order_id},
+        SDK). Returns its `track_` token."""
+        answer = self._object("POST", "/order/payments/v3/", {
+            "merchant_api_key": self._api_key, "amount": amount_minor, "currency": "PKR",
+            "intent": "CYBERSOURCE", "mode": "payment", "include_fees": False,
+            "metadata": {"order_id": order_id},
         })  # fmt: skip
         tracker = answer.get("tracker")
         token = tracker.get("token") if isinstance(tracker, dict) else None
@@ -140,16 +150,30 @@ class SafepayClient:
             raise SafepayError("safepay_bad_answer")
         return token
 
+    def checkout_url(self, tracker: str, redirect_url: str, cancel_url: str) -> str:
+        """Safepay's hosted payment page. Its token lasts one hour, so each click makes a new one.
+        Safepay adds `?tracker=` to `redirect_url`, which must have no query of its own."""
+        token = self._call("POST", "/client/passport/v1/token")
+        if not isinstance(token, str) or not token:
+            raise SafepayError("safepay_bad_answer")
+        query = urlencode({
+            "tbt": token, "tracker": tracker, "environment": "sandbox", "source": "hosted",
+            "redirect_url": redirect_url, "cancel_url": cancel_url,
+        })  # fmt: skip
+        return f"{SANDBOX}/embedded/?{query}"
+
     def state(self, tracker: str) -> tuple[State, int, str]:
         """The payment's state, amount in paisa and currency, read from Safepay itself."""
         if not _TOKEN.fullmatch(tracker):
             raise SafepayError("safepay_bad_tracker")
-        answer = self._call("GET", f"/reporter/api/v1/payments/{tracker}")
-        inner = answer.get("tracker")
+        answer = self._object("GET", f"/reporter/api/v1/payments/{tracker}")
+        inner = answer.get("tracker")  # The SDK documents this level; the sandbox leaves it out.
         found: dict[str, Any] = inner if isinstance(inner, dict) else answer
-        raw = found.get("state")
-        amount = found.get("amount")
-        currency = found.get("currency")
+        totals = found.get("purchase_totals")
+        quote = totals.get("quote_amount") if isinstance(totals, dict) else None
+        if found.get("token") != tracker or not isinstance(quote, dict):
+            raise SafepayError("safepay_bad_answer")
+        raw, amount, currency = found.get("state"), quote.get("amount"), quote.get("currency")
         if not isinstance(raw, str) or type(amount) is not int or not isinstance(currency, str):
             raise SafepayError("safepay_bad_answer")
         return _STATES.get(raw, "open"), amount, currency.upper()

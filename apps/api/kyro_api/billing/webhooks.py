@@ -100,7 +100,7 @@ async def stripe_webhook(
 
 
 def get_safepay(settings: Annotated[Settings, Depends(get_settings)]) -> Any:
-    """The Safepay client, or None while the unverified adapter is off (D-075)."""
+    """The Safepay client, or None while the adapter is off (D-075)."""
     try:
         return safepay_api.SafepayClient(settings)
     except stripe_api.BillingNotReadyError:
@@ -114,8 +114,9 @@ async def safepay_webhook(
     connect: Annotated[Connect, Depends(connector)],
     client: Annotated[Any, Depends(get_safepay)],
 ) -> Any:
-    """UNVERIFIED (D-075). Off unless SAFEPAY_ENABLED. The body is only a hint: the order is applied
-    from the state Kyro reads from Safepay (billing.pkr.apply)."""
+    """No real Safepay webhook has been seen yet (D-109). Off unless SAFEPAY_ENABLED.
+    The body is only a hint: the order is applied from the state that Kyro reads from Safepay
+    (billing.pkr.apply)."""
     if client is None:
         return _answer(404, "not_found")
     secret = settings.safepay_webhook_secret.get_secret_value()

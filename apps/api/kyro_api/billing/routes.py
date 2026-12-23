@@ -15,11 +15,13 @@ from uuid import UUID, uuid4
 
 import structlog
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from kyro_api.auth import CurrentUser
-from kyro_api.billing import catalog
+from kyro_api.billing import catalog, pkr
+from kyro_api.billing.safepay import SafepayClient, SafepayError
 from kyro_api.billing.stripe import BillingNotReadyError, StripeClient, StripeError
+from kyro_api.billing.webhooks import get_safepay
 from kyro_api.db import Database
 from kyro_api.entitlements import Rights
 from kyro_api.errors import problem, responses
@@ -42,6 +44,7 @@ def get_stripe(settings: Annotated[Settings, Depends(get_settings)]) -> StripeCl
 
 
 StripeDep = Annotated[StripeClient | None, Depends(get_stripe)]
+SafepayDep = Annotated[SafepayClient | None, Depends(get_safepay)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
@@ -111,8 +114,9 @@ class Billing(BaseModel):
 
 @router.get("", operation_id="getBilling", responses=responses(401, 403))
 def get_billing(
-    user: CurrentUser, connection: Database, settings: SettingsDep, stripe: StripeDep
-) -> Billing:
+    user: CurrentUser, connection: Database, settings: SettingsDep, stripe: StripeDep,
+    safepay: SafepayDep,
+) -> Billing:  # fmt: skip
     """FR-10.10: what the provider's events have recorded. Every number comes from a stored row."""
     sub = connection.execute(
         "select plan_id, status, provider, currency, period, current_period_end, "
@@ -139,7 +143,7 @@ def get_billing(
     return Billing(
         test_mode=not settings.billing_live_mode,
         usd_open=usd,
-        pkr_open=False,  # D-075: Safepay is unverified and off.
+        pkr_open=safepay is not None,  # SAFEPAY_ENABLED, sandbox only (D-075, D-109).
         subscription=Subscription(**dict(zip(names, sub, strict=True))) if sub else None,
         extra_questions=[
             ExtraQuestions(quantity=q, status=s, current_period_end=e) for q, s, e in extra
@@ -160,6 +164,34 @@ class CheckoutRequest(BaseModel):
 
 class Redirect(BaseModel):
     url: str
+
+
+_ORDER_REFUSALS = {
+    "already_subscribed": "You already have a plan paid in USD. Change it there instead.",
+    "change_at_renewal": "Choose this when your paid period ends.",
+    "no_change": "There is nothing to pay for this change.",
+}
+
+
+def _pay_in_pkr(client: SafepayClient | None, connection: Database, settings: Settings, user: UUID,
+                *, plan: str | None, period: str) -> Redirect:  # fmt: skip
+    """D-109: records an order priced from the `prices` table and opens Safepay's hosted page."""
+    if client is None:
+        raise _pkr_closed()
+    try:
+        tracker = pkr.create_order(connection, client, user, plan=plan, period=period)
+        url = client.checkout_url(
+            tracker,
+            redirect_url=f"{settings.site_url}/settings/safepay",
+            cancel_url=f"{settings.site_url}/settings?tab=billing&currency=PKR",
+        )
+    except ValueError as error:
+        code = str(error)
+        raise problem(409, code, _ORDER_REFUSALS.get(code, "This can't be paid now.")) from None
+    except SafepayError as error:
+        message = "The payment service did not answer. Nothing was charged."
+        raise problem(502, error.code, message) from None
+    return Redirect(url=url)
 
 
 def _customer(connection: Database, user: UUID) -> dict[str, Any]:
@@ -195,11 +227,13 @@ def _on_sale(connection: Database, settings: Settings, plan: str) -> None:
              responses=responses(400, 401, 403, 409, 502, 503))  # fmt: skip
 def start_checkout(
     body: CheckoutRequest, user: CurrentUser, connection: Database, settings: SettingsDep,
-    stripe: StripeDep,
+    stripe: StripeDep, safepay: SafepayDep,
 ) -> Redirect:  # fmt: skip
-    """API-42. Opens Stripe Checkout. Nothing changes until Stripe's signed event arrives."""
+    """API-42. Opens Stripe Checkout, or Safepay's page for PKR. Nothing changes until the provider
+    confirms the payment."""
     if body.currency == "PKR":
-        raise _pkr_closed()
+        _on_sale(connection, settings, body.plan)
+        return _pay_in_pkr(safepay, connection, settings, user, plan=body.plan, period=body.period)
     client = _require(stripe)
     current = _current(connection, user)
     if current and current[4] is not None:
@@ -227,6 +261,39 @@ def start_checkout(
     except StripeError as error:
         raise _failed(error) from None
     return Redirect(url=str(session.get("url")))
+
+
+class SafepayReturn(BaseModel):
+    tracker: Annotated[str, Field(pattern=r"^track_[A-Za-z0-9_-]{1,100}$")]
+
+
+class SafepayOutcome(BaseModel):
+    # "stale": paid after the account changed, so it bought nothing; the team refunds it.
+    status: Literal["open", "paid", "failed", "reversed", "stale"]
+
+
+@router.post("/safepay/confirm", operation_id="confirmSafepay",
+             responses=responses(400, 401, 403, 404, 409, 502))  # fmt: skip
+def confirm_safepay(
+    body: SafepayReturn, user: CurrentUser, connection: Database, safepay: SafepayDep
+) -> SafepayOutcome:
+    """D-109: the customer is back from Safepay's page. The tracker only says which order to look
+    at: Kyro reads the payment from Safepay and applies it once, as the webhook does."""
+    if safepay is None:
+        raise _pkr_closed()
+    mine = "select status from payment_orders where tracker = %s and user_id = %s"
+    if connection.execute(mine, (body.tracker, user)).fetchone() is None:
+        raise problem(404, "order_not_found", "We can't find this payment.")
+    try:
+        with connection.transaction():
+            pkr.apply(connection, safepay, body.tracker)
+    except (SafepayError, ValueError):
+        # Unreachable, or an amount that is not the order's (logged there for the team).
+        raise problem(502, "safepay_unconfirmed",
+                      "We could not confirm this payment with Safepay yet.") from None  # fmt: skip
+    row = connection.execute(mine, (body.tracker, user)).fetchone()
+    assert row is not None  # noqa: S101 - read above, and orders are never deleted alone
+    return SafepayOutcome(status=row[0])
 
 
 # Plan changes ------------------------------------------------------------------------------
@@ -480,12 +547,12 @@ def _paid_plan(rights: Rights) -> None:
              responses=responses(401, 402, 403, 409, 502, 503))  # fmt: skip
 def buy_top_up(
     body: TopUpRequest, user: CurrentUser, rights: Rights, connection: Database,
-    settings: SettingsDep, stripe: StripeDep,
+    settings: SettingsDep, stripe: StripeDep, safepay: SafepayDep,
 ) -> Redirect:  # fmt: skip
-    """API-44. 10 credits, valid 12 months, granted when Stripe confirms the payment."""
+    """API-44. 10 credits, valid 12 months, granted when the provider confirms the payment."""
     _paid_plan(rights)
     if body.currency == "PKR":
-        raise _pkr_closed()
+        return _pay_in_pkr(safepay, connection, settings, user, plan=None, period="once")
     client = _require(stripe)
     price = catalog.price_id(settings, catalog.TOP_UP, "once")
     if price is None:

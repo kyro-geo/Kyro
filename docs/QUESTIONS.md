@@ -82,6 +82,8 @@ While the app is in "Testing" status, Google ends its refresh tokens after 7 day
 - **Default:** everything is built and tested on recorded Google replies; the Connect button stays hidden until the three variables exist.
 
 ### Q-016: Stripe test-mode setup for Phase 8
+**Answered, 23 December 2026:** the team uses its own test keys. Products, 8 prices and the Customer Portal exist in the test account, and `STRIPE_PRICE_IDS` is stored. Open: step 4 (Smart Retries), and a public webhook endpoint once the API is hosted. The steps below are kept for reference.
+
 The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.env`. Kyro never creates or changes anything in the Stripe dashboard. Please do these steps in **test mode** and confirm here by name only; `docs/runbooks/billing-setup.md` gives the exact clicks and amounts:
 1. Create one Product per plan (Starter, Pro, Agency) with a monthly and a yearly Price, plus a "10 credits" one-time Price and a "25 extra questions" monthly Price, in USD, with the amounts of the `prices` table. Store the IDs as `STRIPE_PRICE_IDS` (format in the runbook).
 2. Create a webhook endpoint for `<API_URL>/api/webhooks/stripe` with the events listed in the runbook, on API version `2026-12-16.endive`, and store its signing secret as `STRIPE_WEBHOOK_SECRET`. For local tests, `stripe listen --forward-to localhost:8000/api/webhooks/stripe` prints a separate secret.
@@ -91,6 +93,8 @@ The team reports that `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are in `.e
 - **Default:** without `STRIPE_PRICE_IDS`, checkout answers "Payments are not set up yet" and nothing is charged. CI never calls Stripe.
 
 ### Q-017: Safepay sandbox for Phase 8
+**Partly answered, 23 December 2026 (D-109):** `SAFEPAY_API_KEY` and `SAFEPAY_SECRET_KEY` are set, and the request, amount unit, report path and checkout page are confirmed in the sandbox. Open: `SAFEPAY_WEBHOOK_SECRET`, what the webhook signature covers, and one completed payment.
+
 `SAFEPAY_API_KEY` is reported in `.env`. Still needed, by name: `SAFEPAY_SECRET_KEY` (the merchant secret for server calls, if it differs from the API key) and `SAFEPAY_WEBHOOK_SECRET` (Developers > Endpoints > shared secret, for the endpoint `<API_URL>/api/webhooks/safepay`). Then one sandbox payment must be made by hand to confirm three points the documentation leaves open (D-075): what the signature covers, the hosted checkout address, and the event fields. Until then the adapter is labelled "Unverified" and stays behind `SAFEPAY_ENABLED`, which is off.
 - **Default:** PKR prices are shown, and PKR checkout says "PKR payments are not open yet".
 - **Also to confirm in the sandbox** (the adapter assumes them, `billing/safepay.py`): where the `sec_` API key goes in `POST /order/payments/v3/`; the path that reports a payment's state (assumed `/reporter/api/v1/payments/{tracker}`); that `amount` is in paisa (Rs 3,999 sent as 399900), since a rupee amount would charge 100 times the price; and whether checkout needs a TBT token or a `cks_` checkout secret. The orders, proration and webhook are built and tested on recorded shapes.

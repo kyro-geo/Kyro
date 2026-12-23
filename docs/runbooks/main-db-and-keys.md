@@ -100,9 +100,9 @@ The VPS is paid, so the team approves it first. Today the repository has only th
    - `GOOGLE_DATA_CLIENT_ID`, `GOOGLE_DATA_CLIENT_SECRET`, `GOOGLE_TOKEN_KEYS` (from `uv run python scripts/new_token_key.py`)
    - `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`
    - `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` (`docs/runbooks/email-domain.md`)
-   - `STRIPE_SECRET_KEY` (a **test** key), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_IDS` (`docs/runbooks/billing-setup.md`)
+   - `STRIPE_SECRET_KEY` (a **test** key), `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_IDS` (`docs/runbooks/billing-setup.md`), and `SAFEPAY_ENABLED=true` with the Safepay sandbox keys
    - `SENTRY_DSN`, `TURNSTILE_SECRET_KEY`
-   - Leave unset: `BILLING_LIVE_MODE`, `RETENTION_DELETE_ENABLED`, `SAFEPAY_ENABLED`, `DATAFORSEO_ENABLED`, `SERPER_ENABLED`, `SUPABASE_JWT_SECRET`, `KYRO_IN_COMPOSE`, `ALLOW_REMOTE_DATABASE_HOST`, `ALLOW_REMOTE_REDIS_HOST`.
+   - Leave unset: `BILLING_LIVE_MODE`, `RETENTION_DELETE_ENABLED`, `DATAFORSEO_ENABLED`, `SERPER_ENABLED`, `SUPABASE_JWT_SECRET`, `KYRO_IN_COMPOSE`, `ALLOW_REMOTE_DATABASE_HOST`, `ALLOW_REMOTE_REDIS_HOST`.
 5. Check `https://<api host>/api/ready`. It must answer, and the logs must show no settings error.
 
 ### A8. The web app on Vercel

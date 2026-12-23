@@ -16,6 +16,7 @@ from kyro_api.jobs import (
     PLAN_KEYWORD_FETCHES,
     PLAN_MEASUREMENTS,
     PLAN_SITEMAP_CHECKS,
+    QUEUE_ALERTS,
     QUEUE_RENEWAL_REMINDERS,
     QUEUE_WEEKLY_EMAILS,
     RELEASE_CREDITS,
@@ -77,6 +78,7 @@ app.conf.update(
         # Off unless DATAFORSEO_ENABLED: the task returns at once (D-094).
         "plan-keyword-fetches": {"task": PLAN_KEYWORD_FETCHES, "schedule": 3600.0},
         # Each competitor's sitemap once a day (FR-3.5); hourly finds the ones due.
+        "queue-alerts": {"task": QUEUE_ALERTS, "schedule": 3600.0},
         "plan-sitemap-checks": {"task": PLAN_SITEMAP_CHECKS, "schedule": 3600.0},
     },
 )

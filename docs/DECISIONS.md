@@ -1414,3 +1414,16 @@ Customer effect: Starter and above export the dashboard as a PDF from any browse
 Cost effect: none.
 SRS replacement text: FR-8.3 add: "The browser saves the print page as a PDF." FT-44 expected result: "PDF for Starter, Pro and Agency; the white-label option only on Agency; a white-label request on another plan returns 402 and the standard PDF."
 Reversible: yes (features `pdf_report` and `white_label` in the plans table).
+
+## D-098: Score-change and usage alerts by email
+Affects: FR-2.5, BR-10, FR-10.18, UC-24, FT-12, IT-08, D-047, D-080, D-083
+Problem and evidence: FR-2.5 asks for an email only when a score change exceeds its band; D-047 left that email for later. Settings > Notifications listed "A real change" and "Near a usage limit" as not available yet (D-080).
+Options: A) alert on every new score that leaves the band, during the week; B) alert on ended weeks only; C) leave both to the weekly email.
+Decision: B for score changes, plus a usage alert.
+- **Score change.** An hourly job compares each engine's Measured Score for an ended week (ended in the customer's time zone) with the week before. When the 95% bands do not overlap (Algorithm 2), it queues one email per brand and week. The email lists only those engines, on the plan, with both bands. It names an engine model change when the stored model IDs differ, and says the change is an observation, not a cause. A week in progress can still move, so it never triggers an alert.
+- **Usage.** On paid plans, the same job queues one email per allowance and monthly cycle when 80% of the monthly credits, spot-checks or Off-Site drafts are used. The email says that measuring never uses credits, and names top-ups only for credits. It re-checks the cycle and the use when it is sent.
+- Both are composed from the stored records at send time. Each has its own switch and a one-click unsubscribe (RFC 8058, D-083), and neither is queued without the signing key. "A fix verified" and "A broken connection" stay listed as not available yet.
+Customer effect: one email when a score really moves, and a warning before a monthly allowance runs out.
+Cost effect: none (Resend sends within the current plan).
+SRS replacement text: FR-2.5 add: "The comparison uses ended weeks only, in the user's time zone." FR-10.18 add: "Near a usage limit: 80% of a monthly allowance, once per allowance and cycle."
+Reversible: yes (switches per account; `NEAR` and `LOOK_BACK` in `kyro_api/alerts.py`).

@@ -20606,6 +20606,8 @@
             "enum": [
               "weekly_email",
               "alert_new_competitor_page",
+              "alert_real_change",
+              "alert_usage_limit",
               "all"
             ],
             "title": "Scope"

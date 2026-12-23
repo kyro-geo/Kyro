@@ -61,7 +61,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-09 | Readiness rubric | 1 | Passing | `apps/api/tests/test_readiness.py` and the dashboard in `apps/web/tests` |
 | FT-10 | Google presence | 3 | Not written |  |
 | FT-11 | Rolling score and band | 3 | Passing | `apps/api/tests/test_stats.py` (rolling); not shown on screen yet |
-| FT-12 | Alert only beyond band | 3 | Passing | Dashboard label: `supabase/tests/test_brands_api.py`, `apps/web/tests/dashboard.test.tsx`; the email waits for Phase 9 (D-047) |
+| FT-12 | Alert only beyond band | 3 | Passing | Dashboard label: `supabase/tests/test_brands_api.py`, `apps/web/tests/dashboard.test.tsx`; the email: `supabase/tests/test_alerts.py` (inside the band sends nothing, beyond it one email after the week ends, model change named, off-plan engines and the switch) (D-098) |
 | FT-13 | Accuracy Check | 3 | Passing | With a fake model: `supabase/tests/test_accuracy.py`, `apps/web/tests/queries.test.tsx`. Not run with a real model (no key) |
 | FT-14 | Competitor analysis | 5 | Passing | Statuses shared across modules: `supabase/tests/test_topic_gaps.py` |
 | FT-15 | Citation gaps | 5 | Not written |  |
@@ -199,7 +199,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | IT-05 | Run Accuracy Check | 3 | Not written |  |
 | IT-06 | Rewrite with insufficient then enough credits | 6 | Not written |  |
 | IT-07 | Upgrade plan | 8 | Not written |  |
-| IT-08 | Weekly email and alert | 9 | Not written | The beat task, outbox and send run on fixtures with a mocked Resend (`test_weekly_email.py`). Real delivery needs Q-019; the score-change alert email (UC-24) is in the backlog (D-047) |
+| IT-08 | Weekly email and alert | 9 | Not written | The beat task, outbox and send run on fixtures with a mocked Resend (`test_weekly_email.py`). Real delivery needs Q-019; the score-change alert email (UC-24) is queued and composed in `test_alerts.py` (D-098) |
 | IT-09 | Diagnose, route, pack, generate, validate, export, and measure on a fixture site | 6 | Not written |  |
 | IT-10 | Google connection end to end | 4 | Not written | Named by FR-8.9 but missing from the SRS test tables. The Phase 4 exit check; waits for the Google client and test property (Q-015) |
 

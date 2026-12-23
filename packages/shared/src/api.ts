@@ -5325,7 +5325,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "weekly_email" | "alert_new_competitor_page" | "all";
+            scope: "weekly_email" | "alert_new_competitor_page" | "alert_real_change" | "alert_usage_limit" | "all";
         };
         /** Usage */
         Usage: {

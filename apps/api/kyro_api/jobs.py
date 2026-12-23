@@ -37,6 +37,7 @@ FETCH_KEYWORDS = "kyro.fetch_keywords"
 PLAN_KEYWORD_FETCHES = "kyro.plan_keyword_fetches"
 CHECK_SITEMAPS = "kyro.check_sitemaps"
 PLAN_SITEMAP_CHECKS = "kyro.plan_sitemap_checks"
+QUEUE_ALERTS = "kyro.queue_alerts"
 
 
 class QueueUnavailableError(Exception):

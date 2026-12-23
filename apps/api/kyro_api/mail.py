@@ -34,9 +34,16 @@ STALE = timedelta(days=3)
 MOST_ATTEMPTS = 8
 WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the subscription event.
 REMINDER_AHEAD = timedelta(days=7)
-KINDS = ("receipt", "payment_failed", "renewal_reminder", "weekly", "new_competitor_pages")
+KINDS = (
+    "receipt", "payment_failed", "renewal_reminder", "weekly", "new_competitor_pages",
+    "score_change", "usage_limit",
+)  # fmt: skip
 # Alert emails and the notification switch that controls each (FR-10.18, D-096).
-ALERTS = {"new_competitor_pages": "alert_new_competitor_page"}
+ALERTS = {
+    "new_competitor_pages": "alert_new_competitor_page",
+    "score_change": "alert_real_change",
+    "usage_limit": "alert_usage_limit",
+}
 BILLING = ("receipt", "payment_failed", "renewal_reminder")
 
 
@@ -254,13 +261,18 @@ def _alert(
     connection: Connection, row: dict[str, Any], to: str, settings: Settings
 ) -> Message | None:
     """An alert email, with a one-click unsubscribe for its own switch (RFC 8058, D-083)."""
-    from kyro_api import new_pages  # Here: those modules import this one.
+    from kyro_api import alerts, new_pages  # Here: those modules import this one.
     from kyro_api.notifications import unsubscribe_token
 
     key = settings.email_token_key.get_secret_value()
     if not key:
         return None  # No unsubscribe link can be made: send nothing (D-083).
-    made = new_pages.compose(connection, row["user_id"], row["ref"], settings.site_url)
+    composer = {
+        "new_competitor_pages": new_pages.compose,
+        "score_change": alerts.compose_score,
+        "usage_limit": alerts.compose_usage,
+    }[row["kind"]]
+    made = composer(connection, row["user_id"], row["ref"], settings.site_url)
     if made is None:
         return None
     subject, lines = made

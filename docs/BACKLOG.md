@@ -150,7 +150,15 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Phase 11: Off-Site, with a CI check that no code requests Reddit (D-012) (#105 to #110, `v0.11.0`)
 - [x] Phase 12: keywords, new competitor pages, Agency brands, PDF, alerts (#112 to #118, `v0.12.0`)
 - [x] Phase 13: Page Builder, with evaluation 9 (#120 to #126, `v0.13.0`)
-- [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete
+- [ ] Phase 14: pilot report, outcome check, `EVALUATION.md`, README and CHANGELOG complete (started 23 December 2026 without the pilot inputs, D-103)
+
+## Phase 14: pilot and proof
+- [x] Local database guard for tools and tests (#127, D-104)
+- [x] Pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`) and 12 (time to first value) with their export (`eval/pilot.py`, `eval/export_pilot.py`)
+- [ ] A command that runs `scripts/check_access.py` against staging (read-only, behind the database guard's opt-in), before the first pilot owner signs up
+- [ ] Evaluation 4: shares of accepted, flagged and rejected edits per run from the `edits` table, with an alert when a share jumps; today only the fact-guard fixture run reports them
+- [ ] Evaluation 5: the real-site corpus of about 20 saved Pakistani sites, kept outside the public repository (D-020), with the expected diagnosis flags
+- [ ] Run the pilot (`docs/runbooks/pilot.md`) once Q-006, Q-009 and Q-021 are answered
 
 ## Follow-ups
 - [ ] Page Builder: the GitHub pull request for a batch (FR-6.6); today the owner downloads a ZIP (D-101, Q-024)

@@ -1,4 +1,4 @@
-"""The evaluation harness: evaluations 1, 2, 3, 7 and 8 of CLAUDE.md, Section 9.
+"""The evaluation harness: evaluations 1, 2, 3, 6, 7, 8, 9, 10 and 12 of CLAUDE.md, Section 9.
 
 Each evaluation reads people's labels from `eval/labels/<name>.jsonl` and, where the system's own
 output is compared, `eval/predictions/<name>.jsonl`. The formats are in `eval/labels/README.md`.
@@ -6,7 +6,8 @@ Without labels an evaluation reports "Not run" and the number of items it needs:
 invented. Nothing here calls a paid API; the system's output is read from what it stored.
 
 Usage: make eval
-   (or: uv run python eval/harness.py [parse|accuracy|factguard|repeatability|api_gap])
+   (or: uv run python eval/harness.py [parse|accuracy|factguard|jsonld|repeatability|api_gap|
+        page_builder|costs|ttfv])
 """
 
 import json
@@ -647,7 +648,23 @@ EVALUATIONS: dict[str, Callable[[], Report]] = {
     ),
     "api_gap": lambda: api_gap_report(load(HERE / "labels" / "api_gap.jsonl", AppComparison)),
     "page_builder": lambda: page_builder_report(),
+    "costs": lambda: pilot_report("costs"),
+    "ttfv": lambda: pilot_report("ttfv"),
 }
+
+
+def pilot_report(name: str) -> Report:
+    """Evaluations 10 and 12, from the rows `eval/export_pilot.py` wrote to `eval/work/`."""
+    import pilot
+
+    work = HERE / "work"
+    if name == "costs":
+        title, lines = pilot.cost_report(
+            load(work / "accounts.jsonl", pilot.Account), load(work / "llm_calls.jsonl", pilot.Call)
+        )
+    else:
+        title, lines = pilot.ttfv_report(load(work / "first_value.jsonl", pilot.FirstValue))
+    return Report(title, lines)
 
 
 def page_builder_report() -> Report:

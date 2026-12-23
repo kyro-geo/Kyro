@@ -110,3 +110,8 @@ def test_libpq_variables_that_redirect_are_refused(
     monkeypatch.setenv(variable, "203.0.113.7")
     with pytest.raises(RemoteDatabaseError, match=variable):
         require_local_database("postgresql://postgres@127.0.0.1/postgres", purpose="a test")
+
+
+def test_a_uri_inside_dbname_is_not_a_host() -> None:
+    # libpq does not expand it when psycopg connects, so the connection goes to localhost.
+    assert database_hosts("dbname='postgresql://db.example.com/x' host=localhost") == ["localhost"]

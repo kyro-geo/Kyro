@@ -36,7 +36,11 @@ def _is_local(host: str) -> bool:
 
 
 def database_hosts(url: str) -> list[str]:
-    """Every host and host address that `url` could connect to."""
+    """Every host and host address that `url` could connect to.
+
+    A URI inside `dbname` is not read: psycopg passes the conninfo to `PQconnectStart`, which
+    never expands it. Recheck this if connections ever use `expand_dbname`.
+    """
     try:
         params = psycopg.conninfo.conninfo_to_dict(url)
     except psycopg.Error as error:

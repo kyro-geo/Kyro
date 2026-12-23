@@ -2,18 +2,19 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Any
 from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import credits, jobs, mail, outcomes, pipeline, retention, weekly
+from kyro_api import credits, jobs, mail, new_pages, outcomes, pipeline, retention, weekly
 from kyro_api.billing import plans as billing_plans
 from kyro_api.blog import generation as blog_generation
 from kyro_api.blog import live as blog_live
 from kyro_api.crawler.embed import local_embedder
+from kyro_api.crawler.network import Fetcher
 from kyro_api.google import store as google_store
 from kyro_api.google.importer import due_brands, import_brand
 from kyro_api.google.store import Google
@@ -391,3 +392,19 @@ def fetch_keywords(brand_id: str) -> int:
     with database() as connection:
         guard = SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
         return keyword_store.fetch_brand(connection, provider, guard, UUID(brand_id))
+
+
+@app.task(name=jobs.PLAN_SITEMAP_CHECKS, time_limit=120)  # type: ignore[untyped-decorator]
+def plan_sitemap_checks() -> int:
+    """Hourly: brands with a competitor whose sitemap was not read in the last 20 hours."""
+    with database() as connection:
+        brands = new_pages.due_brands(connection, datetime.now(UTC))
+    for brand in brands:
+        check_sitemaps.delay(str(brand))
+    return len(brands)
+
+
+@app.task(name=jobs.CHECK_SITEMAPS, time_limit=600)  # type: ignore[untyped-decorator]
+def check_sitemaps(brand_id: str) -> int:
+    with database() as connection:
+        return new_pages.check_brand(connection, Fetcher(), UUID(brand_id))

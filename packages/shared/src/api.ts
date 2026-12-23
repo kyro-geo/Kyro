@@ -749,6 +749,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/new-competitor-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get New Pages */
+        get: operations["getNewCompetitorPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/google": {
         parameters: {
             query?: never;
@@ -4062,6 +4079,27 @@ export interface components {
              */
             paste: string;
         };
+        /** NewPage */
+        NewPage: {
+            /** Url */
+            url: string;
+            /** Competitor */
+            competitor: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+        };
+        /** NewPages */
+        NewPages: {
+            /** Pages */
+            pages: components["schemas"]["NewPage"][];
+            /** Sitemaps */
+            sitemaps: components["schemas"]["SitemapStatus"][];
+            /** Data As Of */
+            data_as_of: string | null;
+        };
         /** Notifications */
         Notifications: {
             /** Preferences */
@@ -4789,6 +4827,20 @@ export interface components {
              */
             computed_at: string;
         };
+        /** SitemapStatus */
+        SitemapStatus: {
+            /** Competitor */
+            competitor: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "succeeded" | "skipped" | "not_checked";
+            /** Reason */
+            reason: string | null;
+            /** Checked At */
+            checked_at: string | null;
+        };
         /** Source */
         Source: {
             /** Url */
@@ -5240,7 +5292,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "weekly_email" | "all";
+            scope: "weekly_email" | "alert_new_competitor_page" | "all";
         };
         /** Usage */
         Usage: {
@@ -7974,6 +8026,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Routed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getNewCompetitorPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewPages"];
                 };
             };
             /** @description Unauthorized */

@@ -163,6 +163,7 @@ const show = (changes: Partial<Parameters<typeof CompetitorsView>[0]> = {}) =>
       wins={wins}
       gaps={gaps}
       keywords={keywords}
+      newPages={{ id: "pro", name: "Pro" }}
       engine="all"
       showCompleted={false}
       keys={keys}
@@ -248,5 +249,40 @@ describe("Competitors screen", () => {
   it("locks keyword tables on Free", () => {
     show({ keywords: { ...keywords, opportunity: { id: "starter", name: "Starter" } } });
     expect(screen.getByText(/Keyword tables start on Starter/)).toBeTruthy();
+  });
+
+  it("locks new competitor pages below Pro and lists them on Pro", () => {
+    show();
+    expect(screen.getByText(/New competitor page alerts start on Pro/)).toBeTruthy();
+    cleanup();
+    show({
+      newPages: {
+        pages: [
+          {
+            url: "https://lta.example/new-service",
+            competitor: "Lahore Tax Advisors",
+            first_seen_at: "2026-12-20T06:00:00Z",
+          },
+        ],
+        sitemaps: [
+          {
+            competitor: "Lahore Tax Advisors",
+            status: "succeeded",
+            reason: null,
+            checked_at: "2026-12-20T06:00:00Z",
+          },
+          {
+            competitor: "Tariq & Associates",
+            status: "skipped",
+            reason: "No sitemap was found.",
+            checked_at: "2026-12-20T06:00:00Z",
+          },
+        ],
+        data_as_of: "2026-12-20T06:00:00Z",
+      },
+    });
+    expect(screen.getByText("https://lta.example/new-service")).toBeTruthy();
+    expect(screen.getByText(/Tariq & Associates: No sitemap was found/)).toBeTruthy();
+    expect(screen.getByText(/not proof that AI assistants will cite it/)).toBeTruthy();
   });
 });

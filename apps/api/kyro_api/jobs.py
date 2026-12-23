@@ -33,6 +33,8 @@ SEND_EMAILS = "kyro.send_emails"
 QUEUE_RENEWAL_REMINDERS = "kyro.queue_renewal_reminders"
 QUEUE_WEEKLY_EMAILS = "kyro.queue_weekly_emails"
 APPLY_RETENTION = "kyro.apply_retention"
+FETCH_KEYWORDS = "kyro.fetch_keywords"
+PLAN_KEYWORD_FETCHES = "kyro.plan_keyword_fetches"
 
 
 class QueueUnavailableError(Exception):

@@ -23,6 +23,7 @@ import {
   RemoveCompetitor,
   TrendToggle,
 } from "./forms";
+import { type KeywordTable, KeywordSection } from "./keywords";
 
 type Loaded<T> = T | "error";
 type Props = {
@@ -32,6 +33,11 @@ type Props = {
   sov: Loaded<ShareOfVoice>;
   wins: Loaded<WhereTheyWin>;
   gaps: Loaded<TopicGaps> | Lock;
+  keywords: {
+    opportunity: KeywordTable;
+    improvement: KeywordTable;
+    filters: { o_top: number | null; o_q: string; i_top: number | null; i_q: string };
+  };
   engine: string;
   showCompleted: boolean;
   keys: { competitors: string; voice: string; gaps: string };
@@ -47,6 +53,10 @@ const dateTime = (iso: string | null) =>
 export function CompetitorsView(props: Props) {
   const { brand, sov } = props;
   const asOf = sov !== "error" ? dateTime(sov.data_as_of) : null;
+  const analyzed =
+    props.competitors === "error"
+      ? []
+      : props.competitors.competitors.map((c) => c.name ?? c.domain);
   return (
     <div className={styles.page}>
       <div className="row">
@@ -66,12 +76,27 @@ export function CompetitorsView(props: Props) {
       <YourCompetitors {...props} />
       <VoiceSection {...props} />
       <GapsSection {...props} />
+      <KeywordSection
+        brand={brand.id}
+        kind="opportunity"
+        table={props.keywords.opportunity}
+        analyzed={analyzed}
+        top={props.keywords.filters.o_top}
+        q={props.keywords.filters.o_q}
+      />
+      <KeywordSection
+        brand={brand.id}
+        kind="improvement"
+        table={props.keywords.improvement}
+        analyzed={analyzed}
+        top={props.keywords.filters.i_top}
+        q={props.keywords.filters.i_q}
+      />
       <section className="card" aria-labelledby="later">
-        <h2 id="later">Keyword tables and new competitor pages</h2>
+        <h2 id="later">New competitor pages</h2>
         <p className="muted">
-          Keyword opportunities, keyword improvement and alerts for new competitor pages come in a
-          later version. They need a search data provider that the team has not set up yet, so Kyro
-          shows nothing here rather than estimates.
+          Alerts for new competitor pages come in a later version. Kyro shows nothing here until
+          then.
         </p>
       </section>
     </div>

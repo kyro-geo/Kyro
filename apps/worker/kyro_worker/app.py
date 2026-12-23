@@ -13,6 +13,7 @@ from kyro_api.jobs import (
     CORRELATION_HEADER,
     DIAGNOSE_MEASURED,
     PLAN_GOOGLE_IMPORTS,
+    PLAN_KEYWORD_FETCHES,
     PLAN_MEASUREMENTS,
     QUEUE_RENEWAL_REMINDERS,
     QUEUE_WEEKLY_EMAILS,
@@ -72,6 +73,8 @@ app.conf.update(
         # Hourly: each owner's Monday 08:00 comes at a different hour (FR-8.2).
         "queue-weekly-emails": {"task": QUEUE_WEEKLY_EMAILS, "schedule": 3600.0},
         "apply-retention": {"task": APPLY_RETENTION, "schedule": 86400.0},
+        # Off unless DATAFORSEO_ENABLED: the task returns at once (D-094).
+        "plan-keyword-fetches": {"task": PLAN_KEYWORD_FETCHES, "schedule": 3600.0},
     },
 )
 

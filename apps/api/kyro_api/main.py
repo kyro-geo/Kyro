@@ -42,6 +42,7 @@ from kyro_api.improve import (
     structure,
 )
 from kyro_api.improve import routes as improve
+from kyro_api.keywords import routes as keyword_routes
 from kyro_api.logs import configure_logging
 from kyro_api.middleware import CorrelationMiddleware
 from kyro_api.offsite import drafts as offsite_drafts
@@ -87,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(competitors.router)
     app.include_router(share_of_voice.router)
     app.include_router(topic_gaps.router)
+    app.include_router(keyword_routes.router)
     app.include_router(google.router)
     app.include_router(google_summary.router)
     app.include_router(improve.router)

@@ -10,6 +10,7 @@ import {
   type Brand,
   type Catalog,
   type CompetitorList,
+  type Keywords,
   type ShareOfVoice,
   type TopicGaps,
   type WhereTheyWin,
@@ -24,7 +25,14 @@ export const metadata: Metadata = { title: "Competitors · Kyro" };
 export default async function CompetitorsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ engine?: string; completed?: string }>;
+  searchParams: Promise<{
+    engine?: string;
+    completed?: string;
+    o_top?: string;
+    o_q?: string;
+    i_top?: string;
+    i_q?: string;
+  }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
   const brand = brands.ok ? brands.data[0] : undefined;
@@ -46,17 +54,42 @@ export default async function CompetitorsPage({
         </LockedPage>
       </Shell>
     );
-  const { engine: asked, completed } = await searchParams;
+  const { engine: asked, completed, ...asks } = await searchParams;
+  // Only Top 20 and Top 10 are offered; anything else shows all rows.
+  const topOf = (value?: string) => (value === "20" ? 20 : value === "10" ? 10 : null);
+  const filters = {
+    o_top: topOf(asks.o_top),
+    o_q: (asks.o_q ?? "").slice(0, 100),
+    i_top: topOf(asks.i_top),
+    i_q: (asks.i_q ?? "").slice(0, 100),
+  };
+  const keywordPath = (kind: string, top: number | null, q: string) => {
+    const query = new URLSearchParams({ kind });
+    if (top) query.set("top", String(top));
+    if (q) query.set("q", q);
+    return `${path}/keywords?${query.toString()}`;
+  };
   const engine = asked && /^[a-z]+$/.test(asked) ? asked : "all";
   const path = `/brands/${brand.id}`;
   const query = engine === "all" ? "" : `?engine=${engine}`;
   const gapsLock = rights.ok ? lockFor(plans, features, "topic_gaps") : null;
-  const [competitors, sov, wins, gaps] = await Promise.all([
+  const [competitors, sov, wins, gaps, opportunity, improvement] = await Promise.all([
     api<CompetitorList>("GET", `${path}/competitors`),
     api<ShareOfVoice>("GET", `${path}/sov${query}`),
     api<WhereTheyWin>("GET", `${path}/where-they-win${query}`),
     gapsLock ? Promise.resolve(null) : api<TopicGaps>("GET", `${path}/topic-gaps`),
+    api<Keywords>("GET", keywordPath("opportunity", filters.o_top, filters.o_q)),
+    api<Keywords>("GET", keywordPath("improvement", filters.i_top, filters.i_q)),
   ]);
+  // A 402 is the plan's lock: the first plan that shows keyword rows (FR-3.6).
+  const rowsLock = () => {
+    const plan = [...plans]
+      .sort((a, b) => a.rank - b.rank)
+      .find((p) => (p.limits as Record<string, number | null>).keyword_rows !== 0);
+    return plan ? { id: plan.id, name: plan.name } : { id: null, name: null };
+  };
+  const table = (reply: typeof opportunity) =>
+    reply.ok ? reply.data : reply.status === 402 ? rowsLock() : ("error" as const);
   if (!sov.ok && sov.status === 404 && engine !== "all") redirect("/competitors");
   const reading =
     competitors.ok &&
@@ -73,6 +106,11 @@ export default async function CompetitorsPage({
         sov={sov.ok ? sov.data : "error"}
         wins={wins.ok ? wins.data : "error"}
         gaps={gapsLock ?? (gaps?.ok ? gaps.data : "error")}
+        keywords={{
+          opportunity: table(opportunity),
+          improvement: table(improvement),
+          filters,
+        }}
         engine={engine}
         showCompleted={completed === "1"}
         keys={{

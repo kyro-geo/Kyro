@@ -232,3 +232,4 @@ export async function api<T>(
     problem: typeof detail === "object" && detail.message ? detail : FAILED,
   };
 }
+export type Keywords = Schemas["Keywords"];

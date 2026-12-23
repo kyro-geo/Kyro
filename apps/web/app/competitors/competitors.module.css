@@ -171,3 +171,7 @@
   background: var(--color-accent-soft);
   font-weight: 700;
 }
+
+.url {
+  overflow-wrap: anywhere;
+}

@@ -1912,6 +1912,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/page-builder/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Template
+         * @description FR-6.2: "Create template" on a pattern. The pattern becomes a shared task (BR-34). Asking
+         *     again returns the same template.
+         */
+        post: operations["createPageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Template */
+        get: operations["getPageTemplate"];
+        /**
+         * Update Template
+         * @description The owner edits the fixed text. A template that loses a variable is refused (FR-6.2).
+         */
+        put: operations["updatePageTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Template Csv
+         * @description FR-6.3: the downloadable CSV template, built from the variables: a header row only, so
+         *     no example value can pass for real data.
+         */
+        get: operations["getPageTemplateCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Batch
+         * @description FR-6.3, FT-69: every row is validated now, before any credit is used.
+         */
+        post: operations["createPageBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/batches/{batch_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Batch
+         * @description Queues the free check again, for a batch whose check could not be queued.
+         */
+        post: operations["checkPageBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brand_id}/page-builder/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Batch */
+        get: operations["getPageBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/change-results": {
         parameters: {
             query?: never;
@@ -2708,6 +2828,79 @@ export interface components {
              */
             created_at: string;
         };
+        /** Batch */
+        Batch: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Template Id
+             * Format: uuid
+             */
+            template_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "checking" | "checked" | "generating" | "generated" | "failed";
+            /** Rows */
+            rows: components["schemas"]["BatchRow"][];
+            /** Pages */
+            pages: components["schemas"]["BatchPage"][];
+            /** Warning */
+            warning: string | null;
+            /** Thresholds */
+            thresholds: {
+                [key: string]: number | string;
+            } | null;
+            estimate: components["schemas"]["Estimate"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** BatchPage */
+        BatchPage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Flagged */
+            flagged: boolean;
+            checks: components["schemas"]["PageChecks"];
+            /** Generated */
+            generated: boolean;
+        };
+        /** BatchRow */
+        BatchRow: {
+            /** Position */
+            position: number;
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /** Facts */
+            facts: string[];
+            /** Serves Place */
+            serves_place: boolean | null;
+            /**
+             * Validation
+             * @enum {string}
+             */
+            validation: "ok" | "rejected" | "duplicate";
+            /** Reason */
+            reason: string | null;
+        };
         /** Billing */
         Billing: {
             /** Test Mode */
@@ -2730,6 +2923,26 @@ export interface components {
             before: string;
             /** After */
             after: string;
+        };
+        /** Body */
+        Body: {
+            /** Title */
+            title: string;
+            /** Facts Heading */
+            facts_heading: string;
+            /** Sections */
+            sections: components["schemas"]["Section"][];
+            /** Faq */
+            faq: boolean;
+            /**
+             * Faq Question
+             * @default
+             */
+            faq_question: string;
+            /** Meta Title */
+            meta_title: string;
+            /** Hub Title */
+            hub_title: string;
         };
         /** Brand */
         Brand: {
@@ -3423,6 +3636,24 @@ export interface components {
             computed_at: string | null;
             progress: components["schemas"]["Progress"];
         };
+        /**
+         * Estimate
+         * @description FR-6.5: shown before the owner confirms. Nothing is reserved yet.
+         */
+        Estimate: {
+            /** Pages */
+            pages: number;
+            /** Credits Per Page */
+            credits_per_page: number;
+            /** Credits */
+            credits: number;
+            /** Batch Limit */
+            batch_limit: number | null;
+            /** Within Limit */
+            within_limit: boolean;
+            /** Credits Left */
+            credits_left: number;
+        };
         /** ExistingPage */
         ExistingPage: {
             /**
@@ -4024,6 +4255,16 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * NewBatch
+         * @description A CSV, or the small in-app table (FR-6.3).
+         */
+        NewBatch: {
+            /** Csv */
+            csv?: string | null;
+            /** Rows */
+            rows?: components["schemas"]["TableRow"][] | null;
+        };
         /** NewBrand */
         NewBrand: {
             /** Url */
@@ -4142,6 +4383,11 @@ export interface components {
             /** Data As Of */
             data_as_of: string | null;
         };
+        /** NewTemplate */
+        NewTemplate: {
+            /** Pattern Key */
+            pattern_key: string;
+        };
         /** Notifications */
         Notifications: {
             /** Preferences */
@@ -4231,6 +4477,24 @@ export interface components {
             kind: "opportunity" | "improvement";
             /** Keyword */
             keyword: string;
+        };
+        /**
+         * PageChecks
+         * @description Algorithm 13 for one page, and the address check of FR-6.8.
+         */
+        PageChecks: {
+            /** Similarity */
+            similarity: number;
+            /** Most Similar */
+            most_similar: number | null;
+            /** Unique Share */
+            unique_share: number;
+            /** Facts */
+            facts: number;
+            /** Flags */
+            flags: ("similar" | "low_unique_share" | "few_facts")[];
+            /** Slug Problem */
+            slug_problem: ("collision" | "exists") | null;
         };
         /** PageDiagnosis */
         PageDiagnosis: {
@@ -4839,6 +5103,13 @@ export interface components {
             /** Data As Of */
             data_as_of: string | null;
         };
+        /** Section */
+        Section: {
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
+        };
         /** Seo */
         Seo: {
             /**
@@ -5092,6 +5363,33 @@ export interface components {
             /** Answers */
             answers: number;
         };
+        /** TableRow */
+        TableRow: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+            /**
+             * Facts
+             * @default
+             */
+            facts: string;
+            /**
+             * Serves Place
+             * @default false
+             */
+            serves_place: boolean;
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
+        };
         /** TargetPrompt */
         TargetPrompt: {
             /**
@@ -5161,6 +5459,55 @@ export interface components {
              * @enum {string}
              */
             status: "open" | "in_progress" | "done";
+        };
+        /** Template */
+        Template: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Pattern */
+            pattern: string;
+            /** Variables */
+            variables: string[];
+            /** Location */
+            location: boolean;
+            body: components["schemas"]["Body"];
+            /** Slug Pattern */
+            slug_pattern: string;
+            /** Hub Path */
+            hub_path: string;
+            /** Columns */
+            columns: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "in_progress" | "done" | "verified";
+            /** Detected Pages */
+            detected_pages: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TemplateEdit */
+        TemplateEdit: {
+            body: components["schemas"]["Body"];
+            /** Slug Pattern */
+            slug_pattern: string;
+            /**
+             * Hub Path
+             * @default /
+             */
+            hub_path: string;
         };
         /** ThreadRow */
         ThreadRow: {
@@ -12940,6 +13287,500 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Patterns"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createPageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTemplate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updatePageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPageTemplateCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createPageBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checkPageBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    getPageBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Batch"];
                 };
             };
             /** @description Unauthorized */

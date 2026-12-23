@@ -10212,6 +10212,718 @@
         }
       }
     },
+    "/api/brands/{brand_id}/page-builder/templates": {
+      "post": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Create Template",
+        "description": "FR-6.2: \"Create template\" on a pattern. The pattern becomes a shared task (BR-34). Asking\nagain returns the same template.",
+        "operationId": "createPageTemplate",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTemplate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}": {
+      "get": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Read Template",
+        "operationId": "getPageTemplate",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Update Template",
+        "description": "The owner edits the fixed text. A template that loses a variable is refused (FR-6.2).",
+        "operationId": "updatePageTemplate",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Template"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/csv": {
+      "get": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Template Csv",
+        "description": "FR-6.3: the downloadable CSV template, built from the variables: a header row only, so\nno example value can pass for real data.",
+        "operationId": "getPageTemplateCsv",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/page-builder/templates/{template_id}/batches": {
+      "post": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Create Batch",
+        "description": "FR-6.3, FT-69: every row is validated now, before any credit is used.",
+        "operationId": "createPageBatch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Template Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/page-builder/batches/{batch_id}/check": {
+      "post": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Check Batch",
+        "description": "Queues the free check again, for a batch whose check could not be queued.",
+        "operationId": "checkPageBatch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand_id}/page-builder/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "page-builder"
+        ],
+        "summary": "Read Batch",
+        "operationId": "getPageBatch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Batch"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/change-results": {
       "get": {
         "tags": [
@@ -12983,6 +13695,208 @@
         ],
         "title": "AuditEntry"
       },
+      "Batch": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Template Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "checking",
+              "checked",
+              "generating",
+              "generated",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BatchRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/BatchPage"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          },
+          "thresholds": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thresholds"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "template_id",
+          "status",
+          "rows",
+          "pages",
+          "warning",
+          "thresholds",
+          "estimate",
+          "created_at"
+        ],
+        "title": "Batch"
+      },
+      "BatchPage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "flagged": {
+            "type": "boolean",
+            "title": "Flagged"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/PageChecks"
+          },
+          "generated": {
+            "type": "boolean",
+            "title": "Generated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "slug",
+          "title",
+          "flagged",
+          "checks",
+          "generated"
+        ],
+        "title": "BatchPage"
+      },
+      "BatchRow": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "serves_place": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves Place"
+          },
+          "validation": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "rejected",
+              "duplicate"
+            ],
+            "title": "Validation"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "values",
+          "facts",
+          "serves_place",
+          "validation",
+          "reason"
+        ],
+        "title": "BatchRow"
+      },
       "Billing": {
         "properties": {
           "test_mode": {
@@ -13055,6 +13969,63 @@
           "after"
         ],
         "title": "Block"
+      },
+      "Body": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "facts_heading": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Facts Heading"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Sections"
+          },
+          "faq": {
+            "type": "boolean",
+            "title": "Faq"
+          },
+          "faq_question": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Faq Question",
+            "default": ""
+          },
+          "meta_title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Meta Title"
+          },
+          "hub_title": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Hub Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "facts_heading",
+          "sections",
+          "faq",
+          "meta_title",
+          "hub_title"
+        ],
+        "title": "Body"
       },
       "Brand": {
         "properties": {
@@ -15145,6 +16116,52 @@
         "title": "EngineScore",
         "description": "`measured` is null until every answer is in and read. It is never a guess."
       },
+      "Estimate": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "credits_per_page": {
+            "type": "integer",
+            "title": "Credits Per Page"
+          },
+          "credits": {
+            "type": "integer",
+            "title": "Credits"
+          },
+          "batch_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Limit"
+          },
+          "within_limit": {
+            "type": "boolean",
+            "title": "Within Limit"
+          },
+          "credits_left": {
+            "type": "integer",
+            "title": "Credits Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "credits_per_page",
+          "credits",
+          "batch_limit",
+          "within_limit",
+          "credits_left"
+        ],
+        "title": "Estimate",
+        "description": "FR-6.5: shown before the owner confirms. Nothing is reserved yet."
+      },
       "ExistingPage": {
         "properties": {
           "page_id": {
@@ -16904,6 +17921,41 @@
         ],
         "title": "Named"
       },
+      "NewBatch": {
+        "properties": {
+          "csv": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csv"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TableRow"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NewBatch",
+        "description": "A CSV, or the small in-app table (FR-6.3)."
+      },
       "NewBrand": {
         "properties": {
           "url": {
@@ -17188,6 +18240,22 @@
         ],
         "title": "NewPages"
       },
+      "NewTemplate": {
+        "properties": {
+          "pattern_key": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 10,
+            "title": "Pattern Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pattern_key"
+        ],
+        "title": "NewTemplate"
+      },
       "Notifications": {
         "properties": {
           "preferences": {
@@ -17453,6 +18521,71 @@
           "keyword"
         ],
         "title": "OptimizeKeyword"
+      },
+      "PageChecks": {
+        "properties": {
+          "similarity": {
+            "type": "number",
+            "title": "Similarity"
+          },
+          "most_similar": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Similar"
+          },
+          "unique_share": {
+            "type": "number",
+            "title": "Unique Share"
+          },
+          "facts": {
+            "type": "integer",
+            "title": "Facts"
+          },
+          "flags": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "similar",
+                "low_unique_share",
+                "few_facts"
+              ]
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "slug_problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "collision",
+                  "exists"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "similarity",
+          "most_similar",
+          "unique_share",
+          "facts",
+          "flags",
+          "slug_problem"
+        ],
+        "title": "PageChecks",
+        "description": "Algorithm 13 for one page, and the address check of FR-6.8."
       },
       "PageDiagnosis": {
         "properties": {
@@ -19230,6 +20363,29 @@
         ],
         "title": "SearchConsole"
       },
+      "Section": {
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "heading",
+          "text"
+        ],
+        "title": "Section"
+      },
       "Seo": {
         "properties": {
           "meta_title": {
@@ -19921,6 +21077,48 @@
         "title": "Suggestion",
         "description": "A business that answers named, with how many answers named it. Never a guess: every\nsuggestion comes from stored answers."
       },
+      "TableRow": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "object",
+            "maxProperties": 2,
+            "title": "Values"
+          },
+          "facts": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Facts",
+            "default": ""
+          },
+          "serves_place": {
+            "type": "boolean",
+            "title": "Serves Place",
+            "default": false
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Address",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Phone",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "title": "TableRow"
+      },
       "TargetPrompt": {
         "properties": {
           "id": {
@@ -20132,6 +21330,114 @@
           "status"
         ],
         "title": "TaskStatus"
+      },
+      "Template": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Task Id"
+          },
+          "pattern": {
+            "type": "string",
+            "title": "Pattern"
+          },
+          "variables": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variables"
+          },
+          "location": {
+            "type": "boolean",
+            "title": "Location"
+          },
+          "body": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "slug_pattern": {
+            "type": "string",
+            "title": "Slug Pattern"
+          },
+          "hub_path": {
+            "type": "string",
+            "title": "Hub Path"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified"
+            ],
+            "title": "Status"
+          },
+          "detected_pages": {
+            "type": "integer",
+            "title": "Detected Pages"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "pattern",
+          "variables",
+          "location",
+          "body",
+          "slug_pattern",
+          "hub_path",
+          "columns",
+          "status",
+          "detected_pages",
+          "updated_at"
+        ],
+        "title": "Template"
+      },
+      "TemplateEdit": {
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "slug_pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Slug Pattern"
+          },
+          "hub_path": {
+            "type": "string",
+            "pattern": "^/[A-Za-z0-9/_-]{0,200}$",
+            "title": "Hub Path",
+            "default": "/"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body",
+          "slug_pattern"
+        ],
+        "title": "TemplateEdit"
       },
       "ThreadRow": {
         "properties": {

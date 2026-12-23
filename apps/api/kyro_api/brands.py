@@ -4,6 +4,7 @@ Plan limits come from the entitlement service (BR-46). Without billing (Phase 8)
 Free unless the team gives them a subscription or an override.
 """
 
+import hashlib
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -465,7 +466,7 @@ def save_prompts(
     "/{brand_id}/measure",
     status_code=202,
     operation_id="startMeasurement",
-    responses=responses(401, 403, 404, 409, 503),
+    responses=responses(401, 402, 403, 404, 409, 429, 503),
 )
 def start_measurement(
     brand: OwnBrand,
@@ -496,11 +497,21 @@ def start_measurement(
             raise problem(404, "brand_not_found", "We can't find this brand.")
         if not all(row):
             raise problem(409, "profile_missing", "Check your business details first.")
-        connection.execute(
-            "update prompts set status = 'active', activated_at = now() "
-            "where brand_id = %s and status = 'suggested'",
-            (brand.id,),
-        )
+        activated = [
+            str(id)
+            for (id,) in connection.execute(
+                "update prompts set status = 'active', activated_at = now() "
+                "where brand_id = %s and status = 'suggested' returning id",
+                (brand.id,),
+            ).fetchall()
+        ]
+        if activated:
+            # First runs of new questions are counted for the account each month, so a brand that
+            # is deleted and added again cannot start a new first measurement each time (D-093).
+            # A retry for the same brand and questions counts once.
+            rights = limits(connection, user)
+            digest = hashlib.sha256(",".join(sorted(activated)).encode()).hexdigest()[:32]
+            rights.use(connection, "first_runs_month", key=f"first:{digest}", amount=len(activated))
         # The first measurement asks every question on every engine of the plan at once; then the
         # weekly schedule takes over (FR-2.8). Again: only what failed or was lost is sent.
         started = connection.execute(

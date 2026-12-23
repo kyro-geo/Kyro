@@ -1430,6 +1430,16 @@
             },
             "description": "Unauthorized"
           },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -1459,6 +1469,16 @@
               }
             },
             "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
           },
           "503": {
             "content": {
@@ -1536,7 +1556,7 @@
           "brands"
         ],
         "summary": "Delete Brand",
-        "description": "FR-10.13: only after the owner types the brand's domain. The brand leaves the switcher and\nfrees its slot and its questions in the pool. Its history stays archived, never restored by an\nupgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for\nit ends now: the stored Google token and imported Google data are deleted.",
+        "description": "FR-10.13: on a plan with more than one brand, and only after the owner types the brand's\ndomain. The brand leaves the switcher and\nfrees its slot and its questions in the pool. Its history stays archived, never restored by an\nupgrade, until the retention job may delete (Q-018, D-093). Kyro's Google and GitHub access for\nit ends now: the stored Google token and imported Google data are deleted.",
         "operationId": "deleteBrand",
         "security": [
           {
@@ -1588,6 +1608,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
           },
           "403": {
             "content": {

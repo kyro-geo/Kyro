@@ -156,10 +156,23 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Local database guard for tools and tests (#127, D-104)
 - [x] `docs/EVALUATION.md`, `docs/TEAM_ACTIONS.md`, README and CHANGELOG (#130, #131)
 - [x] Pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`) and 12 (time to first value) with their export (`eval/pilot.py`, `eval/export_pilot.py`)
-- [ ] A command that runs `scripts/check_access.py` against staging (read-only, behind the database guard's opt-in), before the first pilot owner signs up
+- [x] A command that runs `scripts/check_access.py` against staging (read-only, behind the database guard's opt-in), before the first pilot owner signs up (#134, D-106)
 - [ ] Evaluation 4: shares of accepted, flagged and rejected edits per run from the `edits` table, with an alert when a share jumps; today only the fact-guard fixture run reports them
 - [ ] Evaluation 5: the real-site corpus of about 20 saved Pakistani sites, kept outside the public repository (D-020), with the expected diagnosis flags
 - [ ] Run the pilot (`docs/runbooks/pilot.md`) once Q-006, Q-009 and Q-021 are answered
+
+## After Phase 14 (23 December 2026)
+- [x] The API and worker refuse a remote database or Redis while `ENVIRONMENT` is local (#133, D-105)
+- [x] Read-only staging access check command (#134, D-106)
+- [x] Checklist to finish staging and get the provider keys: `docs/runbooks/staging-and-keys.md` (#135)
+- [x] Fact guard: a qualifier moved to the front of a sentence counts the same; two held-out sets in evaluation 3 (#136, D-107)
+- [ ] Fact guard, held-out misses first (D-107): qualifiers that are not tax, a period or a minimum are not compared ("including stamp duty", "refundable" against "non-refundable", "for all students", "In an automatic car"), and day ranges ("Monday to Saturday" for "Monday to Friday") are not facts to it. 4 planted cases reach an accepted edit in each held-out set. Write a fresh held-out set before measuring any fix
+- [ ] Fact guard, held-out false alarms (D-107, 0.479 on set 2): paraphrased prices ("is priced at", "with X-rays included", "the Rs 4,800 price of"), reworded negations ("not included", "no more than 18"), a number paired with a different noun ("40 strength and cardio machines"); consider a meaning-level check (the accuracy judge) for articles rather than more word rules
+- [ ] Fact guard: Roman Urdu qualifiers ("pehli dafa", "naye clients") are not read; "first" inside "first-time" or as a discourse word counts as a first-time price (review of #136)
+- [ ] A person reviews the fact-guard labels rev4-c3, rev4-c5 and the 192 held-out cases (Q-025)
+- [ ] A staging deploy file for the VPS (API, worker, one beat, Redis with a password, HTTPS proxy); today only the local Compose file exists (`docs/runbooks/staging-and-keys.md`, A7)
+- [ ] A read-only database role for the staging access check (D-106, option C), once the team agrees to create a role on staging
+- [ ] The evaluation harness writes its reports with CRLF line endings on Windows; write them with `newline="\n"`
 
 ## Follow-ups
 - [ ] Page Builder: the GitHub pull request for a batch (FR-6.6); today the owner downloads a ZIP (D-101, Q-024)
@@ -174,7 +187,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] PDF report: check the page breaks in Chrome, Edge, Firefox and Safari, and add a printed-page footer with the page number
 - [ ] Agency: a sweep (retention job or admin console) for Google tokens left on archived brands when deleting a brand could not reach Google (review of #112)
 - [ ] Agency: a probe already being asked when its brand is deleted still saves its answer; skip saving for archived brands (review of #112)
-- [ ] Off-Site: the shared fact guard flags a capitalised word at the start of a sentence the owner types ("Yes, we…") as an unknown name; teach it sentence openers (review of #106)
+- [ ] Fact guard (shared with Off-Site): a capitalised word at the start of a sentence is flagged as an unknown name ("Yes, we…", and on the held-out sets "Planning", "Serving", "Six", "Kam"); teach it sentence openers (review of #106; D-107)
 - [ ] Off-Site: a rate limit on `PUT /offsite/drafts/{id}` (re-checks are free and unbounded)
 - [x] Off-Site: the entitlement service's fallback refusal uses the code `limit_reached`, not the caller's code; pass the code through (Phase 14: `Entitlements.use(code=...)`)
 - [ ] Off-Site: forums other than Reddit (Quora, PakWheels) are classified but not shown; decide whether they get a section

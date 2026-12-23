@@ -263,7 +263,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await view.goto("/offsite");
     await expect(view.getByRole("heading", { name: "Off-Site", level: 1 })).toBeVisible();
     await expect(view.getByRole("region", { name: "Off-Site summary" })).toBeVisible();
-    await expect(view.getByRole("link", { name: "Best dentist in Lahore?" })).toBeVisible();
+    await expect(
+      view.getByRole("link", { name: "Best dentist in Lahore?", exact: true }),
+    ).toBeVisible();
     await expect(view.getByText("Google Business Profile")).toBeVisible();
     await expect(view.getByText("lahore-business-directory.example").first()).toBeVisible();
     await view.getByRole("link", { name: "Draft reply: Best dentist in Lahore?" }).click();

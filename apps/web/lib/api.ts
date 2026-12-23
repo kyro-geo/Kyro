@@ -15,6 +15,7 @@ export type AccountSession = Schemas["AccountSession"];
 export type Catalog = Schemas["Catalog"];
 export type Method = Schemas["Method"];
 export type Brand = Schemas["Brand"];
+export type BrandOverview = Schemas["BrandOverview"];
 export type CrawlStatus = Schemas["CrawlStatus"];
 export type EngineScore = Schemas["EngineScore"];
 export type Problem = Schemas["Problem"];

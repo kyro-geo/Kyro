@@ -15,6 +15,7 @@ import {
   type TopicGaps,
   type WhereTheyWin,
 } from "@/lib/api";
+import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
 
 import { CompetitorsView } from "./view";
@@ -35,7 +36,7 @@ export default async function CompetitorsPage({
   }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? brands.data[0] : undefined;
+  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="competitors">{null}</Shell>;
   const [rights, catalog] = await Promise.all([

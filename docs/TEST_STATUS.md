@@ -162,7 +162,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-110 | Plan changes | 8 | Passing (single brand) | `supabase/tests/test_plan_limits.py` (questions above the limit paused newest first and back on upgrade; archived brands stay archived). Agency part completes in Phase 12 |
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
 | FT-112 | Spot-checks | 3 | Passing | `supabase/tests/test_spot_checks.py`, `apps/web/tests/queries.test.tsx` |
-| FT-113 | Brands | 12 | Not written |  |
+| FT-113 | Brands | 12 | Passing | `supabase/tests/test_agency.py` (add, sixth refused, delete needs the domain, one-brand plans cannot delete) and `apps/web/e2e/agency.spec.ts` (add through setup, switch, delete after typing the domain; 360 px) |
 | FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
 | FT-115 | Trial | 8 | Passing | `supabase/tests/test_plan_limits.py` (14-day Starter trial on the first brand, no second trial per account, address or domain, Free on day 15 with every row kept) |
 | FT-116 | Top-ups | 8 | Passing | `supabase/tests/test_billing_api.py` (a paid plan needed, one-off checkout), `test_stripe_events.py` (credits granted once on the event), `test_safepay.py` (PKR, unverified) |

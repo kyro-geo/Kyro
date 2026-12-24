@@ -13,13 +13,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Wide tables scroll inside their card, so the page never scrolls sideways at 360 px. It also
-   holds the hidden labels, which are positioned absolutely, so they cannot widen the page. */
-.scroll {
-  position: relative;
-  overflow-x: auto;
-}
-
 .inline {
   display: flex;
   flex-wrap: wrap;
@@ -37,7 +30,7 @@
 
 .page {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   max-width: 1100px;
   margin: 0 auto;
   padding: 24px 16px;
@@ -46,13 +39,4 @@
 /* A grid item grows to its content by default; let wide tables scroll inside instead. */
 .page > * {
   min-width: 0;
-}
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

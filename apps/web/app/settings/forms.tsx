@@ -131,7 +131,7 @@ export function ProfileForm({
 export function EmailForm({ email }: { email: string }) {
   const [state, action, pending] = useActionState(changeEmail, {});
   return (
-    <form action={action}>
+    <form action={action} className={styles.email}>
       <label htmlFor="email">Email</label>
       <div className="row">
         <input
@@ -185,8 +185,8 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
           required
         />
       </div>
-      <Outcome state={state} />
       <div>
+        <Outcome state={state} />
         <button type="submit" disabled={pending}>
           {pending ? "Saving…" : hasPassword ? "Change password" : "Set a password"}
         </button>
@@ -199,11 +199,11 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
 export function DeleteAccountForm({ hint }: { hint: string }) {
   const [state, action, pending] = useActionState(deleteAccount, {});
   return (
-    <form action={action}>
+    <form action={action} className={styles.confirm}>
       <label htmlFor="delete-confirm">Type {hint} to confirm</label>
       <input id="delete-confirm" name="confirm" autoComplete="off" required />
       <Outcome state={state} />
-      <button className="button" type="submit" disabled={pending}>
+      <button className="button danger" type="submit" disabled={pending}>
         {pending ? "Deleting…" : "Delete my account for good"}
       </button>
     </form>
@@ -237,7 +237,7 @@ export function DeleteBrandForm({
         </label>
         <input id={id} name="domain" autoComplete="off" required />
         <Outcome state={state} />
-        <button className="button" type="submit" disabled={pending}>
+        <button className="button danger" type="submit" disabled={pending}>
           {pending ? "Deleting…" : "Delete brand"}
         </button>
       </form>
@@ -245,17 +245,44 @@ export function DeleteBrandForm({
   );
 }
 
-/** The weekly email switch (FR-10.18, FT-118). */
-export function AlertForm({ id, on, title }: { id: string; on: boolean; title: string }) {
-  const [state, action, pending] = useActionState(saveAlert, {});
+/** One email as a switch in a row, with its own Save: nothing changes before the click. */
+function EmailSwitch({
+  action,
+  name,
+  id,
+  on,
+  title,
+  detail,
+}: {
+  action: typeof saveAlert;
+  name: string;
+  id?: string;
+  on: boolean;
+  title: string;
+  detail: string;
+}) {
+  const [state, submit, pending] = useActionState(action, {});
+  const field = `email-${id ?? name}`;
   return (
-    <form action={action} className={styles.fields}>
-      <input type="hidden" name="id" value={id} />
-      <label>
-        <input type="checkbox" name="on" defaultChecked={on} />
-        Email me: {title.toLowerCase()}
-      </label>
-      <button type="submit" disabled={pending}>
+    <form action={submit} className={styles.line}>
+      {id && <input type="hidden" name="id" value={id} />}
+      <div>
+        <label htmlFor={field}>
+          <strong>{title}</strong>
+        </label>
+        <div className="muted" id={`${field}-detail`}>
+          {detail}
+        </div>
+      </div>
+      <input
+        id={field}
+        className="switch"
+        type="checkbox"
+        name={name}
+        defaultChecked={on}
+        aria-describedby={`${field}-detail`}
+      />
+      <button className="link" type="submit" disabled={pending} aria-label={`Save: ${title}`}>
         {pending ? "Saving…" : "Save"}
       </button>
       <Outcome state={state} />
@@ -263,18 +290,19 @@ export function AlertForm({ id, on, title }: { id: string; on: boolean; title: s
   );
 }
 
+export function AlertForm(props: { id: string; on: boolean; title: string; detail: string }) {
+  return <EmailSwitch action={saveAlert} name="on" {...props} />;
+}
+
+/** The weekly email switch (FR-10.18, FT-118). */
 export function WeeklyEmailForm({ on }: { on: boolean }) {
-  const [state, action, pending] = useActionState(saveNotifications, {});
   return (
-    <form action={action} className={styles.fields}>
-      <label>
-        <input type="checkbox" name="weekly_email" defaultChecked={on} />
-        Send me the weekly email
-      </label>
-      <button type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
-      </button>
-      <Outcome state={state} />
-    </form>
+    <EmailSwitch
+      action={saveNotifications}
+      name="weekly_email"
+      on={on}
+      title="Send me the weekly email"
+      detail="Score, changes and top fixes every Monday. Says “No visible change yet” when nothing moved."
+    />
   );
 }

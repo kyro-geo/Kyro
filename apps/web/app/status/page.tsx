@@ -16,10 +16,10 @@ export default async function StatusPage() {
   return (
     <main className={styles.main}>
       <h1>Service status</h1>
-      <p>
+      <p className="muted">
         Whether the web app reaches Kyro&apos;s services right now. <Link href="/">Home</Link>
       </p>
-      <section className={styles.card}>
+      <section className="card">
         <h2>Services</h2>
         <ServiceStatus readiness={readiness} />
       </section>

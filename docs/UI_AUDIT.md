@@ -68,7 +68,21 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Competitors | "Cover this topic" on New competitor pages, and the page's title | Medium | Not built: the API returns the address, the competitor and the date |
 | Competitors | Adding a competitor asks for its website too | – | Kept: Kyro reads the site to find topic gaps |
 | Improve Pages | Fix order was a list in a side column; edits had no Before and After panels; the checks of a page were not shown at all | High | Fixed: four steps with their open checks, tasks beside the edit, a Fixed page card, and tabs |
-| Improve Pages | Tabs for FAQs, JSON-LD and Evidence, "Add fact", a preview of the fixed page, Copy HTML, credits left in the title row | Medium | Not built as separate parts. An FAQ is shown as an edit, JSON-LD is inside the exported file, and the usage tab shows the credits |
+| Improve Pages | Tabs for FAQs, JSON-LD and Evidence, "Add fact", a preview of the fixed page, Copy HTML, credits left in the title row | Medium | Not built as separate parts. An FAQ is shown as an edit, the API that builds JSON-LD for a page has no screen yet, and the usage tab shows the credits |
 | Results | Small numbers, the method as one long list, one card for the two later checks | Medium | Fixed: four large numbers, three columns, a row per change, two cards |
 | Results | "AI-referral visits: 410 in 30 days" | – | Not shown on this screen; the dashboard has the visits |
+
+## Blog Writer, Off-Site, Page Builder
+
+| Screen | Difference found | Weight | State |
+|---|---|---|---|
+| Blog Writer | Priority and status were plain words, no action column, no fact-guard card, the generate button had the ordinary colour | Medium | Fixed. The fact-guard card shows the open draft's own counts |
+| Blog Writer | "Edit, and publish to your connected platform" | – | Never shown: Kyro does not publish (CLAUDE.md Section 2). It says "Kyro drafts; you publish" |
+| Blog Writer | Topic search, source column, credits left above the title | Low | Not built |
+| Blog Writer | One "Create" card with a choice of mode | Low | Kyro opens the brief of a topic first; "Write my own" is its own card |
+| Off-Site | Summary was one card; no score bar; status colours; draft allowance was only inside a workspace; no Collapse on a section | Medium | Fixed |
+| Off-Site | Subreddit list as a filter, search and sort of threads | Low | Not built. The communities are listed above the table |
+| Off-Site | Red banner "Your Reddit presence can grow" with "Fix Reddit" | – | Left out: a promise-like claim without a measurement (BR-27) |
+| Page Builder | The warning was shown as an error; no "Check before you publish" card | Medium | Fixed. The card says what is checked; the prototype's "4 of 4 pass" is sample data, and real results are in the batch's own table |
+| Page Builder | Search patterns | Low | Not built |
 

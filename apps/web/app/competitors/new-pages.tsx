@@ -1,8 +1,8 @@
+import { SectionHead } from "@/components/section-head";
 import type { NewPages } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
-import { Fold } from "./forms";
 
 export type NewPagesData = NewPages | Lock | "error";
 
@@ -16,12 +16,11 @@ export function NewPagesSection({ data }: { data: NewPagesData }) {
   const badge = data === "error" ? "–" : "name" in data ? "🔒" : data.pages.length;
   return (
     <details className="card" open data-section id="new-pages">
-      <summary className={styles.summary}>
-        <h2>New competitor pages</h2>
-        <span className="tag">{badge}</span>
-        <span className="muted">Pages your competitors added, checked daily</span>
-        <Fold />
-      </summary>
+      <SectionHead
+        title="New competitor pages"
+        badge={badge}
+        sub="Pages your competitors added, checked daily"
+      />
       <div className={styles.body}>
         {data === "error" ? (
           <p className="note error">We could not load this section. Reload the page.</p>

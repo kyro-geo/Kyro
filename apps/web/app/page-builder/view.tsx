@@ -1,4 +1,5 @@
 import { LockedButton } from "@/components/locks";
+import { PriorityTag, StatusTag } from "@/components/tags";
 import type {
   Brand,
   PageBatch,
@@ -26,14 +27,6 @@ type Props = {
   observed: PatternObservation | null;
 };
 
-const STATUS: Record<string, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  done: "Done",
-  verified: "Verified",
-};
-const PRIORITY: Record<string, string> = { high: "tag error", medium: "tag warning", low: "tag" };
-const PRIORITY_NAME: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
 const VALIDATION: Record<string, string> = {
   ok: "tag success",
   rejected: "tag error",
@@ -70,20 +63,28 @@ const percent = (value: number | null | undefined) =>
 export function PageBuilderView(props: Props) {
   const { brand, patterns, lock, template, batch } = props;
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div>
         <h1>Page Builder: service and area pages</h1>
         <p className="muted">Batches of real, different pages from one template.</p>
       </div>
-      <p className="note error">
+      <p className="note">
         Publishing many near-identical pages can harm your whole site in search. Kyro builds pages
         only from real, different facts that you supply, flags pages that look thin, and never
         publishes anything. Check every page before you publish it.
       </p>
+      <section className="card" aria-labelledby="before-title">
+        <h2 id="before-title">Check before you publish</h2>
+        <p className="row">
+          <span className="tag">Thin-page check on every page, free</span>
+          <span className="tag">Numbers only from your facts</span>
+          <span className="tag">Each page needs real, different facts from you</span>
+        </p>
+      </section>
       <Patterns brand={brand} patterns={patterns} lock={lock} />
       {template && !lock && <TemplateSteps {...props} template={template} />}
       {batch && template && !lock && <BatchSteps {...props} template={template} batch={batch} />}
-    </main>
+    </div>
   );
 }
 
@@ -131,7 +132,7 @@ function Patterns({
               {patterns.patterns.map((p) => (
                 <tr key={p.key}>
                   <td>
-                    {p.name}
+                    <strong>{p.name}</strong>
                     {p.existing_pages > 0 && (
                       <div className="muted">
                         Your site already has {p.existing_pages} page(s) for this. Improve them
@@ -142,11 +143,13 @@ function Patterns({
                   <td>{p.prompts.length}</td>
                   <td>{p.example}</td>
                   <td>
-                    <span className={PRIORITY[p.priority]} title={p.why.join(" ")}>
-                      {PRIORITY_NAME[p.priority]}
+                    <span title={p.why.join(" ")}>
+                      <PriorityTag priority={p.priority} />
                     </span>
                   </td>
-                  <td>{STATUS[p.status]}</td>
+                  <td>
+                    <StatusTag status={p.status} />
+                  </td>
                   <td>
                     {p.template_id ? (
                       <a className="button" href={`/page-builder?template=${p.template_id}`}>

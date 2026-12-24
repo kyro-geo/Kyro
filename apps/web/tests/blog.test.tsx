@@ -120,7 +120,7 @@ describe("Blog Writer", () => {
   it("shows Free the topics but no way to write", () => {
     render(<BlogView {...base} lock={{ id: "starter", name: "Starter" }} />);
     expect(screen.getByRole("link", { name: "Dentist fees in Lahore" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Needs Starter/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /See Starter/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Write my own/ })).toBeNull();
   });
 

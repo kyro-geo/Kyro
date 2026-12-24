@@ -259,7 +259,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // Blog Writer: the topic, the draft in the editor with its checks, output and observation.
     await view.goto("/blog-writer");
     await expect(view.getByRole("heading", { name: "Blog Writer", level: 1 })).toBeVisible();
-    await view.getByRole("link", { name: "Dentist fees in Lahore" }).click();
+    await view.getByRole("link", { name: "Dentist fees in Lahore", exact: true }).click();
     await expect(view.getByRole("textbox", { name: "Article text, Markdown" })).toBeVisible();
     await expect(view.getByRole("button", { name: "Suggest metadata · 1 credit" })).toBeVisible();
     await expect(view.getByRole("button", { name: "Copy article" })).toBeVisible();

@@ -16,17 +16,17 @@ const KIND: Record<string, string> = {
 export function SummaryStrip({ summary }: { summary: OffsiteSummary | "error" }) {
   if (summary === "error") return <section className="card">{failed}</section>;
   return (
-    <section className={`card ${styles.strip}`} aria-label="Off-Site summary">
-      <div>
-        <b>{summary.gaps_open}</b>
+    <section className="cols-3" aria-label="Off-Site summary">
+      <div className="card kpi">
+        <strong>{summary.gaps_open}</strong>
         <span className="muted">citation gaps open</span>
       </div>
-      <div>
-        <b>{summary.threads_cited}</b>
+      <div className="card kpi">
+        <strong>{summary.threads_cited}</strong>
         <span className="muted">Reddit threads cited by AI</span>
       </div>
-      <div>
-        <b>{summary.percent_done === null ? "–" : `${summary.percent_done}%`}</b>
+      <div className="card kpi">
+        <strong>{summary.percent_done === null ? "–" : `${summary.percent_done}%`}</strong>
         <span className="muted">
           {summary.percent_done === null
             ? "no actions yet"
@@ -72,8 +72,10 @@ export function ChangesSection({ changes }: { changes: OffsiteChanges | "error" 
   );
   return (
     <Section {...head} badge={changes.new.length + changes.lost.length}>
-      {list("New cited", changes.new)}
-      {list("No longer cited", changes.lost)}
+      <div className={styles.two}>
+        {list("New cited", changes.new)}
+        {list("No longer cited", changes.lost)}
+      </div>
     </Section>
   );
 }

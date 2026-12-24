@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .page h1 {
@@ -24,6 +24,18 @@
   justify-self: start;
 }
 
+.generate {
+  border-color: var(--color-generate);
+  background: var(--color-generate);
+  color: var(--color-generate-text);
+  font-weight: 600;
+}
+
+.page h2 > :global(.muted) {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
 .check {
   display: flex;
   gap: 8px;
@@ -35,22 +47,19 @@
   min-height: 0;
 }
 
-.toolbar,
-.tabs {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 10px 0 0;
 }
 
-.toolbar button,
-.tabs button {
+.toolbar button {
   min-height: 34px;
   padding: 4px 10px;
 }
 
-.toolbar button[aria-pressed="true"],
-.tabs button[aria-selected="true"] {
+.toolbar button[aria-pressed="true"] {
   background: var(--color-accent-soft);
 }
 

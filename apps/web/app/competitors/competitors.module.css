@@ -9,36 +9,6 @@
   margin: 0;
 }
 
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  cursor: pointer;
-}
-
-.summary {
-  list-style: none;
-}
-
-.summary::-webkit-details-marker {
-  display: none;
-}
-
-.fold {
-  margin-left: auto;
-  padding: 4px 0 4px 8px;
-  color: var(--color-accent);
-}
-
-.fold::before {
-  content: "Expand";
-}
-
-details[open] > .summary > .fold::before {
-  content: "Collapse";
-}
-
 /* Beside "Collapse" on a wide screen, on its own line on a phone. */
 .refresh {
   display: flex;

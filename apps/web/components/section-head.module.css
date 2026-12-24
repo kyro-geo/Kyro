@@ -1,0 +1,26 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.head::-webkit-details-marker {
+  display: none;
+}
+
+.fold {
+  margin-left: auto;
+  padding: 4px 0 4px 8px;
+  color: var(--color-accent);
+}
+
+.fold::before {
+  content: "Expand";
+}
+
+details[open] > .head > .fold::before {
+  content: "Collapse";
+}

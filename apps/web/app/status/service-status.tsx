@@ -13,7 +13,9 @@ export function ServiceStatus({ readiness }: { readiness: Readiness | null }) {
       {services.map(({ name, ok }) => (
         <li key={name}>
           <span>{name}</span>
-          <span className={ok ? styles.ok : styles.down}>{ok ? "Connected" : "Not reachable"}</span>
+          <span className={`tag ${ok ? "success" : "error"}`}>
+            {ok ? "Connected" : "Not reachable"}
+          </span>
         </li>
       ))}
     </ul>

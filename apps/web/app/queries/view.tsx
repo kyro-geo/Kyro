@@ -42,8 +42,8 @@ export function QueriesView(props: Props) {
         <div>
           <h1>AI Queries</h1>
           <p className="muted">
-            How {list(engines.map(name)) || "AI assistants"} answer the questions your customers
-            ask.
+            How {list(engines.map(name)) || "AI assistants"}{" "}
+            {engines.length === 1 ? "answers" : "answer"} the questions your customers ask.
           </p>
         </div>
         <div className="push">

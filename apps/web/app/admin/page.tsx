@@ -134,13 +134,13 @@ function Empty({ children }: { children: ReactNode }) {
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className={`scroll ${styles.scroll}`}>
+    <div className="scroll">
       <table>
         <thead>
           <tr>
             {head.map((name) => (
               <th key={name} scope="col">
-                {name || <span className={styles.srOnly}>Action</span>}
+                {name || <span className="hidden-text">Action</span>}
               </th>
             ))}
           </tr>
@@ -204,7 +204,11 @@ async function Overview({ canAct }: { canAct: boolean }) {
                 <td>{p.failed}</td>
                 <td>{p.last_error ?? "None"}</td>
                 <td>{p.last_success_at ? dateTime(p.last_success_at) : "Never"}</td>
-                <td>{p.paused ? "Paused by the guard" : "Working"}</td>
+                <td>
+                  <span className={`tag ${p.paused ? "error" : "success"}`}>
+                    {p.paused ? "Paused by the guard" : "Working"}
+                  </span>
+                </td>
               </tr>
             ))}
           </Table>
@@ -280,7 +284,7 @@ async function Users({ search, canGrant }: { search: string; canGrant: boolean }
                         <input type="hidden" name="user" value={user.id} />
                         {/* One key per form: a double click grants once. */}
                         <input type="hidden" name="key" value={crypto.randomUUID()} />
-                        <label className={styles.srOnly} htmlFor={`credits-${user.id}`}>
+                        <label className="hidden-text" htmlFor={`credits-${user.id}`}>
                           Credits for {user.email}
                         </label>
                         <input
@@ -292,7 +296,7 @@ async function Users({ search, canGrant }: { search: string; canGrant: boolean }
                           placeholder="1–500"
                           required
                         />
-                        <label className={styles.srOnly} htmlFor={`reason-${user.id}`}>
+                        <label className="hidden-text" htmlFor={`reason-${user.id}`}>
                           Reason
                         </label>
                         <select id={`reason-${user.id}`} name="reason" required defaultValue="">
@@ -414,7 +418,9 @@ async function Flags({ canAct }: { canAct: boolean }) {
                 {flag.description} Changed {dateTime(flag.updated_at)}.
               </div>
             </div>
-            <span className="tag">{flag.enabled ? "On" : "Off"}</span>
+            <span className={`tag ${flag.enabled ? "success" : ""}`}>
+              {flag.enabled ? "On" : "Off"}
+            </span>
             {canAct && (
               <form action={setFlag}>
                 <input type="hidden" name="key" value={flag.key} />

@@ -103,11 +103,7 @@ function Line({
 
 function Pill({ href, on, children }: { href: string; on: boolean; children: ReactNode }) {
   return (
-    <a
-      className={`button${on ? " primary" : ""}`}
-      href={href}
-      aria-current={on ? "true" : undefined}
-    >
+    <a className="button pill" href={href} aria-current={on ? "true" : undefined}>
       {children}
     </a>
   );
@@ -197,7 +193,7 @@ export function BillingTab({
         <Pill href={href({ currency: "USD" })} on={currency === "USD"}>
           USD · Stripe
         </Pill>
-        <span className="muted">Billing</span>
+        <span className="muted push">Billing</span>
         <Pill href={href({ period: "month" })} on={period === "month"}>
           Monthly
         </Pill>
@@ -217,11 +213,12 @@ export function BillingTab({
         </p>
       )}
 
-      <Card title="Current plan">
-        <p>
-          <strong>{current.name}</strong>
-        </p>
-        <p className="muted">{status}</p>
+      <section className={`card ${styles.current}`} aria-label="Current plan">
+        <div>
+          <span className="tag">Current plan</span>
+          <p className={styles.name}>{current.name}</p>
+          <p className="muted">{status}</p>
+        </div>
         {scheduled && sub && (
           <div className="note" role="status">
             Your plan moves to {scheduled.name} on {dateTime(sub.current_period_end)}. Until then
@@ -270,7 +267,7 @@ export function BillingTab({
             </form>
           </div>
         )}
-      </Card>
+      </section>
 
       <div className={styles.plans}>
         {plans.map((plan) => {
@@ -472,6 +469,7 @@ export function BillingTab({
                     <td>
                       {invoice.pdf_url || invoice.hosted_url ? (
                         <a
+                          className="button"
                           href={invoice.pdf_url || invoice.hosted_url || undefined}
                           rel="noreferrer"
                           target="_blank"
@@ -510,21 +508,22 @@ function Meter({
   }
   const share = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
-    <div className={styles.line}>
-      <div>
+    <div className={styles.use}>
+      <div className="row">
         <strong>{label}</strong>
-        <p className="muted">
-          {used} of {limit ?? "unlimited"}
-          {note ? ` · ${note}` : ""}
-        </p>
-        {limit !== null && (
-          <progress
-            className={styles.meter}
-            max={limit}
-            value={Math.min(used, limit)}
-            aria-label={`${label}: ${share}% used`}
-          />
-        )}
+        {limit !== null && <span className="muted push">{share}% used</span>}
+      </div>
+      {limit !== null && (
+        <progress
+          className={styles.meter}
+          max={limit}
+          value={Math.min(used, limit)}
+          aria-label={`${label}: ${share}% used`}
+        />
+      )}
+      <div className="muted">
+        {used} of {limit ?? "unlimited"}
+        {note ? ` · ${note}` : ""}
       </div>
     </div>
   );
@@ -534,6 +533,10 @@ const ACTIONS: Record<string, string> = {
   rewrite_section: "Page rewrite",
   article: "Article",
   refresh: "Article refresh",
+  article_refresh: "Article refresh",
+  faq: "Question and answer block",
+  json_ld: "Structured data (JSON-LD)",
+  offsite_draft: "Off-Site draft, up to your plan's monthly limit",
   page_builder_page: "Page Builder page",
   suggest_metadata: "Suggested metadata",
 };
@@ -543,7 +546,7 @@ const STATES: Record<string, string> = {
   released: "Refunded",
 };
 
-export function UsageTab({ usage }: { usage: Usage }) {
+export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string, number> }) {
   const { credits } = usage;
   return (
     <>
@@ -587,9 +590,34 @@ export function UsageTab({ usage }: { usage: Usage }) {
           limit={usage.scans_today.limit}
         />
         <p className="muted">
-          Measuring never uses credits. Unused monthly credits do not roll over.
+          Measuring never uses credits. Unused monthly credits do not roll over. Kyro stops at a
+          limit and never charges overages.
         </p>
       </Card>
+      {Object.keys(costs).length > 0 && (
+        <Card title="What uses credits">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Credits</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(costs).map(([action, credits]) => (
+                <tr key={action}>
+                  <td>{ACTIONS[action] ?? action}</td>
+                  <td>{credits}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">
+            Credits are held when writing starts, charged when the result is delivered, and returned
+            if the writing fails or you reject every edit.
+          </p>
+        </Card>
+      )}
       <Card title="Recent credit use">
         {usage.recent.length === 0 ? (
           <p className="muted">No credits used yet.</p>
@@ -621,6 +649,16 @@ export function UsageTab({ usage }: { usage: Usage }) {
           </div>
         )}
       </Card>
+      <section className="card" aria-label="Need more this month?">
+        <Line
+          title="Need more this month?"
+          detail="Buy extra credits, or move up a plan for a larger allowance."
+        >
+          <a className="button primary" href="/settings?tab=billing">
+            See plans
+          </a>
+        </Line>
+      </section>
     </>
   );
 }

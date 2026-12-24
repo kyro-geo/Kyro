@@ -196,3 +196,13 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--color-border);
 }
+
+.bar_row {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.bars + p {
+  margin-top: 10px;
+}

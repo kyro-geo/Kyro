@@ -331,6 +331,13 @@ function Change({ points, change }: { points: number | null; change: string | nu
   return <span className={`tag ${tone}`}>{words}</span>;
 }
 
+/** One colour per brand on the bars, the lines and the legend. Yours is always the first one. */
+function colourOf(sov: ShareOfVoice, business: ShareOfVoice["businesses"][number]) {
+  if (business.is_own) return LINE_COLOURS[0];
+  const place = sov.businesses.filter((b) => !b.is_own).indexOf(business);
+  return LINE_COLOURS[1 + (place % (LINE_COLOURS.length - 1))];
+}
+
 function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string }) {
   const shown = sov.businesses.filter((b) => b.current);
   const top = scaleTop(shown.map((b) => b.current?.high ?? 0));
@@ -340,12 +347,12 @@ function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string }) {
     <div>
       <p className={styles.label}>Now · {weekLabel(latest)} snapshot</p>
       <ul className={styles.bars}>
-        {shown.map((b, i) => {
+        {shown.map((b) => {
           const c = b.current!;
           return (
-            <li key={b.competitor_id ?? "you"}>
+            <li key={b.competitor_id ?? "you"} className={styles.bar_row}>
               <div className="row">
-                <i className={styles.swatch} style={{ background: LINE_COLOURS[i % 6] }} />
+                <i className={styles.swatch} style={{ background: colourOf(sov, b) }} />
                 <span>{b.is_own ? `You (${b.name})` : b.name}</span>
                 <strong className="push">{percent(c.share)}%</strong>
                 <Change points={b.change_points} change={b.change} />
@@ -355,7 +362,7 @@ function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string }) {
                 role="img"
                 aria-label={`${b.name}: ${percent(c.share)}%, ${c.k} of ${c.n} answers, 95% band ${percent(c.low)} to ${percent(c.high)}%`}
               >
-                <i style={{ width: at(c.share), background: LINE_COLOURS[i % 6] }} />
+                <i style={{ width: at(c.share), background: colourOf(sov, b) }} />
                 <u style={{ left: at(c.low) }} />
                 <u style={{ left: at(c.high) }} />
               </div>
@@ -412,7 +419,7 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
           </g>
         );
       })}
-      {sov.businesses.map((b, i) => {
+      {sov.businesses.map((b) => {
         const points = b.series
           .map((p, j) => (p ? `${x(j)},${y(p.share)}` : null))
           .filter(Boolean)
@@ -423,7 +430,7 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
             <polyline
               points={points}
               fill="none"
-              stroke={LINE_COLOURS[i % 6]}
+              stroke={colourOf(sov, b)}
               strokeWidth={b.is_own ? 3 : 2}
             />
             {last >= 0 && (
@@ -441,9 +448,9 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
 function Legend({ sov }: { sov: ShareOfVoice }) {
   return (
     <p className={styles.legend} aria-hidden="true">
-      {sov.businesses.map((b, i) => (
+      {sov.businesses.map((b) => (
         <span key={b.competitor_id ?? "you"}>
-          <i className={styles.swatch} style={{ background: LINE_COLOURS[i % 6] }} />{" "}
+          <i className={styles.swatch} style={{ background: colourOf(sov, b) }} />{" "}
           {b.is_own ? "You" : b.name}
         </span>
       ))}

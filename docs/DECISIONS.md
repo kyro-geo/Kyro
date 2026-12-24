@@ -1577,6 +1577,9 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
   - **The avatar opens a menu** with Settings and Sign out. In the prototype it only leads to Settings, and nothing in the header signs out.
   - **Phones get a menu button.** The prototype hides its navigation below 800 px and offers nothing in its place.
   - **A locked button is a link to the plans,** with the plan it needs in its label. The prototype disables it, which hides it from keyboard users.
+  - **No words that promise or publish.** The prototype's "publish to your connected platform" and its red banner "Your Reddit presence can grow" are left out (CLAUDE.md, Section 2.1 and 2.2).
+  - **Email switches keep a Save button.** The prototype changes them at once. Here nothing changes before the server confirms it.
+  - **No Combined Visibility Index on the dashboard yet.** Google presence is not measured, so the score card shows the Measured Score and says why the index is missing.
 - **Customer effect:** the same look as the prototype, with a way to sign out, to navigate on a phone and to unlock a feature.
 - **Cost effect:** none.
 - **SRS replacement text:** none.

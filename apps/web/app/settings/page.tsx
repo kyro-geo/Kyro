@@ -154,7 +154,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           cancelling={cancel === "1"}
         />
       )}
-      {tab === "usage" && <UsageSection />}
+      {tab === "usage" && <UsageSection costs={catalog.ok ? catalog.data.credit_costs : {}} />}
       {tab === "connections" && (
         <ConnectionsTab
           lock={lock}
@@ -243,16 +243,18 @@ async function BrandsTab({
   const room = limit === null || slots.used < limit;
   return (
     <Card title="Brands">
-      <p className="muted">
-        {limit === 1
-          ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
-          : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}{" "}
+      <div className={styles.limit}>
+        <p className="muted">
+          {limit === 1
+            ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
+            : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}
+        </p>
         {limit !== null && (
-          <span className="tag">
+          <span className="tag push">
             {slots.used} of {limit}
           </span>
         )}
-      </p>
+      </div>
       {live.length > 1 && questions.limit !== null && (
         <p className="muted">
           Tracked questions in use across brands: {questions.used} of {questions.limit}.
@@ -385,10 +387,10 @@ async function BillingSection({
   );
 }
 
-async function UsageSection() {
+async function UsageSection({ costs }: { costs: Record<string, number> }) {
   const usage = await api<Usage>("GET", "/account/usage");
   if (!usage.ok) return <Failed message={usage.problem.message} />;
-  return <UsageTab usage={usage.data} />;
+  return <UsageTab usage={usage.data} costs={costs} />;
 }
 
 type Reply<T> = Awaited<ReturnType<typeof api<T>>>;
@@ -642,7 +644,7 @@ async function GoogleBrand({
             <div className="muted">
               Kyro deletes its access at once. Imported history stays unless you tick the box.
             </div>
-            <label>
+            <label className={styles.tick}>
               <input type="checkbox" name="delete_data" /> Also delete the imported Google data
             </label>
           </div>
@@ -660,6 +662,14 @@ const ALERT_NAMES: Record<string, string> = {
   alert_new_competitor_page: "A new competitor page",
   alert_broken_connection: "A broken connection",
   alert_usage_limit: "Usage near a limit (80%)",
+};
+
+const ALERT_DETAILS: Record<string, string> = {
+  alert_real_change: "Only when the new range no longer overlaps the last one.",
+  alert_fix_verified: "When a later measurement shows a result for a fix.",
+  alert_new_competitor_page: "From the daily sitemap check.",
+  alert_broken_connection: "Google or GitHub needs reconnecting.",
+  alert_usage_limit: "At 80% of your credits, questions or drafts.",
 };
 
 /** FR-10.18, API-52: only built emails get a switch (D-080); billing emails are always on. */
@@ -715,7 +725,13 @@ async function NotificationsTab({
           .filter((p) => p.id !== "weekly_email")
           .map((p) =>
             p.available && !p.required_plan ? (
-              <AlertForm key={p.id} id={p.id} on={p.on} title={ALERT_NAMES[p.id] ?? p.id} />
+              <AlertForm
+                key={p.id}
+                id={p.id}
+                on={p.on}
+                title={ALERT_NAMES[p.id] ?? p.id}
+                detail={ALERT_DETAILS[p.id] ?? "Sent when it happens."}
+              />
             ) : (
               <Line
                 key={p.id}
@@ -822,7 +838,7 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
         {activity.length === 0 ? (
           <p className="muted">No sign-ins or account changes in the last 90 days.</p>
         ) : (
-          <div className="scroll">
+          <div className="scroll compact">
             <table>
               <thead>
                 <tr>

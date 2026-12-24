@@ -66,8 +66,8 @@ button,
 }
 
 /* The prototype's "on" state of a plain button. */
-.button[aria-current],
-button[aria-pressed="true"] {
+.button[aria-current]:not(.primary),
+button[aria-pressed="true"]:not(.primary) {
   background: var(--color-accent-soft);
 }
 
@@ -259,8 +259,8 @@ label {
   color: var(--color-accent);
 }
 
-.pill[aria-current],
-.pill[aria-pressed="true"] {
+.pill[aria-current]:not(.primary),
+.pill[aria-pressed="true"]:not(.primary) {
   border-color: var(--color-button);
   background: var(--color-button);
   color: var(--color-button-text);
@@ -312,8 +312,8 @@ label {
   color: var(--color-muted);
 }
 
-.segmented > [aria-current],
-.segmented > [aria-pressed="true"] {
+.segmented > [aria-current]:not(.primary),
+.segmented > [aria-pressed="true"]:not(.primary) {
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 600;

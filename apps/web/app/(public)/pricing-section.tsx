@@ -18,6 +18,15 @@ import {
 
 import styles from "./landing.module.css";
 
+/** Who each plan is for. The limits and prices come from the configuration. */
+const FOR: Record<string, string> = {
+  free: "Try Kyro on your site",
+  starter: "One business, tracked every week",
+  pro: "Everything for one brand",
+  agency: "Several client brands in one account",
+};
+const FEATURED = "pro";
+
 /**
  * Pricing (FR-9.4, FT-105): USD/PKR and Monthly/Yearly toggles, plan cards, the trial line, how
  * credits work, add-ons and the full comparison. The toggles are links, so they work without
@@ -54,7 +63,7 @@ export function PricingSection({
   return (
     <>
       <div className={styles.toggles} role="group" aria-label="Currency and billing period">
-        <div>
+        <div className={styles.toggle}>
           <Toggle href={href({ currency: "USD" })} on={currency === "USD"}>
             USD
           </Toggle>
@@ -62,7 +71,7 @@ export function PricingSection({
             PKR
           </Toggle>
         </div>
-        <div>
+        <div className={styles.toggle}>
           <Toggle href={href({ period: "month" })} on={period === "month"}>
             Monthly
           </Toggle>
@@ -78,26 +87,30 @@ export function PricingSection({
 
       <ul className={styles.plans} aria-label="Plans">
         {catalog.plans.map((plan) => {
-          const price = priceLine(plan, currency, period);
+          const [amount, every] = priceLine(plan, currency, period)?.split(" /") ?? [];
           return (
-            <li key={plan.id} className={styles.plan}>
-              <h3>{plan.name}</h3>
-              <p className={styles.price}>{price ?? "Price not set"}</p>
+            <li
+              key={plan.id}
+              className={`${styles.plan} ${plan.id === FEATURED ? styles.featured : ""}`}
+            >
+              <div className="row">
+                <h3>{plan.name}</h3>
+                {plan.id === FEATURED && <span className={styles.badge}>Most complete</span>}
+              </div>
+              {FOR[plan.id] && <p className={styles.for}>{FOR[plan.id]}</p>}
+              <p className={styles.price}>
+                {amount ?? "Price not set"}
+                {every && <span> /{every}</span>}
+              </p>
               {period === "year" && plan.rank > 0 && yearlySaving(plan, currency) && (
-                <p className="muted">{yearlySaving(plan, currency)}</p>
+                <p className={styles.for}>{yearlySaving(plan, currency)}</p>
               )}
               <ul>
                 {cardLines(plan).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-              <Link
-                href="/signup"
-                className={`button${plan.id === trial?.id ? " primary" : ""}`}
-                aria-label={`${plan.rank === 0 ? "Start free" : `Choose ${plan.name}`}`}
-              >
-                {plan.rank === 0 ? "Start free" : `Choose ${plan.name}`}
-              </Link>
+              <Link href="/signup">{plan.rank === 0 ? "Start free" : `Choose ${plan.name}`}</Link>
             </li>
           );
         })}
@@ -156,7 +169,7 @@ export function PricingSection({
 
       <details className={styles.compare}>
         <summary>Compare all plan features</summary>
-        <div className={styles.scroll}>
+        <div className="scroll">
           <table>
             <caption className="muted">All limits come from the plans configuration</caption>
             <thead>
@@ -188,11 +201,7 @@ export function PricingSection({
 
 function Toggle({ href, on, children }: { href: string; on: boolean; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      className={`button${on ? " primary" : ""}`}
-      aria-current={on ? "true" : undefined}
-    >
+    <a href={href} aria-current={on ? "true" : undefined}>
       {children}
     </a>
   );

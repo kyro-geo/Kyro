@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import Landing from "@/app/(public)/page";
@@ -29,11 +29,11 @@ test("the hero, trial line and engines come from the configuration (FR-9.1)", as
   catalog.value = CATALOG;
   await draw();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Get your business named in AI answers",
+    "Get your brand into AI answers",
   );
   expect(document.body.textContent).toContain("14-day Starter trial, no card needed");
   expect(document.body.textContent).toContain("Measured on Gemini · ChatGPT · Perplexity · Claude");
-  expect(screen.getAllByRole("button", { name: "Analyze my website" })).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "Analyze my website" })).toHaveLength(1);
 });
 
 test("the URL box sends the address to sign-up (FR-9.3)", async () => {
@@ -65,4 +65,16 @@ test("no promise of rankings, traffic or customers (BR-27)", async () => {
   const text = document.body.textContent!.toLowerCase();
   expect(text).not.toMatch(/guarantee(d)? (more|top)|will rank|boost your traffic|\+\d+ ?(pts|%)/);
   expect(text).toContain("never promises rankings, traffic or customers");
+});
+
+test("the walk-through shows one step at a time and can be paused", async () => {
+  catalog.value = CATALOG;
+  await draw();
+  expect(screen.getByRole("heading", { name: "Crawl your site" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Track what changed" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Step 4: Track" }));
+  expect(screen.getByRole("heading", { name: "Track what changed" })).toBeTruthy();
+  // Choosing a step stops the walk-through, so the text does not change while it is read.
+  fireEvent.click(screen.getByRole("button", { name: "Play demo" }));
+  expect(screen.getByRole("button", { name: "Pause demo" })).toBeTruthy();
 });

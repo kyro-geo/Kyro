@@ -6,6 +6,7 @@ import { publicCatalog, publicMethod } from "@/lib/api";
 import { DOCS, docBySlug, NO_GUARANTEE } from "@/lib/docs";
 
 import { Blocks } from "../../blocks";
+import { TryIt } from "../../blog/cards";
 import styles from "../../public.module.css";
 import { DocsNav } from "../nav";
 
@@ -30,24 +31,19 @@ export default async function DocPage({ params }: PageProps<"/docs/[slug]">) {
     <div className={styles.docs}>
       <DocsNav current={doc.slug} />
       <article className={styles.page}>
-        <p className={styles.meta}>{doc.group}</p>
+        <p className={styles.over}>{doc.group}</p>
         <h1>{doc.title}</h1>
         <Blocks blocks={doc.body({ catalog, method })} />
         <p className={styles.statement}>{NO_GUARANTEE}</p>
         <nav className={styles.pager} aria-label="Previous and next">
-          {before ? (
-            <Link className="button" href={`/docs/${before.slug}`}>
-              ← {before.title}
-            </Link>
-          ) : (
-            <span />
-          )}
+          {before ? <Link href={`/docs/${before.slug}`}>← {before.title}</Link> : <span />}
           {after && (
-            <Link className="button" href={`/docs/${after.slug}`}>
+            <Link className={styles.next} href={`/docs/${after.slug}`}>
               {after.title} →
             </Link>
           )}
         </nav>
+        <TryIt title="Ready to try it on your site?" />
       </article>
     </div>
   );

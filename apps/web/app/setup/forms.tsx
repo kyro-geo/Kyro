@@ -70,7 +70,7 @@ export function WebsiteForm({
   back?: string;
 }) {
   return (
-    <Step action={addWebsite} back={back ?? (domain ? "/setup" : undefined)} next="Analyze">
+    <Step action={addWebsite} back={back ?? (domain ? "/setup" : "/")} next="Analyze">
       {replaces && <input type="hidden" name="replaces" value={replaces} />}
       <label htmlFor="url">Website</label>
       <input

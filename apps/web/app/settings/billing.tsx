@@ -444,8 +444,8 @@ export function BillingTab({
         {billing.invoices.length === 0 ? (
           <p className="muted">No invoices yet.</p>
         ) : (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
+          <div className="scroll">
+            <table>
               <caption className="muted">Source: payments confirmed by Stripe or Safepay.</caption>
               <thead>
                 <tr>
@@ -594,8 +594,8 @@ export function UsageTab({ usage }: { usage: Usage }) {
         {usage.recent.length === 0 ? (
           <p className="muted">No credits used yet.</p>
         ) : (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
+          <div className="scroll">
+            <table>
               <thead>
                 <tr>
                   <th scope="col">When</th>

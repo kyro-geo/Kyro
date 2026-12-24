@@ -137,7 +137,7 @@ function TaskList({ tasks, current }: { tasks: OptTask[]; current: string | null
   return (
     <section className="card" aria-label="Tasks">
       <h2>Tasks</h2>
-      <table className={styles.table}>
+      <table>
         <thead>
           <tr>
             <th scope="col">Task</th>

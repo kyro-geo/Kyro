@@ -39,7 +39,7 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   // A new account is on Free or on the Starter trial, depending on the environment's settings:
   // Free sees the lock; Starter's white-label request shows the standard report with a note.
   await page.goto("/report?white_label=1");
-  const locked = page.getByRole("link", { name: "See Starter" });
+  const locked = page.getByRole("link", { name: "Compare plans" });
   const refused = page.getByText(/White label is on the Agency plan/);
   await expect(locked.or(refused)).toBeVisible();
   if (await refused.isVisible()) await expect(page.getByText("Prepared with Kyro")).toBeVisible();

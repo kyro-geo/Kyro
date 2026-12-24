@@ -138,7 +138,7 @@ function Table({
           <Link
             key={e ?? "all"}
             href={e ? `/queries?engine=${e}` : "/queries"}
-            className={`button ${styles.pill}`}
+            className="button pill"
             aria-current={e === engine ? "page" : undefined}
           >
             {e ? name(e) : "All"}

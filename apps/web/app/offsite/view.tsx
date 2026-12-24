@@ -121,7 +121,7 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
           media or video page is cited for another business and not for you.
         </p>
       ) : (
-        <div className={styles.scroll}>
+        <div className="scroll">
           <table>
             <thead>
               <tr>

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import type { Lock } from "@/lib/locks";
 
+import styles from "./locks.module.css";
+
 /** The plan a locked thing needs, or a plain "not on your plan" when no plan has it. */
 const needs = (lock: Lock) => (lock.name ? `Needs ${lock.name}` : "Not on your plan");
 
@@ -19,7 +21,25 @@ export function LockedButton({ lock, children }: { lock: Lock; children: ReactNo
   );
 }
 
-/** A card whose content this plan does not include: its title, why, and the way to unlock it. */
+/** The note at the top of a screen that is partly locked on this plan. */
+export function LockNote({ lock, children }: { lock: Lock; children: ReactNode }) {
+  return (
+    <div className={`note info ${styles.note}`}>
+      <span aria-hidden="true">🔒</span>
+      <span className={styles.text}>{children}</span>
+      {lock.name && (
+        <a className={`button primary ${styles.small}`} href="/settings?tab=billing">
+          See {lock.name}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A card whose content this plan does not include: its title, why, and the way to unlock it. The
+ * grey shapes behind the lock are decoration. They never show a made-up number (CLAUDE.md 2.3).
+ */
 export function LockedCard({
   title,
   lock,
@@ -30,20 +50,25 @@ export function LockedCard({
   children: ReactNode;
 }) {
   return (
-    <section className="card" aria-label={`${title}, locked`}>
-      <div className="row">
-        <h2>{title}</h2>
-        <span className="tag push">
-          <span aria-hidden="true">🔒 </span>
-          {needs(lock)}
-        </span>
-      </div>
+    <section className={`card ${styles.card}`} aria-label={`${title}, locked`}>
+      <h2>{title}</h2>
       <p className="muted">{children}</p>
-      {lock.name && (
-        <a className="button" href="/settings?tab=billing">
-          See plans
-        </a>
-      )}
+      <div className={styles.shapes} aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className={styles.over}>
+        <strong>
+          <span aria-hidden="true">🔒 </span>
+          {lock.name ? `${lock.name} plan` : "Not on your plan"}
+        </strong>
+        {lock.name && (
+          <a className={`button primary ${styles.small}`} href="/settings?tab=billing">
+            Upgrade
+          </a>
+        )}
+      </div>
     </section>
   );
 }
@@ -52,25 +77,49 @@ export function LockedCard({
 export function LockedPage({
   title,
   lock,
+  points = [],
   children,
 }: {
   title: string;
   lock: Lock;
+  /** What the screen gives, one line each. */
+  points?: string[];
   children: ReactNode;
 }) {
   return (
-    <section className="card" aria-labelledby="locked-title">
-      <span className="tag">
-        <span aria-hidden="true">🔒 </span>
-        {needs(lock)}
-      </span>
-      <h1 id="locked-title">{title}</h1>
-      <p className="muted">{children}</p>
-      {lock.name && (
-        <a className="button primary" href="/settings?tab=billing">
-          See {lock.name}
-        </a>
-      )}
-    </section>
+    <>
+      <div>
+        <h1>{title}</h1>
+        <p className="muted">
+          {lock.name ? `Available from the ${lock.name} plan` : "Not on your plan"}
+        </p>
+      </div>
+      <section className={`card ${styles.page}`} aria-labelledby="locked-title">
+        <div className={styles.sign} aria-hidden="true">
+          🔒
+        </div>
+        <h2 id="locked-title">
+          {title} {lock.name ? `starts on the ${lock.name} plan` : "is not on your plan"}
+        </h2>
+        <p className={styles.why}>{children}</p>
+        {points.length > 0 && (
+          <ul>
+            {points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
+        <div className={`row ${styles.actions}`}>
+          {lock.name && (
+            <a className="button primary" href="/settings?tab=billing">
+              Compare plans
+            </a>
+          )}
+          <a className="button" href="/dashboard">
+            Back to dashboard
+          </a>
+        </div>
+      </section>
+    </>
   );
 }

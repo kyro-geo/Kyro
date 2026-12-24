@@ -260,7 +260,7 @@ function GraphCard(props: {
           <Source name={props.caption.includes("GA4") ? "GA4" : "Search Console"} period={period} />
           <details>
             <summary>Show as table</summary>
-            <table className={styles.table}>
+            <table>
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -381,7 +381,7 @@ function Countries({ summary, connect }: { summary: GoogleSummary["gsc"]; connec
           {summary.countries.length === 0 ? (
             <p className="muted">No clicks in this period.</p>
           ) : (
-            <table className={styles.table}>
+            <table>
               <thead>
                 <tr>
                   <th scope="col">Country</th>

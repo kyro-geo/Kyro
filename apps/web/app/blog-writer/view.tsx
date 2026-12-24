@@ -116,7 +116,7 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
         </p>
       ) : (
         <>
-          <table className={styles.table}>
+          <table>
             <thead>
               <tr>
                 <th scope="col">Topic</th>

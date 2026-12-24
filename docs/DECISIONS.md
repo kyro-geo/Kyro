@@ -1566,3 +1566,18 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Why not the webhook alone:** Safepay cannot reach a development computer, and a customer should not wait for it.
 - **Still open:** no real webhook has been seen (needs a public address and `SAFEPAY_WEBHOOK_SECRET`), so what its signature covers is unconfirmed. Without it, a customer who pays and closes the tab before returning is not upgraded until the order is checked again (the hourly job in `BACKLOG.md`). Live mode stays refused.
 - **Reversible:** yes (`SAFEPAY_ENABLED`).
+
+## D-110: Where the interface keeps to a rule instead of copying the prototype
+
+- **Date:** 24 December 2026
+- **Affects:** FR-8.1, FR-9.1, FR-10.14, BR-42, all screens
+- **Context:** the web app now follows `inputs/Kyro_product.html` in layout, wording and style. `docs/UI_AUDIT.md` lists every screen. In a few places the prototype cannot be copied without breaking a rule or making the app harder to use.
+- **Decision:**
+  - **Locked cards cover plain grey shapes.** The prototype blurs sample numbers behind the lock. A blurred number is still a number the customer could take for their own (CLAUDE.md, Section 2.3).
+  - **The avatar opens a menu** with Settings and Sign out. In the prototype it only leads to Settings, and nothing in the header signs out.
+  - **Phones get a menu button.** The prototype hides its navigation below 800 px and offers nothing in its place.
+  - **A locked button is a link to the plans,** with the plan it needs in its label. The prototype disables it, which hides it from keyboard users.
+- **Customer effect:** the same look as the prototype, with a way to sign out, to navigate on a phone and to unlock a feature.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

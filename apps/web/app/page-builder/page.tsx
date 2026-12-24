@@ -53,7 +53,15 @@ export default async function PageBuilderPage({
   if (rights.ok && rights.data.plan.id === "free" && lock)
     return (
       <Shell brand={brand} current="pages">
-        <LockedPage title="Page Builder" lock={lock}>
+        <LockedPage
+          title="Page Builder"
+          lock={lock}
+          points={[
+            "One template and a table of real local facts",
+            "Thin and near-identical pages are found before you export",
+            "Files to publish yourself. Kyro never publishes for you",
+          ]}
+        >
           Build service and area pages from your own facts, with free checks for thin and
           near-identical pages before any credit is used.
         </LockedPage>

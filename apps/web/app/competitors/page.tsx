@@ -50,7 +50,15 @@ export default async function CompetitorsPage({
   if (sovLock)
     return (
       <Shell brand={brand} current="competitors">
-        <LockedPage title="Competitors" lock={sovLock}>
+        <LockedPage
+          title="Competitors"
+          lock={sovLock}
+          points={[
+            "Share of Voice with a weekly trend and 95% bands",
+            "Questions where they appear and you don’t",
+            "Keyword tables, and tasks sent to Improve Pages or Blog Writer",
+          ]}
+        >
           See who AI names instead of you, where they win, and the topics they cover that you don’t.
           Your Free snapshot already lists the businesses AI named in AI Queries.
         </LockedPage>

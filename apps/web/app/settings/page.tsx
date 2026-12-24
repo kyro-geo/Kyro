@@ -125,7 +125,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           Profile, brands, plan, usage, connections, notifications and security
         </p>
       </div>
-      <nav className={styles.tabs} aria-label="Settings">
+      <nav className="tabs" aria-label="Settings">
         {TABS.map((t) => (
           <a
             key={t.id}
@@ -264,7 +264,7 @@ async function BrandsTab({
         </p>
       ) : (
         <div>
-          <table className={`${styles.table} ${styles.stacked}`}>
+          <table className={styles.stacked}>
             <caption className="hidden-text">Your brands</caption>
             <thead>
               <tr>
@@ -822,8 +822,8 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
         {activity.length === 0 ? (
           <p className="muted">No sign-ins or account changes in the last 90 days.</p>
         ) : (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
+          <div className="scroll">
+            <table>
               <thead>
                 <tr>
                   <th scope="col">When</th>

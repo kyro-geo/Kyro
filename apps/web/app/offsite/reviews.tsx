@@ -44,7 +44,7 @@ export function ReviewsSection(props: {
             : `No review page is cited in the latest ${reviews.tracked_answers} answers.`}
         </p>
       ) : (
-        <div className={styles.scroll}>
+        <div className="scroll">
           <table>
             <thead>
               <tr>

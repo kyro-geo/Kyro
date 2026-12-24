@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DOCS, NO_GUARANTEE } from "@/lib/docs";
 
+import { TryIt } from "../blog/cards";
 import styles from "../public.module.css";
 import { DocsNav } from "./nav";
 
@@ -14,13 +15,16 @@ export const metadata: Metadata = {
 export default function DocsIndex() {
   return (
     <div className={styles.docs}>
-      <DocsNav />
-      <article className={styles.page}>
-        <p className={styles.meta}>Documentation</p>
+      <header className={styles.docsHead}>
+        <p className={styles.over}>Documentation</p>
         <h1>How Kyro works, and how to get the most from it</h1>
         <p>
           Everything about what Kyro measures, what it writes for you, and what it will never do.
         </p>
+      </header>
+      <DocsNav />
+      <article className={styles.page}>
+        <h2>All pages</h2>
         <ul>
           {DOCS.map((d) => (
             <li key={d.slug}>
@@ -28,6 +32,7 @@ export default function DocsIndex() {
             </li>
           ))}
         </ul>
+        <TryIt title="Ready to try it on your site?" />
         <p className={styles.statement}>{NO_GUARANTEE}</p>
       </article>
     </div>

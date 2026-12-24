@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ARTICLES, CATEGORIES } from "@/lib/articles";
 
 import styles from "../public.module.css";
-import { ArticleCards } from "./cards";
+import { ArticleCards, Featured } from "./cards";
 
 export const metadata: Metadata = {
   title: "Learn GEO · Kyro blog",
@@ -44,39 +44,53 @@ export default async function BlogPage({ searchParams }: PageProps<"/blog">) {
   const { category } = await searchParams;
   const chosen = CATEGORIES.includes(String(category)) ? String(category) : "All";
   const shown = ARTICLES.filter((a) => chosen === "All" || a.category === chosen);
+  const [first, ...rest] = shown;
   return (
     <div className={styles.spread}>
-      <p className={styles.meta}>Kyro blog</p>
-      <h1>Learn how AI search picks its answers</h1>
-      <p>
-        Guides on generative engine optimization, structured data and measuring AI visibility.
-        Written by the Kyro team, with sources you can check.
-      </p>
+      <header className={styles.intro}>
+        <span className={styles.badge}>Kyro blog</span>
+        <h1>Learn how AI search picks its answers</h1>
+        <p>
+          Guides on generative engine optimization, structured data and measuring AI visibility.
+          Written by the Kyro team, with sources you can check.
+        </p>
+      </header>
       <nav className={styles.chips} aria-label="Categories">
         {CATEGORIES.map((c) => (
           <Link
             key={c}
             href={c === "All" ? "/blog" : `/blog?category=${encodeURIComponent(c)}`}
-            className={`button${c === chosen ? " primary" : ""}`}
+            className="button pill"
             aria-current={c === chosen ? "page" : undefined}
           >
             {c}
           </Link>
         ))}
       </nav>
-      <ArticleCards articles={shown} />
-      <h2 style={{ marginTop: 48 }}>Sources we learn from</h2>
-      <p>Open research and official documentation we link to rather than copy.</p>
-      <ul>
-        {READING.map((r) => (
-          <li key={r.url}>
-            <a href={r.url} target="_blank" rel="noopener noreferrer">
-              {r.title}
-            </a>{" "}
-            ({r.source}, opens in a new tab). {r.note}
-          </li>
-        ))}
-      </ul>
+      {first && <Featured article={first} />}
+      <ArticleCards articles={rest} />
+      <section className={styles.reading} aria-labelledby="reading-title">
+        <p className={styles.over}>Further reading</p>
+        <h2 id="reading-title">Sources we learn from</h2>
+        <p>
+          Open research and official documentation we link to rather than copy. Each opens the
+          original page in a new tab.
+        </p>
+        <ul>
+          {READING.map((r) => (
+            <li key={r.url}>
+              <a href={r.url} target="_blank" rel="noopener noreferrer">
+                <span className={styles.over}>{r.source}</span>
+                <strong>{r.title}</strong>
+                <span className={styles.excerpt}>{r.note}</span>
+                <span className={styles.more}>
+                  Open ↗<span className="hidden-text"> in a new tab</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

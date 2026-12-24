@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { PROVIDER_NAMES, type Provider } from "@/lib/providers";
@@ -17,6 +17,16 @@ const NOTICES: Record<string, string> = {
   oauth: "Sign-in with Google or GitHub did not finish. Try again, or use your email.",
 };
 
+const STRENGTH = ["", "Too short", "Fair", "Good", "Strong"];
+
+/** A hint while typing. The server alone decides whether a password is accepted. */
+export function passwordStrength(password: string): number {
+  if (!password) return 0;
+  if (password.length < 10) return 1;
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z\d]/].filter((kind) => kind.test(password));
+  return password.length >= 16 || kinds.length > 2 ? (kinds.length > 1 ? 4 : 3) : kinds.length + 1;
+}
+
 export function AuthForm({
   mode,
   notice,
@@ -30,6 +40,7 @@ export function AuthForm({
 }) {
   const up = mode === "signup";
   const [state, action, pending] = useActionState<AuthState, FormData>(up ? signUp : logIn, {});
+  const [strength, setStrength] = useState(0);
   if (state.sentTo) return <CheckEmail email={state.sentTo} />;
   const message = notice && NOTICES[notice];
   return (
@@ -67,12 +78,20 @@ export function AuthForm({
           minLength={up ? 10 : undefined}
           maxLength={72}
           aria-describedby={up ? "password-hint" : undefined}
+          onChange={up ? (event) => setStrength(passwordStrength(event.target.value)) : undefined}
           required
         />
         {up && (
-          <p id="password-hint" className="muted">
-            10 or more characters.
-          </p>
+          <>
+            <div className={styles.strength} aria-hidden="true">
+              {[1, 2, 3, 4].map((bar) => (
+                <i key={bar} className={bar <= strength ? styles.on : undefined} />
+              ))}
+            </div>
+            <p id="password-hint" className="muted">
+              10 or more characters.{strength > 0 && ` ${STRENGTH[strength]}.`}
+            </p>
+          </>
         )}
         {state.error && (
           <p className="note error" role="alert">

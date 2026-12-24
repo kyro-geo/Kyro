@@ -20,6 +20,12 @@
   --color-generate: #8a5a24; /* gen */
   --color-generate-text: #ffffff; /* gent */
   --color-sidebar: #101226; /* sb */
+  --color-subtle: #f6f6f1; /* sf2 */
+  --color-ink: #1e1e22; /* the public site's btn */
+  --color-ink-text: #ffffff; /* btnt */
+  --color-feature: #1e1e22; /* pro */
+  --color-band: #3a3fcf; /* acb */
+  --color-hatch: #e6e6de; /* h1 */
 }
 
 /* Used for the system's dark setting and for an explicit choice. Keep both blocks the same:
@@ -45,6 +51,12 @@
     --color-generate: #d9a25b;
     --color-generate-text: #1a1209;
     --color-sidebar: #0f1122;
+    --color-subtle: #0f1122;
+    --color-ink: #f2f3fa;
+    --color-ink-text: #0e0f1c;
+    --color-feature: #262a55;
+    --color-band: #5258e6;
+    --color-hatch: #1c1f38;
   }
 }
 
@@ -68,4 +80,10 @@
   --color-generate: #d9a25b;
   --color-generate-text: #1a1209;
   --color-sidebar: #0f1122;
+  --color-subtle: #0f1122;
+  --color-ink: #f2f3fa;
+  --color-ink-text: #0e0f1c;
+  --color-feature: #262a55;
+  --color-band: #5258e6;
+  --color-hatch: #1c1f38;
 }

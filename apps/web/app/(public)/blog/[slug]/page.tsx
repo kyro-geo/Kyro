@@ -6,7 +6,7 @@ import { ARTICLES, articleBySlug } from "@/lib/articles";
 
 import { Blocks, published } from "../../blocks";
 import styles from "../../public.module.css";
-import { ArticleCards } from "../cards";
+import { Art, ArticleCards, TryIt } from "../cards";
 
 export const dynamicParams = false; // An unknown article is the 404 page (FR-9.7).
 export const generateStaticParams = () => ARTICLES.map((a) => ({ slug: a.slug }));
@@ -28,16 +28,14 @@ export default async function ArticlePage({ params }: PageProps<"/blog/[slug]">)
         <p>
           <Link href="/blog">← All articles</Link>
         </p>
-        <p className={styles.meta}>{article.category}</p>
+        <p className={styles.over}>{article.category}</p>
         <h1>{article.title}</h1>
         <p className={styles.meta}>
           {published(article.published)} · {article.minutes} min read · By the Kyro team
         </p>
+        <Art article={article} />
         <Blocks blocks={article.body} />
-        <p className={styles.note}>
-          See what AI says about your business. <Link href="/signup">Create a free account</Link>;
-          no card needed.
-        </p>
+        <TryIt title="See what AI says about your business" />
       </article>
       <section className={styles.spread} aria-labelledby="more-title">
         <h2 id="more-title">Keep reading</h2>

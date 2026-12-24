@@ -49,6 +49,8 @@ test.each([
     ["warning", "warning-soft"],
     ["error", "error-soft"],
     ["generate-text", "generate"],
+    ["ink-text", "ink"],
+    ["muted", "subtle"],
   ]) {
     const ratio = contrast(theme[`--color-${text}`], theme[`--color-${surface}`]);
     expect(ratio, `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);

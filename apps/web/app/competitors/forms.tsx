@@ -204,11 +204,6 @@ export function TrendToggle({ chart, table }: { chart: ReactNode; table: ReactNo
   );
 }
 
-/** The word at the end of a section's heading. The summary itself is the control. */
-export function Fold() {
-  return <span className={styles.fold} aria-hidden="true" />;
-}
-
 /** FR-3.9: Collapse All and Expand All for the page's sections. */
 export function CollapseAll() {
   const all = (open: boolean) =>

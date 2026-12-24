@@ -1,4 +1,5 @@
-import { LockedButton } from "@/components/locks";
+import { LockedButton, LockNote } from "@/components/locks";
+import { PriorityTag, StatusTag } from "@/components/tags";
 import type {
   ArticleChecks,
   ArticleDraft,
@@ -42,13 +43,6 @@ type Props = {
   notice: string | null;
 };
 
-const STATUS: Record<string, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  done: "Done",
-  verified: "Verified",
-};
-const PRIORITY: Record<string, string> = { high: "tag error", medium: "tag warning", low: "tag" };
 const NOTICES: Record<string, string> = {
   refunded: "Draft discarded. Its credits came back.",
   discarded: "Draft discarded.",
@@ -60,7 +54,7 @@ const percent = (value: number | null | undefined) =>
 export function BlogView(props: Props) {
   const { brand, topics, lock, notice } = props;
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div>
         <h1>Blog Writer</h1>
         <p className="muted">
@@ -73,10 +67,9 @@ export function BlogView(props: Props) {
         </p>
       )}
       {lock && (
-        <section className="card" aria-label="Blog Writer, locked">
-          <p>Your plan shows the topics only. Writing, the editor and exports need a paid plan.</p>
-          <LockedButton lock={lock}>Write articles</LockedButton>
-        </section>
+        <LockNote lock={lock}>
+          Your plan shows the topics only. Writing, the editor and exports need a paid plan.
+        </LockNote>
       )}
       {props.job && <JobCard job={props.job} />}
       {props.draft ? (
@@ -97,14 +90,16 @@ export function BlogView(props: Props) {
           <WriteOwn brand={brand.id} task="" topic="" prompts={[]} />
         </section>
       )}
-    </main>
+    </div>
   );
 }
 
 function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current: string | null }) {
   return (
     <section className="card" aria-labelledby="topics-title">
-      <h2 id="topics-title">Topics</h2>
+      <h2 id="topics-title">
+        Topics <span className="muted">From questions where competitors are named</span>
+      </h2>
       {topics === "error" ? (
         <p className="note error" role="alert">
           We could not load your topics. Reload the page to try again.
@@ -124,6 +119,7 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
                   <th scope="col">Competitors seen</th>
                   <th scope="col">Priority</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,9 +136,20 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
                     </td>
                     <td>{topic.competitors.join(", ") || "None"}</td>
                     <td>
-                      <span className={PRIORITY[topic.priority] ?? "tag"}>{topic.priority}</span>
+                      <PriorityTag priority={topic.priority} />
                     </td>
-                    <td>{STATUS[topic.status] ?? topic.status}</td>
+                    <td>
+                      <StatusTag status={topic.status} />
+                    </td>
+                    <td>
+                      <a
+                        className="button"
+                        href={`/blog-writer?topic=${topic.task_id}`}
+                        aria-label={`Open: ${topic.topic}`}
+                      >
+                        Open
+                      </a>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -312,6 +319,7 @@ function DraftArea(props: Props & { draft: ArticleDraft }) {
       {draft.evidence_changed && (
         <p className="note">Some facts this draft used changed since. Check the Evidence tab.</p>
       )}
+      {checks && checks.state !== "not_run" && <FactGuard checks={checks} />}
       <Editor key={`${draft.id}-${draft.version}`} brand={brand.id} draft={draft} side={side} />
       <section className="card" aria-labelledby="output-title">
         <h2 id="output-title">Use it</h2>
@@ -354,6 +362,24 @@ function DraftArea(props: Props & { draft: ArticleDraft }) {
         <Discard brand={brand.id} draft={draft.id} written={draft.mode !== "own"} />
       </section>
     </>
+  );
+}
+
+/** What the fact guard found in this version (BR-25). */
+function FactGuard({ checks }: { checks: ArticleChecks }) {
+  return (
+    <section className="card" aria-labelledby="guard-title">
+      <h2 id="guard-title">Fact-guard result on this draft</h2>
+      <p className="row">
+        <span className={`tag ${checks.unsupported ? "warning" : "success"}`}>
+          Passages to check: {checks.unsupported}
+        </span>
+        <span className={`tag ${checks.placeholders ? "warning" : "success"}`}>
+          Placeholders left: {checks.placeholders}
+        </span>
+      </p>
+      <p className="muted">You review, copy and publish it yourself. Kyro never publishes it.</p>
+    </section>
   );
 }
 

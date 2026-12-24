@@ -59,7 +59,7 @@ export function Act({
         <input key={name} type="hidden" name={name} value={value} />
       ))}
       {children}
-      <button className={primary ? "button primary" : "button"} disabled={pending}>
+      <button className={primary ? `button ${styles.generate}` : "button"} disabled={pending}>
         {pending ? busy : label}
       </button>
       <Answer state={state} />
@@ -350,7 +350,7 @@ export function Editor({
         )}
       </section>
       <aside className="card" aria-label="Side panel">
-        <div className={styles.tabs} role="tablist">
+        <div className="tabs" role="tablist" aria-label="Side panel">
           {panels.map((panel) => (
             <button
               key={panel.id}

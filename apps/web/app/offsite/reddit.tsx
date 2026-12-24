@@ -1,4 +1,5 @@
 import { LockedButton } from "@/components/locks";
+import { StatusTag } from "@/components/tags";
 import type { OffsiteAllowance, RedditPanel } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import type { Lock } from "@/lib/locks";
@@ -6,7 +7,7 @@ import type { Lock } from "@/lib/locks";
 import { ThreadStatus } from "./forms";
 import { ReplyWorkspace } from "./reply";
 import styles from "./offsite.module.css";
-import { failed, Section, STATUS } from "./section";
+import { failed, Section } from "./section";
 
 const RULES = [
   "cited in the last 7 days",
@@ -73,16 +74,23 @@ export function RedditSection(props: {
                 </td>
                 <td>{t.subreddit || "–"}</td>
                 <td>
-                  <b>{t.score}</b>
+                  <div className={`bar ${styles.score}`} aria-hidden="true">
+                    <span style={{ width: `${(t.score / 5) * 100}%` }} />
+                  </div>
+                  <b>{t.score} / 5</b>
                   <div className="muted">
                     {RULES.filter((_, i) => t.points[i]).join("; ") || "no rule met"}
                   </div>
                 </td>
                 <td>{t.engines.map((e) => ENGINE_NAMES[e] ?? e).join(", ")}</td>
                 <td>{t.evidence}</td>
-                <td>{t.brand_mentioned ? "Yes" : "No"}</td>
                 <td>
-                  <span className="tag">{STATUS[t.status]}</span>
+                  <span className={`tag ${t.brand_mentioned ? "success" : "warning"}`}>
+                    {t.brand_mentioned ? "Yes" : "No"}
+                  </span>
+                </td>
+                <td>
+                  <StatusTag status={t.status} />
                   {t.comment_url && (
                     <div>
                       <a href={t.comment_url} target="_blank" rel="noopener noreferrer nofollow">

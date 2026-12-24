@@ -1,9 +1,10 @@
+import { SectionHead } from "@/components/section-head";
 import { StatusTag } from "@/components/tags";
 import type { Keywords } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
-import { Fold, MarkDone, OptimizeKeyword } from "./forms";
+import { MarkDone, OptimizeKeyword } from "./forms";
 
 export type KeywordTable = Keywords | Lock | "error";
 
@@ -84,12 +85,7 @@ export function KeywordSection({
     table === "error" ? "–" : "name" in table ? "🔒" : table.state === "ready" ? table.total : "–";
   return (
     <details className="card" open data-section id={head.id}>
-      <summary className={styles.summary}>
-        <h2>{head.title}</h2>
-        <span className="tag">{badge}</span>
-        <span className="muted">{head.sub}</span>
-        <Fold />
-      </summary>
+      <SectionHead title={head.title} badge={badge} sub={head.sub} />
       <div className={styles.body}>
         {table === "error" ? (
           <p className="note error">We could not load this section. Reload the page.</p>

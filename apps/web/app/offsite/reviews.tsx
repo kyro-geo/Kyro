@@ -63,7 +63,7 @@ export function ReviewsSection(props: {
                   <td>
                     {r.current ? `Cited in ${r.why.replace(/^cited in /, "")}` : "Not cited now"}
                   </td>
-                  <td>
+                  <td className={styles.status}>
                     <span className="tag">{REVIEW_STATUS[r.status]}</span>
                     <ReviewStatus brand={props.brand} platform={r.platform} status={r.status} />
                   </td>

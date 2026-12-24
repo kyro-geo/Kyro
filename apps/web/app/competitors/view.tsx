@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { SectionHead } from "@/components/section-head";
 import { StatusTag } from "@/components/tags";
 import type { Brand, CompetitorList, ShareOfVoice, TopicGaps, WhereTheyWin } from "@/lib/api";
 import {
@@ -17,7 +18,6 @@ import styles from "./competitors.module.css";
 import {
   AddCompetitor,
   CollapseAll,
-  Fold,
   MarkDone,
   OptimizeButton,
   RefreshButton,
@@ -111,12 +111,7 @@ function Section(props: {
 }) {
   return (
     <details className="card" open data-section id={props.id}>
-      <summary className={styles.summary}>
-        <h2>{props.title}</h2>
-        <span className="tag">{props.badge}</span>
-        <span className="muted">{props.sub}</span>
-        <Fold />
-      </summary>
+      <SectionHead title={props.title} badge={props.badge} sub={props.sub} />
       {props.refresh && <div className={styles.refresh}>{props.refresh}</div>}
       <div className={styles.body}>{props.children}</div>
     </details>

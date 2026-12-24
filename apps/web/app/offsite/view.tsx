@@ -1,4 +1,5 @@
 import { LockedButton } from "@/components/locks";
+import { StatusTag } from "@/components/tags";
 import type {
   Brand,
   CitationGaps,
@@ -16,7 +17,7 @@ import styles from "./offsite.module.css";
 import { ChangesSection, SummaryStrip } from "./progress";
 import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
-import { failed, Section, STATUS } from "./section";
+import { failed, Section } from "./section";
 import { ListingWorkspace } from "./workspace";
 
 type Loaded<T> = T | "error";
@@ -53,10 +54,16 @@ const engines = (ids: string[]) => ids.map((e) => ENGINE_NAMES[e] ?? e).join(", 
 
 /** S-11 Off-Site (FR-7.1 to FR-7.9). Built only from citations in Kyro's stored answers. */
 export function OffsiteView(props: OffsiteProps) {
-  const { gaps } = props;
+  const { gaps, allowance } = props;
   const asOf = gaps !== "error" ? day(gaps.data_as_of) : null;
   return (
     <div className={styles.page}>
+      {allowance !== "error" && allowance.drafts_limit !== null && !props.draftLock && (
+        <p className="note info">
+          Off-Site drafts this month: {allowance.drafts_used} of {allowance.drafts_limit}. Drafts
+          use no credits.
+        </p>
+      )}
       <div className="row">
         <div>
           <h1>Off-Site</h1>
@@ -152,7 +159,7 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
                   <td>{engines(g.engines) || "–"}</td>
                   <td>{g.current ? PRIORITY[g.priority] : "–"}</td>
                   <td>
-                    <span className="tag">{STATUS[g.status]}</span>
+                    <StatusTag status={g.status} />
                     {g.status === "done" && <div className="muted">No visible change yet</div>}
                   </td>
                   <td className={styles.actions}>

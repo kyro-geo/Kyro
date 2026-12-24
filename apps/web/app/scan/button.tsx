@@ -10,7 +10,7 @@ export function ScanAgain({ brand, scanning }: { brand: string; scanning: boolea
     <form action={submit} className="row">
       <input type="hidden" name="brand" value={brand} />
       <button className="button" disabled={pending || scanning}>
-        {scanning ? "Scanning…" : "Scan again"}
+        {scanning ? "Scanning…" : "Re-scan"}
       </button>
       {state.error && (
         <p className="note error" role="alert">

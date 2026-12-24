@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { LockedButton } from "@/components/locks";
+import { LockedButton, LockNote } from "@/components/locks";
+import { Tabs } from "@/components/tabs";
 import type { AccuracyClaim, Brand, QuestionList, Result, SpotCheck } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 import { type Row, rows, summary } from "@/lib/queries";
@@ -8,6 +9,7 @@ import { dateTime } from "@/lib/words";
 
 import { PinButton, SpotCheckButton } from "./buttons";
 import styles from "./queries.module.css";
+import { OpenRow } from "./row";
 
 const NAMES: Record<string, string> = {
   chatgpt: "ChatGPT",
@@ -35,7 +37,7 @@ type Props = {
 export function QueriesView(props: Props) {
   const { brand, results, questions, engines, engine, lock } = props;
   return (
-    <main className={styles.page}>
+    <div className={styles.page}>
       <div className="row">
         <div>
           <h1>AI Queries</h1>
@@ -63,77 +65,95 @@ export function QueriesView(props: Props) {
         </div>
       </div>
       {lock && (
-        <p className="note info">
+        <LockNote lock={lock}>
           This is your one-time snapshot. Weekly tracking, pins and spot-checks start on{" "}
           {lock.name ?? "a paid plan"}.
-        </p>
+        </LockNote>
       )}
-      {results === "error" || questions === "error" ? (
-        <p className="note error" role="alert">
-          Your questions could not be loaded. Try again in a minute.
-        </p>
-      ) : (
-        <Table {...props} results={results} questions={questions} />
+      {results !== "error" && questions !== "error" && results.length > 0 && (
+        <Rate {...props} results={results} questions={questions} />
       )}
+      <section className="card">
+        <Tabs
+          label="AI Queries"
+          tabs={[
+            {
+              id: "results",
+              label: "Prompts & results",
+              panel:
+                results === "error" || questions === "error" ? (
+                  <p className="note error" role="alert">
+                    Your questions could not be loaded. Try again in a minute.
+                  </p>
+                ) : (
+                  <Table {...props} results={results} questions={questions} />
+                ),
+            },
+            {
+              id: "accuracy",
+              label: "Accuracy Check",
+              panel: <Accuracy claims={props.claims} />,
+            },
+          ]}
+        />
+      </section>
       <SpotChecks checks={props.checks} engine={engine} />
-      <Accuracy claims={props.claims} />
-    </main>
+    </div>
   );
 }
 
-function Table({
-  brand,
-  results,
-  questions,
-  engines,
-  engine,
-  lock,
-}: Props & { results: Result[]; questions: QuestionList }) {
-  const table = rows(results, questions.questions, engine);
-  const total = summary(table);
+type Loaded = Props & { results: Result[]; questions: QuestionList };
+
+function Rate({ results, questions, engine }: Loaded) {
+  const total = summary(rows(results, questions.questions, engine));
+  return (
+    <section className="card" aria-labelledby="rate">
+      {total ? (
+        <>
+          <div className="row">
+            <h2 id="rate">
+              Named in {Math.round((total.k / total.n) * 100)}% of the questions asked
+            </h2>
+            <strong className={`push ${styles.count}`}>
+              {total.k} of {total.n} questions
+            </strong>
+          </div>
+          <div className={`bar ${styles.rate}`} aria-hidden="true">
+            <span style={{ width: `${(total.k / total.n) * 100}%` }} />
+          </div>
+          <p className="muted">
+            Weekly answers on {engine ? name(engine) : "all your engines"}; a question counts when
+            at least one engine named you. 95% band {Math.round(total.low)}–{Math.round(total.high)}
+            %: with {total.n} questions the real rate can be anywhere in it. Your plan includes{" "}
+            {questions.limit} questions. Re-runs are shown, not counted.
+          </p>
+        </>
+      ) : (
+        <h2 id="rate">Waiting for the first answers</h2>
+      )}
+      <p className="note info">
+        Answers come from each engine&apos;s official API. They can differ from what the consumer
+        apps show.
+      </p>
+    </section>
+  );
+}
+
+function Table({ brand, results, questions, engines, engine, lock }: Loaded) {
   if (!results.length) {
     return (
-      <section className="card">
+      <>
         <h2>Not measured yet</h2>
         <p className="muted">
           Answers appear here once your questions have been asked.{" "}
           <Link href="/dashboard">Go to the dashboard</Link>
         </p>
-      </section>
+      </>
     );
   }
   return (
     <>
-      <section className="card" aria-labelledby="rate">
-        {total ? (
-          <>
-            <div className="row">
-              <h2 id="rate">
-                Named in {Math.round((total.k / total.n) * 100)}% of the questions asked
-              </h2>
-              <strong className="push">
-                {total.k} of {total.n} questions
-              </strong>
-            </div>
-            <div className={`bar ${styles.rate}`} aria-hidden="true">
-              <span style={{ width: `${(total.k / total.n) * 100}%` }} />
-            </div>
-            <p className="muted">
-              Weekly answers on {engine ? name(engine) : "all your engines"}; a question counts when
-              at least one engine named you. 95% band {Math.round(total.low)}–
-              {Math.round(total.high)}%: with {total.n} questions the real rate can be anywhere in
-              it. Your plan includes {questions.limit} questions. Re-runs are shown, not counted.
-            </p>
-          </>
-        ) : (
-          <h2 id="rate">Waiting for the first answers</h2>
-        )}
-        <p className="muted">
-          Answers come from each engine&apos;s official API. They can differ from what the consumer
-          apps show.
-        </p>
-      </section>
-      <nav aria-label="Engine" className="row">
+      <nav aria-label="Engine" className={styles.engines}>
         {[null, ...engines].map((e) => (
           <Link
             key={e ?? "all"}
@@ -145,62 +165,86 @@ function Table({
           </Link>
         ))}
       </nav>
-      <section className="card" aria-label="Questions">
-        <ul className={styles.list}>
-          {table.map((row) => (
-            <Question key={row.id} row={row} brand={brand.id} locked={lock !== null} />
-          ))}
-        </ul>
-      </section>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              <th scope="col">Funnel</th>
+              <th scope="col">Mentioned</th>
+              <th scope="col">Who appeared instead</th>
+              <th scope="col">Impact</th>
+              <th scope="col">
+                <span className="hidden-text">Pin</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows(results, questions.questions, engine).map((row) => (
+              <OpenRow
+                key={row.id}
+                question={row.question}
+                cells={<Cells row={row} brand={brand.id} locked={lock !== null} />}
+                answers={<Answers answers={row.answers} />}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
 
-function Question({ row, brand, locked }: { row: Row; brand: string; locked: boolean }) {
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+function Named({ named }: { named: boolean }) {
   return (
-    <li className={styles.item}>
-      <div className={styles.main}>
-        <details>
-          <summary>{row.question}</summary>
-          <Answers answers={row.answers} />
-        </details>
-        <p className="muted">
-          {row.funnel && <span className="tag">{row.funnel}</span>}{" "}
-          {row.branded && "Names your business: excluded from comparisons. "}
-          {row.impact && `Impact ${row.impact}.`}
-        </p>
-      </div>
-      <div className={styles.cell}>
+    <span className={`tag ${named ? "success" : "error"}`}>
+      <span aria-hidden="true">{named ? "✓ " : "✕ "}</span>
+      {named ? "Yes" : "No"}
+    </span>
+  );
+}
+
+function Cells({ row, brand, locked }: { row: Row; brand: string; locked: boolean }) {
+  return (
+    <>
+      <td>
+        {row.funnel ? <span className="tag">{capital(row.funnel)}</span> : "–"}
+        {row.branded && <div className="muted">Names your business: excluded from comparisons</div>}
+      </td>
+      <td>
         {row.failed ? (
           <span className="tag warning">Could not ask</span>
         ) : row.mentioned === null ? (
           <span className="muted">Waiting</span>
         ) : (
           <>
-            <span className={`tag ${row.mentioned ? "success" : "error"}`}>
-              {row.mentioned ? "Named" : "Not named"}
-            </span>
-            <span className="muted">
-              {" "}
+            <Named named={row.mentioned} />
+            <div className="muted">
               {row.namedBy} of {row.read} engine{row.read === 1 ? "" : "s"}
               {row.rerun && " · re-run"}
-            </span>
+            </div>
           </>
         )}
-      </div>
-      <div className={styles.cell}>
-        {row.instead.length > 0 && (
-          <span className="muted">
-            Instead: {row.instead.map((i) => `${i.name} (${i.kind})`).join(", ")}
-          </span>
-        )}
-      </div>
-      <div className={styles.cell}>
+      </td>
+      <td>
+        {row.instead.length === 0
+          ? "—"
+          : row.instead.map((i, n) => (
+              <span key={i.name}>
+                {n > 0 && ", "}
+                {i.name} <span className="muted">({i.kind})</span>
+              </span>
+            ))}
+      </td>
+      <td>{row.impact ?? "–"}</td>
+      <td>
         {!locked && (
           <PinButton brand={brand} prompt={row.id} pinned={row.pinned} question={row.question} />
         )}
-      </div>
-    </li>
+      </td>
+    </>
   );
 }
 
@@ -273,9 +317,7 @@ function SpotChecks({ checks, engine }: { checks: SpotCheck[] | "error"; engine:
               ) : r.mentioned === null ? (
                 <span className="muted">Waiting</span>
               ) : (
-                <span className={`tag ${r.mentioned ? "success" : "error"}`}>
-                  {r.mentioned ? "Named" : "Not named"}
-                </span>
+                <Named named={r.mentioned} />
               )}
             </div>
           </li>
@@ -294,8 +336,7 @@ const VERDICT = {
 /** FR-2.13: what the answers state about the business, judged against its own pages. */
 function Accuracy({ claims }: { claims: AccuracyClaim[] | "error" }) {
   return (
-    <section className="card" aria-labelledby="accuracy">
-      <h2 id="accuracy">Accuracy Check</h2>
+    <section aria-label="Accuracy Check">
       <p className="muted">
         Facts the answers state about you (price, services, place, hours, contact), checked against
         the pages Kyro read on your site. Automated judgments, limited per plan.

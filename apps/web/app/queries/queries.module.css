@@ -11,6 +11,38 @@
   margin: 10px 0;
 }
 
+.count {
+  color: var(--color-accent);
+}
+
+.engines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.open {
+  gap: 8px;
+  justify-content: flex-start;
+  align-items: baseline;
+  min-width: 220px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.open > span {
+  color: var(--color-accent);
+}
+
+.opened {
+  background: var(--color-background);
+}
+
 .list {
   margin: 0;
   padding: 0;

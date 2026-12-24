@@ -47,7 +47,7 @@ describe("Website Scan", () => {
 
   it("shows each group, and names what is not checked", () => {
     render(<ScanView brand={brand} scanning={false} readiness={readiness} />);
-    const eligibility = screen.getByRole("region", { name: "Eligibility" });
+    const eligibility = screen.getByRole("region", { name: /^Eligibility/ });
     expect(within(eligibility).getByText("Check bots")).toBeDefined();
     expect(within(eligibility).getByText(/Not checked yet: XML sitemap/)).toBeDefined();
     expect(screen.getByText("52/100")).toBeDefined();

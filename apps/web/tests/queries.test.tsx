@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { QueriesView } from "@/app/queries/view";
@@ -143,6 +143,7 @@ describe("AI Queries screen", () => {
         lock={null}
       />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Accuracy Check" }));
     const card = screen.getByRole("region", { name: "Accuracy Check" });
     expect(within(card).getByText("1 contradicted")).toBeDefined();
     expect(within(card).getByText("1 waiting")).toBeDefined();

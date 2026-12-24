@@ -371,6 +371,11 @@ label {
   color: var(--color-warning);
 }
 
+.kpi .muted {
+  display: block;
+  margin: 0;
+}
+
 .kpi strong {
   display: block;
   font-size: 30px;
@@ -406,11 +411,17 @@ td a[aria-current] {
 
 /* A wide table scrolls inside its card, so the page never scrolls sideways. */
 .scroll {
+  position: relative; /* Keeps hidden labels inside, so they never widen the page. */
   overflow-x: auto;
 }
 
 .scroll > table {
   min-width: 640px;
+}
+
+/* A table of three short columns fits a phone. */
+.compact > table {
+  min-width: 0;
 }
 
 .boxed {

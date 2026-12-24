@@ -22,7 +22,7 @@ export function PinButton({
       <input type="hidden" name="prompt" value={prompt} />
       <input type="hidden" name="pinned" value={String(!pinned)} />
       <button
-        className="button"
+        className="link"
         disabled={pending}
         aria-pressed={pinned}
         aria-label={`${pinned ? "Unpin" : "Pin"}: ${question}`}

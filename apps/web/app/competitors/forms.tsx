@@ -12,6 +12,7 @@ import {
   removeCompetitor,
   setTaskStatus,
 } from "./actions";
+import styles from "./competitors.module.css";
 
 type Act = (state: ActionState, form: FormData) => Promise<ActionState>;
 
@@ -71,7 +72,7 @@ export function AddCompetitor({
   const [state, submit, pending] = useActionState<ActionState, FormData>(addCompetitor, {});
   const id = name ? `site-${name.replace(/\W+/g, "-")}` : "new";
   return (
-    <form action={submit} className="row">
+    <form action={submit} className={`row ${styles.add}`}>
       <input type="hidden" name="brand" value={brand} />
       {name ? (
         <>
@@ -116,7 +117,7 @@ export function RemoveCompetitor(props: { brand: string; id: string; name: strin
       act={removeCompetitor}
       fields={{ brand: props.brand, competitor: props.id }}
       label={`Remove ${props.name}`}
-      className="button"
+      className="link"
     >
       Remove
     </Action>
@@ -129,7 +130,7 @@ export function RejectSuggestion({ brand, name }: { brand: string; name: string 
       act={rejectSuggestion}
       fields={{ brand, name }}
       label={`Reject ${name}`}
-      className="button"
+      className="link"
     >
       Reject
     </Action>
@@ -142,7 +143,7 @@ export function RefreshButton(props: { brand: string; section: string; idempoten
       act={refreshSection}
       fields={{ brand: props.brand, section: props.section, key: props.idempotencyKey }}
       label={`Refresh ${props.section.replace("_", " ")}`}
-      className="button"
+      className="link"
     >
       ↻ Refresh
     </Action>
@@ -179,7 +180,7 @@ export function MarkDone(props: { brand: string; task: string; topic: string; do
       act={setTaskStatus}
       fields={{ brand: props.brand, task: props.task, status: props.done ? "in_progress" : "done" }}
       label={props.done ? `Reopen: ${props.topic}` : `Mark done: ${props.topic}`}
-      className="button"
+      className="link"
     >
       {props.done ? "Reopen" : "Mark done"}
     </Action>
@@ -191,15 +192,9 @@ export function TrendToggle({ chart, table }: { chart: ReactNode; table: ReactNo
   const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <div>
-      <div className="row" role="group" aria-label="Trend view">
+      <div className="segmented" role="group" aria-label="Trend view">
         {(["chart", "table"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            className="button"
-            aria-pressed={view === v}
-            onClick={() => setView(v)}
-          >
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
             {v === "chart" ? "Chart" : "Table"}
           </button>
         ))}
@@ -207,6 +202,11 @@ export function TrendToggle({ chart, table }: { chart: ReactNode; table: ReactNo
       {view === "chart" ? chart : table}
     </div>
   );
+}
+
+/** The word at the end of a section's heading. The summary itself is the control. */
+export function Fold() {
+  return <span className={styles.fold} aria-hidden="true" />;
 }
 
 /** FR-3.9: Collapse All and Expand All for the page's sections. */

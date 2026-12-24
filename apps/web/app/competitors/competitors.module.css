@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .page h1,
@@ -17,16 +17,70 @@
   cursor: pointer;
 }
 
+.summary {
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold {
+  margin-left: auto;
+  padding: 4px 0 4px 8px;
+  color: var(--color-accent);
+}
+
+.fold::before {
+  content: "Expand";
+}
+
+details[open] > .summary > .fold::before {
+  content: "Collapse";
+}
+
+/* Beside "Collapse" on a wide screen, on its own line on a phone. */
 .refresh {
   display: flex;
   justify-content: flex-end;
-  margin-top: 8px;
+}
+
+@media (min-width: 901px) {
+  .refresh {
+    float: right;
+    margin: -31px 84px 0 0;
+  }
+}
+
+.engines,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.legend {
+  gap: 4px 14px;
+  color: var(--color-muted);
+  font-size: 13px;
 }
 
 .body {
   display: grid;
+  clear: both;
   gap: 12px;
-  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.body p {
+  margin: 0;
+}
+
+.add > input {
+  flex: 1 1 200px;
+  width: auto;
+  max-width: 260px;
 }
 
 .chips,
@@ -41,14 +95,17 @@
 }
 
 .chips {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .chips li {
-  display: grid;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
-  justify-items: start;
-  padding: 10px 12px;
+  padding: 2px 4px 2px 12px;
+  border-radius: 8px;
 }
 
 .suggestions li {
@@ -62,6 +119,7 @@
 
 .headline {
   display: flex;
+  align-items: flex-end;
   flex-wrap: wrap;
   gap: 16px 32px;
   margin: 0;
@@ -69,20 +127,31 @@
 
 .headline dt {
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .headline dd {
   margin: 4px 0 0;
 }
 
-.big {
-  font-size: 2rem;
+.headline :global(.big) {
+  line-height: 1;
+}
+
+.rank {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.leader {
+  font-size: 18px;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   gap: 24px;
 }
 
@@ -125,6 +194,7 @@
 
 .chart {
   width: 100%;
+  min-width: 480px;
   height: auto;
 }
 
@@ -150,4 +220,9 @@
 
 .url {
   overflow-wrap: anywhere;
+}
+
+.wins li {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
 }

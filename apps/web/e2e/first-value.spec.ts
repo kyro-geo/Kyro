@@ -247,6 +247,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText("Flagged", { exact: true })).toBeVisible();
     await expect(view.getByRole("button", { name: "Accept anyway" })).toBeVisible();
     await expect(view.getByRole("link", { name: "Download HTML" })).toBeVisible();
+    await view.getByRole("tab", { name: "Measure" }).click();
     const measure = view.getByRole("region", { name: "Measure" });
     await expect(
       measure.getByText("Waiting for enough weekly snapshots", { exact: true }),

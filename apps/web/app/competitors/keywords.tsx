@@ -1,17 +1,11 @@
+import { StatusTag } from "@/components/tags";
 import type { Keywords } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
-import { MarkDone, OptimizeKeyword } from "./forms";
+import { Fold, MarkDone, OptimizeKeyword } from "./forms";
 
 export type KeywordTable = Keywords | Lock | "error";
-
-const STATUS: Record<string, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  done: "Done",
-  verified: "Verified",
-};
 
 const day = (iso: string | null) =>
   iso
@@ -94,6 +88,7 @@ export function KeywordSection({
         <h2>{head.title}</h2>
         <span className="tag">{badge}</span>
         <span className="muted">{head.sub}</span>
+        <Fold />
       </summary>
       <div className={styles.body}>
         {table === "error" ? (
@@ -149,7 +144,7 @@ function Filters(props: {
         <a
           key={n ?? "all"}
           href={href(n)}
-          className="button"
+          className="button pill"
           aria-current={props.top === n ? "page" : undefined}
         >
           {n ? `Top ${n}` : `All (${props.total})`}
@@ -219,7 +214,7 @@ function Rows({
                 ) : (
                   <>
                     <td>
-                      <span className="tag">#{Math.round(r.our_position ?? 0)}</span>
+                      <span className="tag warning">#{Math.round(r.our_position ?? 0)}</span>
                     </td>
                     <td className={styles.url}>{r.url}</td>
                   </>
@@ -227,7 +222,7 @@ function Rows({
                 <td>
                   {r.task_id && r.status && r.status !== "open" ? (
                     <div className="row">
-                      <span className="tag">{STATUS[r.status]}</span>
+                      <StatusTag status={r.status} />
                       {r.status !== "verified" && (
                         <MarkDone
                           brand={brand}

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ImproveView } from "@/app/improve/view";
@@ -156,6 +156,7 @@ describe("Improve Pages", () => {
         measure={measure}
       />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Measure" }));
     const tab = screen.getByRole("region", { name: "Measure" });
     expect(within(tab).getByText(/not proof of cause/)).toBeTruthy();
     expect(within(tab).getByText(/Connect Search Console/)).toBeTruthy();

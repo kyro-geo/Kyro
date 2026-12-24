@@ -2,6 +2,7 @@ import type { NewPages } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
+import { Fold } from "./forms";
 
 export type NewPagesData = NewPages | Lock | "error";
 
@@ -19,6 +20,7 @@ export function NewPagesSection({ data }: { data: NewPagesData }) {
         <h2>New competitor pages</h2>
         <span className="tag">{badge}</span>
         <span className="muted">Pages your competitors added, checked daily</span>
+        <Fold />
       </summary>
       <div className={styles.body}>
         {data === "error" ? (

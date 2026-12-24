@@ -59,3 +59,16 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Website Scan | Checks were lists without an action | High | Fixed: tables with Check, Result and Action, and a link to Improve Pages |
 | Website Scan | 17 checks | – | Kyro shows the checks it runs, with their points, and names the ones it does not run |
 
+## Competitors, Improve Pages, Results
+
+| Screen | Difference found | Weight | State |
+|---|---|---|---|
+| Competitors | Refresh and Collapse sat apart from the section heading; chips were large cards; engine choices, Chart and Table were plain buttons; the trend had no legend | High | Fixed |
+| Competitors | "Named in 9 of 50 answers" on each chip | Low | The chip says whether the site was read. The counts are in the Share of Voice bars |
+| Competitors | "Cover this topic" on New competitor pages, and the page's title | Medium | Not built: the API returns the address, the competitor and the date |
+| Competitors | Adding a competitor asks for its website too | – | Kept: Kyro reads the site to find topic gaps |
+| Improve Pages | Fix order was a list in a side column; edits had no Before and After panels; the checks of a page were not shown at all | High | Fixed: four steps with their open checks, tasks beside the edit, a Fixed page card, and tabs |
+| Improve Pages | Tabs for FAQs, JSON-LD and Evidence, "Add fact", a preview of the fixed page, Copy HTML, credits left in the title row | Medium | Not built as separate parts. An FAQ is shown as an edit, JSON-LD is inside the exported file, and the usage tab shows the credits |
+| Results | Small numbers, the method as one long list, one card for the two later checks | Medium | Fixed: four large numbers, three columns, a row per change, two cards |
+| Results | "AI-referral visits: 410 in 30 days" | – | Not shown on this screen; the dashboard has the visits |
+

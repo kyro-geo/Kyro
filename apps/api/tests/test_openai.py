@@ -257,7 +257,9 @@ def test_urdu_names_are_found() -> None:
 def test_a_named_customer_without_a_tone_is_read_again() -> None:
     said = json.dumps({"businesses": ["Example Books"], "sentiment": "absent", "quote": ""})
     api, _ = client(reading(said))
-    error = error_of(lambda: Reader(OpenAIStructured(api, "gpt-6-luna")).read("q", names_text(), OWN))
+    error = error_of(
+        lambda: Reader(OpenAIStructured(api, "gpt-6-luna")).read("q", names_text(), OWN)
+    )
     assert (error.code, error.retry) == ("reading_without_tone", True)
 
 
@@ -297,7 +299,9 @@ def test_an_answer_cannot_close_its_own_tag() -> None:
 def test_an_unreadable_reading_is_paid_and_tried_again() -> None:
     for text in ("not json", '{"businesses": 1}'):
         api, _ = client(reading(text))
-        error = error_of(lambda api=api: Reader(OpenAIStructured(api, "gpt-6-luna")).read("q", "a", OWN))  # type: ignore[misc]
+        error = error_of(
+            lambda api=api: Reader(OpenAIStructured(api, "gpt-6-luna")).read("q", "a", OWN)
+        )  # type: ignore[misc]
         assert (error.code, error.retry) == ("reading_invalid", True)
         assert error.usage is not None
 

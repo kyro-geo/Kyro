@@ -103,9 +103,9 @@ Run `corepack enable pnpm` once; it installs the pnpm version named in `package.
 | Group | Variables | Without them |
 |---|---|---|
 | Application | `ENVIRONMENT`, `LOG_LEVEL`, `API_URL`, `SITE_URL`, `PUBLIC_INDEXING` | Local defaults; the public site is not indexed |
-| Local services | `POSTGRES_PASSWORD`, `DATABASE_URL`, `REDIS_URL` | The Compose services |
+| Local services | `POSTGRES_PASSWORD`, `DB_PORT`, `DATABASE_URL`, `REDIS_URL` | The Compose services |
 | Supabase | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` (server only), `SUPABASE_JWT_SECRET` (local only) | The local sign-in service |
-| Engines and models | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`; `CHATGPT_MODEL`, `PARSER_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL`, `CLAUDE_MODEL`, `WRITER_MODEL` | That engine is not asked; writing answers "not available" and reserves nothing |
+| Engines and models | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_API_KEY_2` (optional backup); `CHATGPT_MODEL`, `PARSER_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL`, `CLAUDE_MODEL`, `WRITER_MODEL` | That engine is not asked; writing answers "not available" and reserves nothing |
 | Spend caps | `SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD` | $1 and $0.50 a day |
 | Email | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` | No email is sent |
 | Bot protection, errors | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `SENTRY_DSN` | Sign-up must stay closed to the public |

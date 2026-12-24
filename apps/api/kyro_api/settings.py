@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     perplexity_model: str = "perplexity/sonar"
     # D-043: Claude with Anthropic's web search tool. Without a key Claude is not asked.
     anthropic_api_key: SecretStr = SecretStr("")
+    # D-112: optional. Used for every Claude call when Anthropic refuses the first key.
+    anthropic_api_key_2: SecretStr = SecretStr("")
     claude_model: str = "claude-haiku-5-5"
     # D-061: the model that writes Improve Pages edits, with the same key. Without a key no
     # rewrite can start, and no credit is reserved.

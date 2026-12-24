@@ -36,5 +36,9 @@ def build(engine_id: str, settings: Settings) -> Engine | None:
         key = settings.perplexity_api_key.get_secret_value()
         return Perplexity(key, settings.perplexity_model)
     if engine_id == "claude":
-        return Claude(settings.anthropic_api_key.get_secret_value(), settings.claude_model)
+        return Claude(
+            settings.anthropic_api_key.get_secret_value(),
+            settings.claude_model,
+            backup_key=settings.anthropic_api_key_2.get_secret_value(),
+        )
     return None

@@ -139,6 +139,7 @@ class Writer:
         api_key: str,
         model: str,
         *,
+        backup_key: str = "",
         transport: httpx2.BaseTransport | None = None,
         breaker: CircuitBreaker | None = None,
     ) -> None:
@@ -149,6 +150,7 @@ class Writer:
             {"x-api-key": api_key, "anthropic-version": API_VERSION},
             transport=transport,
             breaker=breaker,
+            backup_headers={"x-api-key": backup_key} if backup_key else None,
         )
 
     @property

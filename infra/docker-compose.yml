@@ -20,6 +20,7 @@ x-python: &python
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     CHATGPT_MODEL: ${CHATGPT_MODEL:-gpt-6-luna}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_API_KEY_2: ${ANTHROPIC_API_KEY_2:-}
     CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}
     WRITER_MODEL: ${WRITER_MODEL:-claude-sonnet-5-5}
     PARSER_MODEL: ${PARSER_MODEL:-claude-haiku-5-5}
@@ -37,7 +38,7 @@ services:
     image: public.ecr.aws/supabase/postgres:17.12.0.009
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kyro-local-only}
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./auth/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-auth-password.sql:ro

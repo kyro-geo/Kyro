@@ -70,7 +70,8 @@ def reader() -> Reader | None:
 def writer() -> Writer | None:
     settings = get_settings()
     key = settings.anthropic_api_key.get_secret_value()
-    return Writer(key, settings.writer_model) if key else None
+    backup = settings.anthropic_api_key_2.get_secret_value()
+    return Writer(key, settings.writer_model, backup_key=backup) if key else None
 
 
 @lru_cache

@@ -1597,3 +1597,16 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none expected: both models cost $0.10 per million input tokens and $0.50 per million output tokens. The spend guard holds up to $0.011 for each reading.
 - **SRS replacement text:** none.
 - **Reversible:** yes (`PARSER_MODEL=gpt-6-luna`).
+
+## D-112: A second Anthropic key takes over when the first is refused
+
+- **Date:** 25 December 2026
+- **Affects:** FR-2.6, NFR-15, D-061, D-111
+- **Problem and evidence:** the team has two Claude API keys. With one key, a disabled key, an empty balance or a reached limit stops all measuring and writing.
+- **Options:** (A) change the key by hand; (B) spread calls over both keys; (C) use the second only when the first is refused.
+- **Decision:** C. `ANTHROPIC_API_KEY_2` is optional. When Anthropic answers 400, 401, 402, 403, 404, 413 or 429, the same request is sent once with the other key, and that key stays in use until it is refused in turn or the process restarts. A 400 is included because Anthropic also uses it for a spend limit (platform.claude.com/docs/en/api/errors, read on 25 December 2026).
+- **Limits:** timeouts, lost connections and 5xx errors do not switch keys: they are not about the key, and the lost answer may have been billed. Limits belong to an organization, so two keys of one organization share its balance and limits; the backup then helps only when one key is disabled. The nightly smoke test uses the first key only, so that a broken first key is noticed.
+- **Customer effect:** measuring and writing continue when one key stops.
+- **Cost effect:** none. A refused request is not billed, and the spend caps count both keys together.
+- **SRS replacement text:** none.
+- **Reversible:** yes (leave `ANTHROPIC_API_KEY_2` empty).

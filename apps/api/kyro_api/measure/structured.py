@@ -95,6 +95,7 @@ class ClaudeStructured:
         api_key: str,
         model: str,
         *,
+        backup_key: str = "",
         transport: httpx2.BaseTransport | None = None,
         breaker: CircuitBreaker | None = None,
     ) -> None:
@@ -106,6 +107,7 @@ class ClaudeStructured:
             {"x-api-key": api_key, "anthropic-version": claude.API_VERSION},
             transport=transport,
             breaker=breaker,
+            backup_headers={"x-api-key": backup_key} if backup_key else None,
         )
 
     def highest_cost(self, max_output_tokens: int) -> Decimal:
@@ -164,5 +166,9 @@ def build(settings: Settings) -> StructuredModel | None:
     if not key:
         return None
     if settings.parser_model.startswith("claude-"):
-        return ClaudeStructured(key, settings.parser_model)
+        return ClaudeStructured(
+            key,
+            settings.parser_model,
+            backup_key=settings.anthropic_api_key_2.get_secret_value(),
+        )
     return OpenAIStructured(openai.OpenAI(key), settings.parser_model)

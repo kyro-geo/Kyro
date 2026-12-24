@@ -12,7 +12,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **Interface follows the prototype, 24 December 2026** (D-110, #138 to #143): layout, wording, colours and lock states of every screen were compared with `inputs/Kyro_product.html` in both themes at 1280 and 360 px, on the local Docker stack with made-up accounts. `docs/UI_AUDIT.md` lists each difference, what stays different on purpose, and the parts of the prototype that are features Kyro does not have yet. Server behaviour, limits and API calls did not change.
 
-**Claude key alone, 24 December 2026** (D-111): the model that reads answers and checks claims can now be Claude (`PARSER_MODEL`, default `claude-haiku-5-5`), so `ANTHROPIC_API_KEY` is enough to measure on a Pro or Agency account. Tested on made-up replies only; no real call has been made. Next: run `scripts/live_smoke.py claude`, then measure one real site and check every answer by hand.
+**Claude key alone, 24 December 2026** (D-111): the model that reads answers and checks claims can now be Claude (`PARSER_MODEL`, default `claude-haiku-5-5`), so `ANTHROPIC_API_KEY` is enough to measure on a Pro or Agency account. Tested on made-up replies only; no real call has been made. Next: run `scripts/live_smoke.py claude`, then measure one real site and check every answer by hand. An optional second key, `ANTHROPIC_API_KEY_2`, takes over when Anthropic refuses the first (D-112).
 
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 

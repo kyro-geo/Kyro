@@ -43,3 +43,19 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Setup | Four steps instead of six; questions in one list instead of topics with checkboxes; no "Advanced details" and no competitor step | Medium | Structure of the stored setup, not of the page. Listed below |
 | Google and GitHub buttons | Hidden while the providers are off | – | Deliberate: a button that cannot work is not shown |
 
+## Dashboard, AI Queries, Accuracy Check, Website Scan
+
+| Screen | Difference found | Weight | State |
+|---|---|---|---|
+| Dashboard | Order and grouping of cards; graphs were small columns side by side | High | Fixed: the prototype's order, and full-width line graphs with the same data as a table |
+| Dashboard | Google cards repeated the source; the "undercounted" note had the wrong colour | Medium | Fixed. Each card still says "Your accounts" and its dates |
+| Dashboard | Combined Visibility Index, its weekly change and formula | High | Not shown: Kyro does not measure Google presence yet, so the card shows the Measured Score and says why there is no index |
+| Dashboard | Measured Score of every engine; share of voice; top 5 competitors with estimated traffic; accuracy note; period menu | Medium | Not built on this screen. Share of voice is on Competitors, every engine is in the report, claims are in AI Queries. "Who the engine names" stands in for the first two |
+| Dashboard | Questions and answers list, and Export PDF, are not in the prototype | – | Kept: the answers are the evidence for the score |
+| AI Queries | Answers were a list; the prototype has a card with two tabs, engine pills and a table | High | Fixed. Answers open in a row across the table |
+| AI Queries | "Your brand appeared in 42% of AI answers" | – | Kyro says "Named in 33% of the questions asked", because it counts questions, not answers |
+| AI Queries | "+ Test new query" | Medium | Not built. Listed below |
+| Accuracy Check | Was a separate card under the questions | Medium | Fixed: it is the second tab |
+| Website Scan | Checks were lists without an action | High | Fixed: tables with Check, Result and Action, and a link to Improve Pages |
+| Website Scan | 17 checks | – | Kyro shows the checks it runs, with their points, and names the ones it does not run |
+

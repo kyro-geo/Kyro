@@ -94,6 +94,7 @@ export async function loadDashboard(brand: Brand): Promise<Dashboard> {
             ? "checking"
             : null,
       googleCards: <GoogleSection part="cards" {...googleProps} />,
+      googleChannels: <GoogleSection part="channels" {...googleProps} />,
       googleDetails: <GoogleSection part="details" {...googleProps} />,
       changes: (
         <ChangesSummary

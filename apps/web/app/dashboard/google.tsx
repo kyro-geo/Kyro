@@ -12,7 +12,7 @@ type Props = {
   summary: GoogleSummary | "error" | null; // Null when the plan does not include Google data.
   lock: Lock | null;
   /** FR-8.1 order: the four cards near the top, the graphs and tables further down. */
-  part: "cards" | "details";
+  part: "cards" | "channels" | "details";
 };
 type Day = { date: string; value: number };
 type Named = { name: string; value: number };
@@ -34,7 +34,7 @@ const countryName = (code: string) => {
  * product without data shows a connect prompt, never a number (BR-42, FT-73).
  */
 export function GoogleSection({ status, summary, lock, part }: Props) {
-  if (lock && part === "details") return null;
+  if (lock && part !== "cards") return null;
   if (lock)
     return (
       <LockedCard title="Your Google data" lock={lock}>
@@ -43,7 +43,7 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
       </LockedCard>
     );
   if (status === "error" || summary === "error" || summary === null)
-    return part === "details" ? null : (
+    return part !== "cards" ? null : (
       <p className="note error" role="alert">
         Your Google data could not be loaded. Try again in a moment.
       </p>
@@ -106,45 +106,49 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
           />
         </div>
         {ga4 && (
-          <p className={`note info ${styles.flat}`}>
+          <p className={`note ${styles.flat}`}>
             AI visits are undercounted: many assistants send no referrer, so some of their visitors
             appear as Direct.
           </p>
         )}
       </>
     );
+  if (part === "channels")
+    return (
+      <BarsCard
+        id="channels"
+        title="Acquisition by channel"
+        caption="GA4 sessions"
+        rows={ga4?.channels}
+        period={ga4}
+        connect={ga4Missing}
+        empty="No sessions in this period."
+      />
+    );
   return (
     <>
+      <GraphCard
+        id="ai-traffic"
+        title="AI traffic over time"
+        caption="Visits from AI assistants per day (GA4)"
+        days={ga4?.daily_ai_sessions}
+        period={ga4}
+        connect={ga4Missing}
+        unit="AI visits"
+        tone="ai"
+      />
+      <GraphCard
+        id="google-clicks"
+        title="Organic Google search traffic"
+        caption="Clicks per day (Search Console)"
+        days={gsc?.daily_clicks}
+        period={gsc}
+        connect={gscMissing}
+        unit="Google clicks"
+        tone="google"
+      />
       <div className={styles.columns}>
-        <GraphCard
-          id="ai-traffic"
-          title="AI traffic over time"
-          caption="Visits from AI assistants per day (GA4)"
-          days={ga4?.daily_ai_sessions}
-          period={ga4}
-          connect={ga4Missing}
-          unit="AI visits"
-        />
-        <GraphCard
-          id="google-clicks"
-          title="Organic Google search traffic"
-          caption="Clicks per day (Search Console)"
-          days={gsc?.daily_clicks}
-          period={gsc}
-          connect={gscMissing}
-          unit="clicks"
-        />
-      </div>
-      <div className={styles.columns}>
-        <BarsCard
-          id="channels"
-          title="Acquisition by channel"
-          caption="GA4 sessions"
-          rows={ga4?.channels}
-          period={ga4}
-          connect={ga4Missing}
-          empty="No sessions in this period."
-        />
+        <Countries summary={gsc} connect={gscMissing} />
         <BarsCard
           id="ai-sources"
           title="AI traffic by source"
@@ -155,7 +159,6 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
           empty="No visits from AI assistants were detected in this period."
         />
       </div>
-      <Countries summary={gsc} connect={gscMissing} />
     </>
   );
 }
@@ -186,10 +189,10 @@ function Reconnect({ show }: { show: boolean }) {
 
 type Period = { start: string; as_of: string } | null | undefined;
 
-function Source({ name, period }: { name: string; period: NonNullable<Period> }) {
+function Source({ name, period }: { name?: string; period: NonNullable<Period> }) {
   return (
     <span className="muted">
-      {name} · Your accounts · {date(period.start)} to {date(period.as_of)}
+      {name && `${name} · `}Your accounts · {date(period.start)} to {date(period.as_of)}
     </span>
   );
 }
@@ -214,15 +217,15 @@ function Kpi(props: {
 }) {
   const { title, source, value, detail, period, connect } = props;
   return (
-    <section className={`card ${styles.kpi}`} aria-label={title}>
+    <section className="card kpi" aria-label={title}>
       <span className="muted">
         {title} ({source})
       </span>
       {value != null && period ? (
         <>
-          <strong className={styles.big}>{value}</strong>
+          <strong>{value}</strong>
           {detail && <span className="muted">{detail}</span>}
-          <Source name={source} period={period} />
+          <Source period={period} />
         </>
       ) : (
         <Missing connect={connect} />
@@ -241,7 +244,7 @@ function Frame(props: { id: string; title: string; caption: string; children: Re
   );
 }
 
-/** One series of daily columns, with a native tooltip on each and the same data as a table. */
+/** One series as a daily line, with a native tooltip on each and the same data as a table. */
 function GraphCard(props: {
   id: string;
   title: string;
@@ -250,13 +253,19 @@ function GraphCard(props: {
   period: Period;
   connect: string;
   unit: string;
+  tone: "ai" | "google";
 }) {
   const { days, period, unit } = props;
   return (
     <Frame id={props.id} title={props.title} caption={props.caption}>
       {days && period ? (
         <>
-          <Columns days={days} label={`${props.title}: ${unit} per day`} unit={unit} />
+          <Line
+            days={days}
+            label={`${props.title}: ${unit} per day`}
+            unit={unit}
+            tone={props.tone}
+          />
           <Source name={props.caption.includes("GA4") ? "GA4" : "Search Console"} period={period} />
           <details>
             <summary>Show as table</summary>
@@ -285,52 +294,67 @@ function GraphCard(props: {
   );
 }
 
-function Columns({ days, label, unit }: { days: Day[]; label: string; unit: string }) {
-  const top = Math.max(1, ...days.map((d) => d.value));
-  const width = 300;
-  const height = 120;
-  const step = width / days.length;
-  const bar = Math.max(2, step - 2); // A 2px gap of surface between columns.
+/** Round steps for the axis: 1, 2 or 5 times a power of ten, five at most. */
+export function axisSteps(top: number): number[] {
+  const raw = Math.max(1, top / 5);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw) ?? raw;
+  return Array.from({ length: Math.ceil(top / step) + 1 }, (_, i) => i * step);
+}
+
+function Line({
+  days,
+  label,
+  unit,
+  tone,
+}: {
+  days: Day[];
+  label: string;
+  unit: string;
+  tone: "ai" | "google";
+}) {
+  const highest = Math.max(0, ...days.map((d) => d.value));
+  const steps = axisSteps(Math.max(1, highest));
+  const top = steps.at(-1) ?? 1;
+  const [width, height, left, bottom] = [960, 250, 52, 28];
+  const x = (i: number) => left + (i * (width - left - 14)) / Math.max(1, days.length - 1);
+  const y = (value: number) => 10 + (1 - value / top) * (height - bottom - 10);
+  const every = Math.max(1, Math.ceil(days.length / 7));
   return (
-    <svg
-      className={styles.columnsChart}
-      viewBox={`0 0 ${width} ${height + 16}`}
-      role="img"
-      aria-label={`${label}. Highest: ${number(top)}.`}
-    >
-      <line x1="0" x2={width} y1={height} y2={height} className={styles.axis} />
-      <text x="0" y={height + 13} className={styles.tick}>
-        {date(days[0]?.date ?? "")}
-      </text>
-      <text x={width} y={height + 13} textAnchor="end" className={styles.tick}>
-        {date(days.at(-1)?.date ?? "")}
-      </text>
-      <text x="0" y="9" className={styles.tick}>
-        {number(top)}
-      </text>
-      {days.map((d, i) => {
-        const h = d.value === 0 ? 0 : Math.max(2, (d.value / top) * (height - 14));
-        return (
-          <g key={d.date}>
-            <rect x={i * step} y={0} width={step} height={height} className={styles.hit}>
-              <title>{`${date(d.date)}: ${number(d.value)} ${unit}`}</title>
-            </rect>
-            {h > 0 && (
-              <rect
-                x={i * step + 1}
-                y={height - h}
-                width={bar}
-                height={h}
-                rx="2"
-                className={styles.column}
-              >
-                <title>{`${date(d.date)}: ${number(d.value)} ${unit}`}</title>
-              </rect>
-            )}
+    <div className={`scroll ${styles[tone]}`}>
+      <svg
+        className={styles.line}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`${label}. Highest: ${number(highest)}.`}
+      >
+        {steps.map((s) => (
+          <g key={s}>
+            <line x1={left} x2={width - 14} y1={y(s)} y2={y(s)} className={styles.axis} />
+            <text x={left - 8} y={y(s) + 4} textAnchor="end" className={styles.tick}>
+              {number(s)}
+            </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        <polyline points={days.map((d, i) => `${x(i)},${y(d.value)}`).join(" ")} />
+        {days.map((d, i) => (
+          <g key={d.date}>
+            {i % every === 0 && (
+              <text x={x(i)} y={height - 6} textAnchor="middle" className={styles.tick}>
+                {date(d.date).replace(/ \d{4}$/, "")}
+              </text>
+            )}
+            <circle cx={x(i)} cy={y(d.value)} r="3.5" />
+            <circle cx={x(i)} cy={y(d.value)} r="12" className={styles.hit}>
+              <title>{`${date(d.date)}: ${number(d.value)} ${unit}`}</title>
+            </circle>
+          </g>
+        ))}
+      </svg>
+      <p className={styles.legend} aria-hidden="true">
+        <i /> {unit}
+      </p>
+    </div>
   );
 }
 
@@ -384,16 +408,20 @@ function Countries({ summary, connect }: { summary: GoogleSummary["gsc"]; connec
             <table>
               <thead>
                 <tr>
+                  <th scope="col">#</th>
                   <th scope="col">Country</th>
                   <th scope="col">Clicks</th>
                   <th scope="col">Impressions</th>
                 </tr>
               </thead>
               <tbody>
-                {summary.countries.map((c) => (
+                {summary.countries.map((c, i) => (
                   <tr key={c.code}>
+                    <td>{i + 1}</td>
                     <td>{countryName(c.code)}</td>
-                    <td>{number(c.clicks)}</td>
+                    <td>
+                      <strong>{number(c.clicks)}</strong>
+                    </td>
                     <td>{number(c.impressions)}</td>
                   </tr>
                 ))}

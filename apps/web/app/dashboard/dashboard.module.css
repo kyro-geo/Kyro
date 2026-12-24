@@ -4,9 +4,8 @@
 
 .columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .columns hr {
@@ -46,12 +45,14 @@
   line-height: 1;
 }
 
-.big {
+.points {
   font-size: 30px;
 }
 
-.low > span {
-  background: #d97706;
+.stack {
+  display: grid;
+  align-content: start;
+  gap: 14px;
 }
 
 .parts,
@@ -85,6 +86,13 @@
 .fixes li {
   padding: 9px 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+.fixes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .columns summary,
@@ -159,44 +167,66 @@
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.columnsChart {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: 8px 0;
+  gap: 14px;
 }
 
 .axis {
   stroke: var(--color-border);
-  stroke-width: 1;
+  stroke-dasharray: 3 4;
 }
 
 .tick {
   fill: var(--color-muted);
-  font-size: 9px;
+  font-size: 14px;
 }
 
-.hit {
+.line {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  margin: 8px 0 0;
+}
+
+.line polyline {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.line circle {
+  fill: var(--line);
+}
+
+.legend {
+  margin: 4px 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.ai {
+  --line: #6366f1;
+}
+
+.google {
+  --line: #0f9d8a;
+}
+
+.line .hit {
   fill: transparent;
 }
 
-.column {
-  fill: var(--color-button);
-}
-
-.hit:hover + .column,
-.column:hover {
-  fill: var(--color-accent);
-  opacity: 0.8;
+.line .hit:hover {
+  fill: var(--line);
+  opacity: 0.3;
 }
 
 .bars {

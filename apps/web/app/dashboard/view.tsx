@@ -18,6 +18,7 @@ type Props = {
   weekly?: boolean | null;
   /** The Google cards (FR-8.1: at the top) and graphs (below the measurements). */
   googleCards?: ReactNode;
+  googleChannels?: ReactNode;
   googleDetails?: ReactNode;
   /** "Did the changes work?" (FR-8.1, FR-8.8); null on plans without Results. */
   changes?: ReactNode;
@@ -39,6 +40,7 @@ export function DashboardView({
   engine,
   weekly,
   googleCards,
+  googleChannels,
   googleDetails,
   changes,
   title = "Dashboard",
@@ -58,24 +60,26 @@ export function DashboardView({
         </div>
         {actions && <div className="push">{actions}</div>}
       </div>
-      <p className={`note info ${styles.flat}`}>
-        {weekly === true && "Each question is asked once a week on every engine of your plan. "}
-        {weekly === false && "Free plan: your questions are asked once. "}
-        {engine
-          ? `The answers come from ${provider}’s official API with web search on. The ${name} app can answer differently, and each answer can change from day to day.`
-          : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
-      </p>
       {googleCards}
       <div className={styles.columns}>
-        <ScoreCard brand={brand} score={score} name={name} />
-        <ReadinessCard brand={brand} readiness={readiness} />
+        <ScoreCard brand={brand} score={score} name={name}>
+          {weekly === true && "Each question is asked once a week on every engine of your plan. "}
+          {weekly === false && "Free plan: your questions are asked once. "}
+          {engine
+            ? `The answers come from ${provider}’s official API with web search on. The ${name} app can answer differently, and each answer can change from day to day.`
+            : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
+        </ScoreCard>
+        <div className={styles.stack}>
+          <ReadinessCard brand={brand} readiness={readiness} />
+          {googleChannels}
+        </div>
       </div>
       <div className={styles.columns}>
         <NamedInstead results={results} name={name} />
-        <FixFirst readiness={readiness} />
+        {changes ?? <FixFirst readiness={readiness} />}
       </div>
-      {changes}
       {googleDetails}
+      {changes && <FixFirst readiness={readiness} />}
       <Questions results={results} name={name} />
     </>
   );
@@ -89,11 +93,22 @@ function Failed({ what }: { what: string }) {
   );
 }
 
-function ScoreCard({ brand, score, name }: { brand: Brand; score: Props["score"]; name: string }) {
+function ScoreCard({
+  brand,
+  score,
+  name,
+  children,
+}: {
+  brand: Brand;
+  score: Props["score"];
+  name: string;
+  children: ReactNode;
+}) {
   return (
     <section className="card" aria-labelledby="score">
       <h2 id="score">Measured Score on {name}</h2>
       <ScoreBody brand={brand} score={score} name={name} />
+      <p className="note info">{children}</p>
       <hr />
       <p className="muted">
         <strong>Combined Visibility Index: not measured yet.</strong> It also needs your Google
@@ -236,7 +251,7 @@ function Ring({ value }: { value: number | null }) {
 
 function Bar({ share, low = false }: { share: number; low?: boolean }) {
   return (
-    <div className={`bar ${low ? styles.low : ""}`} aria-hidden="true">
+    <div className={`bar ${low ? "low" : ""}`} aria-hidden="true">
       <span style={{ width: `${Math.round(share * 100)}%` }} />
     </div>
   );
@@ -288,7 +303,7 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
   return (
     <>
       <p className="row">
-        <strong className={styles.big}>{Math.round(report.score)}</strong> / 100
+        <strong className={styles.points}>{Math.round(report.score)}</strong> / 100
         <span className="tag">{BANDS[report.band]}</span>
       </p>
       <ul className={styles.parts}>
@@ -398,9 +413,14 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
           <ol className={styles.fixes}>
             {fixes.map((check) => (
               <li key={check.id}>
-                <strong>{check.label}</strong>
-                <br />
-                <span className="muted">{check.detail}</span>
+                <div>
+                  <strong>{check.label}</strong>
+                  <br />
+                  <span className="muted">{check.detail}</span>
+                </div>
+                <a href="/improve" aria-label={`Open Improve Pages: ${check.label}`}>
+                  Open
+                </a>
               </li>
             ))}
           </ol>

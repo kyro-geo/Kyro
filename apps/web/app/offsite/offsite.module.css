@@ -38,23 +38,6 @@
   font-size: 1.5rem;
 }
 
-.scroll {
-  overflow-x: auto;
-}
-
-.scroll table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.scroll th,
-.scroll td {
-  padding: 8px;
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

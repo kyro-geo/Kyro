@@ -27,7 +27,15 @@ export default async function ResultsPage() {
   if (lock)
     return (
       <Shell brand={brand} current="results">
-        <LockedPage title="Results" lock={lock}>
+        <LockedPage
+          title="Results"
+          lock={lock}
+          points={[
+            "A verdict for each change: Helped, Unclear or Too early",
+            "Compared with pages you left alone, in the same weeks",
+            "The band around every result",
+          ]}
+        >
           See whether each change you made moved AI mentions, compared with similar pages you left
           unchanged.
         </LockedPage>

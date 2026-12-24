@@ -144,7 +144,7 @@ function Filters(props: {
     return `/competitors${text ? `?${text}` : ""}#${props.id}`;
   };
   return (
-    <div className={`row ${styles.pills}`}>
+    <div className="row">
       {[null, 20, 10].map((n) => (
         <a
           key={n ?? "all"}
@@ -184,7 +184,7 @@ function Rows({
   const opportunity = kind === "opportunity";
   return (
     <>
-      <div className={styles.scroll}>
+      <div className="scroll">
         <table>
           <thead>
             <tr>

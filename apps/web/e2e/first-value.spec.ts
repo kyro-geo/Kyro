@@ -130,7 +130,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await view.screenshot({ path: testInfo.outputPath(`scan-${name}.png`), fullPage: true });
     // Competitors starts on Starter: Free sees the lock (FR-10.14).
     await view.goto("/competitors");
-    await expect(view.getByText("Needs Starter")).toBeVisible();
+    await expect(
+      view.getByRole("heading", { name: "Competitors starts on the Starter plan" }),
+    ).toBeVisible();
     await view.goto("/dashboard");
     await view.getByText("What are the best dentists in Lahore?").click();
     if (name === "light") {
@@ -324,6 +326,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   // A measured brand has finished its setup.
   await page.goto("/setup");
   await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByLabel("Your account").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/dashboard");

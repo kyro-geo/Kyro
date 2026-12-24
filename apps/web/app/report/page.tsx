@@ -93,7 +93,7 @@ export default async function ReportPage({
       {scores !== "error" && scores.length > 0 && (
         <section className="card" aria-labelledby="engines">
           <h2 id="engines">Measured Score per engine</h2>
-          <table className={styles.scores}>
+          <table>
             <thead>
               <tr>
                 <th scope="col">Engine</th>

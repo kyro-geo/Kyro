@@ -221,7 +221,7 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
         <RefreshButton brand={brand.id} section="share_of_voice" idempotencyKey={keys.voice} />
       }
     >
-      <nav className={`row ${styles.pills}`} aria-label="Engine">
+      <nav className="row" aria-label="Engine">
         {sov.engines.map((e) => (
           <a
             key={e}
@@ -430,7 +430,7 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
 
 function TrendTable({ sov }: { sov: ShareOfVoice }) {
   return (
-    <div className={styles.scroll}>
+    <div className="scroll">
       <table>
         <caption className="hidden-text">Share of AI answers per brand and week</caption>
         <thead>
@@ -505,7 +505,7 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
         </p>
       ) : (
         <>
-          <div className={styles.scroll}>
+          <div className="scroll">
             <table>
               <thead>
                 <tr>

@@ -115,8 +115,8 @@ function Patterns({
           place, a service or an audience.
         </p>
       ) : (
-        <div className={styles.scroll}>
-          <table className={styles.table}>
+        <div className="scroll">
+          <table>
             <thead>
               <tr>
                 <th scope="col">Pattern</th>
@@ -206,8 +206,8 @@ function BatchSteps(props: Props & { template: PageTemplate; batch: PageBatch })
     <>
       <section className={`card ${styles.step}`} aria-labelledby="rows-title">
         <h2 id="rows-title">Rows</h2>
-        <div className={styles.scroll}>
-          <table className={styles.table}>
+        <div className="scroll">
+          <table>
             <thead>
               <tr>
                 <th scope="col">Row</th>
@@ -321,8 +321,8 @@ function Checks({ batch }: { batch: PageBatch }) {
         facts. The thresholds were calibrated on labelled pages; they are not a guarantee.
       </p>
       {batch.warning && <p className="note error">{batch.warning}</p>}
-      <div className={styles.scroll}>
-        <table className={styles.table}>
+      <div className="scroll">
+        <table>
           <thead>
             <tr>
               <th scope="col">Address</th>

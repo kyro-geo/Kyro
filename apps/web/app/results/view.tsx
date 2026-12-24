@@ -131,7 +131,7 @@ function Table({ changes }: { changes: TrackedChange[] }) {
   return (
     <section className="card" aria-labelledby="mentions">
       <h2 id="mentions">Mentions in tracked answers</h2>
-      <div className={styles.scroll}>
+      <div className="scroll">
         <table>
           <thead>
             <tr>

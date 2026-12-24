@@ -88,7 +88,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         Team only. Every change is checked on the server and written to the audit log. Data as of{" "}
         {dateTime(new Date().toISOString())}.
       </p>
-      <nav className={styles.tabs} aria-label="Admin sections">
+      <nav className="tabs" aria-label="Admin sections">
         {TABS.map(({ id, name }) => (
           <Link key={id} href={`/admin?tab=${id}`} aria-current={id === tab ? "page" : undefined}>
             {name}
@@ -134,8 +134,8 @@ function Empty({ children }: { children: ReactNode }) {
 
 function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className={styles.scroll}>
-      <table className={styles.table}>
+    <div className={`scroll ${styles.scroll}`}>
+      <table>
         <thead>
           <tr>
             {head.map((name) => (

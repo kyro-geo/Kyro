@@ -11,7 +11,7 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family: "Inter Variable", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -65,8 +65,14 @@ button,
   cursor: pointer;
 }
 
+/* The prototype's "on" state of a plain button. */
+.button[aria-current]:not(.primary),
+button[aria-pressed="true"]:not(.primary) {
+  background: var(--color-accent-soft);
+}
+
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -86,6 +92,13 @@ textarea {
   border: 1px solid var(--color-border);
   border-radius: 9px;
   background: var(--color-surface);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--color-button);
 }
 
 label {
@@ -111,6 +124,10 @@ label {
   border: 1px solid var(--color-border);
   border-radius: 14px;
   background: var(--color-surface);
+}
+
+.card:hover {
+  box-shadow: 0 14px 30px -18px rgb(18 18 20 / 40%);
 }
 
 .tag {
@@ -177,6 +194,281 @@ label {
   height: 100%;
   border-radius: 4px;
   background: var(--color-button);
+}
+
+.bar.low > span {
+  background: #d97706;
+}
+
+/* A button or link without a border: the prototype's "l" button. */
+.link {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+}
+
+.danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.theme-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.theme-button:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.sun,
+:root[data-theme="dark"] .moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .sun {
+  display: inline;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .moon {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .sun {
+    display: inline;
+  }
+}
+
+.pill {
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+}
+
+.pill[aria-current]:not(.primary),
+.pill[aria-pressed="true"]:not(.primary) {
+  border-color: var(--color-button);
+  background: var(--color-button);
+  color: var(--color-button-text);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs > a,
+.tabs > button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.tabs > [aria-current],
+.tabs > [aria-selected="true"] {
+  border-color: var(--color-button);
+  color: var(--color-accent);
+}
+
+/* Two or three choices in one frame, such as Chart and Table. */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-background);
+}
+
+.segmented > * {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--color-muted);
+}
+
+.segmented > [aria-current]:not(.primary),
+.segmented > [aria-pressed="true"]:not(.primary) {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.cols-2,
+.cols-3,
+.cols-4 {
+  display: grid;
+  gap: 14px;
+}
+
+.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .cols-2,
+  .cols-3,
+  .cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cols-2,
+  .cols-3,
+  .cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One large number on a card. */
+.big {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.big.success {
+  color: var(--color-success);
+}
+
+.big.warning {
+  color: var(--color-warning);
+}
+
+.kpi strong {
+  display: block;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+td {
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+td a[aria-current] {
+  font-weight: 700;
+}
+
+/* A wide table scrolls inside its card, so the page never scrolls sideways. */
+.scroll {
+  overflow-x: auto;
+}
+
+.scroll > table {
+  min-width: 640px;
+}
+
+.boxed {
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.boxed > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* An on/off choice drawn as a switch. The checkbox keeps its keyboard and label behaviour. */
+.switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  flex: none;
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-muted);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+input[type="checkbox"].switch {
+  width: 44px;
+  padding: 0;
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  transition: transform 0.2s;
+}
+
+.switch:checked {
+  background: var(--color-button);
+}
+
+.switch:checked::before {
+  transform: translateX(20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::before {
+    transition: none;
+  }
 }
 
 .hidden-text {

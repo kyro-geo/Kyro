@@ -225,15 +225,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th,
-.table td {
-  padding: 6px;
-  border-top: 1px solid var(--color-border);
-  text-align: left;
-}

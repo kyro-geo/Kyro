@@ -44,7 +44,7 @@ function Body({ data }: { data: NewPages }) {
       {data.sitemaps.length === 0 ? (
         <p className="muted">Add a competitor to watch its new pages.</p>
       ) : data.pages.length > 0 ? (
-        <div className={styles.scroll}>
+        <div className="scroll">
           <table>
             <thead>
               <tr>

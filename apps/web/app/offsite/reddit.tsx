@@ -48,7 +48,7 @@ export function RedditSection(props: {
         Communities AI cites:{" "}
         {reddit.subreddits.map((s) => `${s.name} (${s.citations})`).join(", ") || "none named"}
       </p>
-      <div className={styles.scroll}>
+      <div className="scroll">
         <table>
           <thead>
             <tr>

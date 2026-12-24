@@ -142,34 +142,10 @@
   font-size: 11px;
 }
 
-.scroll {
-  overflow-x: auto;
-}
-
-.scroll table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.scroll th,
-.scroll td {
-  padding: 8px;
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
 @media (max-width: 720px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.pills a[aria-current="page"],
-.body button[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  font-weight: 700;
 }
 
 .url {

@@ -22,8 +22,9 @@ from pydantic import BaseModel, Field, ValidationError
 
 from kyro_api.crawler.embed import Embedder
 from kyro_api.entitlements import load
-from kyro_api.measure.openai import OpenAI, ProviderError, Usage, highest_cost, output_text
+from kyro_api.measure.provider import ProviderError, Usage
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
+from kyro_api.measure.structured import StructuredModel
 from kyro_api.text import fold
 
 log = structlog.get_logger()
@@ -95,40 +96,27 @@ def _contains(text: str, quote: str) -> bool:
 
 
 class Checker:
-    provider = "openai"
-
-    def __init__(self, client: OpenAI, model: str) -> None:
-        self._client = client
-        self.model = model
+    def __init__(self, model: StructuredModel) -> None:
+        self._model = model
+        self.provider = model.provider
+        self.model = model.model
 
     @property
     def highest_cost(self) -> Decimal:
-        return highest_cost(self.model, searches=0, max_output_tokens=MAX_OUTPUT_TOKENS)
+        return self._model.highest_cost(MAX_OUTPUT_TOKENS)
 
     def _ask(self, instructions: str, data: str, name: str, model: type[BaseModel]) -> Any:
-        reply = self._client.respond(
-            {
-                "model": self.model,
-                "instructions": instructions,
-                "input": data,
-                "text": {
-                    "format": {
-                        "type": "json_schema",
-                        "name": name,
-                        "strict": True,
-                        "schema": _schema(model),
-                    }
-                },
-                "max_output_tokens": MAX_OUTPUT_TOKENS,
-                "reasoning": {"effort": "low"},
-                "store": False,
-            }
+        text, usage = self._model.fill(
+            instructions,
+            data,
+            name=name,
+            schema=_schema(model),
+            max_output_tokens=MAX_OUTPUT_TOKENS,
         )
-        text, _ = output_text(reply.raw)
         try:
-            return model.model_validate(json.loads(text)), reply.usage
+            return model.model_validate(json.loads(text)), usage
         except (ValueError, ValidationError):
-            raise ProviderError(f"{name}_invalid", retry=False, usage=reply.usage) from None
+            raise ProviderError(f"{name}_invalid", retry=False, usage=usage) from None
 
     def extract(self, question: str, answer: str, name: str, aliases: str) -> tuple[Claims, Usage]:
         return self._ask(  # type: ignore[no-any-return]

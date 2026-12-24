@@ -20,7 +20,7 @@ import psycopg
 import structlog
 
 from kyro_api.entitlements import Entitlements, load
-from kyro_api.measure import registry
+from kyro_api.measure import registry, structured
 from kyro_api.measure.run import STALE, week_of
 from kyro_api.measure.stats import RERUN_WINDOW, day_of, needs_rerun
 from kyro_api.settings import Settings
@@ -32,7 +32,10 @@ WEEKLY = "weekly_probing"
 
 def usable_engines(connection: Connection, rights: Entitlements, settings: Settings) -> list[str]:
     """The plan's engines that this installation may and can ask: the terms were read (the
-    engine row is enabled) and a key exists. In the plan's order."""
+    engine row is enabled) and a key exists. In the plan's order. None without the key of the model
+    that reads the answers: an answer nobody can read is not paid for (D-111)."""
+    if not structured.can_read(settings):
+        return []
     enabled = {row[0] for row in connection.execute("select id from engines where enabled")}
     return [
         engine

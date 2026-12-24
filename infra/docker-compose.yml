@@ -19,7 +19,10 @@ x-python: &python
     SUPABASE_JWT_SECRET: &jwt-secret kyro-local-only-secret-for-signing-login-tokens
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     CHATGPT_MODEL: ${CHATGPT_MODEL:-gpt-6-luna}
-    PARSER_MODEL: ${PARSER_MODEL:-gpt-6-luna}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}
+    WRITER_MODEL: ${WRITER_MODEL:-claude-sonnet-5-5}
+    PARSER_MODEL: ${PARSER_MODEL:-claude-haiku-5-5}
     SPEND_CAP_TOTAL_USD: ${SPEND_CAP_TOTAL_USD:-1}
     SPEND_CAP_USER_USD: ${SPEND_CAP_USER_USD:-0.5}
   depends_on:

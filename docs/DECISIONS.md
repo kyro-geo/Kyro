@@ -1584,3 +1584,16 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-111: Kyro can be tested with a Claude key alone
+
+- **Date:** 24 December 2026
+- **Affects:** FR-2.6, FR-2.7, FR-2.13, D-030, D-050, Q-006
+- **Problem and evidence:** the team pays only for the Claude API for now. The model that reads the answers (mentions, rank, tone) and the one that checks claims were fixed to OpenAI, so without `OPENAI_API_KEY` measuring answered 503 even with a Claude key. Docker Compose also did not pass `ANTHROPIC_API_KEY` to the API and the worker.
+- **Options:** (A) wait for an OpenAI key; (B) replace OpenAI with Claude; (C) let `PARSER_MODEL` choose the provider.
+- **Decision:** C. `kyro_api/measure/structured.py` has one interface and two implementations. A `claude-` model uses `ANTHROPIC_API_KEY`, any other `OPENAI_API_KEY`. The default is now `claude-haiku-5-5`. The prompts and the rules that check the model against the text are unchanged. The scheduler also asks nothing when the reading model has no key.
+- **Limits:** plans do not change. Claude answers are on Pro and Agency only, so a test account needs one of them; Free and Starter measure nothing until Gemini, ChatGPT or Perplexity has a key. Results from Claude alone say what Claude answers, not what the other assistants answer. Neither reading model has been scored on labelled answers (evaluations 1 and 2), so neither is known to be the better reader, and Claude now also reads Claude's own answers.
+- **Customer effect:** none on the screens.
+- **Cost effect:** none expected: both models cost $0.10 per million input tokens and $0.50 per million output tokens. The spend guard holds up to $0.011 for each reading.
+- **SRS replacement text:** none.
+- **Reversible:** yes (`PARSER_MODEL=gpt-6-luna`).

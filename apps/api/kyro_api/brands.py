@@ -430,10 +430,7 @@ def list_prompts(
 
 
 def engines_for(connection: Connection, user: UUID, settings: Settings) -> list[str]:
-    """The plan's engines whose terms were read and whose key exists (FR-2.6). The answers are
-    read by the parser, so nothing is asked without its key either."""
-    if not settings.openai_api_key.get_secret_value():
-        return []
+    """The plan's engines whose terms were read and whose key exists (FR-2.6)."""
     return usable_engines(connection, limits(connection, user), settings)
 
 

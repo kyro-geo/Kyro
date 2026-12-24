@@ -32,10 +32,13 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_jwt_secret: SecretStr = SecretStr("")
 
-    # Without a key no question is asked and nothing is shown as measured.
+    # Without a key ChatGPT is not asked.
     openai_api_key: SecretStr = SecretStr("")
     chatgpt_model: str = "gpt-6-luna"
-    parser_model: str = "gpt-6-luna"
+    # D-111: the model that reads the answers and checks their claims. A "claude-" model uses
+    # ANTHROPIC_API_KEY, any other OPENAI_API_KEY. Without that key no question is asked and nothing
+    # is shown as measured.
+    parser_model: str = "claude-haiku-5-5"
     # D-041: grounded with Google Search. Without a key Gemini is not asked.
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"

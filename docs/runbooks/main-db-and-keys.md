@@ -128,7 +128,7 @@ For each engine: create a separate project or workspace called "Kyro", set a **m
 - **Hosting secrets:** the VPS environment file (A7).
 - **GitHub Actions secrets:** for the nightly smoke test (B7). Engine keys only.
 
-### B1. OpenAI (ChatGPT, and the parser): `OPENAI_API_KEY`
+### B1. OpenAI (ChatGPT, and the parser if `PARSER_MODEL` is an OpenAI model): `OPENAI_API_KEY`
 
 1. Sign in at <https://platform.openai.com>. Create a project "Kyro". <https://help.openai.com/en/articles/9186755-managing-your-work-in-the-api-platform-with-projects>
 2. Set the limit. In the project's **Limits** settings, set a **Monthly spend limit** and turn on **Enforce a hard limit**. Without that switch, the limit only sends alerts. OpenAI notes that enforcement is not instant, so keep the daily caps (A1) as the real guard. <https://help.openai.com/en/articles/9186755-managing-your-work-in-the-api-platform-with-projects>

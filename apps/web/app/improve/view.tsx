@@ -137,34 +137,36 @@ function TaskList({ tasks, current }: { tasks: OptTask[]; current: string | null
   return (
     <section className="card" aria-label="Tasks">
       <h2>Tasks</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Task</th>
-            <th scope="col">Priority</th>
-            <th scope="col">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tasks.map((t) => (
-            <tr key={t.id}>
-              <td>
-                <a
-                  href={`/improve?task=${t.id}`}
-                  aria-current={t.id === current ? "true" : undefined}
-                >
-                  {t.title}
-                </a>
-                {t.target_url && <div className="muted">{t.target_url}</div>}
-              </td>
-              <td>
-                <span className={PRIORITY[t.priority]}>{t.priority}</span>
-              </td>
-              <td>{STATUS[t.status]}</td>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Task</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {tasks.map((t) => (
+              <tr key={t.id}>
+                <td>
+                  <a
+                    href={`/improve?task=${t.id}`}
+                    aria-current={t.id === current ? "true" : undefined}
+                  >
+                    {t.title}
+                  </a>
+                  {t.target_url && <div className="muted">{t.target_url}</div>}
+                </td>
+                <td>
+                  <span className={PRIORITY[t.priority]}>{t.priority}</span>
+                </td>
+                <td>{STATUS[t.status]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

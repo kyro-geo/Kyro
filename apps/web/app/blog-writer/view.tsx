@@ -116,36 +116,38 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
         </p>
       ) : (
         <>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Topic</th>
-                <th scope="col">Competitors seen</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {topics.topics.map((topic) => (
-                <tr key={topic.task_id}>
-                  <td>
-                    <a
-                      href={`/blog-writer?topic=${topic.task_id}`}
-                      aria-current={topic.task_id === current ? "true" : undefined}
-                    >
-                      {topic.topic}
-                    </a>
-                    {topic.why[0] && <p className="muted">{topic.why[0]}</p>}
-                  </td>
-                  <td>{topic.competitors.join(", ") || "None"}</td>
-                  <td>
-                    <span className={PRIORITY[topic.priority] ?? "tag"}>{topic.priority}</span>
-                  </td>
-                  <td>{STATUS[topic.status] ?? topic.status}</td>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Topic</th>
+                  <th scope="col">Competitors seen</th>
+                  <th scope="col">Priority</th>
+                  <th scope="col">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {topics.topics.map((topic) => (
+                  <tr key={topic.task_id}>
+                    <td>
+                      <a
+                        href={`/blog-writer?topic=${topic.task_id}`}
+                        aria-current={topic.task_id === current ? "true" : undefined}
+                      >
+                        {topic.topic}
+                      </a>
+                      {topic.why[0] && <p className="muted">{topic.why[0]}</p>}
+                    </td>
+                    <td>{topic.competitors.join(", ") || "None"}</td>
+                    <td>
+                      <span className={PRIORITY[topic.priority] ?? "tag"}>{topic.priority}</span>
+                    </td>
+                    <td>{STATUS[topic.status] ?? topic.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="muted">
             Source: your stored AI answers. Data as of{" "}
             {topics.data_as_of ? dateTime(topics.data_as_of) : "not measured yet"}.

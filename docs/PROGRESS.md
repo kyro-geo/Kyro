@@ -10,6 +10,8 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **Payments, 23 December 2026:** Stripe test mode is set up with the team's own test keys: all 8 prices match the `prices` table and open a real checkout, and signed events reach the API. Safepay's sandbox checkout opens with the right amount after four fixes to the adapter (D-109). Still to do by hand: one full test purchase with each provider. Older entries below that call Stripe's products missing or Safepay off predate this.
 
+**Interface follows the prototype, 24 December 2026** (D-110, #138 to #143): layout, wording, colours and lock states of every screen were compared with `inputs/Kyro_product.html` in both themes at 1280 and 360 px, on the local Docker stack with made-up accounts. `docs/UI_AUDIT.md` lists each difference, what stays different on purpose, and the parts of the prototype that are features Kyro does not have yet. Server behaviour, limits and API calls did not change.
+
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 
 | Test | Result |

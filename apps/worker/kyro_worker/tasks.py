@@ -25,11 +25,10 @@ from kyro_api.improve.writer import Writer
 from kyro_api.keywords import store as keyword_store
 from kyro_api.keywords.providers import DataForSEO
 from kyro_api.logs import current_correlation_id
-from kyro_api.measure import registry
+from kyro_api.measure import registry, structured
 from kyro_api.measure.accuracy import Checker
 from kyro_api.measure.accuracy import check as check_claims
 from kyro_api.measure.engines import Engine
-from kyro_api.measure.openai import OpenAI
 from kyro_api.measure.parse import Reader
 from kyro_api.measure.run import measure as measure_one
 from kyro_api.measure.run import score_week
@@ -63,9 +62,8 @@ def engine(engine_id: str) -> Engine | None:
 
 @lru_cache
 def reader() -> Reader | None:
-    settings = get_settings()
-    key = settings.openai_api_key.get_secret_value()
-    return Reader(OpenAI(key), settings.parser_model) if key else None
+    model = structured.build(get_settings())
+    return Reader(model) if model else None
 
 
 @lru_cache
@@ -77,9 +75,8 @@ def writer() -> Writer | None:
 
 @lru_cache
 def checker() -> Checker | None:
-    settings = get_settings()
-    key = settings.openai_api_key.get_secret_value()
-    return Checker(OpenAI(key), settings.parser_model) if key else None
+    model = structured.build(get_settings())
+    return Checker(model) if model else None
 
 
 @app.task(name="kyro.ping")  # type: ignore[untyped-decorator]

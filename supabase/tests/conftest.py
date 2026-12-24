@@ -106,6 +106,7 @@ def settings() -> Settings:
         _env_file=None,
         supabase_url=AUTH_URL,
         supabase_jwt_secret=SecretStr(SECRET),
+        parser_model="gpt-6-luna",
         openai_api_key=SecretStr("not-a-real-key"),
         gemini_api_key=SecretStr("not-a-real-key"),
     )

@@ -14,6 +14,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - The pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`, against the pricing model) and evaluation 12 (time to first value), with their export (#128).
 - Urdu text with the zero-width non-joiner is no longer refused; refusals under a counted limit carry the caller's code; the weekly email's Sources section is tested (#129).
 - `docs/EVALUATION.md` with all 12 evaluations at their real status, `docs/TEAM_ACTIONS.md`, the launch checklist, this changelog and the README (#130 and the next pull requests).
+- `PARSER_MODEL` can be a Claude model, and is by default, so a Claude key alone is enough to measure (D-111).
 
 - Stripe test mode set up; Safepay sandbox checkout opens (D-109). The GitHub App and the Google client are connected and tested by hand (24 December 2026).
 

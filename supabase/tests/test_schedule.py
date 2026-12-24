@@ -19,6 +19,7 @@ SUNDAY = datetime(2026, 12, 20, 12, tzinfo=UTC)
 WEEK = date(2026, 12, 14)
 KEYS = Settings(
     _env_file=None,
+    parser_model="gpt-6-luna",
     openai_api_key=SecretStr("not-a-real-key"),
     gemini_api_key=SecretStr("not-a-real-key"),
 )
@@ -249,3 +250,12 @@ def test_no_rerun_for_an_old_week_a_paused_question_or_a_dropped_engine(
     )
     committed.execute("update probe_runs set engine = 'claude' where id = %s", (now,))
     assert plan_rerun(committed, now, SUNDAY) is None  # Claude is not in Starter.
+
+
+def test_nothing_is_asked_that_nobody_could_read(committed: Connection) -> None:
+    """The model that reads the answers belongs to a provider without a key (D-111)."""
+    shop = brand(committed)
+    questions(committed, shop, 2)
+    no_reader = KEYS.model_copy(update={"parser_model": "claude-haiku-5-5"})
+    assert plan_due(committed, no_reader, SUNDAY) == []
+    assert runs(committed, shop) == []

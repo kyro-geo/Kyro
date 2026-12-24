@@ -243,16 +243,18 @@ async function BrandsTab({
   const room = limit === null || slots.used < limit;
   return (
     <Card title="Brands">
-      <p className="muted">
-        {limit === 1
-          ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
-          : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}{" "}
+      <div className={styles.limit}>
+        <p className="muted">
+          {limit === 1
+            ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
+            : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}
+        </p>
         {limit !== null && (
-          <span className="tag">
+          <span className="tag push">
             {slots.used} of {limit}
           </span>
         )}
-      </p>
+      </div>
       {live.length > 1 && questions.limit !== null && (
         <p className="muted">
           Tracked questions in use across brands: {questions.used} of {questions.limit}.

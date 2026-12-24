@@ -116,6 +116,16 @@ These parts of the prototype are features, not styling. This work did not add th
 - Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.
 - Settings: two-factor sign-in, a monthly PDF by email, answers per engine.
 
-## How the screens were compared
+## Final comparison, 24 December 2026
 
-The prototype and every Kyro screen were rendered with Playwright at 1280 px and 360 px in the light and dark themes, on the local Docker stack with blank provider keys and made-up accounts. The images were compared by eye; the script also checked every page for sideways scroll.
+Every Kyro screen was rendered again after the last change with Playwright, at 1280 px and 360 px, in the light and dark themes: the public pages, sign-in, setup, the nine screens of the app on Pro, the same screens on Free with their locks, all seven Settings tabs, the PDF report, admin and status. The prototype was rendered the same way. The images were compared by eye, and the script checked every page for sideways scroll: there is none.
+
+| Found in the last comparison | State |
+|---|---|
+| The customer's own brand had the second colour in Share of Voice, and a brand could have one colour in the bars and another in the trend | Fixed: your own brand is always the first colour, and each brand keeps its colour in the bars, the lines and the legend |
+| The cards of the PDF report touched each other | Fixed |
+| The brand limit stood inside the sentence | Fixed: on the right, as in the prototype |
+
+What still differs is in the tables above, marked "Not built" or explained, and in the list "Not built, listed for later". Decision D-110 records the differences that are deliberate.
+
+The renders used the local Docker stack, blank provider keys and made-up accounts, so these states were not seen on real data: a trend of more than two weeks, several engines at once, invoices, an open checkout, the "Continue with Google" and "Continue with GitHub" buttons (hidden without keys), and a connected GitHub repository.

@@ -32,7 +32,7 @@ export function ResultsView({ results }: { results: ChangeResults | "error" }) {
   return (
     <div className={styles.page}>
       <Header asOf={asOf ?? null} />
-      <div className={styles.cards}>
+      <div className="cols-4">
         <Card label="Changes tracked" value={changes.length} />
         <Card label="Helped" value={count("helped")} tone="success" />
         <Card label="Unclear" value={count("unclear")} />
@@ -57,14 +57,22 @@ export function ResultsView({ results }: { results: ChangeResults | "error" }) {
           <Bands changes={changes} />
         </>
       )}
-      <section className="card" aria-labelledby="later">
-        <h2 id="later">Outcome check and advice for your niche</h2>
-        <p className="muted">
-          Comparing AI-referral visits from Google Analytics with your measured score needs about 6
-          weekly points, and advice ranked for your niche needs at least 5 similar businesses with
-          tested edits. Neither exists yet, so nothing is shown here.
-        </p>
-      </section>
+      <div className="cols-2">
+        <section className="card" aria-labelledby="niche">
+          <h2 id="niche">Advice ranked for your niche</h2>
+          <p className="note info">
+            Appears when at least 5 similar businesses have tested edits. Not available yet.
+          </p>
+          <p className="muted">Only measured results are used. Nothing is ranked from guesses.</p>
+        </section>
+        <section className="card" aria-labelledby="outcome">
+          <h2 id="outcome">Outcome check with GA4</h2>
+          <p className="muted">
+            Comparing AI-referral visits from Google Analytics with your measured score needs about
+            6 weekly points. Not available yet, so nothing is shown here.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
@@ -85,7 +93,7 @@ function Card({ label, value, tone }: { label: string; value: number; tone?: str
   return (
     <section className="card" aria-label={`${label}: ${value}`}>
       <span className="muted">{label}</span>
-      <div className={`${styles.big} ${tone ? styles[tone] : ""}`}>{value}</div>
+      <div className={`big ${tone ?? ""}`}>{value}</div>
     </section>
   );
 }
@@ -94,18 +102,18 @@ function Method({ weeks }: { weeks: number }) {
   return (
     <section className="card" aria-labelledby="how">
       <h2 id="how">How a verdict is decided</h2>
-      <ol className={styles.steps}>
+      <ol className={`cols-3 ${styles.steps}`}>
         <li>
-          <b>Held-out pages.</b> When you make a change, Kyro sets aside up to 3 similar pages you
+          <b>1. Held-out pages</b> When you make a change, Kyro sets aside up to 3 similar pages you
           left unchanged. Their questions are measured the same way, in the same weeks, on the same
           engines.
         </li>
         <li>
-          <b>Enough time.</b> At least 3 weekly snapshots after the change is live before any
+          <b>2. Enough time</b> At least 3 weekly snapshots after the change is live before any
           verdict. Kyro keeps updating it for {weeks} weeks.
         </li>
         <li>
-          <b>Net change with a band.</b> Your page&rsquo;s change in mentions minus the unchanged
+          <b>3. Net change with a band</b> Your page&rsquo;s change in mentions minus the unchanged
           pages&rsquo; change. Each question counts once, so one question that moved on its own
           widens the band. &ldquo;Helped&rdquo; only if the whole band is above zero and your own
           page&rsquo;s rate rose.
@@ -284,15 +292,15 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
                 />
                 <circle cx={x(c.net * 100)} cy="17" r="6" fill={tone} />
               </svg>
-              <div className={`muted ${styles.ticks}`} aria-hidden="true">
-                <span>−{scale}</span>
-                <span>0</span>
-                <span>+{scale}</span>
-              </div>
             </li>
           );
         })}
       </ul>
+      <div className={`muted ${styles.ticks}`} aria-hidden="true">
+        <span>−{scale}</span>
+        <span>0</span>
+        <span>+{scale}</span>
+      </div>
     </section>
   );
 }

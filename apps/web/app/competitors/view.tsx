@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { StatusTag } from "@/components/tags";
 import type { Brand, CompetitorList, ShareOfVoice, TopicGaps, WhereTheyWin } from "@/lib/api";
 import {
   changeText,
@@ -16,6 +17,7 @@ import styles from "./competitors.module.css";
 import {
   AddCompetitor,
   CollapseAll,
+  Fold,
   MarkDone,
   OptimizeButton,
   RefreshButton,
@@ -113,6 +115,7 @@ function Section(props: {
         <h2>{props.title}</h2>
         <span className="tag">{props.badge}</span>
         <span className="muted">{props.sub}</span>
+        <Fold />
       </summary>
       {props.refresh && <div className={styles.refresh}>{props.refresh}</div>}
       <div className={styles.body}>{props.children}</div>
@@ -147,10 +150,9 @@ function YourCompetitors({ brand, competitors, planName, keys }: Props) {
         <ul className={styles.chips}>
           {competitors.competitors.map((c) => (
             <li key={c.id} className="tag">
+              <strong title={c.domain}>{c.name ?? c.domain}</strong>
               <span>
-                {c.name ?? c.domain} <span className="muted">{c.domain}</span>
-              </span>
-              <span className="muted">
+                ·{" "}
                 {c.crawl?.status === "failed"
                   ? "Site not read"
                   : c.crawl?.status === "succeeded" || c.crawl?.status === "partial"
@@ -221,11 +223,11 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
         <RefreshButton brand={brand.id} section="share_of_voice" idempotencyKey={keys.voice} />
       }
     >
-      <nav className="row" aria-label="Engine">
+      <nav className={styles.engines} aria-label="Engine">
         {sov.engines.map((e) => (
           <a
             key={e}
-            className="button"
+            className="button pill"
             href={e === "all" ? "/competitors" : `/competitors?engine=${e}`}
             aria-current={e === engine ? "page" : undefined}
           >
@@ -244,14 +246,15 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
             <div>
               <dt>Your share of AI answers</dt>
               <dd>
-                <strong className={styles.big}>{percent(you.current.share)}%</strong>{" "}
+                <strong className="big">{percent(you.current.share)}%</strong>{" "}
                 <Change points={you.change_points} change={you.change} />
               </dd>
             </div>
             <div>
               <dt>Rank</dt>
               <dd>
-                <strong>#{you.rank}</strong> of {businesses.filter((b) => b.rank).length}
+                <strong className={styles.rank}>#{you.rank}</strong> of{" "}
+                {businesses.filter((b) => b.rank).length}
                 {you.rank_within_noise && <span className="muted"> · within noise</span>}
               </dd>
             </div>
@@ -259,7 +262,9 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
               <div>
                 <dt>Leader</dt>
                 <dd>
-                  <strong>{sov.leader.is_own ? "You" : sov.leader.name}</strong>{" "}
+                  <strong className={styles.leader}>
+                    {sov.leader.is_own ? "You" : sov.leader.name}
+                  </strong>{" "}
                   {sov.leader.current && `${percent(sov.leader.current.share)}%`}
                   {sov.leader_within_noise && <span className="muted"> · within noise</span>}
                 </dd>
@@ -273,7 +278,17 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
               {sov.weeks.length < 2 ? (
                 <p className="muted">Trend appears after the second weekly snapshot.</p>
               ) : (
-                <TrendToggle chart={<TrendChart sov={sov} />} table={<TrendTable sov={sov} />} />
+                <TrendToggle
+                  chart={
+                    <>
+                      <div className="scroll">
+                        <TrendChart sov={sov} />
+                      </div>
+                      <Legend sov={sov} />
+                    </>
+                  }
+                  table={<TrendTable sov={sov} />}
+                />
               )}
               {sov.earlier_left_out && (
                 <p className="muted">
@@ -428,6 +443,19 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
   );
 }
 
+function Legend({ sov }: { sov: ShareOfVoice }) {
+  return (
+    <p className={styles.legend} aria-hidden="true">
+      {sov.businesses.map((b, i) => (
+        <span key={b.competitor_id ?? "you"}>
+          <i className={styles.swatch} style={{ background: LINE_COLOURS[i % 6] }} />{" "}
+          {b.is_own ? "You" : b.name}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function TrendTable({ sov }: { sov: ShareOfVoice }) {
   return (
     <div className="scroll">
@@ -527,7 +555,7 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
                     <td>
                       {g.task_id && g.status && g.status !== "open" ? (
                         <div className="row">
-                          <span className="tag">{STATUS[g.status]}</span>
+                          <StatusTag status={g.status} />
                           {g.status !== "verified" && (
                             <MarkDone
                               brand={brand.id}
@@ -559,10 +587,3 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
     </Section>
   );
 }
-
-const STATUS: Record<string, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  done: "Done",
-  verified: "Verified",
-};

@@ -26,7 +26,10 @@ export async function proxy(request: NextRequest) {
     request.headers.get("user-agent"),
   );
   const { data } = await client.auth.getSession();
-  if (data.session || OPEN.includes(request.nextUrl.pathname)) return response;
+  // Only a page load is sent to the login page here. A form's request must reach its action, which
+  // answers with a redirect the browser understands.
+  const reads = request.method === "GET" || request.method === "HEAD";
+  if (data.session || !reads || OPEN.includes(request.nextUrl.pathname)) return response;
   const login = NextResponse.redirect(new URL("/login", process.env.SITE_URL || request.url));
   for (const cookie of response.cookies.getAll()) login.cookies.set(cookie);
   return login;

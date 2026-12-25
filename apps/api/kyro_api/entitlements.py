@@ -20,7 +20,7 @@ from fastapi import Depends
 from psycopg.pq import TransactionStatus
 
 from kyro_api.auth import CurrentUser
-from kyro_api.db import Database
+from kyro_api.db import Database, ask
 from kyro_api.errors import problem
 
 log = structlog.stdlib.get_logger(__name__)
@@ -324,13 +324,11 @@ def load(
     refused = "entitlements are read with the server's rights"
     try:
         with connection.pipeline():  # One round trip.
-            asked_role = connection.execute("select current_user")
-            asked_account = connection.execute(
-                _ACCOUNT, {"user": user_id, "now": now, "grace": GRACE}
-            )
-            asked_plans = connection.execute(_PLANS)
-    except psycopg.errors.InsufficientPrivilege:
-        raise RuntimeError(refused) from None
+            asked_role = ask(connection, "select current_user")
+            asked_account = ask(connection, _ACCOUNT, {"user": user_id, "now": now, "grace": GRACE})
+            asked_plans = ask(connection, _PLANS)
+    except psycopg.errors.InsufficientPrivilege as error:
+        raise RuntimeError(refused) from error
     role = asked_role.fetchone()
     # Checked before the answers are used: a customer's rights would hide overrides.
     if role is None or role[0] == "kyro_user":

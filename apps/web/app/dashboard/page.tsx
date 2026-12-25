@@ -20,7 +20,7 @@ const words = (days: Period) => `Last ${days} days`;
  * measures itself is weekly. */
 function PeriodMenu({ days }: { days: Period }) {
   return (
-    <details className={styles.period}>
+    <details className={styles.period} data-menu>
       <summary className="button">
         {words(days)} <span aria-hidden="true">▾</span>
       </summary>

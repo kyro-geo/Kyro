@@ -76,6 +76,17 @@ def read_as_user(
         raise
 
 
+def ask(
+    connection: psycopg.Connection[Any],
+    query: LiteralString,
+    params: Sequence[Any] | Mapping[str, Any] | None = None,
+) -> psycopg.Cursor[Any]:
+    """One statement of a pipeline outside a transaction. It is never prepared: when an earlier
+    statement of the pipeline fails, psycopg would believe that this one is prepared, and only a
+    rollback corrects that. The next request on the connection would fail."""
+    return connection.execute(query, params, prepare=False)
+
+
 @contextmanager
 def only_one(connection: psycopg.Connection[Any], row_id: UUID) -> Iterator[bool]:
     """False when another worker has this row. The lock ends with the connection, so a
@@ -90,7 +101,8 @@ def only_one(connection: psycopg.Connection[Any], row_id: UUID) -> Iterator[bool
             connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
 
 
-# A connection that answered this recently is not asked again before it is used.
+# A connection that answered this recently is not asked again before it is used. After a restart of
+# the database, one request for each of those connections can fail; the pool then replaces it.
 FRESH_SECONDS = 60
 
 

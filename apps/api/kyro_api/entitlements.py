@@ -321,14 +321,20 @@ def load(
 ) -> Entitlements:
     """Reads with the server's rights. A customer's rights would hide overrides (D-023)."""
     now = now or datetime.now(UTC)
-    with connection.pipeline():  # One round trip.
-        asked_role = connection.execute("select current_user")
-        asked_account = connection.execute(_ACCOUNT, {"user": user_id, "now": now, "grace": GRACE})
-        asked_plans = connection.execute(_PLANS)
+    refused = "entitlements are read with the server's rights"
+    try:
+        with connection.pipeline():  # One round trip.
+            asked_role = connection.execute("select current_user")
+            asked_account = connection.execute(
+                _ACCOUNT, {"user": user_id, "now": now, "grace": GRACE}
+            )
+            asked_plans = connection.execute(_PLANS)
+    except psycopg.errors.InsufficientPrivilege:
+        raise RuntimeError(refused) from None
     role = asked_role.fetchone()
     # Checked before the answers are used: a customer's rights would hide overrides.
     if role is None or role[0] == "kyro_user":
-        raise RuntimeError("entitlements are read with the server's rights")
+        raise RuntimeError(refused)
     row = asked_account.fetchone()
     plans = asked_plans.fetchall()
     if row is None:

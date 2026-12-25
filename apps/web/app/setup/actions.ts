@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { rememberBrand } from "@/app/brands/actions";
 import { api, type Brand, type QuestionList } from "@/lib/api";
 
-export type FormState = { error?: string };
+export type FormState = { error?: string; upgrade?: boolean };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 const brandPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, "brand"))}`;
@@ -15,8 +15,10 @@ export async function addWebsite(_: FormState, form: FormData): Promise<FormStat
   const reply = await api<Brand>("POST", "/brands", {
     url: text(form, "url"),
     ...(replaces ? { replaces } : {}),
+    human_proof: text(form, "human_proof") || null,
+    accept_terms: form.get("terms") === "on",
   });
-  if (!reply.ok) return { error: reply.problem.message };
+  if (!reply.ok) return { error: reply.problem.message, upgrade: reply.status === 402 };
   // The setup goes on with this brand, also on an account with several (FR-10.13).
   await rememberBrand(reply.data.id);
   redirect("/setup");

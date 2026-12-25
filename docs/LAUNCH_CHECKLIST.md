@@ -26,7 +26,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 
 | Item | Status | Evidence or blocker |
 |---|---|---|
-| Accounts and email verification | Built, not verified | Phase 1 and 2. Password reset and bot protection on sign-up (Turnstile) are still missing, so sign-up must stay closed to the public. |
+| Accounts and email verification | Built, not verified | Phase 1 and 2. Password reset, Turnstile on sign-up and the free scan, and one free scan per website are built (D-113). Sign-up stays closed on the hosted app until the team sets the Turnstile keys and applies the migration (`docs/TEAM_ACTIONS.md`, item 0). |
 | Plans, entitlements, credits ledger | Done (fixtures) | Phase 2 tests on real Postgres, including concurrency. Which plans open for sale is open (Q-007). |
 | Crawler and Website Scan | Built, not verified | Phase 1 and 3. Not yet run on the three agreed real sites (Phase 1 exit check). |
 | Setup flow with Back on every step | Done (fixtures) | Phase 3 browser tests. |
@@ -60,4 +60,4 @@ By question, so the team can unblock them by name (in order of what each unblock
 - Q-015: a Google test property with data, and Google's verification.
 - Q-017: a completed Safepay sandbox payment and its webhook secret.
 - Q-019: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` and the sending domain.
-- Password reset and Turnstile on sign-up and the free scan (backlog).
+- `docs/TEAM_ACTIONS.md`, item 0: the Turnstile keys and the sign-up migration.

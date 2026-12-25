@@ -143,3 +143,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+.agree {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--color-text);
+}
+
+.agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}

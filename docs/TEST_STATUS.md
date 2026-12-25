@@ -97,7 +97,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-45 | Landing page content (FR-9.1, FR-9.2, FR-9.4) | 9 | Passing | `apps/web/tests/landing.test.tsx`, `e2e/public.spec.ts` (logged out, title and meta, pricing, friendly 404, articles). The "sample score" is a labelled walk-through with no invented number (D-082, SC-42) |
 | FT-46 | Self-serve sign-up (FR-9.3) | 9 | Not written |  |
 | FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |
-| FT-48 | Registration, login, logout (FR-10.1) | 1 | Not written |  |
+| FT-48 | Registration, login, logout (FR-10.1) | 1 | Passing | `apps/web/e2e/first-value.spec.ts` and `settings.spec.ts` (sign up, confirm, sign in, sign out, reset the password), `apps/web/tests/sign-up.test.tsx`, `supabase/tests/test_sign_up.py` |
 | FT-49 | Upgrade, downgrade, cancel (FR-10.6) | 8 | Passing | On Stripe fixtures: `supabase/tests/test_billing_api.py` (upgrade prorated at once, declined upgrade keeps the plan, downgrade scheduled and undone, cancel), `supabase/tests/test_stripe_events.py` (applied only from signed events). Not yet in Stripe test mode (Q-016) |
 | FT-50 | URL-only setup | 3 | Not written |  |
 | FT-51 | Uncrawlable site | 3 | Not written |  |
@@ -234,3 +234,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 - **D-106, access check command:** `supabase/tests/test_check_access_command.py` (local db-test only): the command on the local database, writes refused inside the check, a writable session refused, migration history complete, missing and unknown, the remote-host refusal and the exact-host opt-in. Passing.
 - **D-107, fact guard:** `apps/api/tests/test_factguard.py`: qualifiers moved to the front or behind the price, fronted or dropped qualifiers not accepted, and the review's cross-clause and cross-price leak cases. Passing. Evaluation 3 now reports two held-out sets apart (`eval/reports/factguard.md`); on them the catch and false-alarm targets are **not met**.
 - **D-110, interface:** `apps/web/tests/charts.test.ts` (round axis steps) is new. `queries`, `scan`, `improve` and `blog` tests and `e2e/first-value.spec.ts` open the new tabs or match the prototype's wording; what they check is the same. The comparison with the prototype was done by eye (`docs/UI_AUDIT.md`), with a script that checks every page for sideways scroll at 1280 and 360 px.
+
+## Tests added on 25 December 2026 and later
+
+- **D-113, sign-up and reset:** `apps/api/tests/test_human_check.py` (test keys only when local, refusal without real keys, anything but a clear yes refused, Cloudflare unreachable), `supabase/tests/test_sign_up.py` (name and terms from the sign-up, nonsense never stops one, the record cannot be written by a customer, terms in setup, the check before a free scan and not on a paid plan, one free scan for each website with four accounts at once, after deletion, and the backfill), `apps/web/tests/sign-up.test.tsx`, and a browser test of the whole reset in `apps/web/e2e/settings.spec.ts`. The browser tests use Cloudflare's test widget. Real keys were never used.

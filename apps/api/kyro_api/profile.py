@@ -17,8 +17,10 @@ from fastapi import APIRouter, Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from kyro_api import terms
 from kyro_api.auth import CurrentCaller, CurrentUser
 from kyro_api.db import Database, user_transaction
+from kyro_api.entitlements import FREE_SCAN, load
 from kyro_api.errors import problem, responses
 
 log = structlog.stdlib.get_logger(__name__)
@@ -37,6 +39,8 @@ class AccountProfile(BaseModel):
     timezone: str
     language: Language
     currency: Currency  # From the country: PKR in Pakistan, otherwise USD.
+    terms_accepted: bool  # False for accounts that never saw the sign-up form (D-113).
+    needs_human_check: bool  # Before a new website is read: only accounts that do not pay.
 
 
 class AccountProfileChange(BaseModel):
@@ -73,7 +77,11 @@ def _profile(connection: Database, user: CurrentUser) -> AccountProfile:
     if row is None or email is None:
         raise problem(404, "not_found", "This account has no profile.")
     return AccountProfile(
-        email=email[0] or "", currency="PKR" if row["country"] == "PK" else "USD", **row
+        email=email[0] or "",
+        currency="PKR" if row["country"] == "PK" else "USD",
+        terms_accepted=terms.accepted(connection, user),
+        needs_human_check=load(connection, user).source in FREE_SCAN,
+        **row,
     )
 
 

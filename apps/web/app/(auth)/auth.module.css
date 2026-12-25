@@ -14,6 +14,13 @@
   box-shadow: 0 30px 60px -30px rgb(0 0 0 / 35%);
 }
 
+/* Room for the human check, which is 300 px wide. */
+@media (max-width: 400px) {
+  .card {
+    padding: 20px 12px;
+  }
+}
+
 .card h1 {
   margin: 10px 0 4px;
   font-size: 24px;
@@ -110,4 +117,24 @@
 
 .provider:hover {
   background: var(--color-accent-soft);
+}
+
+.agree {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  color: var(--color-text);
+}
+
+.agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}
+
+.forgot {
+  margin: 6px 0 0;
+  text-align: right;
 }

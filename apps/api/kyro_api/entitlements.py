@@ -29,6 +29,8 @@ GRACE = timedelta(days=7)  # BR-52: a failed payment keeps the plan for 7 days.
 FREE = "free"
 
 Source = Literal["free", "trial", "subscription", "grace"]
+# Nothing was paid, so BR-51 and the human check apply (D-113).
+FREE_SCAN: tuple[Source, ...] = ("free", "trial")
 FeatureValue = bool | str
 
 # A feature is off, on in part ("snapshot" or "view" on Free), or on in full.

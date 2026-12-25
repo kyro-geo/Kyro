@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="23 December 2026">
+    <LegalPage title="Terms of Service" updated="25 December 2026">
       <h2>1. Who we are</h2>
       <p>
         Kyro is operated by {COMPANY}, {ADDRESS} (“Kyro”, “we”). You can reach us at {CONTACT}.
@@ -56,7 +56,7 @@ export default function TermsPage() {
         </li>
         <li>
           One free trial is given per email address and per website domain. Creating accounts to
-          repeat a trial or a free scan is not allowed.
+          repeat a trial or a free scan is not allowed. Each website gets one free scan.
         </li>
       </ul>
 

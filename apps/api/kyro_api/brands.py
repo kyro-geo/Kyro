@@ -14,15 +14,16 @@ from fastapi import APIRouter, Depends, Path
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from kyro_api import jobs
+from kyro_api import jobs, terms
 from kyro_api.auth import CurrentUser
-from kyro_api.billing.plans import start_trial
+from kyro_api.billing.plans import claim_free_scan, release_free_scans, start_trial
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
 from kyro_api.db import Database, user_transaction
-from kyro_api.entitlements import Entitlements, load
+from kyro_api.entitlements import FREE_SCAN, Entitlements, load
 from kyro_api.errors import problem, responses
+from kyro_api.human_check import HumanCheckDep
 from kyro_api.measure.questions import is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
 from kyro_api.measure.schedule import WEEKLY, usable_engines
@@ -54,6 +55,10 @@ class NewBrand(Input):
     # "Back" in the setup of this brand: it is replaced while it was never measured. Without it,
     # a one-brand plan replaces its brand in setup, and a plan with more brands adds one (D-093).
     replaces: UUID | None = None
+    # Cloudflare Turnstile's answer. Asked for before a free scan, not on a paid plan (D-113).
+    human_proof: str | None = Field(default=None, max_length=2048)
+    # For accounts that never saw the sign-up form (Google, GitHub): the terms, accepted in setup.
+    accept_terms: bool = False
 
 
 class Profile(Input):
@@ -171,9 +176,14 @@ def list_brands(user: CurrentUser, connection: Database) -> list[Brand]:
 
 
 @router.post(
-    "", status_code=201, operation_id="createBrand", responses=responses(400, 401, 402, 403, 429)
+    "",
+    status_code=201,
+    operation_id="createBrand",
+    responses=responses(400, 401, 402, 403, 409, 429, 503),
 )
-def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue: Queue) -> Brand:
+def create_brand(
+    body: NewBrand, user: CurrentUser, connection: Database, queue: Queue, person: HumanCheckDep
+) -> Brand:
     """API-48. Starts reading the site. Repeating the same address returns the same brand."""
     try:
         domain = site_domain(body.url)
@@ -181,7 +191,13 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         raise problem(
             400, "invalid_url", "Enter the address of a public website, such as example.com."
         ) from None
+    if not body.accept_terms and not terms.accepted(connection, user):
+        raise problem(
+            409, "terms_not_accepted", "Accept the Terms and the Privacy Policy to continue."
+        )
     plan = limits(connection, user)
+    if plan.source in FREE_SCAN:
+        person(body.human_proof)  # Before the lock: it asks Cloudflare.
     crawl_id = None
     with connection.transaction():
         # One change at a time for each account, so two clicks cannot pass the limit together.
@@ -189,6 +205,8 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
         # BR-48, D-076: the first brand starts the trial, so it is set up with Starter's limits.
         if start_trial(connection, user, domain, now=datetime.now(UTC)):
             plan = limits(connection, user)
+        if body.accept_terms:
+            terms.accept(connection, user)
         live = connection.execute(
             "select id, domain, status from brands where user_id = %s and archived_at is null",
             (user,),
@@ -208,6 +226,11 @@ def create_brand(body: NewBrand, user: CurrentUser, connection: Database, queue:
                 "where id = any(%s) and status = 'setup'",
                 (unused,),
             )
+            if plan.source in FREE_SCAN:
+                release_free_scans(connection, user, unused)
+                refused = claim_free_scan(connection, user, domain)
+                if refused:
+                    raise problem(402, *refused, required_plan="starter")
             row = connection.execute(
                 "insert into brands (user_id, domain) values (%s, %s) returning id", (user, domain)
             ).fetchone()

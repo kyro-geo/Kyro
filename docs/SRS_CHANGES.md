@@ -136,3 +136,9 @@ In FR-6.4, replace "charge 2 credits per generated page" with "reserve 2 credits
 In Algorithm 13, replace line 2 with: "sim(p) ← max cosine similarity of the variable text of p (its values, facts and written parts) to that of the other pages in P".
 
 In FR-6.7, replace "all are configurable and shall be calibrated on known good and known thin page sets before they are fixed" with "all are configurable. Evaluation 9 checked them on 48 labelled pages (accuracy 0.812, no good page flagged, 59% of thin pages flagged), and they are re-calibrated on pilot pages".
+
+## SC-49 (D-113): One free scan for each website, and the human check
+
+In BR-51, replace "One free scan per domain." with "One free scan per domain: an account on Free or on the trial cannot add a website that another such account has already had scanned. A paid plan can. An account on Free or on the trial can have at most 3 websites scanned. Before a sign-up and before a free scan, Kyro checks with Cloudflare Turnstile that a person is there."
+
+In FR-10.1, after "reset passwords by email link", add "(the link works once, in the browser that asked for it), store the full name and the accepted version of the Terms and the Privacy Policy with the time,".

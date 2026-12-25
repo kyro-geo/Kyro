@@ -6,6 +6,10 @@ import { expect, test } from "@playwright/test";
 
 import { confirmationLink, noSidewaysScroll, signUp } from "./helpers";
 
+/** New names for each run: one website gets one free scan (BR-51). They never exist (RFC 2606). */
+const RUN = Date.now();
+const FIRST = `first-clinic-${RUN}.example`;
+const SECOND = `second-shop-${RUN}.example`;
 const ROOT = join(import.meta.dirname, "../../..");
 
 /** FT-113: an Agency account adds a second brand through setup, switches, and deletes one after
@@ -18,8 +22,8 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await signUp(page, email, `local-${crypto.randomUUID()}`);
   await page.goto(await confirmationLink(email));
 
-  // The first brand, set up far enough for the dashboard. These names never exist (RFC 2606).
-  await page.getByLabel("Website").fill("first-clinic.example");
+  // The first brand, set up far enough for the dashboard.
+  await page.getByLabel("Website").fill(FIRST);
   await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
     timeout: 60_000,
@@ -63,7 +67,7 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "+ Add brand" }).click();
   await expect(page.getByRole("heading", { name: "Add a brand" })).toBeVisible();
-  await page.getByLabel("Website").fill("second-shop.example");
+  await page.getByLabel("Website").fill(SECOND);
   await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
     timeout: 60_000,
@@ -92,10 +96,10 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   // Deleting needs the exact domain.
   const row = page.getByRole("row", { name: /Second Shop/ });
   await row.getByText("Delete", { exact: true }).click();
-  await row.getByLabel(/Type second-shop.example to confirm/).fill("wrong.example");
+  await row.getByLabel(`Type ${SECOND} to confirm`).fill("wrong.example");
   await row.getByRole("button", { name: "Delete brand" }).click();
-  await expect(row.getByRole("alert")).toContainText("second-shop.example");
-  await row.getByLabel(/Type second-shop.example to confirm/).fill("second-shop.example");
+  await expect(row.getByRole("alert")).toContainText(SECOND);
+  await row.getByLabel(`Type ${SECOND} to confirm`).fill(SECOND);
   await row.getByRole("button", { name: "Delete brand" }).click();
   await expect(page.getByText("The brand is deleted.")).toBeVisible();
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();

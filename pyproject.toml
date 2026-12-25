@@ -50,4 +50,5 @@ ignore_missing_imports = true
 testpaths = ["apps/api/tests", "apps/worker/tests", "scripts/tests", "eval/tests"]
 pythonpath = ["scripts", "supabase/tests", "apps/api/tests", "eval"]
 addopts = "--import-mode=importlib --strict-markers"
+markers = ["free_scan: test the rule of one free scan for each website (BR-51)"]
 filterwarnings = ["error"]

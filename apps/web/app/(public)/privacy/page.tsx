@@ -18,6 +18,11 @@ const PROCESSORS = [
   ["Stripe", "USD card payments and invoices", "Your email, plan and payment details"],
   ["Safepay", "PKR payments", "Your email, plan and payment details"],
   ["Resend", "Sending emails", "Your email address and the email’s text"],
+  [
+    "Cloudflare (Turnstile)",
+    "Checking that a person, not a program, signs up or starts a free scan",
+    "Your IP address and technical details of your browser",
+  ],
   ["Google", "Analytics and Search Console data, only if you connect them", "Read-only access"],
   ["GitHub", "Pull requests, only if you connect it", "The repository you choose"],
   [
@@ -29,7 +34,7 @@ const PROCESSORS = [
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="23 December 2026">
+    <LegalPage title="Privacy Policy" updated="25 December 2026">
       <p>
         {COMPANY}, {ADDRESS}, runs Kyro and is responsible for your personal data. Contact:{" "}
         {CONTACT}. We aim to meet Pakistan’s data protection law and the GDPR. [STATUS OF PAKISTAN’S
@@ -41,6 +46,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Account:</strong> your email address, name, country, currency and time zone, to
           run your account and show dates and prices correctly.
+        </li>
+        <li>
+          <strong>Agreement:</strong> which version of the Terms and this policy you accepted, and
+          when.
         </li>
         <li>
           <strong>Sign-in and security:</strong> sessions and sign-in events (time, device and IP
@@ -119,7 +128,7 @@ export default function PrivacyPage() {
           <strong>After you delete your account,</strong> we keep only: invoices, without a link to
           you, for accounting [RETENTION PERIOD TO BE CONFIRMED]; cost records, which hold no
           personal data; and a one-way hash (SHA-256) of your email address and website domain if
-          they had a free trial, so that the trial is not repeated.
+          they had a free trial or a free scan, so that it is not repeated.
         </li>
       </ul>
 

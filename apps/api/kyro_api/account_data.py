@@ -36,6 +36,7 @@ BY_USER = (
     "profiles", "brands", "subscriptions", "subscription_add_ons", "invoices", "credit_grants",
     "credit_reservations", "credit_entries", "usage_events", "payment_orders", "support_tickets",
     "ticket_messages", "billing_customers", "notification_preferences",
+    "terms_acceptances",
 )  # fmt: skip
 BY_BRAND = (
     "competitors", "competitor_rejections", "crawls", "pages", "passages", "readiness_reports",

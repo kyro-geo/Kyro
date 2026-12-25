@@ -49,6 +49,8 @@ def test_the_profile_starts_empty_and_in_dollars(api: TestClient, db: Connection
     assert profile == {
         "email": f"{user}@example.test", "display_name": None, "company": None,
         "country": None, "timezone": "UTC", "language": "en", "currency": "USD",
+        "terms_accepted": True,
+        "needs_human_check": True,
     }  # fmt: skip
 
 

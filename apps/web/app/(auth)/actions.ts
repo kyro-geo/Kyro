@@ -5,11 +5,22 @@ import { redirect } from "next/navigation";
 import { isProvider } from "@/lib/providers";
 import { sessionClient } from "@/lib/session";
 import { siteHint } from "@/lib/site-hint";
+import { TERMS_VERSION } from "@/lib/terms";
+import { checkHuman } from "@/lib/turnstile";
 
+/** `error` is new in every answer, so a form can see that the server answered again. */
 export type AuthState = { error?: string; sentTo?: string; resent?: boolean };
 
 const siteUrl = () => process.env.SITE_URL || "http://localhost:3000";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+/** The sign-in service reads 72 bytes at most. In Urdu script a letter takes two. */
+function passwordProblem(password: string): string | null {
+  if (password.length < 10) return "Use a password of 10 or more characters.";
+  if (new TextEncoder().encode(password).length > 72)
+    return "This password is too long. Use a shorter one.";
+  return null;
+}
 
 const TOO_MANY = "Too many tries. Wait a few minutes, then try again.";
 const UNAVAILABLE = "Sign-in is not available right now. Try again in a few minutes.";
@@ -17,14 +28,29 @@ const UNAVAILABLE = "Sign-in is not available right now. Try again in a few minu
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const email = text(form, "email");
   const password = String(form.get("password") ?? "");
-  if (password.length < 10) return { error: "Use a password of 10 or more characters." };
+  const name = text(form, "full_name").replace(/\p{Cc}/gu, "");
+  if (!name || name.length > 200) return { error: "Enter your full name." };
+  const wrong = passwordProblem(password);
+  if (wrong) return { error: wrong };
+  if (form.get("terms") !== "on")
+    return { error: "Accept the Terms and the Privacy Policy to create an account." };
+  // Last, because the check can be used only once.
+  const human = await checkHuman(String(form.get("human_proof") ?? ""));
+  if (human === "unavailable")
+    return { error: "New accounts are not open right now. Try again in a few minutes." };
+  if (human === "failed")
+    return { error: "We could not check that you are a person. Please try again." };
   const site = siteHint(form.get("site"));
   const next = site ? `?site=${encodeURIComponent(site)}` : "";
   const client = await sessionClient();
   const { error } = await client.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${siteUrl()}/auth/confirm${next}` },
+    options: {
+      emailRedirectTo: `${siteUrl()}/auth/confirm${next}`,
+      // The database stores both with the new account (migration 20261227100000).
+      data: { full_name: name, terms_version: TERMS_VERSION },
+    },
   });
   if (error) {
     if (error.code === "weak_password") return { error: "Choose a stronger password." };
@@ -61,6 +87,50 @@ export async function logIn(_: AuthState, form: FormData): Promise<AuthState> {
   if (error && error.status && error.status < 500)
     return { error: "The email or the password is not right." };
   if (error) return { error: UNAVAILABLE };
+  redirect("/dashboard");
+}
+
+/**
+ * A reset link by email (FR-10.1). The answer never says whether an account exists. The link works
+ * once, and only in the browser that asked for it: the other half of the key stays in a cookie.
+ */
+export async function requestReset(_: AuthState, form: FormData): Promise<AuthState> {
+  const email = text(form, "email");
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
+  const client = await sessionClient();
+  const { error } = await client.auth.resetPasswordForEmail(email, {
+    redirectTo: `${siteUrl()}/auth/confirm?next=reset`,
+  });
+  if (error?.code === "email_address_invalid" || error?.code === "validation_failed")
+    return { error: "Enter a valid email address." };
+  // These two come before the service looks for the account.
+  if (error?.code === "over_request_rate_limit") return { error: TOO_MANY };
+  if (error && !error.status)
+    return { error: "Reset emails are not available right now. Try again in a few minutes." };
+  // Any other error comes from sending the email, which happens only when the account exists. It
+  // goes to the log, because showing it would say so.
+  if (error) console.error("reset_email_failed", error.code ?? error.status);
+  return { sentTo: email };
+}
+
+/** After the link: this browser is signed in for the reset. Every other session ends. */
+export async function resetPassword(_: AuthState, form: FormData): Promise<AuthState> {
+  const password = String(form.get("password") ?? "");
+  const wrong = passwordProblem(password);
+  if (wrong) return { error: wrong };
+  if (password !== String(form.get("confirm") ?? ""))
+    return { error: "The two passwords are not the same." };
+  const client = await sessionClient();
+  const { data, error: unread } = await client.auth.getUser();
+  if (unread && !unread.status) return { error: UNAVAILABLE }; // No answer, so nothing is known.
+  if (!data.user) redirect("/forgot-password?notice=link");
+  const { error } = await client.auth.updateUser({ password });
+  if (error?.code === "same_password")
+    return { error: "Choose a password you have not used here." };
+  if (error?.code === "weak_password") return { error: "Choose a stronger password." };
+  if (error?.status === 429) return { error: TOO_MANY };
+  if (error) return { error: "The password could not be changed. Ask for a new link." };
+  await client.auth.signOut({ scope: "others" });
   redirect("/dashboard");
 }
 

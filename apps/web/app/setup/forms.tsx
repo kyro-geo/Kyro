@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 
+import { HumanCheck } from "@/components/human-check";
 import type { Brand, QuestionList } from "@/lib/api";
 import type { Country } from "@/lib/words";
 
@@ -17,15 +18,22 @@ function Step({
   brand,
   back,
   next,
+  siteKey,
+  closed = false,
   children,
 }: {
   action: Action;
   brand?: string;
   back?: string;
   next: string;
+  /** Asks Cloudflare for the human check, which a free scan needs (D-113). */
+  siteKey?: string | null;
+  /** This server cannot do the check, so it takes no free scans. */
+  closed?: boolean;
   children?: ReactNode;
 }) {
   const [state, submit, pending] = useActionState<FormState, FormData>(action, {});
+  const [human, setHuman] = useState(false);
   return (
     <form
       onSubmit={(event) => {
@@ -37,9 +45,15 @@ function Step({
     >
       {brand && <input type="hidden" name="brand" value={brand} />}
       {children}
+      {siteKey && <HumanCheck siteKey={siteKey} attempt={state} onReady={setHuman} />}
+      {closed && (
+        <p className="note" role="status">
+          New free scans are not open right now. Try again later.
+        </p>
+      )}
       {state.error && (
         <p className="note error" role="alert">
-          {state.error}
+          {state.error} {state.upgrade && <Link href="/settings?tab=billing">See the plans</Link>}
         </p>
       )}
       <div className={`row ${styles.actions}`}>
@@ -48,7 +62,11 @@ function Step({
             ← Back
           </Link>
         )}
-        <button type="submit" className="primary push" disabled={pending}>
+        <button
+          type="submit"
+          className="primary push"
+          disabled={pending || closed || (!!siteKey && !human)}
+        >
           {pending ? "One moment…" : next}
         </button>
       </div>
@@ -62,15 +80,28 @@ export function WebsiteForm({
   typed,
   replaces,
   back,
+  siteKey,
+  closed,
+  askTerms = false,
 }: {
   domain?: string;
   typed?: string;
   /** The brand in setup that a new address replaces ("Back"). None when adding a brand. */
   replaces?: string;
   back?: string;
+  siteKey?: string | null;
+  closed?: boolean;
+  /** An account from Google or GitHub never saw the sign-up form, so it accepts the terms here. */
+  askTerms?: boolean;
 }) {
   return (
-    <Step action={addWebsite} back={back ?? (domain ? "/setup" : "/")} next="Analyze">
+    <Step
+      action={addWebsite}
+      back={back ?? (domain ? "/setup" : "/")}
+      next="Analyze"
+      siteKey={siteKey}
+      closed={closed}
+    >
       {replaces && <input type="hidden" name="replaces" value={replaces} />}
       <label htmlFor="url">Website</label>
       <input
@@ -84,6 +115,21 @@ export function WebsiteForm({
         maxLength={2048}
         required
       />
+      {askTerms && (
+        <label className={styles.agree}>
+          <input type="checkbox" name="terms" required />
+          <span>
+            I agree to the{" "}
+            <a href="/terms" target="_blank">
+              Terms
+            </a>{" "}
+            and the{" "}
+            <a href="/privacy" target="_blank">
+              Privacy Policy
+            </a>
+          </span>
+        </label>
+      )}
     </Step>
   );
 }

@@ -3,3 +3,5 @@
 # A test fixture: the flagged value is the public model name "perplexity/sonar", next to the
 # placeholder key "test-key". The line was changed in a later commit; this one stays in history.
 ec2fbe1d3f338cdb9293c8f8ce03534b13220a0f:apps/api/tests/test_perplexity.py:generic-api-key:25
+# Documentation: the flagged value is the name of a setting, ANTHROPIC_API_KEY_2, not its value.
+34719d30a70668be7215bfabbd363a863337086f:docs/PROGRESS.md:generic-api-key:15

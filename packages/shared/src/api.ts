@@ -2669,6 +2669,10 @@ export interface components {
              * @enum {string}
              */
             currency: "PKR" | "USD";
+            /** Terms Accepted */
+            terms_accepted: boolean;
+            /** Needs Human Check */
+            needs_human_check: boolean;
         };
         /**
          * AccountProfileChange
@@ -4408,6 +4412,13 @@ export interface components {
             url: string;
             /** Replaces */
             replaces?: string | null;
+            /** Human Proof */
+            human_proof?: string | null;
+            /**
+             * Accept Terms
+             * @default false
+             */
+            accept_terms: boolean;
         };
         /** NewCompetitor */
         NewCompetitor: {
@@ -6850,6 +6861,15 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -6861,6 +6881,15 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

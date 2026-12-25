@@ -16,6 +16,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - `docs/EVALUATION.md` with all 12 evaluations at their real status, `docs/TEAM_ACTIONS.md`, the launch checklist, this changelog and the README (#130 and the next pull requests).
 
 - Stripe test mode set up; Safepay sandbox checkout opens (D-109). The GitHub App and the Google client are connected and tested by hand (24 December 2026).
+- Password reset, Cloudflare Turnstile on sign-up and the free scan, one free scan per website, full name, and the stored acceptance of the terms (D-113).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

@@ -17,6 +17,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
   const email = `e2e-${Date.now()}@example.test`;
   const password = `local-${crypto.randomUUID()}`;
+  // This name never exists (RFC 2606), so the test needs no other website. New for each run: one
+  // website gets one free scan (BR-51).
+  const website = `dental-${Date.now()}.example`;
 
   // Nobody gets in without an account, or before the address is confirmed.
   await page.goto("/dashboard");
@@ -43,8 +46,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   await expect(page.getByRole("alert").filter({ hasText: "public website" })).toBeVisible();
   await expect(page.getByLabel("Website")).toHaveValue("http://127.0.0.1");
 
-  // This name never exists (RFC 2606), so the test needs no other website.
-  await page.getByLabel("Website").fill("example-dental.example");
+  await page.getByLabel("Website").fill(website);
   await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
     timeout: 60_000,
@@ -54,7 +56,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
 
   // Back keeps the address.
   await page.getByRole("link", { name: "← Back" }).click();
-  await expect(page.getByLabel("Website")).toHaveValue("example-dental.example");
+  await expect(page.getByLabel("Website")).toHaveValue(website);
   await page.getByRole("link", { name: "← Back" }).click();
 
   await page.getByLabel("Business name").fill("Example Dental");

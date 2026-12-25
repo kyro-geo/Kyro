@@ -90,6 +90,6 @@ def test_costs_stay_in_the_records_after_the_account_is_deleted(
 
 
 def test_one_spend_counter_a_day(connection: Connection) -> None:
-    connection.execute("insert into spend_counters (day) values (current_date)")
+    connection.execute("insert into spend_counters (day) values ('2000-01-01')")
     with pytest.raises(errors.UniqueViolation):
-        connection.execute("insert into spend_counters (day) values (current_date)")
+        connection.execute("insert into spend_counters (day) values ('2000-01-01')")

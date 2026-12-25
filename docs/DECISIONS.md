@@ -1584,3 +1584,24 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-113: Sign-up asks for a person, a name and the terms; one website gets one free scan
+
+- **Date:** 25 December 2026
+- **Affects:** FR-9.6, FR-10.1, BR-31, BR-48, BR-51, D-016, D-036, D-076
+- **Problem and evidence:** the launch line needs password reset and Turnstile (`BACKLOG.md`). BR-51 gives each domain one free scan, but only the trial was limited to one for each domain, so any number of accounts could scan one site. The sign-up form of the prototype asks for the full name and the terms; Kyro stored neither.
+- **Options for the human check:** A: Supabase Auth's own CAPTCHA setting. It covers sign-in and reset too, but not the free scan, and it is a hosted setting that nothing in the code can check. B: Kyro's servers ask Cloudflare themselves: the web server for sign-up, the API for the free scan.
+- **Decision:**
+  - B. Do not also switch on Supabase's CAPTCHA setting: a token works once, so the second check would refuse everybody.
+  - **Keys.** On a development computer without keys, Cloudflare's published test keys are used. A server that is not local never uses them: without real keys (or with test keys) sign-up and free scans are closed, the page says so and an error is logged. Sign-in, password reset and paid plans keep working. "Local" for the web server means that `SITE_URL` is this computer (or is unset on `next dev`) and the server does not run on Vercel; for the API it means `ENVIRONMENT=local`.
+  - **Free scan.** An account on Free or on the trial passes the check each time it adds a website. This also covers accounts from Google and GitHub, which never see the sign-up form (the open point of D-036). Paid plans are not asked.
+  - **One free scan for each website (BR-51).** The first account on Free or on the trial that adds a domain has its free scan. Another account on Free or on the trial is refused with HTTP 402 and is offered the paid plans; a paid plan may add any website. The first account may come back to its domain and scan it again within the daily limit. The domain is kept as a hash in `one_time_claims` (`free_scan_domain`), like the trial, and survives the deletion of the account.
+  - **Against using up other people's websites.** When "Back" in setup replaces an address of which no page was read, that domain is free again. An account that never paid can have at most 3 websites scanned (`FREE_SCAN_WEBSITES`; HTTP 402 `free_scans_used` after that). The number is a careful default that the team can change (Q-026).
+  - **Known cost of the rule:** an owner whose site was scanned by somebody else must take a paid plan. Q-026 asks the team whether support may free a domain.
+  - **Name and terms.** Both come with the sign-up; a database trigger stores the name in the profile and the version of the terms, with the time, in `terms_acceptances`. Nothing in the sign-up data can stop an account from being made. Accounts without the record (from before this change, or from Google and GitHub) accept in the first step of setup, and the API refuses a new website until then.
+  - **Password reset** uses the sign-in service's emailed link. The answer is the same whether an account exists or not. The link works once and only in the browser that asked for it (PKCE), which the page says. A new password ends every other session. Errors while sending the email go to the log, not to the page, because they happen only for an address that has an account.
+  - **Accepted risk:** the reset request has no human check of its own, so that Cloudflare being down never locks a person out. Only the sign-in service's own limits stop a bot there. Watch `over_request_rate_limit` and `over_email_send_rate_limit` in its log.
+- **Customer effect:** a person who forgot a password gets back in alone. One more field, one checkbox and Cloudflare's widget on sign-up.
+- **Cost effect:** none. Turnstile is free. Repeated free scans of one site stop.
+- **SRS replacement text:** SC-49.
+- **Reversible:** yes, except the stored records.

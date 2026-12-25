@@ -233,9 +233,9 @@ def _answer(
 ) -> AssistantReply:  # fmt: skip
     user = rights.user_id
     failed = connection.execute(
-        "select count(*) from usage_events where user_id = %s and metric = %s "
-        "and period_start = %s and released_at is not null",
-        (user, METRIC, rights.period_start(METRIC)),
+        "select count(*) from llm_calls where user_id = %s and purpose = %s and spend_day = %s "
+        "and status = 'failed' and error_code <> all(%s)",
+        (user, PURPOSE, guard.today(), ["circuit_open", "provider_paused", "provider_rate_limit"]),
     ).fetchone()
     if failed and failed[0] >= MOST_FAILURES:
         raise problem(

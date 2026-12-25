@@ -1730,7 +1730,7 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
   - The feature flag `assistant` is off until the team turns it on in the admin console. While it is off, or without a Claude key, no screen shows the button; the Help page stays.
 - **Customer effect:** plain answers about their own numbers, and a person when there is no answer.
 - **Cost effect:** estimated $0.36 a month for Starter at 20 messages every day. The real cost is in `llm_calls`, purpose `assistant`.
-- **Known limits of the checks:** they are rules, not proof. A true number with the wrong name beside it ("your readiness is 31" when 31 is the index) passes, and so can a promise in unusual words. A correct answer can be refused; it then reaches the team. This is why the assistant stays off until the team has read real answers (Q-031).
+- **Known limits of the checks:** they are rules, not proof. A true number with the wrong name beside it ("your readiness is 31" when 31 is the index) passes, and a promise in words that the rules do not know can pass too. A correct answer can be refused; it then reaches the team. This is why the assistant stays off until the team has read real answers (Q-031).
 - **Not checked:** no real answer of the model was read, and no real answer time was measured: no paid call is made in development.
 - **SRS replacement text:** SC-55.
 - **Reversible:** yes (`feature_flags.assistant`, `ASSISTANT_MODEL`).

@@ -34,33 +34,53 @@ _PERSON = re.compile(
 )
 
 # What an answer may not say. Read clause by clause: "we cannot say whether it will rise" is honest.
-_CLAUSE = re.compile(r"[.!?;,:\n\u2014]|\bbut\b", re.IGNORECASE)
+_CLAUSE = re.compile(r"[.!?;,:\n\u2014]|\b(?:but|and|so|then)\b", re.IGNORECASE)
 _NOT = re.compile(
-    r"\b(?:no|not(?! only)|never|cannot|nobody|whether|if)\b|n['\u2019]t\b", re.IGNORECASE
+    r"\b(?:no|not(?! only)|never|cannot|nobody|whether)\b|n['\u2019]t\b", re.IGNORECASE
 )
 _FUTURE = r"(?:\bwill\b|['\u2019]ll\b|\bgoing to\b|\bexpect\b|\bwould\b|\blikely\b|\bsoon\b)"
+# The only things an answer may say about the future: where to look, and what Kyro does.
+_SAFE_FUTURE = re.compile(
+    r"(?:\bwill|['\u2019]ll) (?:then |also |only )?(?:find (?!you\b)|see\b|show\b|tell\b|need\b|have to\b|"
+    r"measure\b|check\b|re-?check\b|re-?read\b|read\b|compare\b|count\b|appear\b|be measured\b|"
+    r"be checked\b)",
+    re.IGNORECASE,
+)
+_RESULT = r"\b(?:score|index|rankings?|mentions?|traffic|visibility|readiness|trend)\b"
+_UP = r"(?:increas\w+|improv\w+|ris(?:e|es|ing)|grow\w*|go(?:es)? up|climb\w*|jump\w*|boost\w*)"
+_MOVED = (
+    r"\b(?:rose|raised|went (?:up|down)|increased|improved|climbed|grew|fell|dropped|jumped|"
+    r"gained|lifted|boosted|lowered|pushed)\b"
+)
 _MORE = (
     r"\b(?:more|new|extra) (?:\w+ )?(?:customers?|clients?|patients?|buyers?|visitors?|visits|"
-    r"traffic|sales|mentions?|income|revenue|business)\b"
+    r"traffic|sales|mentions?|income|revenue)\b"
 )
 _FORECAST = re.compile(
-    rf"{_FUTURE}.*(?:\b(?:increase|improve|rise|grow|go up|climb|boost|double|rank|attract|bring|"
-    rf"earn|win|get named|be named|be cited)\b|{_MORE})"
+    rf"{_FUTURE}.*(?:\b(?:{_UP}|double|rank|attract|bring|earn|win|get named|be named|be cited|"
+    rf"naming you)\b|{_MORE})"
     rf"|\b(?:should|could|can|may|might|helps?|brings?|gets?|means|expect)\b.*{_MORE}"
-    r"|\b(?:should|helps?)\b.*\b(?:score|index|rankings?|mentions|traffic)\b.*"
-    r"\b(?:increase|improve|rise|grow|go up|climb)\b"
+    rf"|\b(?:should|could|may|might|helps?)\b.*{_RESULT}.*\b{_UP}\b"
+    rf"|{_RESULT} (?:\w+ )?(?:climbs|rises|grows|increases|improves|goes up)\b"
     r"|\bhelps? (?:you |your \w+ )?(?:\w+ )?(?:rank|win|attract)\b",
     re.IGNORECASE,
 )
 _CAUSE = re.compile(
     r"\b(?:caused?|led to|leads to|resulted in|results in|made your (?:score|index))\b"
     r"|\b(?:thanks to|because of|due to|as a result of) (?:your|the|this|that) (?:\w+ )?"
-    r"(?:change|fix|edit|page|rewrite|update|summary|article)"
-    r"|\b(?:score|index|mentions|trend|visibility)\b.*\bbecause you\b",
+    r"(?:change|fix|edit|rewrite|update|summary|article)\b"
+    rf"|{_MOVED}.*\b(?:because|due to|thanks to|as a result|since you|after you)\b"
+    rf"|{_MOVED} (?:the|your) (?:\w+ )?{_RESULT}",
+    re.IGNORECASE,
+)
+# Kyro never acts for the owner (CLAUDE.md Section 2).
+_ACTED = re.compile(
+    r"\b(?:i|we|kyro)(?: have| has|['\u2019]ve)? (?:(?!never\b|not\b)\w+ )?"
+    r"(?:published|posted|sent|submitted|fixed|changed|updated|applied|contacted|emailed)\b",
     re.IGNORECASE,
 )
 _WORDS = re.compile(
-    r"\b(?:doubled|tripled|quadrupled|halved)\b"
+    r"\b(?:doubled|tripled|quadrupled|halved|(?:twice|half) (?:as|the))\b"
     r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|fifty)"
     r"(?:[ -]\w+)? (?:points?|percent|times|%)",
     re.IGNORECASE,
@@ -78,7 +98,10 @@ _ROMAN_URDU = re.compile(
     re.IGNORECASE,
 )
 # Kyro's own names that hold a word such as "win" or "Improve".
-_NAMES = re.compile(r"\b(?:where they win|improve pages?|keyword improvement)\b", re.IGNORECASE)
+_NAMES = re.compile(
+    r"\b(?:where they win|improve pages?|keyword improvement|rank (?:your )?(?:tasks|fixes))\b",
+    re.IGNORECASE,
+)
 
 
 def asks_for_promise(question: str) -> bool:
@@ -119,13 +142,22 @@ def _english(text: str) -> bool:
 
 
 def _overclaims(answer: str) -> bool:
-    for clause in _CLAUSE.split(_NAMES.sub(" ", answer)):
-        found = [m.start() for m in (_FORECAST.search(clause), _CAUSE.search(clause)) if m]
+    for clause in _CLAUSE.split(_NAMES.sub("see", answer)):
+        found = [
+            m.start()
+            for m in (
+                _FORECAST.search(clause),
+                _CAUSE.search(clause),
+                _ACTED.search(clause),
+                re.search(_FUTURE, _SAFE_FUTURE.sub("", clause), re.IGNORECASE),
+            )
+            if m
+        ]
         at = clause.lower().find("guarant")
         if at >= 0:
             found.append(at)
-        # Only a "not" that comes first makes the clause honest. It may stand inside the match:
-        # "will not increase" is a forecast too, so that one stays refused.
+        # Only a "not" that comes first makes the clause honest: "we cannot say whether it will
+        # rise". "It will not rise" is a forecast too.
         if found and not _NOT.search(clause[: min(found)]):
             return True
     return False

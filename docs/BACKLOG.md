@@ -95,7 +95,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
   - [ ] Competitors: check the overlap rule again when the owner's own name or aliases change
   - [ ] Weekly re-crawl of competitor sites (M1's weekly re-crawl)
   - [ ] Measured Score (`scores`): store only ended weeks, as Share of Voice does (same in-progress pattern)
-  - [ ] Topic gaps: calibrate the 0.6 partial-coverage threshold and the 6-page minimum on labelled pages
+  - [ ] Topic gaps: calibrate the thresholds of D-113 (covered 0.45, partial 0.3, topic 0.5) and the 6-page minimum on labelled pages
   - [x] Keyword tables, keyword improvement and new competitor pages (Phase 12, #115, #116; keyword rows wait for DataForSEO and Serper approval, Q-023)
 
 ## Phase 6: Improve Pages (built; the exit check waits for a real pull request, Q-006)

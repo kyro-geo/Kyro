@@ -1610,3 +1610,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none. A refused request is not billed, and the spend caps count both keys together.
 - **SRS replacement text:** none.
 - **Reversible:** yes (leave `ANTHROPIC_API_KEY_2` empty).
+
+## D-113: Topic gaps between sites of one trade
+
+- **Date:** 25 December 2026
+- **Affects:** FR-3.3, FT-35; replaces the clustering, gap and coverage rules of D-056
+- **Problem and evidence:** on 120 real pages (one tax firm in Islamabad and two rivals, 40 pages each) no gap was listed, although the rivals have pages on business visas, transfer pricing and branch offices and the firm has none among the pages read. The best silhouette chose 4 broad topics, and each held some page of the firm. Pages of one trade in one country share most of their vector: nearly every pair of sites had pages above 0.7.
+- **Options:** (A) allow more topics but keep the rest; (B) compare pages after taking out what they all share, drop the covered ones, then cluster the rest; (C) let a model read the sites.
+- **Decision:** B. The mean of all page vectors is taken out. A competitor page is covered when a page of the brand is at least 0.45 similar after that, or 0.95 before it. Home, About, Contact and similar pages are left out. The rest is clustered into 2 to 20 topics: the count with the best silhouette among those in which nine pages of ten are at least 0.5 similar to their centre, or one topic when all are at least 0.75 similar to it. Coverage is "partial" from 0.3.
+- **Result:** 12 gaps on the same pages, for example branch offices of foreign companies, accounting and bookkeeping, and trade and transfer pricing. Rival pages on NTN, private limited company and single-member company registration, which the firm covers, are not listed.
+- **Limits:** the thresholds were chosen on these three sites and checked by reading the list, so they are not validated; labelled pages from other trades are needed. A row can mix related subjects, and its name comes from one of its pages. Only pages that were read count: a subject on an unread page of the brand can show as a gap. On made-up sites whose pages say little that is clear, some covered pages are listed too.
+- **Customer effect:** the Topic gaps table lists gaps where it was empty. Counts from the old method are replaced at the next scan or Refresh.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-33, updated.
+- **Reversible:** yes (constants in `kyro_api/gaps.py`).

@@ -4,7 +4,15 @@ from uuid import UUID, uuid4
 
 import numpy as np
 import pytest
-from kyro_api.gaps import Gap, Page, TooFewPagesError, find_gaps, kmeans, topic_name
+from kyro_api.gaps import (
+    Gap,
+    Page,
+    TooFewPagesError,
+    find_gaps,
+    is_common_page,
+    kmeans,
+    topic_name,
+)
 
 RIVAL, OTHER = uuid4(), uuid4()
 
@@ -72,6 +80,51 @@ def test_too_few_pages_is_an_empty_state_not_a_guess() -> None:
         find_gaps(site()[:5])
     with pytest.raises(TooFewPagesError):
         find_gaps([p for p in site() if p.competitor_id is not None])
+
+
+def market(*, brand: list[int], rivals: dict[UUID, list[int]], each: int = 3) -> list[Page]:
+    """Sites of one trade, as real ones are: every page shares a large part, every site has its own
+    style, and only the smaller rest is the page's topic (D-113)."""
+    rng = np.random.default_rng(7)
+    size = 64
+    shared = np.eye(size)[60] * 2
+    pages = []
+    for number, (site_id, topics) in enumerate([(None, brand), *rivals.items()]):
+        style = np.eye(size)[50 + number] * 0.4
+        for topic in topics:
+            for copy in range(each):
+                noise = rng.normal(0, 0.03, size)
+                vector = shared + style + np.eye(size)[topic] + noise
+                url = f"https://{number}.example/topic-{topic}-{copy}"
+                pages.append(Page(uuid4(), site_id, url, f"Topic {topic}", vector.tolist()))
+    return pages
+
+
+def test_gaps_are_found_between_sites_of_one_trade() -> None:
+    """Grouping all pages by the cleanest split mixed the brand's pages into the rivals' topics."""
+    pages = market(brand=[0, 1, 2, 3], rivals={RIVAL: [0, 1, 10, 11], OTHER: [2, 11, 12, 13]})
+    gaps = find_gaps(pages)
+    # Every page on a topic the brand lacks is listed once, and no page on a topic it has. Two
+    # related topics may share a row.
+    missing = {p.id for p in pages if p.title in {"Topic 10", "Topic 11", "Topic 12", "Topic 13"}}
+    listed = [page_id for gap in gaps for page_id in gap.page_ids]
+    assert set(listed) == missing and len(listed) == len(missing)
+    assert len(gaps) >= 2
+    shared = next(gap for gap in gaps if set(gap.competitor_ids) == {RIVAL, OTHER})
+    assert {p.title for p in pages if p.id in shared.page_ids} >= {"Topic 11"}
+
+
+def test_no_gap_when_the_brand_covers_every_topic() -> None:
+    assert find_gaps(market(brand=[0, 1, 2], rivals={RIVAL: [0, 1], OTHER: [1, 2]})) == []
+    # All sites say nearly the same: what is left without the shared part is noise, not a topic.
+    assert find_gaps(market(brand=[0], rivals={RIVAL: [0], OTHER: [0]})) == []
+
+
+def test_pages_that_every_site_has_are_not_topics() -> None:
+    common = Page(uuid4(), OTHER, "https://site.example/contact-us/", "Contact", near(6, 0.05))
+    assert all(common.id not in gap.page_ids for gap in find_gaps([*site(), common]))
+    assert is_common_page("https://a.example") and is_common_page("https://a.example/About.html")
+    assert not is_common_page("https://a.example/services/audit")
 
 
 def test_kmeans_is_deterministic_and_separates_clear_groups() -> None:

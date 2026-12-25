@@ -1,30 +1,53 @@
-"""Competitor topic gaps (FR-3.3, FT-14, FT-35, D-056).
+"""Competitor topic gaps (FR-3.3, FT-14, FT-35, D-056, D-113).
 
-The pages of the brand and of its tracked competitors are clustered by meaning (KMeans on the mean
-of each page's passage vectors). A cluster with competitor pages and none of the brand's is a
-topic the competitors cover and the brand does not. The topic is named by the title of the
-competitor page nearest the cluster's centre, so every row points at a real page.
+1. What every page of these sites shares (their common trade, country and style) is taken out of
+   the page vectors, or every page of one market looks like every other.
+2. Competitor pages close to one of the brand's pages are covered. Pages that every site has, such
+   as About and Contact, are not topics.
+3. The rest is clustered by meaning (KMeans on the mean of each page's passage vectors) into at
+   most 20 topics: the count with the best silhouette among those whose topics hold together.
 
-The number of topics is chosen from the pages: the count from 2 to 12 with the best mean
-silhouette. The "partial" threshold is a design default kept here with a version, not a calibrated
-value (CLAUDE.md Section 3.5).
+The topic is named by the title of the competitor page nearest the cluster's centre, so every row
+points at a real page. The thresholds are design defaults kept here with a version. They were
+chosen on the pages of three real sites, not calibrated on labelled pages (CLAUDE.md Section 3.5).
 """
 
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import numpy as np
 from numpy.typing import NDArray
 
-GAPS_VERSION = "2026-12-1"
+GAPS_VERSION = "2026-12-2"
 MIN_COMPETITOR_PAGES = 6  # Fewer cannot form topics worth listing: an empty state says so.
 MIN_OWN_PAGES = 1
-MOST_CLUSTERS = 12
-# Cosine similarity from which the brand's nearest page counts as partial coverage. A guess, to
-# calibrate on labelled pages (Section 3.5).
-PARTIAL_SIMILARITY = 0.6
+MOST_CLUSTERS = 20
+# Cosine similarity, after the shared part is taken out, from which a page of the brand covers a
+# competitor's page, and from which it covers a topic in part.
+COVERED_SIMILARITY = 0.45
+PARTIAL_SIMILARITY = 0.3
+# Before the shared part is taken out: pages this close say the same, whatever the other pages are.
+SAME_PAGE_SIMILARITY = 0.95
+# Topics are split until nine pages in ten are at least this close to their topic's centre.
+TOPIC_SIMILARITY = 0.5
+# All pages are one topic only when they are this close to the centre: two unrelated topics of the
+# same size are 0.71 from theirs.
+ONE_TOPIC_SIMILARITY = 0.75
+LOOSE_SHARE = 0.1
+# Addresses of pages that every site has.
+_COMMON_PAGES = frozenset(
+    {
+        "", "home", "index", "about", "about-us", "contact", "contact-us", "team", "our-team",
+        "offices", "our-offices", "career", "careers", "jobs", "services", "our-services", "blog",
+        "blogs", "news", "all-news", "faq", "faqs", "reviews", "testimonials", "gallery",
+        "book-a-call", "book-appointment", "login", "cart", "checkout", "privacy", "privacy-policy",
+        "terms", "terms-and-conditions", "terms-of-service", "refund-policy", "cookie-policy",
+        "sitemap",
+    }
+)  # fmt: skip
 ITERATIONS = 50
 SEED = 0  # The same pages give the same topics.
 
@@ -108,42 +131,69 @@ def silhouette(points: Matrix, labels: NDArray[np.int64]) -> float:
     return float(np.mean(scores))
 
 
-def best_clustering(points: Matrix) -> NDArray[np.int64]:
-    """The KMeans clustering with the best mean silhouette, from 2 to 12 topics. A tie keeps the
-    fewer topics."""
+def closeness(points: Matrix, labels: NDArray[np.int64]) -> float:
+    """How close the pages are to the centre of their topic, leaving out the loosest tenth."""
+    centres = np.zeros_like(points)
+    for cluster in set(labels.tolist()):
+        members = labels == cluster
+        centres[members] = _unit(points[members].mean(axis=0, keepdims=True))[0]
+    return float(np.quantile((points * centres).sum(axis=1), LOOSE_SHARE))
+
+
+def topics_of(points: Matrix) -> NDArray[np.int64]:
+    """The KMeans clustering with the best mean silhouette among those whose topics hold together.
+    Silhouette alone favours two or three broad groups, often one for each website."""
+    one = np.zeros(len(points), dtype=np.int64)
+    if len(points) < 3 or closeness(points, one) >= ONE_TOPIC_SIMILARITY:
+        return one
     best: tuple[float, NDArray[np.int64]] | None = None
+    labels = one
     for k in range(2, min(MOST_CLUSTERS, len(points) - 1) + 1):
         labels = kmeans(points, k)
+        if closeness(points, labels) < TOPIC_SIMILARITY:
+            continue
         score = silhouette(points, labels)
         if best is None or score > best[0] + 1e-9:
             best = (score, labels)
-    return best[1] if best else np.zeros(len(points), dtype=np.int64)
+    return best[1] if best else labels  # None holds together: the most topics allowed.
+
+
+def is_common_page(url: str) -> bool:
+    path = urlsplit(url).path.strip("/").casefold()
+    return path.removesuffix(".html").removesuffix(".php") in _COMMON_PAGES
 
 
 def find_gaps(pages: Sequence[Page]) -> list[Gap]:
-    """Topics with competitor pages and none of the brand's, largest first."""
-    own = [page for page in pages if page.competitor_id is None]
-    theirs = [page for page in pages if page.competitor_id is not None]
+    """Topics of competitor pages that no page of the brand covers, largest first."""
+    own = [i for i, page in enumerate(pages) if page.competitor_id is None]
+    theirs = [i for i, page in enumerate(pages) if page.competitor_id is not None]
     if len(theirs) < MIN_COMPETITOR_PAGES or len(own) < MIN_OWN_PAGES:
         raise TooFewPagesError
-    points = _unit(np.array([page.vector for page in pages], dtype=np.float64))
-    labels = best_clustering(points)
-    own_rows = [i for i, page in enumerate(pages) if page.competitor_id is None]
+    whole = _unit(np.array([page.vector for page in pages], dtype=np.float64))
+    points = _unit(whole - whole.mean(axis=0, keepdims=True))
+    missing = [
+        i
+        for i in theirs
+        if not is_common_page(pages[i].url)
+        and float((points[own] @ points[i]).max()) < COVERED_SIMILARITY
+        and float((whole[own] @ whole[i]).max()) < SAME_PAGE_SIMILARITY
+    ]
+    if not missing:
+        return []
+    labels = topics_of(points[missing])
     gaps = []
     for cluster in sorted(set(labels.tolist())):
-        members = [i for i in np.flatnonzero(labels == cluster).tolist()]
-        if any(pages[i].competitor_id is None for i in members):
-            continue
+        members = [missing[i] for i in np.flatnonzero(labels == cluster).tolist()]
         centre = _unit(points[members].mean(axis=0, keepdims=True))[0]
         members.sort(key=lambda i: (-float(points[i] @ centre), pages[i].url))
-        similarities = points[own_rows] @ centre
+        similarities = points[own] @ centre
         best = int(np.argmax(similarities))
         gaps.append(
             Gap(
                 topic=topic_name(pages[members[0]]),
                 competitor_ids=tuple(dict.fromkeys(pages[i].competitor_id for i in members)),  # type: ignore[misc]
                 page_ids=tuple(pages[i].id for i in members),
-                nearest_own_page=pages[own_rows[best]].id,
+                nearest_own_page=pages[own[best]].id,
                 similarity=round(float(similarities[best]), 4),
             )
         )

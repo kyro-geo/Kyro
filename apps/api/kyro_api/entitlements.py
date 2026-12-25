@@ -20,7 +20,7 @@ from fastapi import Depends
 from psycopg.pq import TransactionStatus
 
 from kyro_api.auth import CurrentUser
-from kyro_api.db import Database
+from kyro_api.db import Database, ask
 from kyro_api.errors import problem
 
 log = structlog.stdlib.get_logger(__name__)
@@ -249,10 +249,10 @@ from profiles p where p.id = %(user)s
 """
 
 
-def _catalog(connection: psycopg.Connection[Any]) -> tuple[Plan, ...]:
-    rows = connection.execute(
-        "select id, name, rank, engines, limits, features from plans order by rank"
-    ).fetchall()
+_PLANS = "select id, name, rank, engines, limits, features from plans order by rank"
+
+
+def _catalog(rows: list[tuple[Any, ...]]) -> tuple[Plan, ...]:
     return tuple(
         Plan(id, name, rank, tuple(engines), dict(limits), dict(features))
         for id, name, rank, engines, limits, features in rows
@@ -321,14 +321,24 @@ def load(
 ) -> Entitlements:
     """Reads with the server's rights. A customer's rights would hide overrides (D-023)."""
     now = now or datetime.now(UTC)
-    role = connection.execute("select current_user").fetchone()
+    refused = "entitlements are read with the server's rights"
+    try:
+        with connection.pipeline():  # One round trip.
+            asked_role = ask(connection, "select current_user")
+            asked_account = ask(connection, _ACCOUNT, {"user": user_id, "now": now, "grace": GRACE})
+            asked_plans = ask(connection, _PLANS)
+    except psycopg.errors.InsufficientPrivilege as error:
+        raise RuntimeError(refused) from error
+    role = asked_role.fetchone()
+    # Checked before the answers are used: a customer's rights would hide overrides.
     if role is None or role[0] == "kyro_user":
-        raise RuntimeError("entitlements are read with the server's rights")
-    row = connection.execute(_ACCOUNT, {"user": user_id, "now": now, "grace": GRACE}).fetchone()
+        raise RuntimeError(refused)
+    row = asked_account.fetchone()
+    plans = asked_plans.fetchall()
     if row is None:
         raise LookupError("no such account")
     created_at, subscription, extra_questions, overrides = row
-    catalog = _catalog(connection)
+    catalog = _catalog(plans)
     plan_id, source, trial_end = _plan_in_force(subscription, now)
     plan = next(p for p in catalog if p.id == plan_id)
     limits, features = _apply_overrides(plan, overrides, user_id, [p.limits for p in catalog])

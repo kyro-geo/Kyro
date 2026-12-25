@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { switchBrand } from "@/app/brands/actions";
 import type { Brand, BrandOverview } from "@/lib/api";
 import { place } from "@/lib/words";
@@ -19,7 +20,7 @@ export function BrandSwitcher({
   const { used, limit } = overview.brand_slots;
   const left = limit === null ? null : limit - used;
   return (
-    <details className={styles.switcher}>
+    <details className={styles.switcher} data-menu>
       <summary>
         <strong>{brand.name ?? brand.domain}</strong> <span aria-hidden="true">▾</span>
         <small>{place(brand.city, brand.country) || brand.domain}</small>
@@ -46,16 +47,16 @@ export function BrandSwitcher({
         ))}
         <hr />
         {left === null || left > 0 ? (
-          <a href="/setup?step=website&add=1">
+          <Link href="/setup?step=website&add=1">
             <b>+ Add brand</b>
             {left !== null && (
               <small>
                 {left} left on {planName}
               </small>
             )}
-          </a>
+          </Link>
         ) : (
-          <a href="/settings?tab=billing">
+          <Link href="/settings?tab=billing">
             <b>
               <span aria-hidden="true">🔒</span> Add brand
             </b>
@@ -64,11 +65,11 @@ export function BrandSwitcher({
                 ? "More client brands on a bigger plan"
                 : `All ${limit} brands are in use. Delete one to add another.`}
             </small>
-          </a>
+          </Link>
         )}
-        <a href="/settings?tab=brands">
+        <Link href="/settings?tab=brands">
           <b>Manage brands</b>
-        </a>
+        </Link>
       </div>
     </details>
   );

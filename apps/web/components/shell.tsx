@@ -10,33 +10,17 @@ import {
   type Brand,
   type BrandOverview,
   type Catalog,
+  preload,
 } from "@/lib/api";
 import { lockFor } from "@/lib/locks";
+import { CloseMenus } from "./close-menus";
+import { SCREENS } from "@/lib/screens";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
 import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
 import { ThemeButton } from "./theme-button";
-
-/** The prototype's order and signs. `feature` is what locks the screen on a smaller plan. */
-const SCREENS = [
-  { id: "dashboard", sign: "▦", name: "Dashboard", href: "/dashboard" },
-  { id: "scan", sign: "◎", name: "Website Scan", href: "/scan" },
-  { id: "queries", sign: "🔍", name: "AI Queries", href: "/queries" },
-  {
-    id: "competitors",
-    sign: "⇄",
-    name: "Competitors",
-    href: "/competitors",
-    feature: "share_of_voice",
-  },
-  { id: "improve", sign: "✦", name: "Improve Pages", href: "/improve" },
-  { id: "results", sign: "✔", name: "Results", href: "/results", feature: "results" },
-  { id: "blog", sign: "✎", name: "Blog Writer", href: "/blog-writer" },
-  { id: "pages", sign: "▤", name: "Page Builder", href: "/page-builder", feature: "page_builder" },
-  { id: "offsite", sign: "🔗", name: "Off-Site", href: "/offsite" },
-] as const;
 
 type Screen = (typeof SCREENS)[number]["id"] | "settings" | "help";
 
@@ -49,6 +33,10 @@ export function initials(name: string | null | undefined, email: string): string
     .join("")
     .toUpperCase();
 }
+
+/** Called first by each page, so that the frame's data is read beside the page's own (D-124). */
+export const preloadShell = () =>
+  preload("/account/entitlements", "/account/brands", "/plans", "/account/profile", "/assistant");
 
 /**
  * The frame of the app. The plan tag and the locks come from the server's entitlements, never from
@@ -76,7 +64,7 @@ export async function Shell({
   const screens = SCREENS.map((screen) => {
     const lock = "feature" in screen ? lockOf(screen.feature) : null;
     return (
-      <a
+      <Link
         key={screen.id}
         href={screen.href}
         aria-current={screen.id === current ? "page" : undefined}
@@ -89,7 +77,7 @@ export async function Shell({
             <span className="hidden-text">Needs {lock.name ?? "a bigger plan"}</span>
           </span>
         )}
-      </a>
+      </Link>
     );
   });
   const others = (
@@ -97,12 +85,12 @@ export async function Shell({
       <Link href="/">
         <span aria-hidden="true">⌂</span>Landing page
       </Link>
-      <a href="/settings" aria-current={current === "settings" ? "page" : undefined}>
+      <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
         <span aria-hidden="true">⚙</span>Settings
-      </a>
-      <a href="/help" aria-current={current === "help" ? "page" : undefined}>
+      </Link>
+      <Link href="/help" aria-current={current === "help" ? "page" : undefined}>
         <span aria-hidden="true">?</span>Help
-      </a>
+      </Link>
     </>
   );
   return (
@@ -119,7 +107,8 @@ export async function Shell({
       </aside>
       <div className={styles.body}>
         <header className={styles.top}>
-          <details className={styles.phoneNav}>
+          <CloseMenus />
+          <details className={styles.phoneNav} data-menu>
             <summary aria-label="Menu">☰</summary>
             <nav aria-label="Main, small screens">
               {screens}
@@ -140,18 +129,18 @@ export async function Shell({
           )}
           <div className={styles.tools}>
             {rights.ok && (
-              <a className={`tag ${styles.plan}`} href="/settings?tab=billing">
+              <Link className={`tag ${styles.plan}`} href="/settings?tab=billing">
                 {rights.data.plan.name} plan
-              </a>
+              </Link>
             )}
             <ThemeButton />
-            <details className={styles.account}>
+            <details className={styles.account} data-menu>
               <summary aria-label="Your account">
                 {profile.ok ? initials(profile.data.display_name, profile.data.email) : "☺"}
               </summary>
               <div className={styles.menu}>
-                <a href="/settings">Settings</a>
-                <a href="/help">Help</a>
+                <Link href="/settings">Settings</Link>
+                <Link href="/help">Help</Link>
                 <form action={logOut}>
                   <button type="submit">Sign out</button>
                 </form>

@@ -6,12 +6,11 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from psycopg import sql
-from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import OwnBrand
-from kyro_api.db import Database, user_transaction
+from kyro_api.db import Database, read_as_user
 from kyro_api.errors import problem, responses
 from kyro_api.measure.run import STALE
 from kyro_api.measure.stats import Band, overlaps
@@ -114,9 +113,10 @@ class SiteReadiness(BaseModel):
 def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[EngineScore]:
     """API-6: per engine, its latest week. Only the weekly first runs count here; a re-run is
     shown with the answers but never moves the score (D-044). Empty when nothing was asked."""
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(
-            """
+    rows = read_as_user(
+        connection,
+        user,
+        """
             select r.engine, e.name as engine_name, r.week,
               -- While questions are asked again, the old score is out of date.
               case when bool_and(r.status = 'failed' or r.parsed_at is not null)
@@ -153,8 +153,8 @@ def get_scores(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
             group by r.brand_id, r.engine, e.name, r.week, s.id
             order by r.engine
             """,
-            {"brand": brand.id, "stale": STALE},
-        ).fetchall()
+        {"brand": brand.id, "stale": STALE},
+    )
     return [EngineScore.model_validate(row | {"change": _change(row)}) for row in rows]
 
 
@@ -173,18 +173,19 @@ def _change(row: dict[str, Any]) -> str | None:
 def get_results(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[Result]:
     """API-7: per engine, its latest week. Each question with its answers, businesses and
     sources; a re-run follows its weekly run."""
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(
-            RESULTS
-            + sql.SQL("""
+    rows = read_as_user(
+        connection,
+        user,
+        RESULTS
+        + sql.SQL("""
             where r.brand_id = %(brand)s and r.spot_check_id is null
               and r.week = (select max(l.week) from probe_runs l
                             where l.brand_id = r.brand_id and l.engine = r.engine
                               and l.spot_check_id is null)
             order by p.created_at, p.id, r.engine, r.run_no
             """),
-            {"brand": brand.id},
-        ).fetchall()
+        {"brand": brand.id},
+    )
     return [Result.model_validate(row) for row in rows]
 
 
@@ -213,15 +214,17 @@ RESULTS = sql.SQL("""
 @router.get("/readiness", operation_id="getSiteReadiness", responses=responses(401, 403, 404))
 def get_readiness(brand: OwnBrand, user: CurrentUser, connection: Database) -> SiteReadiness:
     """API-8. A check of the site's own pages, not a measured result (BR-1)."""
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        row = cursor.execute(
-            """
+    rows = read_as_user(
+        connection,
+        user,
+        """
             select r.score, r.band, r.checks, r.computed_at,
               (select count(*) from page_diagnostics d where d.crawl_id = r.crawl_id) as pages_read
             from readiness_reports r where r.brand_id = %s order by r.computed_at desc limit 1
             """,
-            (brand.id,),
-        ).fetchone()
+        (brand.id,),
+    )
+    row = rows[0] if rows else None
     if row is None:
         raise problem(404, "not_ready", "The readiness check has not finished yet.")
     return SiteReadiness.model_validate(row)
@@ -245,9 +248,10 @@ class AccuracyClaim(BaseModel):
 @router.get("/claims", operation_id="getClaims", responses=responses(401, 403, 404))
 def get_claims(brand: OwnBrand, user: CurrentUser, connection: Database) -> list[AccuracyClaim]:
     """Accuracy Check: claims from the answers of the last four weeks, contradicted first."""
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(
-            """
+    rows = read_as_user(
+        connection,
+        user,
+        """
             select c.id, c.claim_text as claim, c.type, c.verdict, c.evidence_quote,
               pg.url as evidence_url, p.text as question, r.engine, r.answered_at
             from claims c join probe_runs r on r.id = c.run_id
@@ -259,6 +263,6 @@ def get_claims(brand: OwnBrand, user: CurrentUser, connection: Database) -> list
                        when 'supported' then 2 else 3 end, r.answered_at desc, c.claim_text
             limit 100
             """,
-            (brand.id,),
-        ).fetchall()
+        (brand.id,),
+    )
     return [AccuracyClaim.model_validate(row) for row in rows]

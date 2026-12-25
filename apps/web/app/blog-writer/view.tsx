@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LockedButton, LockNote } from "@/components/locks";
 import { ListTable } from "@/components/list-table";
 import { PRIORITY_ORDER, PriorityTag, StatusTag } from "@/components/tags";
@@ -108,7 +109,7 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
       ) : topics.topics.length === 0 ? (
         <p className="muted">
           No topics yet. Topics come from the questions where competitors are named and you are not:
-          open <a href="/competitors#gaps">topic gaps</a> and choose Optimize.
+          open <Link href="/competitors#gaps">topic gaps</Link> and choose Optimize.
         </p>
       ) : (
         <>
@@ -366,8 +367,8 @@ function DraftArea(props: Props & { draft: ArticleDraft }) {
           <PullRequest brand={brand.id} draft={draft.id} />
         ) : github?.available ? (
           <p className="muted">
-            Site in GitHub? <a href="/settings?tab=connections">Connect GitHub</a> to get a pull
-            request with the article file.
+            Site in GitHub? <Link href="/settings?tab=connections">Connect GitHub</Link> to get a
+            pull request with the article file.
           </p>
         ) : null}
         {draft.exported_at && (

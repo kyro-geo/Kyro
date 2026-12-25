@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import type { Fact, OptEdit } from "@/lib/api";
@@ -183,7 +184,7 @@ export function EvidencePanel({
         <FactForm brand={brand} />
       ) : (
         <p className="muted">
-          Adding and changing facts starts on Starter. <a href="/pricing">See plans</a>
+          Adding and changing facts starts on Starter. <Link href="/pricing">See plans</Link>
         </p>
       )}
       {facts.length === 0 && <p className="muted">No facts yet. They appear after a scan.</p>}

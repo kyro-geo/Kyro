@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
+import { cache } from "react";
 
 /**
  * Sign-in runs on the server only. The browser never sees a token: the cookies are HTTP-only, so a
@@ -45,9 +46,10 @@ export async function sessionClient() {
   );
 }
 
-/** The login token for the API, which checks it. Null when nobody is signed in. */
-export async function accessToken(): Promise<string | null> {
+/** The login token for the API, which checks it. Null when nobody is signed in. Read once for each
+ * page, however many requests the page makes. */
+export const accessToken = cache(async (): Promise<string | null> => {
   const client = await sessionClient();
   const { data } = await client.auth.getSession();
   return data.session?.access_token ?? null;
-}
+});

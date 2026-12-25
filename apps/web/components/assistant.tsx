@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import type { AssistantReply } from "@/lib/api";
@@ -122,7 +123,7 @@ export function Assistant({
                 {chip}
               </button>
             ))}
-            <a href="/help">Talk to a person</a>
+            <Link href="/help">Talk to a person</Link>
           </div>
           <form
             className={styles.form}

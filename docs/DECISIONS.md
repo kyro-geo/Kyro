@@ -1760,3 +1760,20 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** one email a month for each brand.
 - **SRS replacement text:** SC-56.
 - **Reversible:** yes. The switch is in Settings, Notifications.
+
+## D-124: Fewer trips to the database, and a hosted site next to it
+
+- **Date:** 25 December 2026
+- **Affects:** NF-01, D-023, D-031, BR-46
+- **Problem and evidence:** The team found the app slow. With the local database behind a delay of 148 ms for each round trip (measured from the team's computer to the database in London), a full page load took 5 to 9 seconds. Three causes: one API request made about 10 to 15 trips; a page read its brand, then its data, then its frame, one after the other; and each menu click loaded the whole site again. The hosted site ran in Washington (`iad1`), far from the database.
+- **Options:** (A) move the database; (B) keep copies of answers in a cache; (C) make fewer trips, and make them side by side.
+- **Decision:** C. A copy could show an old score or an old limit.
+  - **API.** Statements that do not need each other's answers go out in one pipeline. A read with the customer's rights is one trip instead of five, and the database refuses a write in it. The rights end with the transaction, as before. A pooled connection that answered in the last minute is not tested again. The price: after a restart of the database, up to one request for each such connection (10 at most) can fail before the pool replaces it. Each API process now holds 5 to 10 connections, so check the database's connection limit before adding processes.
+  - **Web app.** A page and its frame read side by side, and the same answer is read once. Only the public plans configuration is kept, for one minute: the API still decides every limit from the database.
+  - **Clicks.** Menu links change the page without a full load, and show the menu and grey blocks at once. Links to the same screen, which reset a form, still load it in full. While a job runs, the dashboard asks for news every 15 seconds instead of every 5.
+  - **Region.** The web app runs in London (`lhr1`, `apps/web/vercel.json`). The API must be hosted in Europe.
+- **Found on the way:** the server renewed the login only on some pages. On the others, such as AI Queries, a login older than an hour was renewed again by each request of the page, and never stored. Every page behind the login now renews it once.
+- **Customer effect:** pages open faster, and every click shows something at once. No number changes.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

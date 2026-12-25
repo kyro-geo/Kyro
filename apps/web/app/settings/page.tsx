@@ -1,8 +1,10 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { LockedButton, LockedCard } from "@/components/locks";
-import { Shell } from "@/components/shell";
+import { Pending } from "@/components/pending";
+import { preloadShell, Shell } from "@/components/shell";
 import {
   api,
   type AccountProfile,
@@ -106,6 +108,7 @@ const FAILURES = new Set([
 ]);
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  preloadShell();
   const { tab: asked, notice, choose, currency, period, downgrade, cancel } = await searchParams;
   const tab: Tab = TABS.find((t) => t.id === asked)?.id ?? "profile";
   const [brands, rights, catalog] = await Promise.all([
@@ -131,13 +134,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       </div>
       <nav className="tabs" aria-label="Settings">
         {TABS.map((t) => (
-          <a
+          <Link
             key={t.id}
             href={`/settings?tab=${t.id}`}
             aria-current={t.id === tab ? "page" : undefined}
           >
             {t.name}
-          </a>
+            <Pending />
+          </Link>
         ))}
       </nav>
       {message && (
@@ -266,7 +270,7 @@ async function BrandsTab({
       )}
       {live.length === 0 ? (
         <p>
-          No brand yet. <a href="/setup">Add your website</a>.
+          No brand yet. <Link href="/setup">Add your website</Link>.
         </p>
       ) : (
         <div>
@@ -323,9 +327,9 @@ async function BrandsTab({
       <div className="row">
         {room ? (
           <>
-            <a className="button primary" href="/setup?step=website&add=1">
+            <Link className="button primary" href="/setup?step=website&add=1">
               + Add brand
-            </a>
+            </Link>
             {limit !== null && (
               <span className="muted">
                 {limit - slots.used} more on your plan. Adding a brand runs the setup for it.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SectionHead } from "@/components/section-head";
 import { StatusTag } from "@/components/tags";
 import type { Keywords } from "@/lib/api";
@@ -50,7 +51,7 @@ function Empty({ table }: { table: Keywords }) {
       return (
         <p className="muted">
           This table uses your own Search Console data.{" "}
-          <a href="/settings?tab=connections">Connect Search Console</a>
+          <Link href="/settings?tab=connections">Connect Search Console</Link>
         </p>
       );
     default:
@@ -92,7 +93,7 @@ export function KeywordSection({
         ) : "name" in table ? (
           <p className="muted">
             Keyword tables start on {table.name ?? "a paid plan"}.{" "}
-            <a href="/settings?tab=billing">See plans</a>
+            <Link href="/settings?tab=billing">See plans</Link>
           </p>
         ) : table.state !== "ready" ? (
           <Empty table={table} />
@@ -240,7 +241,7 @@ function Rows({
       {table.locked > 0 && (
         <p className="note">
           🔒 {table.locked} more {table.locked === 1 ? "keyword" : "keywords"}: your plan shows{" "}
-          {table.plan_limit}. <a href="/settings?tab=billing">See plans</a>
+          {table.plan_limit}. <Link href="/settings?tab=billing">See plans</Link>
         </p>
       )}
       <p className="muted">

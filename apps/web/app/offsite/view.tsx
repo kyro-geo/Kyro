@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LockedButton } from "@/components/locks";
 import { ListTable } from "@/components/list-table";
 import { PRIORITY_ORDER, StatusTag } from "@/components/tags";
@@ -214,7 +215,7 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
         <p className="note info">
           <span aria-hidden="true">🔒 </span>
           {gaps.more_locked} more citation {gaps.more_locked === 1 ? "gap" : "gaps"} and drafting
-          start on a paid plan. <a href="/settings?tab=billing">See plans</a>
+          start on a paid plan. <Link href="/settings?tab=billing">See plans</Link>
         </p>
       )}
     </Section>

@@ -573,9 +573,9 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
                   <br />
                   <span className="muted">{check.detail}</span>
                 </div>
-                <a href="/improve" aria-label={`Open Improve Pages: ${check.label}`}>
+                <Link href="/improve" aria-label={`Open Improve Pages: ${check.label}`}>
                   Open
-                </a>
+                </Link>
               </li>
             ))}
           </ol>

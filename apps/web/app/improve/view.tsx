@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LockedButton } from "@/components/locks";
 import { Tabs } from "@/components/tabs";
 import { PriorityTag, StatusTag } from "@/components/tags";
@@ -53,9 +54,9 @@ export function ImproveView(props: Props) {
           </p>
         </div>
         {!fixLock && typeof creditsLeft === "number" && (
-          <a className="push" href="/settings?tab=usage">
+          <Link className="push" href="/settings?tab=usage">
             {creditsLeft} {creditsLeft === 1 ? "credit" : "credits"} left
-          </a>
+          </Link>
         )}
       </div>
       <FixOrder page={page} />
@@ -128,7 +129,7 @@ function FixOrder({ page }: { page: Page | undefined }) {
       </ol>
       <p className="muted">
         Every suggestion is a hypothesis until it is compared with pages you left unchanged. See{" "}
-        <a href="/results">Results</a>.
+        <Link href="/results">Results</Link>.
       </p>
     </section>
   );
@@ -448,7 +449,7 @@ function Export({
       {github?.connected && github.repository && <PullRequest brand={brand} change={change.id} />}
       {github && github.available && !github.connected && (
         <p className="muted">
-          Site in GitHub? <a href="/settings?tab=connections">Connect GitHub</a> to get a pull
+          Site in GitHub? <Link href="/settings?tab=connections">Connect GitHub</Link> to get a pull
           request instead.
         </p>
       )}
@@ -505,8 +506,8 @@ function Measure({
         )
       ) : (
         <p className="muted">
-          <a href="/settings?tab=connections">Connect Search Console</a> to see this page’s clicks
-          and impressions before and after.
+          <Link href="/settings?tab=connections">Connect Search Console</Link> to see this page’s
+          clicks and impressions before and after.
         </p>
       )}
       {measure.verdict && (
@@ -517,7 +518,7 @@ function Measure({
       )}
       <p className="muted">
         This is an observation after you published, not proof of cause.{" "}
-        <a href="/results">Results</a> compares it with pages you left unchanged.
+        <Link href="/results">Results</Link> compares it with pages you left unchanged.
       </p>
     </section>
   );

@@ -125,33 +125,38 @@ def get_share_of_voice(
                 left_out = True
                 break
             weeks.insert(0, row["week"])
-        rows = cursor.execute(
-            """
-            select s.competitor_id, s.week, s.k, s.n, s.questions, s.answered_through
-            from sov_snapshots s
-            where s.brand_id = %(brand)s and s.engine is not distinct from %(engine)s
-              and s.week = any(%(weeks)s) and s.engines = %(engines)s
-              and (s.competitor_id is null or s.competitor_id in (
-                   select id from competitors where brand_id = %(brand)s and status = 'active'))
-            """,
-            {"brand": brand.id, "engine": chosen, "weeks": weeks,
-             "engines": own[0]["engines"] if own else []},
-        ).fetchall()  # fmt: skip
-        tracked = cursor.execute(
-            "select id, coalesce(name, domain) as name from competitors "
-            "where brand_id = %s and status = 'active' order by created_at, id",
-            (brand.id,),
-        ).fetchall()
-        markers = (
+        # These need only the weeks above, so they go out together: one round trip.
+        names = connection.cursor(row_factory=dict_row)
+        models = connection.cursor(row_factory=dict_row)
+        with connection.pipeline():
             cursor.execute(
-                "select engine, changed_on, from_model, to_model from model_markers "
-                "where engine = any(%s) and changed_on between %s and %s "
-                "order by changed_on, engine",
-                (own[0]["engines"] if own else [], weeks[0], weeks[-1] + timedelta(days=6)),
-            ).fetchall()
-            if weeks
-            else []
-        )
+                """
+                select s.competitor_id, s.week, s.k, s.n, s.questions, s.answered_through
+                from sov_snapshots s
+                where s.brand_id = %(brand)s and s.engine is not distinct from %(engine)s
+                  and s.week = any(%(weeks)s) and s.engines = %(engines)s
+                  and (s.competitor_id is null or s.competitor_id in (
+                       select id from competitors where brand_id = %(brand)s
+                         and status = 'active'))
+                """,
+                {"brand": brand.id, "engine": chosen, "weeks": weeks,
+                 "engines": own[0]["engines"] if own else []},
+            )  # fmt: skip
+            names.execute(
+                "select id, coalesce(name, domain) as name from competitors "
+                "where brand_id = %s and status = 'active' order by created_at, id",
+                (brand.id,),
+            )
+            if weeks:
+                models.execute(
+                    "select engine, changed_on, from_model, to_model from model_markers "
+                    "where engine = any(%s) and changed_on between %s and %s "
+                    "order by changed_on, engine",
+                    (own[0]["engines"], weeks[0], weeks[-1] + timedelta(days=6)),
+                )
+        rows = cursor.fetchall()
+        tracked = names.fetchall()
+        markers = models.fetchall() if weeks else []
     found: dict[tuple[UUID | None, date], Share] = {
         (row["competitor_id"], row["week"]): Share(row["k"], row["n"], row["questions"])
         for row in rows

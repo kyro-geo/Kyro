@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SectionHead } from "@/components/section-head";
@@ -451,7 +452,7 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
       <Section {...head} badge="🔒">
         <p className="muted">
           Topic gaps start on {gaps.name ?? "a paid plan"}.{" "}
-          <a href="/settings?tab=billing">See plans</a>
+          <Link href="/settings?tab=billing">See plans</Link>
         </p>
       </Section>
     );

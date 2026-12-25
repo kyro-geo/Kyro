@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useActionState, useState } from "react";
 
 import {
@@ -26,9 +27,9 @@ function Said({ state }: { state: ActionState }) {
         </p>
       )}
       {state.upgrade && (
-        <a className="button primary" href="/settings?tab=billing">
+        <Link className="button primary" href="/settings?tab=billing">
           See plans
-        </a>
+        </Link>
       )}
       {state.done && (
         <p className="note info" role="status">
@@ -104,7 +105,7 @@ export function AddCompetitor({
       {full && !state.error && (
         <p className="note info" role="status">
           You have reached your plan&apos;s competitor limit.{" "}
-          <a href="/settings?tab=billing">See plans</a> to track more.
+          <Link href="/settings?tab=billing">See plans</Link> to track more.
         </p>
       )}
       <Said state={state} />

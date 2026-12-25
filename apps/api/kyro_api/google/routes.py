@@ -14,13 +14,12 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query
-from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from kyro_api import jobs
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import OwnBrand, Queue, limits
-from kyro_api.db import Database, user_transaction
+from kyro_api.db import Database, read_as_user, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.google import store
 from kyro_api.google.data import Property
@@ -117,13 +116,14 @@ def _access(connection: Database, google: Google, brand_id: UUID) -> tuple[str, 
 
 
 def _connections(connection: Database, user: UUID, brand_id: UUID) -> list[GoogleConnection]:
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(
-            "select provider, status, google_email, property, property_name, error_code, "
-            "connected_at, imported_through, last_import_at from google_connections "
-            "where brand_id = %s order by provider",
-            (brand_id,),
-        ).fetchall()
+    rows = read_as_user(
+        connection,
+        user,
+        "select provider, status, google_email, property, property_name, error_code, "
+        "connected_at, imported_through, last_import_at from google_connections "
+        "where brand_id = %s order by provider",
+        (brand_id,),
+    )
     return [GoogleConnection.model_validate(row) for row in rows]
 
 

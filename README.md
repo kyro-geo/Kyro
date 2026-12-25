@@ -71,10 +71,12 @@ Needs Docker Desktop, Node 24 and [uv](https://docs.astral.sh/uv/) 0.13 (uv inst
 docker compose -f infra/docker-compose.yml up --build --wait
 uv run python scripts/migrate.py
 pnpm install
-pnpm dev
+pnpm local
 ```
 
 This starts Postgres, Redis, the sign-in service, the API and the worker in Docker, and the web app at http://localhost:3000. That page shows whether each service answers.
+
+`pnpm local` builds the web app and then serves it, so every page opens quickly. To change code, use `pnpm dev` instead: it shows each change at once, but compiles every page on its first visit, which is slow.
 
 To try it, create an account with any address. The confirmation email arrives in a local mailbox at http://localhost:8025; nothing is sent to the internet. The first scan downloads the language model (220 MB) once.
 

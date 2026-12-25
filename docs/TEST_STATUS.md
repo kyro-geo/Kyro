@@ -168,7 +168,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-116 | Top-ups | 8 | Passing | `supabase/tests/test_billing_api.py` (a paid plan needed, one-off checkout), `test_stripe_events.py` (credits granted once on the event), `test_safepay.py` (PKR, unverified) |
 | FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
 | FT-118 | Notifications | 9 | Passing | `supabase/tests/test_notifications.py` and `test_weekly_email.py`: switching off or one-click unsubscribing stops the weekly email, also at send time; billing emails have no switch (D-080, D-083) |
-| FT-119 | Security | 8 | Not written |  |
+| FT-119 | Security | 8 | Passing | `supabase/tests/test_profile_api.py` (sessions, sign out one or all), `test_second_factor.py`, `test_account_data.py` (export, delete with the typed domain), `apps/web/e2e/settings.spec.ts` |
 | FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
 
 ## Business-rule tests
@@ -238,3 +238,4 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 ## Tests added on 25 December 2026 and later
 
 - **D-113, sign-up and reset:** `apps/api/tests/test_human_check.py` (test keys only when local, refusal without real keys, anything but a clear yes refused, Cloudflare unreachable), `supabase/tests/test_sign_up.py` (name and terms from the sign-up, nonsense never stops one, the record cannot be written by a customer, terms in setup, the check before a free scan and not on a paid plan, one free scan for each website with four accounts at once, after deletion, and the backfill), `apps/web/tests/sign-up.test.tsx`, and a browser test of the whole reset in `apps/web/e2e/settings.spec.ts`. The browser tests use Cloudflare's test widget. Real keys were never used.
+- **D-114, two-factor sign-in:** `supabase/tests/test_second_factor.py` (every route for customers and the console refuses a session that owes its code, odd token claims, the count of tries, the lost phone), `apps/web/tests/second-factor.test.tsx`, and `apps/web/e2e/settings.spec.ts` (a real code from a computed key: on, asked at sign-in and at a reset, off).

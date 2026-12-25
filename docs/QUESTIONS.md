@@ -207,6 +207,10 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 - **How many websites a free account may scan:** Kyro stops at 3, so that one person cannot use up the free scan of many other businesses. Is 3 right? **Default:** 3 (`FREE_SCAN_WEBSITES` in `apps/api/kyro_api/billing/plans.py`).
 - **Terms:** when the reviewed legal texts replace the drafts, change the version in `apps/web/lib/terms.ts` and `apps/api/kyro_api/terms.py`. Must existing customers accept again? **Default:** no; Kyro keeps the version each account accepted.
 
+### Q-027: Two-factor sign-in (D-114)
+- **Lost phone:** `docs/runbooks/lost-phone.md` says how to check who asks before an owner turns it off. Are the checks enough? **Default:** as written there.
+- **The team's own accounts:** should everybody with a role in the admin console have to use it? **Default:** recommended, not required.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

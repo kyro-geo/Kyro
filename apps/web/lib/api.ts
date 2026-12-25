@@ -185,6 +185,7 @@ export async function download(path: string): Promise<Response> {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (answer.status === 403) return Response.redirect(new URL("/dashboard", siteUrl()), 303);
     const headers = new Headers({ "X-Content-Type-Options": "nosniff" });
     for (const name of ["Content-Type", "Content-Disposition"]) {
       const value = answer.headers.get(name);
@@ -235,6 +236,9 @@ export async function api<T>(
     .json()
     .then((json: { detail?: Problem }) => json.detail)
     .catch(() => undefined);
+  // Signed in with the password only, on an account with two-factor sign-in (D-114).
+  if (typeof detail === "object" && detail.code === "second_factor_required")
+    redirect("/login/code");
   return {
     ok: false,
     status: response.status,

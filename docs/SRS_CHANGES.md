@@ -142,3 +142,7 @@ In FR-6.7, replace "all are configurable and shall be calibrated on known good a
 In BR-51, replace "One free scan per domain." with "One free scan per domain: an account on Free or on the trial cannot add a website that another such account has already had scanned. A paid plan can. An account on Free or on the trial can have at most 3 websites scanned. Before a sign-up and before a free scan, Kyro checks with Cloudflare Turnstile that a person is there."
 
 In FR-10.1, after "reset passwords by email link", add "(the link works once, in the browser that asked for it), store the full name and the accepted version of the Terms and the Privacy Policy with the time,".
+
+## SC-50 (D-114): Two-factor sign-in
+
+In FR-10.19, after "optional two-factor sign-in", add "(a code from an authenticator app; turning it on or off needs a code, and turning it on signs out every other device)". In FR-10.1, add: "When an account has two-factor sign-in, the API refuses every request of a session that has not given a code (HTTP 403)." Remove API-55: the web app calls the sign-in service; the API counts the tries at `POST /api/account/second-factor/attempts` (at most 10 an hour).

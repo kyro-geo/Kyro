@@ -34,6 +34,7 @@ class Caller:
 
     user_id: UUID
     session_id: UUID | None
+    second_factor: bool = False  # This session gave a code from the authenticator app (D-114).
 
 
 def user_id_of(token: str, settings: Settings) -> UUID:
@@ -57,7 +58,9 @@ def caller_of(token: str, settings: Settings) -> Caller:
     if claims.get("role") != "authenticated" or claims.get("is_anonymous"):
         raise ValueError("not a customer's token")
     session = claims.get("session_id")
-    return Caller(UUID(claims["sub"]), UUID(session) if session else None)
+    return Caller(
+        UUID(claims["sub"]), UUID(session) if session else None, claims.get("aal") == "aal2"
+    )
 
 
 def token_caller(
@@ -91,19 +94,17 @@ select coalesce(email, '') <> ''
   %(session)s::uuid is null or exists (
     select from auth.sessions s
     where s.id = %(session)s and s.user_id = u.id and (s.not_after is null or s.not_after > now())
-  )
+  ),
+  exists (select from auth.mfa_factors f where f.user_id = u.id and f.status = 'verified')
 from auth.users u cross join lateral to_jsonb(u) as account
 where u.id = %(user)s and account ->> 'deleted_at' is null
   and coalesce((account ->> 'banned_until')::timestamptz <= now(), true)
 """
 
 
-def current_caller(
-    caller: Annotated[Caller, Depends(token_caller)],  # First: a bad token needs no database.
-    connection: Database,
-) -> Caller:
-    """The signed-in account, which must still exist, have a confirmed email (BR-51) and a live
-    session."""
+def _needs_code(caller: Caller, connection: Database) -> bool:
+    """The account must still exist, have a confirmed email (BR-51) and a live session. True when it
+    has two-factor sign-in and this session gave only the first factor."""
     row = connection.execute(
         _ACCOUNT, {"user": caller.user_id, "session": caller.session_id}
     ).fetchone()
@@ -113,6 +114,28 @@ def current_caller(
         raise problem(401, "session_expired", "Your session has ended. Log in again.")
     if not row[0]:
         raise problem(403, "email_not_verified", "Confirm your email address first.")
+    return bool(row[2]) and not caller.second_factor
+
+
+def first_step_caller(
+    caller: Annotated[Caller, Depends(token_caller)],  # First: a bad token needs no database.
+    connection: Database,
+) -> Caller:
+    """Only for the code step of sign-in: this caller may still owe the code. Every other route uses
+    current_caller."""
+    _needs_code(caller, connection)
+    return caller
+
+
+def current_caller(
+    caller: Annotated[Caller, Depends(token_caller)], connection: Database
+) -> Caller:
+    """The signed-in account, with every factor it asks for (FR-10.1, D-114). The sign-in service
+    gives out a token after the password alone, so the second factor is checked here."""
+    if _needs_code(caller, connection):
+        raise problem(
+            403, "second_factor_required", "Enter the code from your authenticator app to continue."
+        )
     return caller
 
 
@@ -122,3 +145,4 @@ def current_user(caller: Annotated[Caller, Depends(current_caller)]) -> UUID:
 
 CurrentUser = Annotated[UUID, Depends(current_user)]
 CurrentCaller = Annotated[Caller, Depends(current_caller)]
+FirstStepCaller = Annotated[Caller, Depends(first_step_caller)]

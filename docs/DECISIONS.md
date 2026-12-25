@@ -1605,3 +1605,26 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none. Turnstile is free. Repeated free scans of one site stop.
 - **SRS replacement text:** SC-49.
 - **Reversible:** yes, except the stored records.
+
+## D-114: Two-factor sign-in with an authenticator app; the API checks it
+
+- **Date:** 25 December 2026
+- **Affects:** FR-10.1, FR-10.19, API-55, D-031, D-038
+- **Problem and evidence:** the SRS asks for optional two-factor sign-in. The sign-in service (Supabase Auth) keeps the secret and checks the codes, but it gives out a working token after the password alone (`aal1`), so checking only in the web pages would protect nothing.
+- **Options:** A: codes from an authenticator app (TOTP). B: codes by text message: a cost for each sign-in, and weaker. C: passkeys: stronger, but new in the sign-in service and hard to explain to this audience.
+- **Decision:**
+  - A, through the sign-in service's own functions, called by the web server. Turning it on and off both need a code. Turning it on ends every other session.
+  - **The API decides.** Every route refuses a token without the second factor (`aal2`) when the account has a confirmed authenticator app: HTTP 403 `second_factor_required`. The web app then shows the code page. A password, an emailed reset link, and Google or GitHub sign-in all lead there.
+  - **10 tries an hour for each account**, counted by the API before the code is passed on. Wrong and right codes both count.
+  - **No backup codes in this version.** An owner in the admin console can turn it off for a customer who lost the phone, after the checks in `docs/runbooks/lost-phone.md`. The account loses its password too, so an old, known password opens nothing: a reset link or Google or GitHub sign-in is needed. Every session of the account ends, and the audit log keeps who did it.
+  - API-55 (`POST /api/auth/2fa`) is not built: the sign-in service has the calls.
+- **Accepted risks** (from the independent review):
+  - Somebody who has both the password and the project's public key can call the sign-in service directly. Codes sent there are not counted by Kyro; only the service's own limit (by IP address) applies. They can also read the profile and end the owner's sessions. The public key is not sent to browsers. The service's hook for checking each attempt can close this later, if the hosted plan has it.
+  - Somebody who has the password can use up the 10 tries of each hour and keep the owner out. The runbook covers it.
+  - No email says that two-factor sign-in was turned on or off, because Kyro sends no email yet (Q-019). The activity log shows it.
+  - Keep "manual linking" and phone and WebAuthn factors off in the hosted sign-in service.
+- **Check before the API runs on the hosted database:** `scripts/check_access.py` now says whether the server's role can read `auth.mfa_factors`.
+- **Customer effect:** an account stays closed to somebody who has only the password or the mailbox.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-50.
+- **Reversible:** yes. Without a confirmed app nothing changes for an account.

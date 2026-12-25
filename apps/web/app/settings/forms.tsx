@@ -35,7 +35,7 @@ const LANGUAGES = [
   { id: "ur_latn", name: "Roman Urdu" },
 ];
 
-function Outcome({ state }: { state: SettingsState }) {
+export function Outcome({ state }: { state: SettingsState }) {
   if (state.error)
     return (
       <p className="note error" role="alert">

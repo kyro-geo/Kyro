@@ -199,6 +199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/second-factor/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count Code Attempt
+         * @description Counts one try at a code, before the web server passes it to the sign-in service.
+         */
+        post: operations["countCodeAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/sessions/{session_id}": {
         parameters: {
             query?: never;
@@ -2370,6 +2390,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{user_id}/second-factor/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Second Factor
+         * @description For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account
+         *     loses its password too, so whoever asked needs the mailbox (a reset link) or the Google or
+         *     GitHub sign-in; an old, known password opens nothing. Every session ends.
+         */
+        post: operations["remove_second_factor_api_admin_users__user_id__second_factor_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/audit": {
         parameters: {
             query?: never;
@@ -2725,6 +2767,8 @@ export interface components {
         AccountSecurity: {
             /** Has Password */
             has_password: boolean;
+            /** Two Factor */
+            two_factor: boolean;
             /** Sign In Methods */
             sign_in_methods: components["schemas"]["AccountSignInMethod"][];
             /** Sessions */
@@ -2853,6 +2897,8 @@ export interface components {
             created_at: string;
             /** Confirmed */
             confirmed: boolean;
+            /** Two Factor */
+            two_factor: boolean;
             /** Plan */
             plan: string;
             /** Plan Source */
@@ -5380,6 +5426,11 @@ export interface components {
             /** Data As Of */
             data_as_of: string | null;
         };
+        /** SecondFactorRemoved */
+        SecondFactorRemoved: {
+            /** Sessions Ended */
+            sessions_ended: number;
+        };
         /** Section */
         Section: {
             /** Heading */
@@ -6651,6 +6702,51 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    countCodeAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15119,6 +15215,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Granted"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_second_factor_api_admin_users__user_id__second_factor_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorRemoved"];
                 };
             };
             /** @description Unauthorized */

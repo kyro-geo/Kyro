@@ -41,8 +41,8 @@ _NOT = re.compile(
 _FUTURE = r"(?:\bwill\b|['\u2019]ll\b|\bgoing to\b|\bexpect\b|\bwould\b|\blikely\b|\bsoon\b)"
 # The only things an answer may say about the future: where to look, and what Kyro does.
 _SAFE_FUTURE = re.compile(
-    r"(?:\bwill|['\u2019]ll) (?:then |also |only )?(?:find (?!you\b)|see\b|show\b|tell\b|need\b|have to\b|"
-    r"measure\b|check\b|re-?check\b|re-?read\b|read\b|compare\b|count\b|appear\b|be measured\b|"
+    r"(?:\bwill|['\u2019]ll) (?:then |also |only )?(?:find (?!you\b)|see\b|show\b|"
+    r"tell\b|need\b|have to\b|measure\b|check\b|re-?check\b|re-?read\b|read\b|compare\b|count\b|appear\b|be measured\b|"
     r"be checked\b)",
     re.IGNORECASE,
 )

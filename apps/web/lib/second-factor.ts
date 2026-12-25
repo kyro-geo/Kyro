@@ -12,15 +12,16 @@ type Client = Awaited<ReturnType<typeof sessionClient>>;
  */
 export async function secondFactor(client: Client) {
   // From the service, not from the cookie, which may be older than a change on another device.
-  const { data } = await client.auth.getUser();
-  const factor = data.user?.factors?.find(
-    (one) => one.factor_type === "totp" && one.status === "verified",
-  );
+  const { data, error } = await client.auth.getUser();
+  // No answer at all: the error page, not "your session has ended".
+  if (error && !error.status) throw new Error("sign-in service unavailable");
+  const verified = data.user?.factors?.filter((one) => one.status === "verified") ?? [];
   const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
   return {
     signedIn: Boolean(data.user),
-    factor: factor?.id ?? null,
-    owesCode: Boolean(factor) && level.data?.currentLevel !== "aal2",
+    // Kyro sets up authenticator apps only. Another kind still counts, as it does for the API.
+    factor: verified.find((one) => one.factor_type === "totp")?.id ?? null,
+    owesCode: verified.length > 0 && level.data?.currentLevel !== "aal2",
   };
 }
 
@@ -37,6 +38,8 @@ export async function wrongCode(
   const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
   if (!error) return null;
   if (error.status === 429) return "Too many tries. Wait a few minutes, then try again.";
+  if (error.code === "mfa_factor_not_found")
+    return "This set-up was started again somewhere else. Reload the page and start again.";
   if (error.code === "mfa_verification_failed")
     return "This code is not right, or it has expired. Enter the one your app shows now.";
   return "The code could not be checked. Try again in a few minutes.";

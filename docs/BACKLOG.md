@@ -202,6 +202,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] `Input.storable` (`kyro_api/brands.py`) refuses the zero-width non-joiner, which Urdu text uses; check the effect on Urdu drafts and allow it if safe (Phase 14: `kyro_api.text.is_plain` allows the joiner and zero-width joiner everywhere typed text is checked, and exports and emails keep them; bidi overrides stay refused)
 - [ ] Blog Writer: the analytics events for exported, detected and Verified articles (the PR's "how we will know")
 - [x] Password reset (D-113) and two-factor sign-in (D-114)
+- [ ] Email the owner when two-factor sign-in is turned on or off, or when the tries run out (after Q-019, D-114)
 - [x] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51, D-113)
 - [ ] Block disposable email addresses on Free, also for Google and GitHub sign-ups (CLAUDE.md Section 6). Both already pass Turnstile before their first scan (D-113)
 - [ ] Before staging: pass the customer's IP address to the sign-in service, so its limits count each customer and not the web server

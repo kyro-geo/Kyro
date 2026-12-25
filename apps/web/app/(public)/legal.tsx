@@ -5,7 +5,7 @@ import styles from "./public.module.css";
 /** Placeholders the team fills in after the legal review (Q-004, Q-010). Never invent them. */
 export const COMPANY = "[COMPANY LEGAL NAME]";
 export const ADDRESS = "[REGISTERED ADDRESS]";
-export const CONTACT = "[CONTACT EMAIL]";
+export { CONTACT } from "@/lib/contact";
 
 /** A legal draft: plain words that describe what the code does, marked for the team's review. */
 export function LegalPage({

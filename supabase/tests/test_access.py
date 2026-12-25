@@ -56,3 +56,10 @@ def test_the_private_schema_stays_closed(connection: Connection) -> None:
 def test_new_functions_are_closed_by_default(connection: Connection) -> None:
     connection.execute("create function public.f() returns int language sql as 'select 1'")
     assert access_problems(connection) == []
+
+
+def test_the_server_must_see_who_has_a_second_factor(connection: Connection) -> None:
+    assert not [p for p in access_problems(connection) if p.startswith("auth.")]
+    connection.execute("alter table auth.mfa_factors rename to elsewhere")
+    problems = access_problems(connection)
+    assert "auth.mfa_factors: does not exist, so the API refuses every request" in problems

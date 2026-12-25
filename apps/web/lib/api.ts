@@ -185,6 +185,7 @@ export async function download(path: string): Promise<Response> {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (answer.status === 403) return Response.redirect(new URL("/dashboard", siteUrl()), 303);
     const headers = new Headers({ "X-Content-Type-Options": "nosniff" });
     for (const name of ["Content-Type", "Content-Disposition"]) {
       const value = answer.headers.get(name);

@@ -167,7 +167,7 @@ def test_usage_counts_this_weeks_stored_answers(
     insert(db, "competitors", brand_id=brand, domain="rival.example", name="Rival")
     prompt = insert(db, "prompts", brand_id=brand, text="Who files taxes?",
                     normalized_text="who files taxes", status="active",
-                    source="user", is_branded=False)  # fmt: skip
+                    source="user", is_branded=False, activated_at=datetime.now(UTC))  # fmt: skip
     week = api.get("/api/account/usage", headers=headers).json()["week"]
     stored = {"status": "succeeded", "model_id": "m", "answer_text": "a",
               "answered_at": datetime.now(UTC)}  # fmt: skip

@@ -192,11 +192,17 @@ label {
   max-width: 320px;
 }
 
-.list-tools label {
+.list-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-choice label {
   margin: 0;
 }
 
-.list-tools select {
+.list-choice select {
   width: auto;
 }
 

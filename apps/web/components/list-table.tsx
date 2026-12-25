@@ -69,28 +69,36 @@ export function ListTable({
             placeholder={`Search ${noun}…`}
             aria-label={`Search ${noun}`}
           />
-          <label htmlFor={`${id}-status`}>Status</label>
-          <select
-            id={`${id}-status`}
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">All</option>
-            {statuses.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <label htmlFor={`${id}-sort`}>Sort</label>
-          <select id={`${id}-sort`} value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="">Suggested order</option>
-            {sorts.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <span className="list-choice">
+            <label htmlFor={`${id}-status`}>Status</label>
+            <select
+              id={`${id}-status`}
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              <option value="">All</option>
+              {statuses.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </span>
+          <span className="list-choice">
+            <label htmlFor={`${id}-sort`}>Sort</label>
+            <select
+              id={`${id}-sort`}
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              <option value="">Suggested order</option>
+              {sorts.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </span>
           <span className="muted" role="status">
             {shown.length === rows.length ? "" : `${shown.length} of ${rows.length} ${noun}`}
           </span>

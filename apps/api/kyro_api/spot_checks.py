@@ -3,7 +3,7 @@ on every engine of the plan. They use no credits, are counted against the plan's
 month, and are never scored: a spot-check is chosen after seeing answers, so scoring it would bias
 the weekly score (D-044)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -14,9 +14,18 @@ from pydantic import BaseModel, Field
 
 from kyro_api import jobs
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import OwnBrand, Queue, engines_for, limits
+from kyro_api.brands import (
+    Input,
+    OwnBrand,
+    QuestionText,
+    Queue,
+    engines_for,
+    limits,
+    questions_elsewhere,
+)
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
+from kyro_api.measure.questions import is_branded, normalized, stage_of
 from kyro_api.measure.run import current_week
 from kyro_api.results import RESULTS, Result
 from kyro_api.settings import Settings, get_settings
@@ -112,21 +121,33 @@ def start_spot_check(
             if not found or found[0] != len(wanted):
                 raise problem(409, "not_pinned", "Pin the questions to check, then try again.")
             rights.use(connection, METRIC, key=usage_key)
-            (spot_check_id,) = connection.execute(  # type: ignore[misc]
-                "insert into spot_checks (brand_id, prompt_ids, engines, idempotency_key) "
-                "values (%s, %s, %s, %s) returning id",
-                (brand.id, wanted, engines, body.idempotency_key),
-            ).fetchone()
-            week = current_week(connection, brand.id)
-            runs = [
-                run_id
-                for (run_id,) in connection.execute(
-                    "insert into probe_runs (brand_id, prompt_id, engine, week, spot_check_id) "
-                    "select %s, p, e, %s, %s from unnest(%s::uuid[]) p, unnest(%s::text[]) e "
-                    "returning id",
-                    (brand.id, week, spot_check_id, wanted, engines),
-                ).fetchall()
-            ]
+            spot_check_id, runs = _insert(
+                connection, brand.id, wanted, engines, body.idempotency_key
+            )
+    _send(connection, queue, user, usage_key, runs)
+    return _spot_checks(connection, user, brand.id, spot_check_id)[0]
+
+
+def _insert(
+    connection: Database, brand_id: UUID, prompts: list[UUID], engines: list[str], key: str
+) -> tuple[UUID, list[UUID]]:
+    """The spot-check and its runs, one for each question and engine. In a transaction."""
+    row = connection.execute(
+        "insert into spot_checks (brand_id, prompt_ids, engines, idempotency_key) "
+        "values (%s, %s, %s, %s) returning id",
+        (brand_id, prompts, engines, key),
+    ).fetchone()
+    assert row is not None  # noqa: S101 - an insert returns its row
+    runs = connection.execute(
+        "insert into probe_runs (brand_id, prompt_id, engine, week, spot_check_id) "
+        "select %s, p, e, %s, %s from unnest(%s::uuid[]) p, unnest(%s::text[]) e returning id",
+        (brand_id, current_week(connection, brand_id), row[0], prompts, engines),
+    ).fetchall()
+    return row[0], [run_id for (run_id,) in runs]
+
+
+def _send(connection: Database, queue: Queue, user: UUID, usage_key: str, runs: list[UUID]) -> bool:
+    """False when nothing could be sent. Then nothing was asked, so it does not count."""
     for number, run in enumerate(runs):
         try:
             queue(jobs.MEASURE, str(run))
@@ -137,12 +158,129 @@ def start_spot_check(
                 (runs[number:],),
             )
             if number == 0:
-                # Nothing was asked, so it does not count.
                 connection.execute(
                     "select private.release_allowance(%s, %s, %s)", (user, METRIC, usage_key)
                 )
+                return False
             break
-    return _spot_checks(connection, user, brand.id, spot_check_id)[0]
+    return True
+
+
+class NewQuery(Input):
+    text: QuestionText
+    idempotency_key: str = Field(min_length=8, max_length=100, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class Tested(BaseModel):
+    spot_check: SpotCheck
+    tracked: bool  # False when the plan has no room: it is asked once, and paused.
+
+
+def _tested(connection: Database, brand_id: UUID, key: str) -> tuple[UUID, str, str] | None:
+    """What an earlier request with this key made: the spot-check, its question and its status."""
+    return connection.execute(
+        "select c.id, p.normalized_text, p.status from spot_checks c "
+        "join prompts p on p.id = c.prompt_ids[1] "
+        "where c.brand_id = %s and c.idempotency_key = %s",
+        (brand_id, key),
+    ).fetchone()
+
+
+@router.post(
+    "/prompts/test",
+    status_code=202,
+    operation_id="testNewQuery",
+    responses=responses(400, 401, 402, 403, 404, 409, 429, 503),
+)
+def test_new_query(
+    body: NewQuery,
+    brand: OwnBrand,
+    user: CurrentUser,
+    connection: Database,
+    queue: Queue,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> Tested:
+    """Asks a new question now, as one spot-check, and tracks it weekly from next week when the
+    plan has room (D-118). This first answer is shown and never scored (BR-22, D-044)."""
+    limits(connection, user).require(FEATURE)
+    engines = engines_for(connection, user, settings)
+    if not engines:
+        raise problem(503, "engine_unavailable", "Measuring is not switched on yet.")
+    key = normalized(body.text)
+    if not key:
+        raise problem(400, "empty_question", "Write the question in words.")
+    usage_key = ""
+    runs: list[UUID] = []
+    with connection.transaction():
+        # The same lock order as billing: the account's question pool, then the account. The
+        # plan and the brand are read after both, because either can change while this waits.
+        elsewhere = questions_elsewhere(connection, user, brand.id)
+        connection.execute("select private.lock_account(%s)", (user,))
+        again = _tested(connection, brand.id, body.idempotency_key)
+        if again is None:
+            rights = limits(connection, user)
+            rights.require(FEATURE)
+            live = connection.execute(
+                "select 1 from brands where id = %s and status = 'active' "
+                "and archived_at is null", (brand.id,)
+            ).fetchone()  # fmt: skip
+            if live is None:
+                raise problem(409, "not_measured", "Finish your setup first.")
+            known = connection.execute(
+                "select status from prompts where brand_id = %s and normalized_text = %s "
+                "and status <> 'removed'",
+                (brand.id, key),
+            ).fetchone()
+            if known is not None:
+                raise problem(
+                    409,
+                    "question_exists",
+                    "You already track this question. Pin it to check it now."
+                    if known[0] == "active"
+                    else "This question is already in your list, but paused.",
+                )
+            here = connection.execute(
+                "select count(*) from prompts where brand_id = %s "
+                "and status in ('suggested', 'active')",
+                (brand.id,),
+            ).fetchone()
+            limit = rights.limit("questions")
+            tracked = limit is None or elsewhere + (here[0] if here else 0) < limit
+            names = [name for name in (brand.name, *brand.aliases) if name]
+            row = connection.execute(
+                "insert into prompts (brand_id, text, normalized_text, funnel_stage, is_branded, "
+                "source, status, pause_reason, activated_at, weekly_from) "
+                "values (%s, %s, %s, %s, %s, 'user', %s, %s, now(), %s) returning id",
+                (
+                    brand.id, body.text, key, stage_of(body.text), is_branded(body.text, names),
+                    "active" if tracked else "paused", None if tracked else "plan_limit",
+                    current_week(connection, brand.id) + timedelta(days=7),
+                ),
+            ).fetchone()  # fmt: skip
+            assert row is not None  # noqa: S101 - an insert returns its row
+            prompt_id = row[0]
+            # Keyed by the question made here, because a released key cannot be used again.
+            usage_key = f"spot_check:new:{prompt_id}"
+            rights.use(connection, METRIC, key=usage_key)
+            spot_check_id, runs = _insert(
+                connection, brand.id, [prompt_id], engines, body.idempotency_key
+            )
+    if again is None:
+        if not _send(connection, queue, user, usage_key, runs):
+            # Nothing was asked: take all of it back, so that the same request can be tried again.
+            with connection.transaction():
+                connection.execute("delete from probe_runs where id = any(%s)", (runs,))
+                connection.execute("delete from spot_checks where id = %s", (spot_check_id,))
+                connection.execute("delete from prompts where id = %s", (prompt_id,))
+            raise problem(503, "queue_unavailable", "This could not be asked now. Try again later.")
+    else:
+        spot_check_id, asked, status = again
+        if asked != key:
+            raise problem(409, "key_reused", "This request was already used for another text.")
+        tracked = status == "active"
+    return Tested(
+        spot_check=_spot_checks(connection, user, brand.id, spot_check_id)[0], tracked=tracked
+    )
 
 
 @router.get("/spot-checks", operation_id="listSpotChecks", responses=responses(401, 403, 404))

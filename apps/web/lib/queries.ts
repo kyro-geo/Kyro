@@ -11,6 +11,8 @@ export type Row = {
   question: string;
   funnel: Result["funnel_stage"];
   branded: boolean;
+  /** Set while a new question is not asked weekly yet: the Monday it starts (BR-22). */
+  countsFrom: string | null;
   pinned: boolean;
   /** Null until at least one answer is in and read. */
   mentioned: boolean | null;
@@ -75,6 +77,7 @@ export function rows(results: Result[], questions: Question[], engine: string | 
         question: q.text,
         funnel: answers[0]?.funnel_stage ?? null,
         branded: q.is_branded,
+        countsFrom: q.counts_from,
         pinned: q.pinned,
         mentioned,
         namedBy,

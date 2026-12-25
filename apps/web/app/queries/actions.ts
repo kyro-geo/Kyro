@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { api } from "@/lib/api";
+import { api, type TestedQuery } from "@/lib/api";
 
 export type ActionState = { error?: string; done?: string };
 
@@ -28,4 +28,19 @@ export async function spotCheck(_: ActionState, form: FormData): Promise<ActionS
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/queries");
   return { done: "Spot-check started. Answers appear below in a minute or two." };
+}
+
+/** "Test new query" (FR-2.12, D-118): asked now as one spot-check, tracked from next week. */
+export async function testNewQuery(_: ActionState, form: FormData): Promise<ActionState> {
+  const reply = await api<TestedQuery>("POST", `${brandPath(form)}/prompts/test`, {
+    text: text(form, "text"),
+    idempotency_key: text(form, "key"),
+  });
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/queries");
+  return {
+    done: reply.data.tracked
+      ? "Asked. The answers appear below in a minute or two. Weekly tracking starts next week."
+      : "Asked once. The answers appear below in a minute or two. Your plan has no room to track it weekly, so it is paused.",
+  };
 }

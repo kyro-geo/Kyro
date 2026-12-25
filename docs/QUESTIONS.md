@@ -215,6 +215,9 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 - **Wording:** Kyro's 50 suggestions are written by templates in English (`apps/api/kyro_api/measure/questions.py`). Please read them as a customer would, and mark the ones nobody would ask. Urdu and Roman Urdu sets need a native speaker (as in Q-022). **Default:** as written there.
 - **Agency:** 15 questions are chosen for a new brand (75 for 5 brands). **Default:** that share; the owner can choose more.
 
+### Q-029: What a new query uses (D-118)
+One test asks 1 question and uses one spot-check, which can hold 5. It is the only way to add a question after setup, so an owner on Starter can add 4 a month. **Default:** one spot-check for each. Tell us if new questions should have an allowance of their own.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

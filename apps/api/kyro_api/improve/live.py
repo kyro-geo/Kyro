@@ -185,6 +185,9 @@ def measure(connection: Connection, brand_id: UUID, change_set_id: UUID) -> Meas
         raise problem(404, "change_set_not_found", "We can't find this change set.")
     live, panel, url = row
     questions = [q for q in panel if isinstance(q, str)][:200]
+    # A question that was not asked before the change has nothing to compare with: its answers
+    # would move the rate after the change without any real change.
+    since = _week_of(live) if live else None
     weekly = [
         WeekPoint(week=w, answers=a, mentioned=m)
         for w, a, m in connection.execute(
@@ -192,8 +195,11 @@ def measure(connection: Connection, brand_id: UUID, change_set_id: UUID) -> Meas
             "where m.run_id = r.id and m.is_own)) from probe_runs r "
             "join prompts q on q.id = r.prompt_id where r.brand_id = %s and q.text = any(%s) "
             "and r.spot_check_id is null and r.run_no = 1 and r.status = 'succeeded' "
-            "and r.parsed_at is not null group by r.week order by r.week",
-            (brand_id, questions),
+            "and r.parsed_at is not null and (%s::date is null or exists (select from "
+            "probe_runs b where b.prompt_id = r.prompt_id and b.week < %s and b.run_no = 1 "
+            "and b.spot_check_id is null and b.status = 'succeeded')) "
+            "group by r.week order by r.week",
+            (brand_id, questions, since, since),
         )
     ]
     gsc = _search_console(connection, brand_id, url, live)

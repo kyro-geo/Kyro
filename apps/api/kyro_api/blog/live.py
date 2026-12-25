@@ -166,8 +166,13 @@ def weekly_points(
             "where m.run_id = r.id and m.is_own)) from probe_runs r where r.brand_id = %s "
             "and r.prompt_id = any(%s) and r.spot_check_id is null and r.run_no = 1 "
             "and r.status = 'succeeded' and r.parsed_at is not null and r.engine = any(%s) "
+            # A question added after it went live has nothing to compare with.
+            "and (%s::timestamptz is null or exists (select from probe_runs b "
+            "where b.prompt_id = r.prompt_id and b.run_no = 1 and b.spot_check_id is null "
+            "and b.status = 'succeeded' "
+            "and b.week < date_trunc('week', %s::timestamptz)::date)) "
             "group by r.week order by r.week",
-            (brand_id, prompt_ids, engines),
+            (brand_id, prompt_ids, engines, detected, detected),
         )
     ]
     return questions, weekly

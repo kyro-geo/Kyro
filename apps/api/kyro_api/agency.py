@@ -2,7 +2,7 @@
 (FR-10.13, BR-47, UC-33, FT-100, FT-113, D-093).
 
 On Agency the brands share one pool of tracked questions and one pool of credits. Both are counted
-for the account, never for one brand: questions in `brands._questions_elsewhere` and the plan
+for the account, never for one brand: questions in `brands.questions_elsewhere` and the plan
 change job, credits in the account's ledger. This module only reads those pools for the screen.
 """
 

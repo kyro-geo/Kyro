@@ -155,3 +155,7 @@ In FR-2.3, add: "The measured part is the mean of the engines that have a score 
 
 In FR-2.1, remove "language and goal (leads, calls or sales)" from the advanced details until a feature uses them. In FR-2.12, add: "On Agency, the recommended set of a new brand is the pool divided by the plan's number of brands; the owner may choose more while the pool has room." In FR-2.14, add: "After the first measurement has started, Back shows the questions without letting them be changed."
 
+## SC-53 (D-118): Test new query
+
+In FR-2.12, add: "Test new query asks one new question at once on every engine of the plan and uses one spot-check. The answers are shown and never scored. When the plan has room, the question is asked weekly, and scored, from the next ISO week; otherwise it is paused."
+

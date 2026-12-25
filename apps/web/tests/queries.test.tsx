@@ -1,11 +1,16 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { testNewQuery } from "@/app/queries/actions";
 import { QueriesView } from "@/app/queries/view";
 import type { Brand, Question, Result } from "@/lib/api";
 import { impact, rows, summary, wilson } from "@/lib/queries";
 
-vi.mock("@/app/queries/actions", () => ({ pinQuestion: vi.fn(), spotCheck: vi.fn() }));
+vi.mock("@/app/queries/actions", () => ({
+  pinQuestion: vi.fn(),
+  testNewQuery: vi.fn(async () => ({})),
+  spotCheck: vi.fn(),
+}));
 afterEach(cleanup);
 
 const brand = { id: "b", name: "Example Dental", domain: "a.example", crawl: null } as Brand;
@@ -17,6 +22,7 @@ const question = (id: string, pinned = false): Question => ({
   topic: null,
   own: false,
   pinned,
+  counts_from: null,
 });
 const answer = (prompt: string, engine: string, mentioned: boolean | null, run_no = 1): Result => ({
   prompt_id: prompt,
@@ -113,7 +119,7 @@ describe("AI Queries screen", () => {
     );
     expect(screen.getByText(/one-time snapshot/)).toBeDefined();
     expect(screen.queryByRole("button", { name: /Pin/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Needs Starter/ })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Spot-check pinned/ })).toBeDefined();
   });
 
   it("shows a load error, not an empty list", () => {
@@ -151,5 +157,31 @@ describe("AI Queries screen", () => {
     expect(within(card).getByText("1 waiting")).toBeDefined();
     expect(within(card).getByRole("link", { name: "/contact" })).toBeDefined();
     expect(within(card).getByText(/Checker quality: not measured yet/)).toBeDefined();
+  });
+
+  it("tests a new query, and says what it uses and when it counts", async () => {
+    const fresh = { ...question("b"), counts_from: "2026-12-28" };
+    const questions = { ...base.questions, questions: [question("a"), fresh] };
+    render(
+      <QueriesView
+        {...base}
+        questions={questions}
+        results={[answer("a", "chatgpt", true)]}
+        lock={null}
+      />,
+    );
+    expect(screen.getByText("New, not in score yet")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "+ Test new query" }));
+    expect(screen.getByText("Uses 1 spot-check · 4 left this month")).toBeDefined();
+    fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Open today?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Run on 1 engine" }));
+    await waitFor(() => expect(testNewQuery).toHaveBeenCalled());
+  });
+
+  it("locks a new query on Free", () => {
+    const lock = { id: "starter", name: "Starter" };
+    render(<QueriesView {...base} results={[answer("a", "chatgpt", true)]} lock={lock} />);
+    expect(screen.queryByLabelText("Your question")).toBeNull();
+    expect(screen.getByRole("link", { name: /Test new query/ })).toBeDefined();
   });
 });

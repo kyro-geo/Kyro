@@ -7,7 +7,7 @@ Free unless the team gives them a subscription or an override.
 import hashlib
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
@@ -26,7 +26,7 @@ from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import FREE_SCAN, Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.human_check import HumanCheckDep
-from kyro_api.measure.questions import Suggestion, is_branded, normalized, suggest
+from kyro_api.measure.questions import Suggestion, is_branded, normalized, stage_of, suggest
 from kyro_api.measure.run import current_week, queue_week
 from kyro_api.measure.schedule import WEEKLY, usable_engines
 from kyro_api.settings import Settings, get_settings
@@ -158,6 +158,8 @@ class Question(BaseModel):
     status: Literal["suggested", "active", "paused"]
     is_branded: bool
     pinned: bool  # Pinned questions can be re-run at once with a spot-check (FR-2.12, FR-2.16).
+    # Added during this week: asked weekly, and scored, from this Monday (BR-22, D-118).
+    counts_from: date | None
 
 
 class Idea(BaseModel):
@@ -178,7 +180,7 @@ def limits(connection: Connection, user: UUID) -> Entitlements:
     return load(connection, user)
 
 
-def _questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> int:
+def questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> int:
     """Tracked questions of the account's other brands: on Agency, brands share one pool
     (BR-47). Takes a lock for the account's questions until the transaction ends, so two brands
     cannot fill the pool at the same time. Works with the customer's rights.
@@ -409,7 +411,7 @@ def save_profile(
     names = [body.name, *body.aliases]
     services = brand.services if body.services is None else body.services
     with user_transaction(connection, user):
-        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        elsewhere = questions_elsewhere(connection, user, brand.id)
         room = max(0, (plan.limit("questions") or 0) - elsewhere)
         _lock_setup(connection, brand.id)
         connection.execute(
@@ -513,7 +515,8 @@ def _replace(
     )
     for key, question in wanted.items():
         text = question.text
-        stage = question.stage if isinstance(question, Suggestion) else None
+        ours = isinstance(question, Suggestion)
+        stage = question.stage if isinstance(question, Suggestion) else stage_of(text)
         if key in known:
             connection.execute(
                 "update prompts set text = %s, topic = %s, is_branded = %s where id = %s",
@@ -531,7 +534,7 @@ def _replace(
                     key,
                     stage,
                     is_branded(text, names),
-                    "suggested" if stage else "user",
+                    "suggested" if ours else "user",
                 ),
             )
 
@@ -552,11 +555,12 @@ def list_prompts(
 ) -> QuestionList:
     pool = limits(connection, user).limit("questions") or 0
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        elsewhere = questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
-            "select id, text, topic, source = 'user' as own, status, is_branded, pinned "
+            "select id, text, topic, source = 'user' as own, status, is_branded, pinned, "
+            "case when weekly_from > %s then weekly_from end as counts_from "
             "from prompts where brand_id = %s and status <> 'removed' order by created_at, id",
-            (brand.id,),
+            (current_week(connection, brand.id), brand.id),
         ).fetchall()
     listed = {normalized(row["text"]) for row in rows}
     return QuestionList(
@@ -605,7 +609,7 @@ def save_prompts(
     ours = {normalized(s.text): s for s in _suggestions(brand)}
     rights = limits(connection, user)
     with user_transaction(connection, user):
-        elsewhere = _questions_elsewhere(connection, user, brand.id)
+        elsewhere = questions_elsewhere(connection, user, brand.id)
         rights.require_room("questions", elsewhere, wanted, code="question_limit")
         _lock_setup(connection, brand.id)
         names = [name for name in (brand.name, *brand.aliases) if name]

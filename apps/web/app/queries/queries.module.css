@@ -98,3 +98,8 @@
     gap: 6px;
   }
 }
+
+.new_query {
+  display: grid;
+  gap: 10px;
+}

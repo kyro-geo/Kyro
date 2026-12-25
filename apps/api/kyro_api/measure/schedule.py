@@ -90,7 +90,9 @@ def _plan_brand(
     prompts = [
         row[0]
         for row in connection.execute(
-            "select id from prompts where brand_id = %s and status = 'active'", (brand_id,)
+            "select id from prompts where brand_id = %s and status = 'active' "
+            "and (weekly_from is null or weekly_from <= %s)",
+            (brand_id, week),
         )
     ]
     created = connection.execute(

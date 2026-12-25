@@ -301,6 +301,7 @@ def queue_week(connection: Connection, brand_id: UUID, engine_id: str, week: dat
         """
         insert into probe_runs (brand_id, prompt_id, engine, week)
         select brand_id, id, %s, %s from prompts where brand_id = %s and status = 'active'
+          and (weekly_from is null or weekly_from <= %s)
         order by created_at, id
         on conflict (prompt_id, engine, week, run_no, spot_check_id) do update
           set status = case probe_runs.status when 'succeeded' then 'succeeded' else 'queued' end,
@@ -309,7 +310,7 @@ def queue_week(connection: Connection, brand_id: UUID, engine_id: str, week: dat
             probe_runs.error_code is not null or probe_runs.queued_at < now() - %s::interval)
         returning id
         """,
-        (engine_id, week, brand_id, STALE),
+        (engine_id, week, brand_id, week, STALE),
     ).fetchall()
     return [run_id for (run_id,) in rows]
 

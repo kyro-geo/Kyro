@@ -186,6 +186,12 @@ _PAUSE = (
 # A question that was never activated returns as a suggestion, not as a question to ask.
 _RESUME = (
     "update prompts set pause_reason = null, "  # noqa: S608 - fixed text
+    # A question that was only tested so far (D-118) starts to count in a full week (BR-22).
+    "weekly_from = case when weekly_from is not null and not exists (select from probe_runs r "
+    "where r.prompt_id = prompts.id and r.spot_check_id is null) then greatest(weekly_from, "
+    "(select (date_trunc('week', now() at time zone f.timezone) + interval '7 days')::date "
+    "from brands b join profiles f on f.id = b.user_id where b.id = prompts.brand_id)) "
+    "else weekly_from end, "
     "status = case when activated_at is null then 'suggested' else 'active' end where id in ("
     "select p.id" + _COUNTED + " and p.status = 'paused' and p.pause_reason = 'plan_limit' "
     "order by coalesce(p.activated_at, p.created_at), p.id limit %(n)s)"

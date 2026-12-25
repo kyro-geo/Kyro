@@ -637,18 +637,18 @@
 }
 
 /* The walk-through lies back in space and rises flat as it is scrolled to. */
-[data-layout="original"][data-preview="vitrine"] section[class*="_dark"] {
+[data-preview="vitrine"] #features {
   perspective: 1400px;
 }
 
-[data-layout="original"][data-preview="vitrine"] main [class*="_frame"] {
+[data-preview="vitrine"] main [class*="_frame"] {
   border: 1px solid var(--edge);
   background: var(--pane);
   box-shadow: 0 50px 80px -44px var(--cast);
 }
 
 @supports (animation-timeline: view()) {
-  [data-layout="original"][data-preview="vitrine"] main [class*="_frame"] {
+  [data-preview="vitrine"] main [class*="_frame"] {
     transform-origin: 50% 100%;
     animation: rise linear backwards;
     animation-timeline: view();
@@ -662,7 +662,7 @@
   }
 }
 
-[data-layout="original"][data-preview="vitrine"] main [class*="_chrome"] {
+[data-preview="vitrine"] main [class*="_chrome"] {
   border-color: var(--color-border);
   background: transparent;
 }

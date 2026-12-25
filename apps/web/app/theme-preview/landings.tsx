@@ -192,9 +192,9 @@ export async function Vitrine() {
       </section>
       <section id="features" className="tp-section" aria-labelledby="features-title">
         <Head id="features-title" title="From a web address to a clear next step">
-          Four steps, repeated every week.
+          Four steps, repeated every week. Your own numbers appear once your site is measured.
         </Head>
-        <Steps className="vi-mosaic" />
+        <Demo />
       </section>
       <section className="tp-section" aria-labelledby="start-title">
         <Head id="start-title" title="The questions behind your score">

@@ -104,8 +104,10 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     });
     const view = await context.newPage();
     await view.goto("/dashboard");
-    await expect(view.getByText("ChatGPT named you in 3 of 9 answers.")).toBeVisible();
-    await expect(view.getByText("95% band 6–41")).toBeVisible();
+    await expect(view.getByText("95% band 6–41 · 9 answers, 3 name you")).toBeVisible();
+    // (0.50 x 19 + 0.35 x 52) / 0.85: Google presence is missing, and named (FR-2.3, D-115).
+    await expect(view.getByText("95% band 25–46 · across ChatGPT")).toBeVisible();
+    await expect(view.getByText("Google presence unavailable.")).toBeVisible();
     await expect(view.getByText("1 of 10 questions has no result")).toBeVisible();
     // Google data starts on Starter: Free sees the lock, not a number (FR-10.17, FT-73).
     await expect(view.getByRole("region", { name: "Your Google data, locked" })).toBeVisible();

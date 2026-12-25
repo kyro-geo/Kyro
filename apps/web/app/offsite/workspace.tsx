@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import type { CitationGaps, OffsiteAllowance, OffsiteDraft } from "@/lib/api";
@@ -116,7 +117,7 @@ export function ListingWorkspace({
       )}
       {said.error && (
         <p className="note error" role="alert">
-          {said.error} {said.upgrade && <a href="/settings?tab=billing">See plans</a>}
+          {said.error} {said.upgrade && <Link href="/settings?tab=billing">See plans</Link>}
         </p>
       )}
       {draft ? (

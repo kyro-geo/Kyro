@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Refresh } from "@/components/refresh";
-import { Shell } from "@/components/shell";
+import { preloadShell, Shell } from "@/components/shell";
 import {
   type AccountRights,
   api,
@@ -17,6 +17,7 @@ import {
   type OptTask,
   type PageStructure,
   type Usage,
+  preload,
 } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
@@ -34,11 +35,13 @@ export default async function ImprovePage({
 }: {
   searchParams: Promise<{ task?: string }>;
 }) {
+  preloadShell();
   const brands = await api<Brand[]>("GET", "/brands");
   const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="improve">{null}</Shell>;
   const path = `/brands/${brand.id}`;
+  preload(`${path}/github`, `${path}/evidence`, "/account/usage");
   const [rights, catalog, diagnostics, tasks] = await Promise.all([
     api<AccountRights>("GET", "/account/entitlements"),
     api<Catalog>("GET", "/plans"),

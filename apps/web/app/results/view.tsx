@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ChangeResults, TrackedChange } from "@/lib/api";
 import {
   counted,
@@ -47,9 +48,9 @@ export function ResultsView({ results }: { results: ChangeResults | "error" }) {
             your page after every crawl, and the verdict starts three weeks after the change is
             live.
           </p>
-          <a className="button" href="/improve">
+          <Link className="button" href="/improve">
             Open Improve Pages
-          </a>
+          </Link>
         </section>
       ) : (
         <>

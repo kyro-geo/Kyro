@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SectionHead } from "@/components/section-head";
 import type { NewPages } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -28,7 +29,7 @@ export function NewPagesSection({ brand, data }: { brand: string; data: NewPages
         ) : "name" in data ? (
           <p className="muted">
             New competitor page alerts start on {data.name ?? "a paid plan"}.{" "}
-            <a href="/settings?tab=billing">See plans</a>
+            <Link href="/settings?tab=billing">See plans</Link>
           </p>
         ) : (
           <Body brand={brand} data={data} />

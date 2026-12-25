@@ -2,7 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { authClient } from "@/lib/session";
 
-/** Renews the login before a page is drawn. It decides nothing: the API checks every request. */
+/** Pages for people who are not, or not fully, signed in. */
+const OPEN = ["/reset-password", "/login/code"];
+
+/**
+ * Renews the login before a page is drawn: pages themselves cannot store a new token. Without any
+ * login it goes to the login page at once, which saves drawing a page. It gives no rights: the API
+ * checks every request.
+ */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const client = authClient(
@@ -18,18 +25,31 @@ export async function proxy(request: NextRequest) {
     },
     request.headers.get("user-agent"),
   );
-  await client.auth.getSession();
-  return response;
+  const { data } = await client.auth.getSession();
+  if (data.session || OPEN.includes(request.nextUrl.pathname)) return response;
+  const login = NextResponse.redirect(new URL("/login", process.env.SITE_URL || request.url));
+  for (const cookie of response.cookies.getAll()) login.cookies.set(cookie);
+  return login;
 }
 
+/** Every page behind the login. A page that is missing here loses its login after an hour. */
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/setup/:path*",
-    "/settings/:path*",
-    "/help",
     "/admin/:path*",
-    "/reset-password",
+    "/blog-writer/:path*",
+    "/competitors/:path*",
+    "/dashboard/:path*",
+    "/help",
+    "/improve/:path*",
     "/login/code",
+    "/offsite/:path*",
+    "/page-builder/:path*",
+    "/queries/:path*",
+    "/report/:path*",
+    "/reset-password",
+    "/results/:path*",
+    "/scan/:path*",
+    "/settings/:path*",
+    "/setup/:path*",
   ],
 };

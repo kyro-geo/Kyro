@@ -76,19 +76,23 @@ def as_text(title: str, url: str, blocks: list[Applied]) -> str:
     return "\n".join(parts)
 
 
-def as_html(title: str, url: str, blocks: list[Applied]) -> str:
-    """Escaped paragraphs to paste into a page editor."""
+def fragment(blocks: list[Applied]) -> str:
+    """The new text as escaped paragraphs, to paste into a page editor."""
     body = []
     for block in blocks:
         for paragraph in block.after.split("\n\n"):
             if paragraph.strip():
                 lines = "<br>\n".join(html.escape(line) for line in paragraph.split("\n"))
                 body.append(f"<p>{lines}</p>")
+    return "\n".join(body)
+
+
+def as_html(title: str, url: str, blocks: list[Applied]) -> str:
     return (
         '<!DOCTYPE html>\n<html><head><meta charset="utf-8">'
         f"<title>{html.escape(title)}</title></head><body>\n"
         f"<!-- Kyro change set for {html.escape(url)}. Review it, then paste it yourself. -->\n"
-        + "\n".join(body)
+        + fragment(blocks)
         + "\n</body></html>\n"
     )
 
@@ -226,6 +230,7 @@ class ChangeSet(BaseModel):
     title: str
     url: str
     blocks: list[Block]
+    html: str  # What "Copy HTML" copies: escaped paragraphs only.
 
 
 def _out(connection: Connection, brand_id: UUID, change_set_id: UUID) -> ChangeSet:
@@ -234,6 +239,7 @@ def _out(connection: Connection, brand_id: UUID, change_set_id: UUID) -> ChangeS
         id=found[0], export_kind=found[1], exported_at=found[2], created_at=found[3],
         title=found[4], url=found[5],
         blocks=[Block(before=b.before, after=b.after) for b in applied],
+        html=fragment(applied),
     )  # fmt: skip
 
 

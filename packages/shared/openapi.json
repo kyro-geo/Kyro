@@ -15772,6 +15772,10 @@
             },
             "type": "array",
             "title": "Blocks"
+          },
+          "html": {
+            "type": "string",
+            "title": "Html"
           }
         },
         "type": "object",
@@ -15782,7 +15786,8 @@
           "created_at",
           "title",
           "url",
-          "blocks"
+          "blocks",
+          "html"
         ],
         "title": "ChangeSet"
       },

@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { buildJsonLd, markCopied, saveFact } from "@/app/improve/actions";
 import { ImproveView } from "@/app/improve/view";
 import type { Brand, ChangeMeasure, Diagnostics, OptEdit, OptJob, OptTask } from "@/lib/api";
 import { decidable, rate } from "@/lib/improve";
@@ -9,7 +10,10 @@ vi.mock("@/app/improve/actions", () => ({
   rewrite: vi.fn(),
   decide: vi.fn(),
   makeChangeSet: vi.fn(),
-  markCopied: vi.fn(),
+  markCopied: vi.fn(async () => ({ done: "Noted." })),
+  saveFact: vi.fn(async () => ({})),
+  deleteFact: vi.fn(async () => ({})),
+  buildJsonLd: vi.fn(async () => ({})),
   confirmApplied: vi.fn(),
   pullRequest: vi.fn(),
 }));
@@ -147,6 +151,7 @@ describe("Improve Pages", () => {
       title: null,
       url: null,
       blocks: [],
+      html: "",
     } as never;
     render(
       <ImproveView
@@ -198,9 +203,81 @@ describe("Improve Pages", () => {
       <ImproveView {...base} task={{ ...task, job_id: "j" }} job={job} structure={structure} />,
     );
     expect(screen.getByText(/answers the lost question “dentist fees in Lahore”/)).toBeTruthy();
-    expect(screen.getByText("What does a check-up cost?")).toBeTruthy();
+    expect(screen.getAllByText("What does a check-up cost?")[0]).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Headings" }));
     const headings = screen.getByRole("region", { name: "Headings" });
     expect(within(headings).getByText("Example Dental is a dentist in Lahore.")).toBeTruthy();
     expect(within(headings).getByText("Do you open on Sunday?")).toBeTruthy();
+  });
+
+  it("previews the fixed section as text, never as HTML, and copies the escaped version", async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const hostile = '<img src=x onerror="alert(1)"> Ready in [ADD VERIFIED TIMELINE].';
+    const change = {
+      id: "c",
+      export_kind: null,
+      exported_at: null,
+      created_at: "2026-11-24T10:00:00Z",
+      title: "Fees",
+      url: "https://a.example/fees",
+      blocks: [{ before: "Our fees are fair.", after: hostile }],
+      html: "<p>&lt;img&gt;</p>",
+    } as never;
+    render(<ImproveView {...base} change={change} />);
+    const preview = screen.getByRole("region", { name: "Preview of the fixed section" });
+    expect(preview.textContent).toContain(hostile);
+    expect(preview.querySelector("img")).toBeNull();
+    expect(preview.querySelector("mark")?.textContent).toBe("[ADD VERIFIED TIMELINE]");
+    expect(screen.getByText(/starts with “Our fees are fair.”$/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy HTML" }));
+    await waitFor(() => expect(markCopied).toHaveBeenCalled());
+    expect(writeText).toHaveBeenCalledWith("<p>&lt;img&gt;</p>");
+    vi.unstubAllGlobals();
+  });
+
+  const facts = [
+    { id: "f1", source: "user", text: "Open on Sunday.", url: null, created_at: "" },
+    { id: "f2", source: "crawled", text: "One office.", url: "https://a.example/contact" },
+  ] as never;
+  const page = { ...task, page_id: "00000000-0000-0000-0000-0000000000d1" } as OptTask;
+
+  it("shows the evidence with its sources, and lets the owner add a fact", async () => {
+    render(<ImproveView {...base} task={page} evidence={facts} creditsLeft={18} />);
+    expect(screen.getByText("18 credits left")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Evidence" }));
+    expect(screen.getByText("Crawled page /contact")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit: One office." })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Add a fact"), { target: { value: "Free parking" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add fact" }));
+    await waitFor(() => expect(saveFact).toHaveBeenCalled());
+  });
+
+  it("builds JSON-LD from accepted FAQs only", async () => {
+    const faq = { kind: "faq", original: "", verdict: "accepted" } as const;
+    const job = {
+      id: "j",
+      status: "succeeded",
+      edits: [
+        edit({ ...faq, id: "1", question: "Yes?", final_text: "Yes.", decision: "accepted" }),
+        edit({ ...faq, id: "2", question: "Open?", decision: null }),
+      ],
+    } as unknown as OptJob;
+    render(<ImproveView {...base} task={page} job={job} evidence={facts} />);
+    fireEvent.click(screen.getByRole("tab", { name: "JSON-LD" }));
+    fireEvent.click(screen.getByRole("button", { name: "Build JSON-LD" }));
+    await waitFor(() => expect(buildJsonLd).toHaveBeenCalled());
+    const form = vi.mocked(buildJsonLd).mock.calls[0]?.[1];
+    expect(form?.getAll("question")).toEqual(["Yes?"]);
+    expect(form?.get("type")).toBe("FAQPage");
+  });
+
+  it("lets Free read the evidence but not change it", () => {
+    const lock = { plan: "Starter", price: null } as never;
+    render(<ImproveView {...base} task={page} evidence={facts} fixLock={lock} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Evidence" }));
+    expect(screen.getByText("Open on Sunday.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add fact" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 });

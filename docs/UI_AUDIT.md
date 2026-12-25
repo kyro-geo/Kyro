@@ -68,7 +68,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Competitors   | "Cover this topic" on New competitor pages, and the page's title                                                                                             | Medium | Not built: the API returns the address, the competitor and the date                                                                                    |
 | Competitors   | Adding a competitor asks for its website too                                                                                                                 | –      | Kept: Kyro reads the site to find topic gaps                                                                                                           |
 | Improve Pages | Fix order was a list in a side column; edits had no Before and After panels; the checks of a page were not shown at all                                      | High   | Fixed: four steps with their open checks, tasks beside the edit, a Fixed page card, and tabs                                                           |
-| Improve Pages | Tabs for FAQs, JSON-LD and Evidence, "Add fact", a preview of the fixed page, Copy HTML, credits left in the title row                                       | Medium | Not built as separate parts. An FAQ is shown as an edit, the API that builds JSON-LD for a page has no screen yet, and the usage tab shows the credits |
+| Improve Pages | Tabs for FAQs, JSON-LD and Evidence, "Add fact", a preview of the fixed page, Copy HTML, credits left in the title row                                       | Medium | Built (D-117) |
 | Results       | Small numbers, the method as one long list, one card for the two later checks                                                                                | Medium | Fixed: four large numbers, three columns, a row per change, two cards                                                                                  |
 | Results       | "AI-referral visits: 410 in 30 days"                                                                                                                         | –      | Not shown on this screen; the dashboard has the visits                                                                                                 |
 
@@ -110,7 +110,6 @@ These parts of the prototype are features, not styling. This work did not add th
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
 - AI Queries: "Test new query".
 - Competitors: "Cover this topic" for new competitor pages.
-- Improve Pages: a JSON-LD tab, an Evidence tab with "Add fact", a preview of the fixed page.
 - Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.
 - Settings: a monthly PDF by email, answers per engine.
 

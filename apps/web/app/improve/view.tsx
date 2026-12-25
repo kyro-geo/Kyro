@@ -6,6 +6,7 @@ import type {
   ChangeMeasure,
   ChangeSet,
   Diagnostics,
+  Fact,
   GitHubStatus,
   OptEdit,
   OptJob,
@@ -17,8 +18,9 @@ import type { Lock } from "@/lib/locks";
 import { VERDICT_LABELS, type Verdict } from "@/lib/results";
 import { dateTime } from "@/lib/words";
 
-import { ConfirmApplied, Copied, Decide, MakeChangeSet, PullRequest, Rewrite } from "./forms";
+import { ConfirmApplied, Decide, MakeChangeSet, PullRequest, Rewrite } from "./forms";
 import styles from "./improve.module.css";
+import { CopyHtml, EvidencePanel, JsonLdPanel } from "./tabs";
 
 type Page = Diagnostics["pages"][number];
 type Props = {
@@ -33,19 +35,28 @@ type Props = {
   fixLock: Lock | null;
   exportLock: Lock | null;
   structure?: PageStructure | null;
+  evidence?: Fact[] | null;
+  creditsLeft?: number | null;
 };
 
 export function ImproveView(props: Props) {
-  const { diagnostics, tasks, task, change } = props;
+  const { diagnostics, tasks, task, change, fixLock, creditsLeft } = props;
   const pages = diagnostics === "error" ? [] : diagnostics.pages;
   const page = task ? pages.find((p) => p.id === task.page_id) : undefined;
   return (
     <div className={styles.page}>
-      <div>
-        <h1>Improve Pages</h1>
-        <p className="muted">
-          Diagnose, rewrite, check, export, measure. Kyro never publishes for you.
-        </p>
+      <div className={styles.head}>
+        <div>
+          <h1>Improve Pages</h1>
+          <p className="muted">
+            Diagnose, rewrite, check, export, measure. Kyro never publishes for you.
+          </p>
+        </div>
+        {!fixLock && typeof creditsLeft === "number" && (
+          <a className="push" href="/settings?tab=usage">
+            {creditsLeft} {creditsLeft === 1 ? "credit" : "credits"} left
+          </a>
+        )}
       </div>
       <FixOrder page={page} />
       {diagnostics === "error" && (
@@ -254,13 +265,37 @@ function Tabbed({
   measure,
   structure,
   page,
+  job,
+  evidence,
+  fixLock,
 }: Props & { task: OptTask; page: Page | undefined }) {
+  const faqs = (job?.edits ?? []).filter((e) => e.kind === "faq" && e.verdict !== "rejected");
   const tabs = [
     page && { id: "diagnostics", label: "Diagnostics", panel: <Checks page={page} /> },
+    faqs.length > 0 && { id: "faqs", label: `FAQs (${faqs.length})`, panel: <Faqs faqs={faqs} /> },
     structure && {
       id: "headings",
       label: "Headings",
       panel: <Headings structure={structure} />,
+    },
+    task.page_id && {
+      id: "jsonld",
+      label: "JSON-LD",
+      panel: fixLock ? (
+        <LockedButton lock={fixLock}>Build JSON-LD</LockedButton>
+      ) : (
+        <JsonLdPanel
+          key={task.id}
+          brand={brand.id}
+          page={task.page_id}
+          faqs={faqs.filter((e) => e.decision === "accepted")}
+        />
+      ),
+    },
+    evidence && {
+      id: "evidence",
+      label: "Evidence",
+      panel: <EvidencePanel brand={brand.id} facts={evidence} editable={!fixLock} />,
     },
     measure &&
       change && {
@@ -268,12 +303,44 @@ function Tabbed({
         label: "Measure",
         panel: <Measure brand={brand.id} change={change.id} measure={measure} task={task} />,
       },
-  ].filter((t) => t !== null && t !== undefined);
+  ].filter((t) => !!t);
   if (!tabs.length) return null;
   return (
     <div className="card">
       <Tabs label="About this page" tabs={tabs} />
     </div>
+  );
+}
+
+function Faqs({ faqs }: { faqs: OptEdit[] }) {
+  return (
+    <section aria-label="FAQs">
+      {faqs.map((e) => (
+        <div key={e.id}>
+          <strong>{e.question}</strong> {e.decision && <span className="tag">{e.decision}</span>}
+          {e.answers && <p className="muted">Answers the lost question: “{e.answers}”</p>}
+          <p>
+            <Marked text={e.final_text ?? e.proposed} />
+          </p>
+        </div>
+      ))}
+      <p className="muted">Accept or reject each one above, where the edits are.</p>
+    </section>
+  );
+}
+
+const PLACEHOLDER = /(\[ADD [A-Z ]+\])/;
+
+/** Text only: generated text is never put in the page as HTML. Places to fill are marked. */
+function Marked({ text }: { text: string }) {
+  return text.split(PLACEHOLDER).map((part, i) =>
+    i % 2 ? (
+      <mark key={i} className={styles.placeholder}>
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -323,13 +390,46 @@ function Export({
   const href = (format: string) =>
     `/improve/export?brand=${brand}&change=${change.id}&format=${format}`;
   return (
-    <section aria-label="Fixed page" className="card">
+    <section aria-label="Fixed page" className={`card ${styles.fixed}`}>
       <div className={styles.head}>
         <h2>Fixed page</h2>
         <span className="muted">Ready to place on your site. Kyro never publishes it for you.</span>
       </div>
+      <div className={styles.compare}>
+        <div className={styles.panel} role="region" aria-label="Preview of the fixed section">
+          <h3>Preview of the fixed section</h3>
+          <div className={styles.text}>
+            {change.blocks
+              .flatMap((block) => block.after.split("\n\n"))
+              .map((paragraph, i) => (
+                <p key={i} style={{ whiteSpace: "pre-line" }}>
+                  <Marked text={paragraph} />
+                </p>
+              ))}
+          </div>
+        </div>
+        <div className={styles.panel}>
+          <h3>Where to place it</h3>
+          <p>On {change.url || "your page"}:</p>
+          <ul>
+            {change.blocks.map((block, i) => (
+              <li key={i}>
+                {block.before
+                  ? `Replace the passage that starts with “${start(block.before)}”`
+                  : "Add this as a new passage."}
+              </li>
+            ))}
+          </ul>
+          {change.blocks.some((block) => PLACEHOLDER.test(block.after)) && (
+            <p className="note">
+              Fill the marked places first. Kyro has no evidence for them, so it left them open.
+            </p>
+          )}
+        </div>
+      </div>
+      <CopyHtml brand={brand} change={change.id} html={change.html} />
       <div className="row">
-        <a className="button primary" href={href("html")}>
+        <a className="button" href={href("html")}>
           Download HTML
         </a>
         <a className="button" href={href("txt")}>
@@ -339,13 +439,11 @@ function Export({
           Download Word
         </a>
       </div>
-      {change.exported_at ? (
+      {change.exported_at && (
         <p className="muted">
           Exported {dateTime(change.exported_at)}
           {change.export_kind === "pull_request" ? " as a pull request" : ""}.
         </p>
-      ) : (
-        <Copied brand={brand} change={change.id} />
       )}
       {github?.connected && github.repository && <PullRequest brand={brand} change={change.id} />}
       {github && github.available && !github.connected && (
@@ -357,6 +455,8 @@ function Export({
     </section>
   );
 }
+
+const start = (text: string) => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text);
 
 function Measure({
   brand,

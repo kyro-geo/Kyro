@@ -56,7 +56,8 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Evaluations 1, 2, 7 and 8: harness and labelling format (#38). The runs stay open: they need keys and labels
 - [ ] Run evaluations 1, 2, 7 and 8 and record cost per probe (Phase 3 exit check; needs the four API keys and labelled answers)
 - [ ] Enrol the pilot sites (Q-009)
-- [ ] Show the rolling score and the CVI on the dashboard (computed and tested in `measure/stats.py`, not shown yet; CVI needs Google presence from Phase 4)
+- [x] The CVI on the dashboard, without Google presence until it is measured (D-115)
+- [ ] Show the rolling score (computed and tested in `measure/stats.py`, not shown yet)
 - [ ] Score-change alert email (UC-24, IT-08). The weekly email reports changes beyond noise (D-084); the separate alert is not built (D-047)
 - [ ] Website Scan checks not run yet: XML sitemap, HTTPS, canonical tags; Google indexing with Phase 4 (D-049)
 - [ ] Accuracy Check: store the answer's quotation for each claim; owner-provided facts; the dashboard line; a separate worker queue for checks; negative tests for gone and competitor passages (D-050 review)

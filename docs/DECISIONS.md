@@ -1628,3 +1628,21 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** SC-50.
 - **Reversible:** yes. Without a confirmed app nothing changes for an account.
+
+## D-115: The dashboard shows the Combined Visibility Index from the parts that exist
+
+- **Date:** 25 December 2026
+- **Affects:** FR-2.3, FR-8.1, BR-1, Algorithm 5, D-044, D-110
+- **Problem and evidence:** D-110 left the index out because Google presence is not measured (Q-023). FR-2.3 already says what to do with a missing part: spread its weight, name the part, show no index without a measured score.
+- **Decision:**
+  - The dashboard shows the index with its 95% band, its formula with each value, and "Google presence unavailable". The weights are labelled as untested. This replaces the last point of D-110.
+  - The measured part is the plain mean of the engines scored in the latest scored week. An engine without a score in that week is left out and named; an older score is never mixed in.
+  - The band is the mean of the engines' lower and upper ends, put through the same formula. This is wider than a pooled band, so it claims less. Readiness is a check, not a sample, so it adds no width.
+  - Two weeks are compared only when both have the same engines and the same parts, with the readiness that was known in each week. "Up" or "down" needs bands that do not overlap.
+  - Before any answer is scored, only "Readiness (estimate)" is shown.
+  - The period menu (7, 30 or 90 days) changes the Google cards and graphs only. Kyro's own scores are weekly. 90 days is what the first Google import reads.
+  - The top 5 competitors with estimated traffic stay hidden (Q-023).
+- **Customer effect:** one number to follow, with what it is made of and what it is missing.
+- **Cost effect:** none; it reads stored rows.
+- **SRS replacement text:** SC-51.
+- **Reversible:** yes.

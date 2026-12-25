@@ -21,23 +21,33 @@ class Site:
     def __init__(self, api: TestClient, db: Connection) -> None:
         self.api, self.db, self.headers = api, db, login(db)
         self.brand = UUID(create(api, self.headers)["id"])
-        self.prompt = insert(db, "prompts", brand_id=self.brand, text="Who?", normalized_text=str(uuid4()), is_branded=False)
+        self.prompt = insert(
+            db,
+            "prompts",
+            brand_id=self.brand,
+            text="Who?",
+            normalized_text=str(uuid4()),
+            is_branded=False,
+            source="user",
+        )
 
     def score(
         self, engine: str, measured: float, low: float, high: float, week: date = WEEK,
-        status: str = "succeeded",
     ) -> None:  # fmt: skip
         """A scored week with the answer behind it."""
-        done = {"parsed_at": datetime.now(UTC), "answered_at": datetime.now(UTC), "answer": "A",
-                "model_id": "m"} if status == "succeeded" else {}  # fmt: skip
+        now = datetime.now(UTC)
+        answer = {"parsed_at": now, "answered_at": now, "answer_text": "A", "model_id": "m",
+                  "parser_version": "v"}  # fmt: skip
         insert(self.db, "probe_runs", brand_id=self.brand, prompt_id=self.prompt, engine=engine,
-               week=week, run_no=1, status=status, **done)  # fmt: skip
+               week=week, run_no=1, status="succeeded", **answer)  # fmt: skip
         insert(self.db, "scores", brand_id=self.brand, engine=engine, week=week, measured=measured,
                ci_low=low, ci_high=high, runs=10, mentions=1, model_id="m",
                config_version="v")  # fmt: skip
 
     def ready(self, score: float, at: datetime) -> None:
-        crawl = insert(self.db, "crawls", brand_id=self.brand, trigger="manual", page_limit=10)
+        crawl = insert(
+            self.db, "crawls", brand_id=self.brand, trigger="manual", page_limit=10, status="failed"
+        )
         insert(self.db, "readiness_reports", brand_id=self.brand, crawl_id=crawl, score=score,
                band="good", checks=Jsonb([]), rubric_version="v", computed_at=at)  # fmt: skip
 

@@ -18,6 +18,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - Stripe test mode set up; Safepay sandbox checkout opens (D-109). The GitHub App and the Google client are connected and tested by hand (24 December 2026).
 - Password reset, Cloudflare Turnstile on sign-up and the free scan, one free scan per website, full name, and the stored acceptance of the terms (D-113).
 - Two-factor sign-in with an authenticator app, checked by the API on every request (D-114).
+- Dashboard: the Combined Visibility Index from the measured parts, every engine's score, the share of voice and a period menu for the Google data (D-115).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

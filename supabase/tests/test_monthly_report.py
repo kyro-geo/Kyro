@@ -58,7 +58,8 @@ def test_one_email_for_each_brand_and_month(db: Connection, settings: Settings) 
     made = message(db, settings, user, queued(db, user)[0])
     assert (made.to, made.subject) == (email, "Zed Shop: your monthly report")
     assert f"/report?brand={brand}\n" in made.text and "December 2026" in made.text
-    assert "white_label" not in made.text and "40" not in made.text.replace(str(brand), "")
+    body = made.text.partition("\n--\n")[0].replace(str(brand), "")  # Without the random ids.
+    assert "white_label" not in body and "40" not in body  # No score in the email.
     token = unsubscribe_token(KEY, user, "pdf_report")
     assert f"/unsubscribe?token={token}" in made.text
     assert dict(made.headers)["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"

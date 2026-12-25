@@ -24,6 +24,9 @@ from kyro_api import entitlements
 log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
 TRIAL_PLAN = "starter"
+# D-113: how many websites one account that never paid can use up the free scan of. Without it, one
+# person could go through other people's websites and leave their owners without a free scan.
+FREE_SCAN_WEBSITES = 3
 
 
 def _claim(value: str) -> str:
@@ -73,6 +76,54 @@ def start_trial(connection: Connection, user_id: UUID, domain: str, *, now: date
         return False
     log.info("trial_started", days=days[0])
     return True
+
+
+def release_free_scans(connection: Connection, user_id: UUID, brand_ids: list[UUID]) -> None:
+    """ "Back" in setup replaced these brands. A website of which no page was read has not had its
+    free scan, so a mistyped address, or somebody else's, is free again for its owner."""
+    rows = connection.execute(
+        "select distinct b.domain from brands b where b.id = any(%s) and b.user_id = %s "
+        "and not exists (select from page_diagnostics d join crawls c on c.id = d.crawl_id "
+        "  join brands o on o.id = c.brand_id where o.domain = b.domain) "
+        # Another account added it too, so the claim may be that account's.
+        "and not exists (select from brands o where o.domain = b.domain and o.user_id <> %s)",
+        (brand_ids, user_id, user_id),
+    ).fetchall()
+    connection.execute(
+        "delete from one_time_claims where kind = 'free_scan_domain' and value_hash = any(%s)",
+        ([_claim(row[0]) for row in rows],),
+    )
+
+
+def claim_free_scan(connection: Connection, user_id: UUID, domain: str) -> tuple[str, str] | None:
+    """BR-51, D-113: one website gets one free scan, whichever account asks. The account that had it
+    may come back to the same website ("Back" in setup). Call it under the account's lock, before
+    the brand row exists. None when the scan may start, otherwise the reason (code, message)."""
+    scanned = connection.execute(
+        "select count(distinct b.domain) from brands b join crawls c on c.brand_id = b.id "
+        "join page_diagnostics d on d.crawl_id = c.id where b.user_id = %s and b.domain <> %s",
+        (user_id, domain),
+    ).fetchone()
+    if scanned and scanned[0] >= FREE_SCAN_WEBSITES:
+        log.info("free_scan_refused_many")
+        return "free_scans_used", (
+            f"A free account can scan {FREE_SCAN_WEBSITES} websites. A paid plan can scan more."
+        )
+    if connection.execute(
+        "insert into one_time_claims (kind, value_hash) values ('free_scan_domain', %s) "
+        "on conflict do nothing returning 1",
+        (_claim(domain),),
+    ).fetchone():
+        return None
+    own = connection.execute(
+        "select exists (select from brands where user_id = %s and domain = %s)", (user_id, domain)
+    ).fetchone()
+    if own and own[0]:
+        return None
+    log.info("free_scan_refused_repeat")
+    return "free_scan_used", (
+        "This website already had its free scan. A paid plan can scan it again."
+    )
 
 
 @dataclass(frozen=True)

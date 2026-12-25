@@ -818,8 +818,28 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -13590,6 +13610,14 @@
               "USD"
             ],
             "title": "Currency"
+          },
+          "terms_accepted": {
+            "type": "boolean",
+            "title": "Terms Accepted"
+          },
+          "needs_human_check": {
+            "type": "boolean",
+            "title": "Needs Human Check"
           }
         },
         "type": "object",
@@ -13600,7 +13628,9 @@
           "country",
           "timezone",
           "language",
-          "currency"
+          "currency",
+          "terms_accepted",
+          "needs_human_check"
         ],
         "title": "AccountProfile"
       },
@@ -18731,6 +18761,23 @@
               }
             ],
             "title": "Replaces"
+          },
+          "human_proof": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Human Proof"
+          },
+          "accept_terms": {
+            "type": "boolean",
+            "title": "Accept Terms",
+            "default": false
           }
         },
         "additionalProperties": false,

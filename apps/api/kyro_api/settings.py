@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     email_token_key: SecretStr = SecretStr("")
     # D-083: Resend's webhook signing secret ("whsec_..."), for bounces and complaints.
     resend_webhook_secret: SecretStr = SecretStr("")
+    # D-113: Cloudflare Turnstile before a free scan. Empty: the published test key when local, and
+    # refused everywhere else (human_check.py).
+    turnstile_secret_key: SecretStr = SecretStr("")
     # The API's public address, which the payment providers return to and call.
     api_url: str = "http://localhost:8000"
     # D-094: keyword estimates (FR-3.6, FR-3.7). Paid providers that the team has not approved yet

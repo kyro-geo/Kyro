@@ -13,9 +13,10 @@ from typing import Any
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from kyro_api import jobs
+from kyro_api import brands, jobs
 from kyro_api.db import request_connection
 from kyro_api.dbguard import RemoteDatabaseError, require_local_database
+from kyro_api.human_check import get_human_check
 from kyro_api.main import create_app
 from kyro_api.settings import Settings, get_settings
 from pydantic import SecretStr
@@ -91,6 +92,11 @@ class Jobs:
 @pytest.fixture
 def db(database_url: str) -> Iterator[Connection]:
     with psycopg.connect(database_url, autocommit=True) as connection:
+        # The usual website had its trial, so its accounts are on Free in whatever order tests run.
+        connection.execute(
+            "insert into one_time_claims (kind, value_hash) values "
+            "('trial_domain', encode(sha256('shop.example.com'), 'hex')) on conflict do nothing"
+        )
         yield connection
         connection.execute("delete from auth.users where email like '%@example.test'")
 
@@ -112,8 +118,19 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def api(database_url: str, db: Connection, queue: Jobs, settings: Settings) -> TestClient:
+def api(
+    database_url: str,
+    db: Connection,
+    queue: Jobs,
+    settings: Settings,
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> TestClient:
     app = create_app()
+    if request.node.get_closest_marker("free_scan") is None:
+        # Most tests give two accounts the same website, so only ownership tells their rows apart.
+        # test_sign_up.py tests the rule of one free scan for each website.
+        monkeypatch.setattr(brands, "claim_free_scan", lambda *_: None)
 
     def connect() -> Iterator[Connection]:
         with psycopg.connect(database_url, autocommit=True) as connection:
@@ -123,5 +140,6 @@ def api(database_url: str, db: Connection, queue: Jobs, settings: Settings) -> T
         get_settings: lambda: settings,
         request_connection: connect,
         jobs.get_queue: lambda: queue,
+        get_human_check: lambda: lambda _: None,  # No test asks Cloudflare.
     }
     return TestClient(app)

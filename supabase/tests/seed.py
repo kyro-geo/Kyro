@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
+from kyro_api.terms import TERMS_VERSION
 from psycopg.types.json import Jsonb
 
 
@@ -28,10 +29,16 @@ def insert(connection: psycopg.Connection[Any], table: str, **values: object) ->
     return identifier
 
 
-def create_user(connection: psycopg.Connection[Any]) -> UUID:
+def create_user(connection: psycopg.Connection[Any], **metadata: str) -> UUID:
+    """An account from the sign-up form, which sends the accepted terms (D-113)."""
     user_id = uuid4()
     connection.execute(
-        "insert into auth.users (id, email) values (%s, %s)", (user_id, f"{user_id}@example.test")
+        "insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s)",
+        (
+            user_id,
+            f"{user_id}@example.test",
+            Jsonb(metadata or {"terms_version": TERMS_VERSION}),
+        ),
     )
     return user_id
 

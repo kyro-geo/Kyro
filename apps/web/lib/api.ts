@@ -81,6 +81,7 @@ export type FailedJob = Schemas["FailedJob"];
 export type OpsAlert = Schemas["Alert"];
 export type Flag = Schemas["Flag"];
 export type AuditEntry = Schemas["AuditEntry"];
+export type SupportTicket = Schemas["SupportTicket"];
 export type Ticket = Schemas["Ticket"];
 export type Readiness = paths["/api/ready"]["get"]["responses"][200]["content"]["application/json"];
 

@@ -33,7 +33,9 @@ function sql(statement: string) {
   );
 }
 
-test("the admin console: 404 for a customer, then an owner sees and grants", async ({ page }) => {
+test("the admin console: 404 for a customer, then an owner sees and grants", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(90_000);
   const email = `e2e-admin-${Date.now()}@example.test`;
   await signUp(page, email, `local-${crypto.randomUUID()}`);
@@ -66,6 +68,26 @@ test("the admin console: 404 for a customer, then an owner sees and grants", asy
   await expect(page.getByText("Done. The change is in the audit log.")).toBeVisible();
   await page.goto("/admin?tab=audit");
   await expect(page.getByRole("cell", { name: "credits.grant" }).first()).toBeVisible();
+
+  // A question to the team, its answer, and its status (FR-8.7, FT-32).
+  const question = `Can you help me? ${key}`;
+  await page.goto("/help");
+  await page.getByRole("textbox", { name: "Your question" }).fill(question);
+  await page.getByRole("button", { name: "Send to the team" }).click();
+  await expect(page.getByText("Waiting for the team")).toBeVisible();
+  await page.goto("/admin?tab=tickets");
+  const ticket = page.getByRole("article", { name: `Ticket: ${question}` });
+  await ticket.getByLabel("Your answer").fill("Yes.\nTry it now.");
+  await ticket.getByRole("button", { name: "Send answer" }).click();
+  await expect(page.getByText("Done. The change is in the audit log.")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("tickets-admin.png"), fullPage: true });
+  await page.goto("/help");
+  await expect(page.getByText("Answered", { exact: true })).toBeVisible();
+  await expect(page.getByText("Try it now.")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("help-phone.png"), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // A viewer reads, and sees no button that changes anything.
   grantRole(email, "viewer");

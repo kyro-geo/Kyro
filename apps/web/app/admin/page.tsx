@@ -15,9 +15,18 @@ import {
   type ProviderHealth,
   type Ticket,
 } from "@/lib/api";
+import { TicketText } from "@/components/ticket";
 import { dateTime } from "@/lib/words";
 
-import { grantCredits, removeSecondFactor, resolveAlert, retryJob, setFlag } from "./actions";
+import {
+  answerTicket,
+  closeTicket,
+  grantCredits,
+  removeSecondFactor,
+  resolveAlert,
+  retryJob,
+  setFlag,
+} from "./actions";
 import styles from "./admin.module.css";
 
 export const metadata: Metadata = { title: "Admin · Kyro", robots: { index: false } };
@@ -39,6 +48,7 @@ const NOTICES: Record<string, string> = {
   done: "Done. The change is in the audit log.",
   not_failed: "That job is not failed any more, or was already retried.",
   no_second_factor: "This account has no two-factor sign-in any more.",
+  ticket_closed: "That ticket is closed.",
   not_open: "That alert is already resolved.",
   queue_unavailable:
     "The job queue did not answer. A crawl was marked failed again; a probe stays queued. Retry later.",
@@ -107,7 +117,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       {tab === "jobs" && <Jobs canAct={can("operator")} />}
       {tab === "flags" && <Flags canAct={can("operator")} />}
       {tab === "audit" && <Audit />}
-      {tab === "tickets" && <Tickets />}
+      {tab === "tickets" && <Tickets canAct={can("operator")} />}
     </main>
   );
 }
@@ -485,26 +495,56 @@ async function Audit() {
   );
 }
 
-async function Tickets() {
+async function Tickets({ canAct }: { canAct: boolean }) {
   const tickets = await api<Ticket[]>("GET", "/admin/tickets");
-  return (
-    <Card title="Open support tickets">
-      {!tickets.ok ? (
+  if (!tickets.ok)
+    return (
+      <Card title="Support tickets">
         <Failed message={tickets.problem.message} />
-      ) : tickets.data.length === 0 ? (
-        <Empty>No open tickets. The assistant that opens them arrives later (M8).</Empty>
-      ) : (
-        <Table head={["Opened", "Customer", "Question", "Status"]}>
-          {tickets.data.map((ticket) => (
-            <tr key={ticket.id}>
-              <td>{dateTime(ticket.created_at)}</td>
-              <td>{ticket.email ?? "Deleted account"}</td>
-              <td>{ticket.question}</td>
-              <td>{ticket.status}</td>
-            </tr>
-          ))}
-        </Table>
-      )}
+      </Card>
+    );
+  const waiting = tickets.data.filter((ticket) => ticket.status === "open").length;
+  return (
+    <Card title="Support tickets">
+      <p className="muted">
+        {tickets.data.length === 0
+          ? "No tickets. Customers open them on the Help page."
+          : `${waiting} waiting for an answer, ${tickets.data.length - waiting} answered. The customer gets an email that says there is an answer, not the answer itself.`}
+      </p>
+      {tickets.data.map((ticket) => (
+        <article key={ticket.id} className="card stack" aria-label={`Ticket: ${ticket.question}`}>
+          <p className="muted">
+            {ticket.email ?? "Deleted account"} · {dateTime(ticket.created_at)} ·{" "}
+            <span className={`tag ${ticket.status === "open" ? "warning" : "success"}`}>
+              {ticket.status}
+            </span>
+            {ticket.by_assistant && " · passed on by the assistant"}
+          </p>
+          <TicketText question={ticket.question} messages={ticket.messages} me="team" />
+          {canAct && (
+            <>
+              <form action={answerTicket} className="stack">
+                <input type="hidden" name="id" value={ticket.id} />
+                <label htmlFor={`answer-${ticket.id}`}>Your answer</label>
+                <textarea
+                  id={`answer-${ticket.id}`}
+                  name="body"
+                  rows={3}
+                  required
+                  maxLength={5000}
+                />
+                <div className="row">
+                  <button className="primary">Send answer</button>
+                </div>
+              </form>
+              <form action={closeTicket}>
+                <input type="hidden" name="id" value={ticket.id} />
+                <button>Close ticket</button>
+              </form>
+            </>
+          )}
+        </article>
+      ))}
     </Card>
   );
 }

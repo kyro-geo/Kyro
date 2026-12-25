@@ -23,13 +23,14 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from kyro_api import entitlements, jobs
+from kyro_api import entitlements, jobs, mail
 from kyro_api.auth import CurrentUser
 from kyro_api.db import Database
 from kyro_api.errors import problem, responses
 from kyro_api.logs import current_correlation_id
 from kyro_api.measure.spend import NOT_A_CALL
 from kyro_api.settings import Settings, get_settings
+from kyro_api.support import MESSAGES, Lines, TicketMessage
 
 log = structlog.stdlib.get_logger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["admin"], responses=responses(401, 404))
@@ -600,15 +601,70 @@ class Ticket(BaseModel):
     question: str
     status: str
     created_at: datetime
+    by_assistant: bool  # The assistant could not answer it (BR-33).
+    messages: list[TicketMessage]
 
 
 @router.get("/tickets")
 def tickets(admin: Viewer, connection: Database) -> list[Ticket]:
-    """Open support tickets. The assistant that opens them arrives later (M8)."""
+    """The tickets that are not closed: those that wait for the team first, oldest first."""
     with connection.cursor(row_factory=dict_row) as cursor:
         rows = cursor.execute(
-            "select t.id, t.user_id, u.email, t.question, t.status, t.created_at"
+            f"select t.id, t.user_id, u.email, t.question, t.status, t.created_at, {MESSAGES},"  # noqa: S608
+            " t.assistant_context <> '[]' as by_assistant"
             " from support_tickets t left join auth.users u on u.id = t.user_id"
-            " where t.status <> 'closed' order by t.created_at limit 100"
+            " where t.status <> 'closed' order by t.status <> 'open', t.created_at limit 100"
         ).fetchall()
-    return [Ticket(**row) for row in rows]
+    return [Ticket.model_validate(row) for row in rows]
+
+
+class TicketAnswer(Lines):
+    body: str = Field(min_length=1, max_length=5000)
+
+
+def _ticket(connection: psycopg.Connection[Any], ticket_id: UUID) -> UUID:
+    """The customer of a ticket that is not closed. Locks it until the transaction ends."""
+    row = connection.execute(
+        "select user_id, status from support_tickets where id = %s for update", (ticket_id,)
+    ).fetchone()
+    if row is None:
+        raise problem(404, "not_found", "No such ticket.")
+    if row[1] == "closed":
+        raise problem(409, "ticket_closed", "This ticket is closed.")
+    return UUID(str(row[0]))
+
+
+@router.post("/tickets/{ticket_id}/answer", status_code=204, responses=responses(400, 409))
+def answer_ticket(
+    admin: Operator, connection: Database, ticket_id: UUID, body: TicketAnswer
+) -> None:
+    """Answers the customer, who gets an email that says so. The audit log holds no text."""
+    with connection.transaction():
+        customer = _ticket(connection, ticket_id)
+        same = connection.execute(
+            "select body from ticket_messages where ticket_id = %s and author = 'team' "
+            "and created_at > now() - interval '1 minute' order by created_at desc limit 1",
+            (ticket_id,),
+        ).fetchone()
+        if same is not None and same[0] == body.body:
+            return  # A second click.
+        message = connection.execute(
+            "insert into ticket_messages (user_id, ticket_id, author, body) "
+            "values (%s, %s, 'team', %s) returning id",
+            (customer, ticket_id, body.body),
+        ).fetchone()
+        connection.execute(
+            "update support_tickets set status = 'answered' where id = %s", (ticket_id,)
+        )
+        mail.queue(connection, customer, "support_answer", f"{ticket_id}:{message and message[0]}")
+        _audit(connection, admin, "ticket.answer", "ticket", str(ticket_id), {})
+
+
+@router.post("/tickets/{ticket_id}/close", status_code=204, responses=responses(409))
+def close_ticket(admin: Operator, connection: Database, ticket_id: UUID) -> None:
+    with connection.transaction():
+        _ticket(connection, ticket_id)
+        connection.execute(
+            "update support_tickets set status = 'closed' where id = %s", (ticket_id,)
+        )
+        _audit(connection, admin, "ticket.close", "ticket", str(ticket_id), {})

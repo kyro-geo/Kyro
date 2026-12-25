@@ -81,7 +81,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-29 | Evidence store | 6 | Passing | `supabase/tests/test_evidence.py` (add, edit, delete with source; a deleted fact never comes back) |
 | FT-30 | Sandbox test | 6 | Not written | Feature is off by default (D-013) |
 | FT-31 | Measured effect | 7 | Passing | On recorded answers: `supabase/tests/test_live.py::test_detected_confirmed_and_measured` (the same question panel before and after the change goes live, with 95% bands, "Waiting", "No visible change yet" and "Higher after you published"), and `supabase/tests/test_outcomes.py` (the held-out effect through the weekly job) |
-| FT-32 | Assistant human escalation | 9 | Not written |  |
+| FT-32 | Assistant human escalation | 9 | Pass in part | `supabase/tests/test_support.py`, `apps/web/tests/help.test.tsx`, `apps/web/e2e/admin.spec.ts`: ticket, confirmation, status, email to the team. The assistant that opens one follows |
 | FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
 | FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
 | FT-35 | Competitor topic gaps (FR-3.3) | 5 | Passing | `apps/api/tests/test_gaps.py`, `supabase/tests/test_topic_gaps.py` |

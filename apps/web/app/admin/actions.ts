@@ -29,6 +29,18 @@ export async function retryJob(form: FormData) {
   back("jobs", await api("POST", `/admin/jobs/${kind}/${id}/retry`));
 }
 
+export async function answerTicket(form: FormData) {
+  const id = text(form, "id");
+  if (!UUID.test(id)) refuse("tickets");
+  back("tickets", await api("POST", `/admin/tickets/${id}/answer`, { body: text(form, "body") }));
+}
+
+export async function closeTicket(form: FormData) {
+  const id = text(form, "id");
+  if (!UUID.test(id)) refuse("tickets");
+  back("tickets", await api("POST", `/admin/tickets/${id}/close`));
+}
+
 export async function resolveAlert(form: FormData) {
   const id = text(form, "id");
   if (!/^\d{1,18}$/.test(id)) refuse("overview");

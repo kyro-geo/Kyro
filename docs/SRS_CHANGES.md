@@ -159,3 +159,7 @@ In FR-2.1, remove "language and goal (leads, calls or sales)" from the advanced 
 
 In FR-2.12, add: "Test new query asks one new question at once on every engine of the plan and uses one spot-check. The answers are shown and never scored. When the plan has room, the question is asked weekly, and scored, from the next ISO week; otherwise it is paused."
 
+## SC-54 (D-119): Support tickets
+
+In FR-8.7, add: "The user opens a ticket on the Help page, on every plan, and sees its status (Waiting for the team, Answered, Closed) and the answers there. Emails to the team and to the user name no text of the ticket. An account can open 5 tickets and send 20 messages a day." In S-14, add the Help page.
+

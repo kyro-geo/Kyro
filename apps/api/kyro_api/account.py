@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from kyro_api.credits import ensure_monthly_credits
-from kyro_api.db import Database
+from kyro_api.db import Database, ask
 from kyro_api.entitlements import FeatureValue, Rights, Source
 from kyro_api.errors import responses
 from kyro_api.measure.run import week_of
@@ -243,26 +243,30 @@ def get_usage(rights: Rights, connection: Database) -> Usage:
     }
     week = _week(connection, user)
     with connection.pipeline():  # One round trip.
-        asked_usage = connection.execute(_USAGE, values)
-        asked_extra = connection.execute(
+        asked_usage = ask(connection, _USAGE, values)
+        asked_extra = ask(
+            connection,
             "select kind, credits, remaining, expires_at from credit_grants where user_id = %s "
             "and kind <> 'monthly' and remaining > 0 and revoked_at is null "
             "and valid_from <= now() and expires_at > now() order by expires_at",
             (user,),
         )
-        asked_recent = connection.execute(
+        asked_recent = ask(
+            connection,
             "select action, quantity, coalesce(charged_credits, credits), state, created_at "
             "from credit_reservations where user_id = %s order by created_at desc limit 20",
             (user,),
         )
-        asked_engines = connection.execute(
+        asked_engines = ask(
+            connection,
             "select e.id, e.name, count(*)::int from probe_runs r "
             "join engines e on e.id = r.engine "
             "join brands b on b.id = r.brand_id where b.user_id = %s and r.week = %s "
             "and r.status = 'succeeded' group by e.id, e.name order by e.name",
             (user, week),
         )
-        asked_tracked = connection.execute(
+        asked_tracked = ask(
+            connection,
             "select count(*)::int from competitors c join brands b on b.id = c.brand_id "
             "where b.user_id = %s and b.archived_at is null and c.status = 'active'",
             (user,),

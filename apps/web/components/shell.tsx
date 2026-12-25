@@ -13,6 +13,7 @@ import {
   preload,
 } from "@/lib/api";
 import { lockFor } from "@/lib/locks";
+import { CloseMenus } from "./close-menus";
 import { SCREENS } from "@/lib/screens";
 import { place } from "@/lib/words";
 
@@ -106,7 +107,8 @@ export async function Shell({
       </aside>
       <div className={styles.body}>
         <header className={styles.top}>
-          <details className={styles.phoneNav}>
+          <CloseMenus />
+          <details className={styles.phoneNav} data-menu>
             <summary aria-label="Menu">☰</summary>
             <nav aria-label="Main, small screens">
               {screens}
@@ -132,7 +134,7 @@ export async function Shell({
               </Link>
             )}
             <ThemeButton />
-            <details className={styles.account}>
+            <details className={styles.account} data-menu>
               <summary aria-label="Your account">
                 {profile.ok ? initials(profile.data.display_name, profile.data.email) : "☺"}
               </summary>

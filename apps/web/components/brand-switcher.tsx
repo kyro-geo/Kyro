@@ -20,7 +20,7 @@ export function BrandSwitcher({
   const { used, limit } = overview.brand_slots;
   const left = limit === null ? null : limit - used;
   return (
-    <details className={styles.switcher}>
+    <details className={styles.switcher} data-menu>
       <summary>
         <strong>{brand.name ?? brand.domain}</strong> <span aria-hidden="true">▾</span>
         <small>{place(brand.city, brand.country) || brand.domain}</small>

@@ -6,7 +6,7 @@ from uuid import UUID
 import psycopg
 import pytest
 from conftest import Connection
-from kyro_api.db import read_as_user, user_transaction
+from kyro_api.db import ask, read_as_user, user_transaction
 from psycopg.pq import TransactionStatus
 from seed import create_user, insert
 
@@ -77,3 +77,19 @@ def test_neither_runs_inside_another_transaction(db: Connection, people: tuple[U
             read_as_user(db, one, WHO)
         with pytest.raises(RuntimeError), user_transaction(db, one):
             pass
+
+
+def test_a_failed_batch_does_not_break_the_next_request(
+    db: Connection, people: tuple[UUID, UUID]
+) -> None:
+    """psycopg prepares a statement on its sixth use. If an earlier one fails in that batch, the
+    connection must still work (D-124)."""
+    for turn in range(12):
+        try:
+            with db.pipeline():
+                ask(db, "select 1 / %s", (0 if turn % 2 else 1,))
+                answer = ask(db, "select %s::int as n", (turn,))
+            assert answer.fetchone() == (turn,)
+        except psycopg.errors.DivisionByZero:
+            assert turn % 2
+    _as_server(db)

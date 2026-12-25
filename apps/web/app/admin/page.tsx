@@ -515,7 +515,9 @@ async function Tickets({ canAct }: { canAct: boolean }) {
         <article key={ticket.id} className="card stack" aria-label={`Ticket: ${ticket.question}`}>
           <p className="muted">
             {ticket.email ?? "Deleted account"} · {dateTime(ticket.created_at)} ·{" "}
-            <span className={`tag ${ticket.status === "open" ? "warn" : ""}`}>{ticket.status}</span>
+            <span className={`tag ${ticket.status === "open" ? "warning" : "success"}`}>
+              {ticket.status}
+            </span>
             {ticket.by_assistant && " · passed on by the assistant"}
           </p>
           <TicketText question={ticket.question} messages={ticket.messages} me="team" />

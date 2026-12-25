@@ -22,6 +22,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - Setup in six steps: about 50 questions in topics with checkboxes, advanced details that become the owner's facts, progress per engine, and the competitor step (D-116).
 - Improve Pages: FAQs, JSON-LD and Evidence tabs with "Add fact", a preview of the fixed section and Copy HTML (D-117).
 - AI Queries: "Test new query" asks a question now and tracks it from the next week (D-118).
+- Support tickets: a Help page to ask the team, with the answers and the status; the team answers in the admin console (D-119).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

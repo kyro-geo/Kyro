@@ -12,7 +12,7 @@ function Said({ state }: { state: ActionState }) {
       </p>
     );
   return state.done ? (
-    <p className="note ok" role="status">
+    <p className="note info" role="status">
       {state.done}
     </p>
   ) : null;

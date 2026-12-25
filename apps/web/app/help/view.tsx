@@ -7,8 +7,8 @@ import { dateTime } from "@/lib/words";
 import { AskForm, WriteBackForm } from "./forms";
 
 const STATUS = {
-  open: { text: "Waiting for the team", tone: "warn" },
-  answered: { text: "Answered", tone: "ok" },
+  open: { text: "Waiting for the team", tone: "warning" },
+  answered: { text: "Answered", tone: "success" },
   closed: { text: "Closed", tone: "" },
 } as const;
 

@@ -218,6 +218,9 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 ### Q-029: What a new query uses (D-118)
 One test asks 1 question and uses one spot-check, which can hold 5. It is the only way to add a question after setup, so an owner on Starter can add 4 a month. **Default:** one spot-check for each. Tell us if new questions should have an allowance of their own.
 
+### Q-030: Support tickets (D-119)
+**Defaults:** 5 tickets and 20 messages a day for each account; everybody in the admin console gets the email about a new ticket; Kyro promises no answer time. Tell us if you want other limits, one support address, or a promised answer time on the page.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

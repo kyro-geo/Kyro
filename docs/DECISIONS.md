@@ -1695,3 +1695,19 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** at most the spot-checks of the plan, used for one question each.
 - **SRS replacement text:** SC-53.
 - **Reversible:** yes. The column can stay unused.
+
+## D-119: Support tickets have their own Help page
+
+- **Date:** 25 December 2026
+- **Affects:** FR-8.7, FR-10.9, BR-33, S-14, SEC-9, D-010, D-038
+- **Problem and evidence:** Kyro had the tables for tickets and a read-only list for the team, and no way to open, answer or close a ticket. D-010 puts the human form before the assistant. The SRS shows tickets inside the assistant's panel (S-14), which must also work when the assistant is switched off, and names no limits.
+- **Decision:**
+  - A page "Help" at `/help`, on every plan, with "Talk to a human", the status of each question and the answers. Settings keeps its seven tabs (FR-10.9).
+  - The team answers and closes in the admin console (operators and owners). The audit log records who did it, never the text.
+  - **Emails say that there is something to read, never what.** A ticket can hold anything. Everybody in the admin console gets one email for a new ticket, and one when a customer writes back to an answered one.
+  - At most 5 tickets and 20 messages a day for each account. The same question while its ticket is open is the same ticket, so a second click opens nothing.
+  - An answered ticket is open again when the customer writes back. A closed one takes no more text.
+- **Customer effect:** a customer can reach a person, and sees that the question arrived.
+- **Cost effect:** none, except the team's time and a few emails.
+- **SRS replacement text:** SC-54.
+- **Reversible:** yes.

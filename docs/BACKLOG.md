@@ -144,7 +144,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Legal review of the four drafts and the placeholders (Q-010, Q-004)
 - [ ] Free audit for visitors (D-016): needs Turnstile and the per-domain limit (BR-51) first
 - [x] Support tickets: the Help page and the answers in the admin console (FR-8.7, D-119)
-- [ ] The in-app assistant (FR-8.5, FR-8.6, FT-23): not built
+- [x] The in-app assistant (FR-8.5, FR-8.6, FT-23, D-120): built, off behind the flag `assistant` until the team has read real answers (Q-031)
 - [ ] Email the team's alerts (Section 8) once the sending domain exists (Q-019)
 - [x] Sources section of the weekly email: a fixture with citations in two weeks (Phase 14)
 - [x] Password reset, and Turnstile on sign-up (launch line; D-113, the hosted site waits for the keys, Q-026)

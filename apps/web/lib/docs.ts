@@ -331,6 +331,8 @@ export const DOCS: Doc[] = [
       "l:Low readiness on a good site: check that the crawl could read your pages and is not blocked by robots rules or scripts.",
       "l:Scores differ between engines: each engine uses different sources. Read the engine’s own answers for the reason.",
       "l:An engine shows “not updated”: its provider was down or limited that week. The other engines keep working.",
+      "h:Ask a question",
+      "p:The Help page in the app passes your question to the Kyro team and shows the answer there.",
       "h:Limits",
       `p:Kyro cannot see private conversations and does not control what assistants say. It measures what they say to the questions you choose. ${NO_GUARANTEE}`,
     ],

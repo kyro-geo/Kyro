@@ -72,7 +72,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-20 | Programmatic batch | 13 | Passing | Similarity threshold is 0.85, not 0.9 (D-102). A flagged page is still written and the warning is shown before and after; rows that only change a name are rejected: `supabase/tests/test_pb_checks.py`, `supabase/tests/test_pb_generation.py` |
 | FT-21 | Off-page targets | 11 | Passing | On made-up answers: `supabase/tests/test_offsite.py` (gaps from stored citations) and `test_offsite_progress.py` (the progress percentage moves on Done and back on undo) |
 | FT-22 | Dashboard and weekly email | 9 | Passing | Dashboard part from Phase 3; email content in `supabase/tests/test_weekly_email.py` (bands, within noise, not updated engines, fixes, Share of Voice, verdicts), on fixtures (D-084) |
-| FT-23 | Assistant | 9 | Not written |  |
+| FT-23 | Assistant | 9 | Pass on recorded replies | `supabase/tests/test_assistant.py`, `apps/api/tests/test_assistant_rules.py`, `apps/web/tests/assistant.test.tsx`: every listed field, the check of the numbers, the daily limit with its reset time. Not checked: a real model, and the 10 seconds |
 | FT-24 | Plan limits and upgrade | 2 | Passing | `supabase/tests/test_credits.py`: no credits gives 402 with the offer; a provider failure charges nothing. The upgrade prompt on screen comes with the first paid action (Phase 6) |
 | FT-25 | Page diagnosis | 6 | Passing | `apps/api/tests/test_diagnose.py` (JavaScript-only page with a robots block raises blocking flags), `supabase/tests/test_improve_diagnosis.py` (zero credits) |
 | FT-26 | Task routing | 6 | Passing | `apps/api/tests/test_diagnose.py::test_four_kinds_of_task_with_three_priorities`, `supabase/tests/test_improve_diagnosis.py` |
@@ -81,7 +81,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-29 | Evidence store | 6 | Passing | `supabase/tests/test_evidence.py` (add, edit, delete with source; a deleted fact never comes back) |
 | FT-30 | Sandbox test | 6 | Not written | Feature is off by default (D-013) |
 | FT-31 | Measured effect | 7 | Passing | On recorded answers: `supabase/tests/test_live.py::test_detected_confirmed_and_measured` (the same question panel before and after the change goes live, with 95% bands, "Waiting", "No visible change yet" and "Higher after you published"), and `supabase/tests/test_outcomes.py` (the held-out effect through the weekly job) |
-| FT-32 | Assistant human escalation | 9 | Pass in part | `supabase/tests/test_support.py`, `apps/web/tests/help.test.tsx`, `apps/web/e2e/admin.spec.ts`: ticket, confirmation, status, email to the team. The assistant that opens one follows |
+| FT-32 | Assistant human escalation | 9 | Pass | `supabase/tests/test_support.py`, `supabase/tests/test_assistant.py`, `apps/web/tests/help.test.tsx`, `apps/web/e2e/admin.spec.ts`: a ticket from the form and from the assistant, confirmation, status, email to the team |
 | FT-33 | Queue position display (FR-1.5) | 1 | Not written |  |
 | FT-34 | Probe results table (FR-2.4) | 3 | Not written |  |
 | FT-35 | Competitor topic gaps (FR-3.3) | 5 | Passing | `apps/api/tests/test_gaps.py`, `supabase/tests/test_topic_gaps.py` |
@@ -124,7 +124,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-72 | Subreddits cited | 11 | Passing | `supabase/tests/test_offsite_reddit.py`: only communities of cited threads |
 | FT-73 | Dashboard with and without Google | 4 | Passing | On recorded data: `supabase/tests/test_google_summary.py` (API, 402 on Free, no numbers without data), `apps/web/e2e/first-value.spec.ts` (Free lock, then cards and graphs on `e2e/google.sql`, light, dark, 360 px). Real property: IT-10 |
 | FT-74 | Before/after report | 7 | Passing | On recorded data: the Measure tab (`supabase/tests/test_live.py`, `apps/web/tests/improve.test.tsx`) shows probe before and after with bands, Search Console clicks and impressions when connected, and the Results verdict label (FR-8.4, #80) |
-| FT-75 | Assistant | 9 | Not written |  |
+| FT-75 | Assistant | 9 | Pass on recorded replies | `supabase/tests/test_assistant.py`, `apps/api/tests/test_assistant_rules.py`, `apps/web/tests/assistant.test.tsx`: verdicts from Results are in the context; a promise is declined without a model |
 | FT-76 | Google and GitHub sign-in | 2 | Written, not run | Needs the OAuth apps (Q-006). Checked locally with a dummy GitHub app: only switched-on buttons show, the redirect carries a PKCE challenge, state and scope `user:email`, and a cancelled or failed return lands on a clear notice. The browser test checks that no button shows while sign-in is off. Linking by verified email is GoTrue behaviour (D-036), not yet seen with a real provider |
 | FT-77 | Setup resume | 3 | Not written |  |
 | FT-78 | Website Scan order | 3 | Not written |  |

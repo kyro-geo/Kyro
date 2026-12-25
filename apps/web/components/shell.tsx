@@ -5,6 +5,7 @@ import { logOut } from "@/app/(auth)/actions";
 import {
   type AccountProfile,
   type AccountRights,
+  type AssistantState,
   api,
   type Brand,
   type BrandOverview,
@@ -14,6 +15,7 @@ import { lockFor } from "@/lib/locks";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
+import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
 import { ThemeButton } from "./theme-button";
 
@@ -61,11 +63,12 @@ export async function Shell({
   current: Screen;
   children: ReactNode;
 }) {
-  const [rights, overview, catalog, profile] = await Promise.all([
+  const [rights, overview, catalog, profile, assistant] = await Promise.all([
     api<AccountRights>("GET", "/account/entitlements"),
     api<BrandOverview>("GET", "/account/brands"),
     api<Catalog>("GET", "/plans"),
     api<AccountProfile>("GET", "/account/profile"),
+    brand ? api<AssistantState>("GET", "/assistant") : null,
   ]);
   const line = overview.ok ? overview.data.brands.find((b) => b.id === brand?.id) : undefined;
   const lockOf = (feature: string) =>
@@ -170,6 +173,9 @@ export async function Shell({
           {children}
         </main>
       </div>
+      {brand && assistant?.ok && assistant.data.enabled && (
+        <Assistant brand={brand.id} screen={current} left={assistant.data.left} />
+      )}
     </div>
   );
 }

@@ -28,7 +28,8 @@ PAUSE_AFTER = 5  # Failures in a row, across workers.
 PAUSE = timedelta(minutes=10)  # From the last failure; then one call may try again.
 # Outcomes that say nothing about the provider: logged by one worker without calling it. They
 # neither count towards a pause nor end one.
-NOT_A_CALL = ("circuit_open", "provider_paused", "provider_rate_limit")
+# The assistant gives up after a few seconds (D-120): its timeout says nothing about longer calls.
+NOT_A_CALL = ("circuit_open", "provider_paused", "provider_rate_limit", "assistant_timeout")
 # Failures that point to the provider, not to one question. Each may have been billed.
 PROVIDER_FAILURES = (
     "provider_error",

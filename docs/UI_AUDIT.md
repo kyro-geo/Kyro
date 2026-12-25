@@ -106,7 +106,6 @@ All numbers and names in the prototype are sample data. Where the prototype show
 
 These parts of the prototype are features, not styling. This work did not add them.
 
-- The assistant (chat button on every screen).
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
 - Competitors: "Cover this topic" for new competitor pages.
 - Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.

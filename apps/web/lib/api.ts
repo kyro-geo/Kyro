@@ -81,6 +81,8 @@ export type FailedJob = Schemas["FailedJob"];
 export type OpsAlert = Schemas["Alert"];
 export type Flag = Schemas["Flag"];
 export type AuditEntry = Schemas["AuditEntry"];
+export type AssistantReply = Schemas["AssistantReply"];
+export type AssistantState = Schemas["AssistantState"];
 export type SupportTicket = Schemas["SupportTicket"];
 export type Ticket = Schemas["Ticket"];
 export type Readiness = paths["/api/ready"]["get"]["responses"][200]["content"]["application/json"];
@@ -213,6 +215,7 @@ export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
+  timeout = TIMEOUT_MS,
 ): Promise<Reply<T>> {
   const token = await accessToken();
   if (!token) redirect("/login");
@@ -223,7 +226,7 @@ export async function api<T>(
       cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
     // 204 No Content (for example resolving an alert) has no body to read.
     if (response.status === 204) return { ok: true, data: undefined as T };

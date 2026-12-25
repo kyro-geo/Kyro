@@ -7,7 +7,7 @@ import type { Lock } from "@/lib/locks";
 import { type Row, rows, summary } from "@/lib/queries";
 import { dateTime } from "@/lib/words";
 
-import { PinButton, SpotCheckButton } from "./buttons";
+import { NewQuery, PinButton, SpotCheckButton } from "./buttons";
 import styles from "./queries.module.css";
 import { OpenRow } from "./row";
 
@@ -48,7 +48,10 @@ export function QueriesView(props: Props) {
         </div>
         <div className="push">
           {lock ? (
-            <LockedButton lock={lock}>Spot-check pinned</LockedButton>
+            <div className="row">
+              <LockedButton lock={lock}>Spot-check pinned</LockedButton>
+              <LockedButton lock={lock}>+ Test new query</LockedButton>
+            </div>
           ) : (
             questions !== "error" && (
               <SpotCheckButton
@@ -69,6 +72,16 @@ export function QueriesView(props: Props) {
           This is your one-time snapshot. Weekly tracking, pins and spot-checks start on{" "}
           {lock.name ?? "a paid plan"}.
         </LockNote>
+      )}
+      {!lock && results !== "error" && results.length > 0 && (
+        <div>
+          <NewQuery
+            brand={brand.id}
+            engines={engines.length}
+            left={props.left}
+            idempotencyKey={`${props.idempotencyKey}-new`}
+          />
+        </div>
       )}
       {results !== "error" && questions !== "error" && results.length > 0 && (
         <Rate {...props} results={results} questions={questions} />
@@ -214,7 +227,9 @@ function Cells({ row, brand, locked }: { row: Row; brand: string; locked: boolea
         {row.branded && <div className="muted">Names your business: excluded from comparisons</div>}
       </td>
       <td>
-        {row.failed ? (
+        {row.countsFrom ? (
+          <span className="muted">New, not in score yet</span>
+        ) : row.failed ? (
           <span className="tag warning">Could not ask</span>
         ) : row.mentioned === null ? (
           <span className="muted">Waiting</span>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
-import { type ActionState, pinQuestion, spotCheck } from "./actions";
+import { type ActionState, pinQuestion, spotCheck, testNewQuery } from "./actions";
+import styles from "./queries.module.css";
 
 export function PinButton({
   brand,
@@ -63,6 +64,70 @@ export function SpotCheckButton({
         Spot-check pinned{left !== null && ` (${left} left)`}
       </button>
       {none && <span className="muted">Pin up to 5 questions to check them now.</span>}
+      {state.error && (
+        <p className="note error" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state.done && (
+        <p className="note info" role="status">
+          {state.done}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** "+ Test new query" opens a card with one question (FR-2.12). */
+export function NewQuery({
+  brand,
+  engines,
+  left,
+  idempotencyKey,
+}: {
+  brand: string;
+  engines: number;
+  left: number | null;
+  idempotencyKey: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, submit, pending] = useActionState<ActionState, FormData>(testNewQuery, {});
+  if (!open)
+    return (
+      <button type="button" className="primary" onClick={() => setOpen(true)}>
+        + Test new query
+      </button>
+    );
+  return (
+    <form action={submit} className={`card ${styles.new_query}`} aria-labelledby="new-query">
+      <h2 id="new-query">Test a new query</h2>
+      <input type="hidden" name="brand" value={brand} />
+      <input type="hidden" name="key" value={idempotencyKey} />
+      <label htmlFor="new-query-text" className="hidden-text">
+        Your question
+      </label>
+      <input
+        id="new-query-text"
+        name="text"
+        required
+        minLength={5}
+        maxLength={300}
+        placeholder="Type a question your customers might ask…"
+      />
+      <div className="row">
+        <button className="primary" disabled={pending || left === 0}>
+          {pending ? "Asking…" : `Run on ${engines} ${engines === 1 ? "engine" : "engines"}`}
+        </button>
+        <button type="button" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        {left !== null && <span className="muted">Uses 1 spot-check · {left} left this month</span>}
+      </div>
+      <p className="muted">
+        Kyro sorts it by funnel stage, asks it now, and tracks it weekly if your plan has room.
+        Questions that name your business are left out of comparisons. The score includes a new
+        question only from the next full week.
+      </p>
       {state.error && (
         <p className="note error" role="alert">
           {state.error}

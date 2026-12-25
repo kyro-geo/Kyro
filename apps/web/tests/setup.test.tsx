@@ -16,6 +16,7 @@ const question = (id: string, text: string, topic: string | null, own = false) =
   status: "suggested" as const,
   is_branded: false,
   pinned: false,
+  counts_from: null,
 });
 const list: QuestionList = {
   questions: [question("1", "Who is the best?", "Finding"), question("2", "How much?", "Prices")],

@@ -585,6 +585,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/prompts/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test New Query
+         * @description Asks a new question now, as one spot-check, and tracks it weekly from next week when the
+         *     plan has room (D-118). This first answer is shown and never scored (BR-22, D-044).
+         */
+        post: operations["testNewQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/competitors": {
         parameters: {
             query?: never;
@@ -4674,6 +4695,13 @@ export interface components {
             /** Data As Of */
             data_as_of: string | null;
         };
+        /** NewQuery */
+        NewQuery: {
+            /** Text */
+            text: string;
+            /** Idempotency Key */
+            idempotency_key: string;
+        };
         /** NewQuestion */
         NewQuestion: {
             /** Text */
@@ -5221,6 +5249,8 @@ export interface components {
             is_branded: boolean;
             /** Pinned */
             pinned: boolean;
+            /** Counts From */
+            counts_from: string | null;
         };
         /** QuestionList */
         QuestionList: {
@@ -5955,6 +5985,12 @@ export interface components {
              * @default /
              */
             hub_path: string;
+        };
+        /** Tested */
+        Tested: {
+            spot_check: components["schemas"]["SpotCheck"];
+            /** Tracked */
+            tracked: boolean;
         };
         /** ThreadRow */
         ThreadRow: {
@@ -8261,6 +8297,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpotCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    testNewQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuery"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tested"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
             /** @description Unauthorized */

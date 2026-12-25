@@ -8,6 +8,7 @@ import jwt
 import psycopg
 from conftest import Jobs
 from fastapi.testclient import TestClient
+from kyro_api.measure.run import current_week, queue_week
 from seed import insert
 from test_brands_api import code, login, prepare
 
@@ -142,3 +143,103 @@ def test_a_key_is_for_one_set_of_questions(api: TestClient, db: Connection, queu
     )
     assert code(spot(api, path, headers, ids[1:2], "paused-key")) == (409, "not_pinned")
     assert used(db) == 1
+
+
+# Test new query (FR-2.12, D-118) ------------------------------------------------------------------
+
+
+def ask_new(api: TestClient, path: str, headers: dict[str, str], text: str, key: str) -> Any:
+    return api.post(
+        f"{path}/prompts/test", json={"text": text, "idempotency_key": key}, headers=headers
+    )
+
+
+def test_a_new_query_is_asked_now_and_scored_from_next_week(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    on_starter(db, headers)
+    path, _ = measured(api, headers, queue)
+    brand = path.rsplit("/", 1)[1]
+    db.execute(
+        "update prompts set status = 'removed' where id in (select id from prompts "
+        "where brand_id = %s limit 1)", (brand,)
+    )  # fmt: skip
+    text = "How much does a root canal cost in Lahore?"
+    made = ask_new(api, path, headers, text, "test-key-1")
+    assert made.status_code == 202, made.text
+    assert made.json()["tracked"] is True
+    results = made.json()["spot_check"]["results"]
+    assert {r["question"] for r in results} == {text} and len(queue.sent) == len(results) > 0
+    assert used(db) == 1
+    row = db.execute(
+        "select id, funnel_stage, status, weekly_from from prompts where text = %s", (text,)
+    ).fetchone()
+    assert row is not None and row[1:3] == ("decision", "active")
+    week = current_week(db, brand)  # type: ignore[arg-type]
+    assert row[3] == week + timedelta(days=7)
+    # Never among this week's scored runs, not by the schedule and not by "ask again".
+    api.post(f"{path}/measure", headers=headers).raise_for_status()
+    queue_week(db, brand, "chatgpt", week)  # type: ignore[arg-type]
+    scored = "select count(*) from probe_runs where prompt_id = %s and spot_check_id is null"
+    assert db.execute(scored, (row[0],)).fetchone() == (0,)
+    queue_week(db, brand, "chatgpt", week + timedelta(days=7))  # type: ignore[arg-type]
+    assert db.execute(scored, (row[0],)).fetchone() == (1,)
+    listed = api.get(f"{path}/prompts", headers=headers).json()["questions"]
+    assert [q["counts_from"] for q in listed if q["text"] == text] == [str(row[3])]
+    # A retry counts once; the same question again, or the key for another text, is refused.
+    queue.sent.clear()
+    again = ask_new(api, path, headers, text, "test-key-1")
+    assert again.status_code == 202, again.text
+    assert again.json()["spot_check"]["id"] == made.json()["spot_check"]["id"]
+    assert (queue.sent, used(db)) == ([], 1)
+    assert code(ask_new(api, path, headers, "Another text?", "test-key-1")) == (
+        409, "key_reused",
+    )  # fmt: skip
+    assert code(ask_new(api, path, headers, text.upper(), "test-key-2")) == (
+        409, "question_exists",
+    )  # fmt: skip
+
+
+def test_a_new_query_without_room_is_asked_once_and_paused(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    on_starter(db, headers)
+    path, ids = measured(api, headers, queue)
+    assert len(ids) == 15  # Starter is full.
+    made = ask_new(api, path, headers, "Who treats gum disease in Lahore?", "full-key-1")
+    assert (made.status_code, made.json()["tracked"]) == (202, False)
+    states = [q["status"] for q in api.get(f"{path}/prompts", headers=headers).json()["questions"]]
+    assert (states.count("active"), states.count("paused")) == (15, 1)
+    for n in range(3):  # Starter's other three spot-checks.
+        assert ask_new(api, path, headers, f"Question {n}?", f"more-key-{n}").status_code == 202
+    assert ask_new(api, path, headers, "One more?", "more-key-9").status_code == 402
+
+
+def test_a_new_query_is_locked_on_free_and_private(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    path, _ = measured(api, headers, queue)
+    assert code(ask_new(api, path, headers, "Is it open?", "free-key-1")) == (
+        402, "plan_required",
+    )  # fmt: skip
+    assert queue.sent == []
+    other = ask_new(api, path, login(db), "Is it open?", "other-key-1")
+    assert code(other) == (404, "brand_not_found")
+
+
+def test_a_new_query_that_cannot_be_sent_is_taken_back(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    on_starter(db, headers)
+    path, _ = measured(api, headers, queue)
+    queue.down = True
+    failed = ask_new(api, path, headers, "Is it open on Sunday?", "down-key-1")
+    assert code(failed) == (503, "queue_unavailable")
+    assert used(db) == 0
+    queue.down = False
+    again = ask_new(api, path, headers, "Is it open on Sunday?", "down-key-2")
+    assert again.status_code == 202

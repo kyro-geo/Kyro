@@ -47,6 +47,7 @@ export type Diagnostics = Schemas["Diagnostics"];
 export type OptTask = Schemas["Task"];
 export type OptJob = Schemas["Job"];
 export type OptEdit = Schemas["EditOut"];
+export type TestedQuery = Schemas["Tested"];
 export type Fact = Schemas["Fact"];
 export type JsonLd = Schemas["JsonLdOut"];
 export type ChangeSet = Schemas["ChangeSet"];

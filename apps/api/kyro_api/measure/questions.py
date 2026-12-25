@@ -122,3 +122,23 @@ def normalized(text: str) -> str:
 
 def is_branded(text: str, names: list[str]) -> bool:
     return contains(text, names)
+
+
+# Words that show where a customer stands, as Kyro's own templates label them. English and common
+# Roman Urdu; the first match wins.
+_STAGE_WORDS = {
+    "consideration": """choose compare comparison versus vs difference differences differ avoid
+        review reviews trusted reliable qualified experience experienced guarantee mistakes should
+        muqabla""",
+    "decision": """price prices pricing cost costs fee fees charge charges affordable cheap
+        cheapest near nearest nearby book booking appointment appointments buy hire contact quote
+        open qeemat kitne kitni qareeb""",
+    "awareness": """best top leading recommend recommended popular behtareen acha achi ache""",
+}
+
+
+def stage_of(text: str) -> str | None:
+    """The funnel stage of a question the owner wrote, by its words. A rule of thumb: None when
+    no word tells, for example in Urdu script."""
+    words = set(normalized(text).split())
+    return next((stage for stage, known in _STAGE_WORDS.items() if words & {*known.split()}), None)

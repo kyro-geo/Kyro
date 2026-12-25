@@ -280,6 +280,12 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     ).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`competitors-${name}.png`), fullPage: true });
+    // AI Queries on a paid plan: a new query (FR-2.12). Asking needs an engine key, so it stops here.
+    await view.goto("/queries");
+    await view.getByRole("button", { name: "+ Test new query" }).click();
+    await expect(view.getByText(/Uses 1 spot-check/)).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`new-query-${name}.png`), fullPage: true });
     // Improve Pages: the task, the fact guard's verdicts, export and Measure (FR-4.1 to FR-4.13).
     await view.goto("/improve");
     await expect(view.getByRole("heading", { name: "Improve Pages", level: 1 })).toBeVisible();

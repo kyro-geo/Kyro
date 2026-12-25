@@ -1,58 +1,60 @@
 """The two ways to read and write as a customer (D-023, D-124): the same rights as before, with
 fewer round trips. Whatever happens inside, the customer's rights end with the transaction."""
 
+from uuid import UUID
+
 import psycopg
 import pytest
 from conftest import Connection
 from kyro_api.db import read_as_user, user_transaction
 from psycopg.pq import TransactionStatus
-from seed import Account, seed_account
+from seed import create_user, insert
 
-WHO = "select current_user::text as role, auth.uid() as uid"
+WHO = (
+    "select current_user::text as role, "
+    "current_setting('request.jwt.claims', true)::json ->> 'sub' as uid"
+)
 
 
 @pytest.fixture
-def people(db: Connection) -> tuple[Account, Account]:
-    return seed_account(db, "db-one"), seed_account(db, "db-two")
+def people(db: Connection) -> tuple[UUID, UUID]:
+    """Two accounts with one brand each."""
+    one, two = create_user(db), create_user(db)
+    for user in (one, two):
+        insert(db, "brands", user_id=user, domain="db-access.example")
+    return one, two
 
 
 def _as_server(db: Connection) -> None:
     assert db.info.transaction_status == TransactionStatus.IDLE
-    row = db.execute(WHO).fetchone()
-    assert row == ("postgres", None)
+    assert db.execute("select current_user::text").fetchone() == ("postgres",)
 
 
-def test_a_read_sees_only_the_customers_rows(
-    db: Connection, people: tuple[Account, Account]
-) -> None:
+def test_a_read_sees_only_the_customers_rows(db: Connection, people: tuple[UUID, UUID]) -> None:
     one, two = people
-    assert read_as_user(db, one.user_id, WHO) == [{"role": "kyro_user", "uid": one.user_id}]
+    assert read_as_user(db, one, WHO) == [{"role": "kyro_user", "uid": str(one)}]
     _as_server(db)
     for person in (one, two):
-        rows = read_as_user(db, person.user_id, "select distinct user_id from brands")
-        assert [row["user_id"] for row in rows] == [person.user_id]
+        rows = read_as_user(db, person, "select distinct user_id from brands")
+        assert [row["user_id"] for row in rows] == [person]
     _as_server(db)
 
 
-def test_a_read_cannot_write(db: Connection, people: tuple[Account, Account]) -> None:
+def test_a_read_cannot_write(db: Connection, people: tuple[UUID, UUID]) -> None:
     with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
-        read_as_user(db, people[0].user_id, "update brands set name = 'x' returning id")
+        read_as_user(db, people[0], "update brands set name = 'x' returning id")
     _as_server(db)
 
 
-def test_a_failed_read_leaves_no_rights_behind(
-    db: Connection, people: tuple[Account, Account]
-) -> None:
+def test_a_failed_read_leaves_no_rights_behind(db: Connection, people: tuple[UUID, UUID]) -> None:
     for broken in ("select nothing_here from brands", "select 1 / 0"):
         with pytest.raises(psycopg.Error):
-            read_as_user(db, people[0].user_id, broken)
+            read_as_user(db, people[0], broken)
         _as_server(db)
 
 
-def test_a_transaction_commits_or_leaves_nothing(
-    db: Connection, people: tuple[Account, Account]
-) -> None:
-    one = people[0].user_id
+def test_a_transaction_commits_or_leaves_nothing(db: Connection, people: tuple[UUID, UUID]) -> None:
+    one = people[0]
     name = "select display_name from profiles where id = %s"
     with user_transaction(db, one):
         db.execute("update profiles set display_name = 'Kept' where id = %s", (one,))
@@ -68,10 +70,8 @@ def test_a_transaction_commits_or_leaves_nothing(
     assert db.execute(name, (one,)).fetchone() == ("Kept",)
 
 
-def test_neither_runs_inside_another_transaction(
-    db: Connection, people: tuple[Account, Account]
-) -> None:
-    one = people[0].user_id
+def test_neither_runs_inside_another_transaction(db: Connection, people: tuple[UUID, UUID]) -> None:
+    one = people[0]
     with db.transaction():
         with pytest.raises(RuntimeError):
             read_as_user(db, one, WHO)

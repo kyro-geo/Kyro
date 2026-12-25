@@ -45,3 +45,8 @@ def mentions(text: str, phrase: str) -> bool:
     known = {word.removesuffix("s") for word in fold(text).split()}
     words = fold(phrase).split()
     return bool(words) and all(word.removesuffix("s") in known for word in words)
+
+
+def text_key(text: str) -> str:
+    """A fact is stored once per brand under this key (evidence_items.text_key)."""
+    return fold(text)[:300]

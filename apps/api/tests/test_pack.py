@@ -2,8 +2,9 @@
 
 from uuid import uuid4
 
-from kyro_api.improve.evidence import facts_in, text_key
+from kyro_api.improve.evidence import facts_in
 from kyro_api.improve.pack import ContextPack, Evidence, PassageText
+from kyro_api.text import text_key
 
 
 def test_only_checkable_sentences_become_facts() -> None:

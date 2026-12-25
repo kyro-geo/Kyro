@@ -15085,6 +15085,42 @@
             "type": "array",
             "title": "Aliases"
           },
+          "services": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Services"
+          },
+          "customers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customers"
+          },
+          "founded_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founded Year"
+          },
+          "known_competitors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Known Competitors"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -15093,6 +15129,10 @@
               "archived"
             ],
             "title": "Status"
+          },
+          "setup_finished": {
+            "type": "boolean",
+            "title": "Setup Finished"
           },
           "crawl": {
             "anyOf": [
@@ -15114,7 +15154,12 @@
           "city",
           "country",
           "aliases",
+          "services",
+          "customers",
+          "founded_year",
+          "known_competitors",
           "status",
+          "setup_finished",
           "crawl"
         ],
         "title": "Brand"
@@ -16406,6 +16451,99 @@
           "confirm"
         ],
         "title": "DeleteRequest"
+      },
+      "Details": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "services": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Services",
+            "default": []
+          },
+          "customers": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customers"
+          },
+          "founded_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Founded Year"
+          },
+          "known_competitors": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 2
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Known Competitors",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Details",
+        "description": "\"Advanced details (optional)\" of the first step (FR-2.1). An empty one is left to the scan."
       },
       "Diagnostics": {
         "properties": {
@@ -18131,6 +18269,24 @@
         ],
         "title": "Health"
       },
+      "Idea": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "topic"
+        ],
+        "title": "Idea"
+      },
       "IndexValue": {
         "properties": {
           "week": {
@@ -19033,6 +19189,16 @@
             "type": "boolean",
             "title": "Accept Terms",
             "default": false
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Details"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -19297,6 +19463,35 @@
           "data_as_of"
         ],
         "title": "NewPages"
+      },
+      "NewQuestion": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Text"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "NewQuestion"
       },
       "NewTemplate": {
         "properties": {
@@ -20645,6 +20840,23 @@
             "maxItems": 10,
             "title": "Aliases",
             "default": []
+          },
+          "services": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 2
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Services"
           }
         },
         "additionalProperties": false,
@@ -20819,6 +21031,17 @@
             "type": "string",
             "title": "Text"
           },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -20841,6 +21064,7 @@
         "required": [
           "id",
           "text",
+          "topic",
           "status",
           "is_branded",
           "pinned"
@@ -20856,6 +21080,13 @@
             "type": "array",
             "title": "Questions"
           },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/Idea"
+            },
+            "type": "array",
+            "title": "Ideas"
+          },
           "limit": {
             "type": "integer",
             "title": "Limit"
@@ -20868,6 +21099,7 @@
         "type": "object",
         "required": [
           "questions",
+          "ideas",
           "limit",
           "can_measure"
         ],
@@ -20877,9 +21109,16 @@
         "properties": {
           "questions": {
             "items": {
-              "type": "string",
-              "maxLength": 300,
-              "minLength": 5
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300,
+                  "minLength": 5
+                },
+                {
+                  "$ref": "#/components/schemas/NewQuestion"
+                }
+              ]
             },
             "type": "array",
             "maxItems": 200,

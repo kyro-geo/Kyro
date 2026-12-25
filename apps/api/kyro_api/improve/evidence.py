@@ -22,7 +22,7 @@ from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import PART
 from kyro_api.errors import problem, responses
 from kyro_api.improve.diagnose import has_specifics
-from kyro_api.text import fold
+from kyro_api.text import text_key
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["improve"])
 Connection = psycopg.Connection[Any]
@@ -32,10 +32,6 @@ MAX_CRAWLED_FACTS = 300
 FACT_WORDS = (4, 40)
 MAX_FACT_CHARACTERS = 500
 _SENTENCE = re.compile(r"(?<=[.!?\u06d4\u061f])\s+|\n+")
-
-
-def text_key(text: str) -> str:
-    return fold(text)[:300]
 
 
 def sentences(text: str) -> list[str]:

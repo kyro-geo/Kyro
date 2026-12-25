@@ -3,7 +3,7 @@
 begin;
 select b.id as brand from brands b join auth.users u on u.id = b.user_id where u.email = :'email' \gset
 update prompts set status = 'active', activated_at = now() where brand_id = :'brand' and status = 'suggested';
-update brands set status = 'active' where id = :'brand';
+update brands set status = 'active', setup_finished_at = now() where id = :'brand';
 -- The 14-day trial that the first brand started is over: this account is on Free (BR-48).
 update subscriptions set status = 'ended' where status = 'trialing'
   and user_id = (select user_id from brands where id = :'brand');

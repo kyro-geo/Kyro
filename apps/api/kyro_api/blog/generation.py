@@ -35,7 +35,6 @@ from kyro_api.brands import Input, OwnBrand, Queue, limits
 from kyro_api.db import Database
 from kyro_api.entitlements import Entitlements, load
 from kyro_api.errors import problem, responses
-from kyro_api.improve.evidence import text_key
 from kyro_api.improve.factguard import GUARD_VERSION
 from kyro_api.improve.generation import (
     _PAID_FAILURES,
@@ -48,6 +47,7 @@ from kyro_api.improve.writer import Writer
 from kyro_api.measure.provider import ProviderError
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
 from kyro_api.settings import Settings, get_settings
+from kyro_api.text import text_key
 
 log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]

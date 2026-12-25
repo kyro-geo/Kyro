@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { logOut } from "@/app/(auth)/actions";
 import { api, type AccountProfile, type Notifications } from "@/lib/api";
+import { CONNECT_COOKIE, connectionsAt, placeOf } from "@/lib/connections";
 import { secondFactor, wrongCode } from "@/lib/second-factor";
 import { sessionClient } from "@/lib/session";
 
@@ -128,15 +130,31 @@ export async function endOtherSessions(): Promise<void> {
 
 // Google connections (UC-30, FR-10.17, D-052). Each action names the brand; the API checks that it
 // is the customer's own and that the plan allows it.
-const CONNECTIONS = "/settings?tab=connections";
+/** Back to the page the form was on: Settings, or the Connections step of setup. */
+const back = (form: FormData, notice: string): never =>
+  redirect(`${connectionsAt(placeOf(form.get("from")))}&notice=${notice}`);
+
+/** Kept for the way back from Google or GitHub, which know nothing about Kyro's pages. */
+async function rememberPlace(form: FormData): Promise<void> {
+  (await cookies()).set(CONNECT_COOKIE, placeOf(form.get("from")), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: (process.env.SITE_URL ?? "").startsWith("https://"),
+    maxAge: 20 * 60,
+    path: "/",
+  });
+}
+
 const brandPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, "brand"))}/google`;
 
 export async function startGoogle(form: FormData): Promise<void> {
   const reply = await api<{ url: string }>("POST", `${brandPath(form)}/connect`);
-  if (reply.ok && reply.data.url.startsWith("https://accounts.google.com/"))
+  if (reply.ok && reply.data.url.startsWith("https://accounts.google.com/")) {
+    await rememberPlace(form);
     redirect(reply.data.url);
+  }
   const notice = !reply.ok && reply.status === 429 ? "google-busy" : "google-failed";
-  redirect(`${CONNECTIONS}&notice=${notice}`);
+  back(form, notice);
 }
 
 export async function chooseGoogle(form: FormData): Promise<void> {
@@ -145,7 +163,7 @@ export async function chooseGoogle(form: FormData): Promise<void> {
     property: text(form, "property"),
   });
   revalidatePath("/settings");
-  redirect(`${CONNECTIONS}&notice=${reply.ok ? "google-chosen" : "google-failed"}`);
+  back(form, reply.ok ? "google-chosen" : "google-failed");
 }
 
 export async function disconnectGoogle(form: FormData): Promise<void> {
@@ -160,7 +178,7 @@ export async function disconnectGoogle(form: FormData): Promise<void> {
     : reply.data.revoked_at_google
       ? "google-disconnected"
       : "google-disconnected-here";
-  redirect(`${CONNECTIONS}&notice=${notice}`);
+  back(form, notice);
 }
 
 // GitHub pull requests (FR-4.6, D-065). Kyro opens pull requests only and never merges them.
@@ -168,7 +186,10 @@ const githubPath = (form: FormData) => `/brands/${encodeURIComponent(text(form, 
 
 export async function startGitHub(form: FormData): Promise<void> {
   const reply = await api<{ url: string }>("POST", `${githubPath(form)}/connect`);
-  if (reply.ok && reply.data.url.startsWith("https://github.com/apps/")) redirect(reply.data.url);
+  if (reply.ok && reply.data.url.startsWith("https://github.com/apps/")) {
+    await rememberPlace(form);
+    redirect(reply.data.url);
+  }
   const notice = reply.ok
     ? "github-failed"
     : reply.status === 429
@@ -176,19 +197,19 @@ export async function startGitHub(form: FormData): Promise<void> {
       : reply.status === 402
         ? "github-plan"
         : "github-failed";
-  redirect(`${CONNECTIONS}&notice=${notice}`);
+  back(form, notice);
 }
 
 export async function chooseGitHub(form: FormData): Promise<void> {
   const reply = await api("PUT", githubPath(form), { repository: text(form, "repository") });
   revalidatePath("/settings");
-  redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-chosen" : "github-failed"}`);
+  back(form, reply.ok ? "github-chosen" : "github-failed");
 }
 
 export async function disconnectGitHub(form: FormData): Promise<void> {
   const reply = await api("DELETE", githubPath(form));
   revalidatePath("/settings");
-  redirect(`${CONNECTIONS}&notice=${reply.ok ? "github-disconnected" : "github-failed"}`);
+  back(form, reply.ok ? "github-disconnected" : "github-failed");
 }
 
 // Plan & billing (FR-10.5, FR-10.6, FR-10.16, D-074). Each action only asks Stripe or

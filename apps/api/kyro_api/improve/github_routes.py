@@ -163,14 +163,16 @@ def finish_install(
         app.installation(body.installation_id)
     except GitHubError as error:
         raise _failed(error) from None
+    # The customer picked the repositories on GitHub. With one, there is nothing left to choose.
+    only = allowed[0] if len(allowed) == 1 else None
     connection.execute(
-        "insert into github_connections (brand_id, installation_id, repositories) "
-        "values (%s, %s, %s) on conflict (brand_id) do update set "
+        "insert into github_connections (brand_id, installation_id, repositories, repository) "
+        "values (%s, %s, %s, %s) on conflict (brand_id) do update set "
         "installation_id = excluded.installation_id, repositories = excluded.repositories, "
-        "repository = null, connected_at = now()",
-        (brand_id, body.installation_id, allowed),
+        "repository = excluded.repository, connected_at = now()",
+        (brand_id, body.installation_id, allowed, only),
     )
-    return GitHubStatus(available=True, allowed=True, connected=True, repository=None)
+    return GitHubStatus(available=True, allowed=True, connected=True, repository=only)
 
 
 @router.get("/api/brands/{brand_id}/github/repositories", operation_id="listGitHubRepositories",

@@ -5,7 +5,7 @@ import { startTransition, useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { HumanCheck } from "@/components/human-check";
-import { PROVIDER_NAMES, type Provider } from "@/lib/providers";
+import { PROVIDER_NAMES, PROVIDERS, type Provider } from "@/lib/providers";
 
 import { continueWith, logIn, resendConfirmation, signUp, type AuthState } from "./actions";
 import styles from "./auth.module.css";
@@ -16,6 +16,8 @@ const NOTICES: Record<string, string> = {
   ended: "Your session has ended. Sign in again.",
   deleted: "Your account and its data are deleted. Any paid plan is stopped.",
   oauth: "Sign-in with Google or GitHub did not finish. Try again, or use your email.",
+  "google-off": "Google sign-in is not switched on yet. Use your email.",
+  "github-off": "GitHub sign-in is not switched on yet. Use your email.",
 };
 
 const STRENGTH = ["", "Too short", "Fair", "Good", "Strong"];
@@ -39,13 +41,11 @@ export function passwordStrength(password: string): number {
 export function AuthForm({
   mode,
   notice,
-  providers = [],
   site,
   siteKey,
 }: {
   mode: "signup" | "login";
   notice?: string;
-  providers?: Provider[];
   site?: string;
   /** For the human check on sign-up. Null: this server may not take new accounts. */
   siteKey?: string | null;
@@ -157,16 +157,12 @@ export function AuthForm({
           {pending ? "One moment…" : up ? "Create account" : "Sign in"}
         </button>
       </form>
-      {providers.length > 0 && (
-        <>
-          <p className={`muted ${styles.or}`}>or</p>
-          <form action={continueWith} className={styles.providers}>
-            {providers.map((provider) => (
-              <ProviderButton key={provider} provider={provider} />
-            ))}
-          </form>
-        </>
-      )}
+      <p className={`muted ${styles.or}`}>or</p>
+      <form action={continueWith} className={styles.providers}>
+        {PROVIDERS.map((provider) => (
+          <ProviderButton key={provider} provider={provider} />
+        ))}
+      </form>
     </>
   );
 }

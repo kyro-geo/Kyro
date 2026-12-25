@@ -24,8 +24,11 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   // Nobody gets in without an account, or before the address is confirmed.
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
-  // Google and GitHub sign-in are off here (no OAuth apps), so no button leads to an error.
-  await expect(page.getByRole("button", { name: /^Continue with/ })).toHaveCount(0);
+  // Google and GitHub sign-in are off here (no OAuth apps), so the buttons say so.
+  for (const name of ["Google", "GitHub"]) {
+    await page.getByRole("button", { name: `Continue with ${name}` }).click();
+    await expect(page.getByText(`${name} sign-in is not switched on yet.`)).toBeVisible();
+  }
   await shot("login");
   await signUp(page, email, password);
   await shot("check-email");
@@ -94,6 +97,15 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   // Without a key nothing is measured, and the screen says so.
   await expect(page.getByText("Measuring is not switched on yet")).toBeVisible();
   await page.getByRole("button", { name: "Save and continue" }).click();
+  // Connections are optional. This server has no Google or GitHub app, and the step says so.
+  await expect(page.getByRole("heading", { name: "Connect your accounts" })).toBeVisible();
+  await expect(page.getByText("Not available yet")).toBeVisible();
+  await expect(page.getByText("Not switched on yet")).toHaveCount(2);
+  await noSidewaysScroll(page);
+  await shot("connections-setup");
+  await page.getByRole("link", { name: "← Back" }).click();
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("Not measured yet", { exact: true })).toBeVisible();
   await expect(page.getByText("No question has been asked yet.")).toBeVisible();
@@ -121,9 +133,12 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   await expect(page.getByText("named in 9 of 9 answers")).toBeVisible();
   await shot("setup-competitors");
   await page.getByRole("link", { name: "Continue" }).click();
+  // Connections start on Starter: Free sees the locks, and can go on.
+  await expect(page.getByRole("link", { name: /Connect Analytics\. Needs Starter/ })).toBeVisible();
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "You’re all set" })).toBeVisible();
   await page.getByRole("link", { name: "← Back" }).click();
-  await page.getByRole("link", { name: "Continue" }).click();
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await page.getByRole("button", { name: "Go to dashboard" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish setup" })).toHaveCount(0);

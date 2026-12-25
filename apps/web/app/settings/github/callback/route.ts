@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { api } from "@/lib/api";
+import { api, type GitHubStatus } from "@/lib/api";
+import { CONNECT_COOKIE, connectionsAt, placeOf } from "@/lib/connections";
 
 /**
  * GitHub sends the customer back here after installing the App (D-065). The API checks that the
@@ -24,16 +25,20 @@ export async function GET(request: NextRequest) {
   const code = params.get("code") ?? "";
   const reply =
     state.length >= 20 && Number.isSafeInteger(installation) && installation > 0 && code
-      ? await api<{ brand_id: string }>("POST", "/github/callback", {
+      ? await api<GitHubStatus>("POST", "/github/callback", {
           state,
           installation_id: installation,
           code: code.slice(0, 200),
         })
       : null;
   const notice = reply?.ok
-    ? "github-connected"
+    ? reply.data.repository
+      ? "github-chosen"
+      : "github-connected"
     : ((reply && NOTICES[reply.problem.code]) ?? "github-failed");
-  const response = NextResponse.redirect(`${site}/settings?tab=connections&notice=${notice}`);
+  const place = placeOf(request.cookies.get(CONNECT_COOKIE)?.value);
+  const response = NextResponse.redirect(`${site}${connectionsAt(place)}&notice=${notice}`);
+  response.cookies.delete(CONNECT_COOKIE);
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("Cache-Control", "no-store");
   return response;

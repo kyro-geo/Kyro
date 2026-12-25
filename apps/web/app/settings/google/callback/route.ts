@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { api } from "@/lib/api";
+import { CONNECT_COOKIE, connectionsAt, placeOf } from "@/lib/connections";
 
 /**
  * Google sends the customer back here after the consent screen (UC-30, D-052). The API checks that
@@ -30,7 +31,9 @@ export async function GET(request: NextRequest) {
   const notice = reply?.ok
     ? "google-connected"
     : ((reply && NOTICES[reply.problem.code]) ?? "google-failed");
-  const response = NextResponse.redirect(`${site}/settings?tab=connections&notice=${notice}`);
+  const place = placeOf(request.cookies.get(CONNECT_COOKIE)?.value);
+  const response = NextResponse.redirect(`${site}${connectionsAt(place)}&notice=${notice}`);
+  response.cookies.delete(CONNECT_COOKIE);
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("Cache-Control", "no-store");
   return response;

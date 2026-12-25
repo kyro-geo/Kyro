@@ -7,6 +7,7 @@ const auth = vi.hoisted(() => ({
   getUser: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
+  signInWithOAuth: vi.fn(),
 }));
 vi.mock("@/lib/session", () => ({ sessionClient: async () => ({ auth }) }));
 vi.mock("next/navigation", () => ({
@@ -15,7 +16,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { requestReset, resetPassword, signUp } from "@/app/(auth)/actions";
+import { continueWith, requestReset, resetPassword, signUp } from "@/app/(auth)/actions";
 import { AuthForm } from "@/app/(auth)/auth-form";
 import { ForgotForm } from "@/app/(auth)/password-forms";
 import { WebsiteForm } from "@/app/setup/forms";
@@ -219,4 +220,38 @@ test("a new password needs the session from the link, and ends the others", asyn
 
   await expect(resetPassword({}, form(typed))).rejects.toThrow("redirect:/dashboard");
   expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
+});
+
+// Google and GitHub ---------------------------------------------------------------------------
+
+test("both pages offer Google and GitHub, also while they are off", () => {
+  for (const mode of ["login", "signup"] as const) {
+    render(<AuthForm mode={mode} siteKey="k" />);
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeDefined();
+    cleanup();
+  }
+});
+
+test("a sign-in that is off says so instead of opening an error page", async () => {
+  cloudflare.mockResolvedValue({
+    ok: true,
+    json: async () => ({ external: { google: false, github: true } }),
+  });
+  auth.signInWithOAuth.mockResolvedValue({
+    data: { url: "https://github.com/login" },
+    error: null,
+  });
+  await expect(continueWith(form({ provider: "google" }))).rejects.toThrow(
+    "redirect:/login?notice=google-off",
+  );
+  expect(auth.signInWithOAuth).not.toHaveBeenCalled();
+  await expect(continueWith(form({ provider: "github" }))).rejects.toThrow(
+    "redirect:https://github.com/login",
+  );
+  await expect(continueWith(form({ provider: "azure" }))).rejects.toThrow(
+    "redirect:/login?notice=oauth",
+  );
+  render(<AuthForm mode="login" notice="google-off" />);
+  expect(screen.getByRole("status").textContent).toMatch(/Google sign-in is not switched on yet/);
 });

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isProvider } from "@/lib/providers";
 import { secondFactor, wrongCode } from "@/lib/second-factor";
+import { enabledProviders } from "@/lib/sign-in-options";
 import { sessionClient } from "@/lib/session";
 import { siteHint } from "@/lib/site-hint";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -163,6 +164,8 @@ export async function logOut(): Promise<void> {
 export async function continueWith(form: FormData): Promise<void> {
   const provider = form.get("provider");
   if (!isProvider(provider)) redirect("/login?notice=oauth");
+  // Asked first: a provider that is off would show the customer an error page in raw text.
+  if (!(await enabledProviders()).includes(provider)) redirect(`/login?notice=${provider}-off`);
   const client = await sessionClient();
   const { data, error } = await client.auth.signInWithOAuth({
     provider,

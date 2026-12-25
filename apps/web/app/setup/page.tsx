@@ -4,19 +4,26 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { CompetitorPicker } from "@/app/competitors/picker";
+import { GitHubBrand, GitHubLocked, GoogleBrand, GoogleLocked } from "@/app/settings/connections";
 import { Refresh } from "@/components/refresh";
 import {
   api,
   type AccountProfile,
   type AccountRights,
+  type AccountSecurity,
   type Brand,
   type BrandOverview,
+  type Catalog,
   type CompetitorList,
   type CrawlStatus,
   type EngineScore,
+  type GitHubStatus,
+  type GoogleStatus,
   type QuestionList,
 } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
+import { CONNECTION_FAILURES, CONNECTION_NOTICES } from "@/lib/connections";
+import { lockFor } from "@/lib/locks";
 import { siteHint } from "@/lib/site-hint";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { countries, scanError } from "@/lib/words";
@@ -27,11 +34,19 @@ import styles from "./setup.module.css";
 
 export const metadata: Metadata = { title: "Setup · Kyro" };
 
-const STEPS = ["Website", "Scan", "Questions", "Analysis", "Competitors", "Complete"];
+const STEPS = [
+  "Website",
+  "Scan",
+  "Questions",
+  "Analysis",
+  "Competitors",
+  "Connections",
+  "Complete",
+];
 
 /** Every step is drawn from what is stored, so the setup continues after a reload (FR-2.1). */
 export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
-  const { step, site, add } = await searchParams;
+  const { step, site, add, notice, choose } = await searchParams;
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok)
     return (
@@ -66,6 +81,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   const brand = await chooseBrand(brands.data);
   if (brand && brand.status !== "setup") {
     if (brand.setup_finished) redirect("/dashboard");
+    if (step === "connections")
+      return <Connections brand={brand} notice={notice} choosing={choose === brand.id} />;
     return <AfterMeasuring brand={brand} step={typeof step === "string" ? step : undefined} />;
   }
 
@@ -128,6 +145,10 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     );
   }
 
+  // Measuring is not switched on, so the analysis and the competitors are still to come.
+  if (step === "connections" && brand.name && brand.category)
+    return <Connections brand={brand} notice={notice} choosing={choose === brand.id} unmeasured />;
+
   const failed = status === "failed" || !brand.crawl;
   return (
     <Frame current={1}>
@@ -177,14 +198,18 @@ async function AfterMeasuring({ brand, step }: { brand: Brand; step?: string }) 
   const working = engines.some(({ progress }) => progress.waiting > progress.lost);
   if (step === "complete") {
     const answers = engines.reduce((sum, { progress }) => sum + progress.answered, 0);
+    const { connected } = await readConnections(brand);
     return (
-      <Frame current={5}>
+      <Frame current={6}>
         <h1>You’re all set</h1>
         <p className="note info">
           {answers} {answers === 1 ? "answer" : "answers"} from{" "}
           {engines.map((engine) => engine.engine_name).join(", ") || "no engine"} so far. The
-          dashboard shows your score as soon as the answers are read. Connect GA4 and Search Console
-          from the dashboard when you are ready.
+          dashboard shows your score as soon as the answers are read.
+        </p>
+        <p className="muted">
+          {connected.length > 0 && `Connected: ${connected.join(", ")}. `}
+          {connected.length < 3 && "Connect the rest from the dashboard or Settings at any time."}
         </p>
         <FinishForm brand={brand.id} />
       </Frame>
@@ -264,7 +289,85 @@ async function Competitors({ brand }: { brand: Brand }) {
       ) : (
         <Failed message={list.problem.message} />
       )}
-      <Buttons back="/setup" next={{ href: "/setup?step=complete", label: "Continue" }} />
+      <Buttons back="/setup" next={{ href: "/setup?step=connections", label: "Continue" }} />
+    </Frame>
+  );
+}
+
+/** What this brand has connected, and which connections its plan has. */
+async function readConnections(brand: Brand) {
+  const [rights, catalog, google, github] = await Promise.all([
+    api<AccountRights>("GET", "/account/entitlements"),
+    api<Catalog>("GET", "/plans"),
+    api<GoogleStatus>("GET", `/brands/${brand.id}/google`),
+    api<GitHubStatus>("GET", `/brands/${brand.id}/github`),
+  ]);
+  const lock = (feature: string) =>
+    rights.ok ? lockFor(catalog.ok ? catalog.data.plans : [], rights.data.features, feature) : null;
+  const active = (id: string) =>
+    google.ok && google.data.connections.some((c) => c.provider === id && c.status === "active");
+  const connected = [
+    active("gsc") && "Search Console",
+    active("ga4") && "Google Analytics",
+    github.ok && github.data.repository && "GitHub",
+  ].filter((name): name is string => Boolean(name));
+  return { google, github, googleLock: lock("google_data"), githubLock: lock("export"), connected };
+}
+
+/** Optional (D-125): any of the three connections, or none. The same forms as in Settings. */
+async function Connections({
+  brand,
+  notice,
+  choosing,
+  unmeasured = false,
+}: {
+  brand: Brand;
+  notice: string | string[] | undefined;
+  choosing: boolean;
+  unmeasured?: boolean;
+}) {
+  const [{ google, github, googleLock, githubLock, connected }, security] = await Promise.all([
+    readConnections(brand),
+    api<AccountSecurity>("GET", "/account/security"),
+  ]);
+  const message = typeof notice === "string" ? CONNECTION_NOTICES[notice] : undefined;
+  const failed = typeof notice === "string" && CONNECTION_FAILURES.includes(notice);
+  return (
+    <Frame current={5}>
+      <h1>Connect your accounts</h1>
+      <p className="muted">
+        Optional. Connect what you have now, and the rest later from the dashboard or Settings.
+        Google access is read-only.
+      </p>
+      {message && (
+        <p className={failed ? "note error" : "note info"} role={failed ? "alert" : "status"}>
+          {message}
+        </p>
+      )}
+      {githubLock ? (
+        <GitHubLocked lock={githubLock} />
+      ) : (
+        <GitHubBrand
+          brand={brand}
+          status={github}
+          place="setup"
+          signedIn={
+            security.ok && security.data.sign_in_methods.some((m) => m.provider === "github")
+          }
+        />
+      )}
+      {googleLock ? (
+        <GoogleLocked lock={googleLock} />
+      ) : (
+        <GoogleBrand brand={brand} status={google} choose={choosing} place="setup" />
+      )}
+      <Buttons
+        back={unmeasured ? "/setup?step=questions" : "/setup?step=competitors"}
+        next={{
+          href: unmeasured ? "/dashboard" : "/setup?step=complete",
+          label: connected.length > 0 ? "Continue" : "Skip for now",
+        }}
+      />
     </Frame>
   );
 }

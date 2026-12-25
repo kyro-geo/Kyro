@@ -99,7 +99,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Connections                      | The box for deleting Google data was out of line                                                                | Low    | Fixed                                                                                              |
 | Notifications                    | Oversized checkboxes and full-width Save buttons                                                                | High   | Fixed: switches. Each keeps its own Save, so a change is always confirmed by the server            |
 | Security & data                  | Password form in three columns; Delete was not red                                                              | Medium | Fixed                                                                                              |
-| Security & data                  | Two-factor sign-in, the place of a session or an event                                                          | Medium | Not built. Two-factor says "Not available yet"; Kyro stores no location                            |
+| Security & data                  | Two-factor sign-in, the place of a session or an event                                                          | Medium | Two-factor sign-in built (D-114). Kyro stores no location                                           |
 | Admin, status, report, not found | Not in the prototype                                                                                            | –      | Use the same cards, tabs, tags and tables                                                          |
 
 ## Not built, listed for later
@@ -113,7 +113,7 @@ These parts of the prototype are features, not styling. This work did not add th
 - Competitors: "Cover this topic" for new competitor pages.
 - Improve Pages: a JSON-LD tab, an Evidence tab with "Add fact", a preview of the fixed page.
 - Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.
-- Settings: two-factor sign-in, a monthly PDF by email, answers per engine.
+- Settings: a monthly PDF by email, answers per engine.
 
 ## Final comparison, 24 December 2026
 

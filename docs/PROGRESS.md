@@ -14,6 +14,20 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **Prototype features, from 25 December 2026:** the parts of the prototype that Kyro did not have are being built in the order of `docs/BACKLOG.md`. Done: password reset, Cloudflare Turnstile on sign-up and the free scan, one free scan per website, full name and stored acceptance of the terms (D-113); two-factor sign-in (D-114); on the dashboard the visibility index from the measured parts, every engine's score, the share of voice and the period menu (D-115); the six steps of setup, with questions in topics, advanced details and the competitor step (D-116); the FAQs, JSON-LD and Evidence tabs of Improve Pages, the preview of the fixed section and Copy HTML (D-117); "Test new query" in AI Queries (D-118); support tickets on the Help page, answered in the admin console (D-119); the assistant, off behind a feature flag (D-120); search, filter and sort in the tables, "Cover this topic" and more usage figures (D-121); the monthly report by email, as a link (D-122). **The hosted database does not have the migrations `20261227100000_sign_up.sql`, `20261227110000_setup_details.sql`, `20261227120000_new_questions.sql` and `20261227130000_assistant_flag.sql` yet, and sign-up stays closed there until the Turnstile keys are set** (`docs/TEAM_ACTIONS.md`, item 0). All seven items of the list are built. Left from the prototype: the traffic of the top 5 competitors, which needs a provider (Q-023). Next: the team's items in `docs/TEAM_ACTIONS.md`, starting with item 0.
 
+**Speed, Connections and sign-in buttons, 25 December 2026** (D-124 to D-126): pages make fewer trips to the database and load side by side; setup has a Connections step; the Google and GitHub buttons are always shown. Full page loads on a local computer, with the 148 ms delay of the database in London (slowest of two or three):
+
+| Page | Before | After |
+|---|---|---|
+| Dashboard | 6.8 s | 2.0 s |
+| Website Scan | 5.3 s | 1.0 s |
+| AI Queries | 5.9 s | 2.1 s |
+| Competitors | 6.8 s | 2.2 s |
+| Improve Pages | 9.0 s | 2.9 s |
+| Results | 6.0 s | 1.5 s |
+| Settings | 4.7 s | 1.0 s |
+
+A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the hosted site: its API is not hosted yet. NF-01 stays open until it is.
+
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 
 | Test | Result |

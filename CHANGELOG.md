@@ -11,6 +11,8 @@ Releases follow the phases of CLAUDE.md Section 7: `v0.<phase>.0` is tagged only
 Phase 14 started without its inputs (engine keys, pilot businesses, labellers), as the team chose (D-103). It builds what makes the pilot runnable; the pilot itself has not run, so `v0.14.0` is not tagged.
 
 - Tools and tests refuse a database that is not local unless `ALLOW_REMOTE_DATABASE_HOST` names its host for one command (#127, D-104).
+- Faster pages: fewer trips to the database, a loading frame at once on every click, and the web app next to the database in London (D-124).
+- A Connections step in setup for GitHub, Search Console and Analytics (D-125), and Google and GitHub buttons on the sign-in pages (D-126).
 - The pilot runbook (`docs/runbooks/pilot.md`); evaluation 10 (cost per plan from `llm_calls`, against the pricing model) and evaluation 12 (time to first value), with their export (#128).
 - Urdu text with the zero-width non-joiner is no longer refused; refusals under a counted limit carry the caller's code; the weekly email's Sources section is tested (#129).
 - `docs/EVALUATION.md` with all 12 evaluations at their real status, `docs/TEAM_ACTIONS.md`, the launch checklist, this changelog and the README (#130 and the next pull requests).

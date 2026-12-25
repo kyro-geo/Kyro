@@ -4,9 +4,16 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { Refresh } from "@/components/refresh";
-import { api, type Brand, type CrawlStatus, type QuestionList } from "@/lib/api";
+import {
+  api,
+  type AccountProfile,
+  type Brand,
+  type CrawlStatus,
+  type QuestionList,
+} from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
 import { siteHint } from "@/lib/site-hint";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { countries, scanError } from "@/lib/words";
 
 import { ProfileForm, QuestionsForm, ScanAgainForm, WebsiteForm } from "./forms";
@@ -41,7 +48,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           Enter the client&apos;s website. Kyro reads its public pages and respects its robots.txt.
           The brand shares your plan&apos;s questions and credits.
         </p>
-        <WebsiteForm back="/settings?tab=brands" />
+        <WebsiteForm back="/settings?tab=brands" {...await websiteChecks()} />
       </Frame>
     );
   const brand = await chooseBrand(brands.data);
@@ -59,6 +66,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           domain={brand?.domain}
           replaces={brand?.id}
           typed={brand ? undefined : siteHint(site)}
+          {...await websiteChecks()}
         />
       </Frame>
     );
@@ -122,6 +130,19 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
       <ProfileForm brand={brand} countries={countries} />
     </Frame>
   );
+}
+
+/** What the server asks for before it reads a new website: a person, and the accepted terms. */
+async function websiteChecks() {
+  const profile = await api<AccountProfile>("GET", "/account/profile");
+  // A profile that could not be read: ask for both, because the server may need them.
+  const human = !profile.ok || profile.data.needs_human_check;
+  const siteKey = human ? turnstileSiteKey() : null;
+  return {
+    siteKey,
+    closed: human && !siteKey,
+    askTerms: !profile.ok || !profile.data.terms_accepted,
+  };
 }
 
 function ScanSummary({ crawl }: { crawl: CrawlStatus }) {

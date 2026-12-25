@@ -141,3 +141,52 @@ test("security & data: export my data, then delete the account", async ({ page }
   await expect(page).toHaveURL(/\/login\?notice=deleted$/);
   await expect(page.getByText("Your account and its data are deleted.")).toBeVisible();
 });
+
+test("a forgotten password: the emailed link sets a new one", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const email = `e2e-reset-${Date.now()}@example.test`;
+  const [old, fresh] = [`local-${crypto.randomUUID()}`, `local-${crypto.randomUUID()}`];
+  await signUp(page, email, old);
+  await page.goto(await confirmationLink(email));
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+  // The name and the terms came with the sign-up (FR-10.1), so setup does not ask again.
+  await expect(page.getByRole("checkbox", { name: /I agree/ })).toHaveCount(0);
+  await page.goto("/settings");
+  await expect(page.getByLabel("Full name")).toHaveValue("Ayesha Khan");
+  await page.context().clearCookies();
+
+  await page.goto("/reset-password");
+  await expect(page).toHaveURL(/\/forgot-password\?notice=link$/);
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  // The sign-in page has a field with the same name.
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  await page.getByLabel("Work email").fill(email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  const link = await mailLink(email, "recovery");
+
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("reset-phone.png"), fullPage: true });
+  await page.getByLabel("New password").fill(fresh);
+  await page.getByLabel("Type it again").fill("something-else-1");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "not the same" })).toBeVisible();
+  await page.getByLabel("Type it again").fill(fresh);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  // The link works once, the old password no longer works, and the new one does.
+  await page.context().clearCookies();
+  await page.goto(link);
+  await expect(page.getByText(/This link has expired/)).toBeVisible();
+  await page.goto("/login");
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(old);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("The email or the password is not right.")).toBeVisible();
+  await signIn(page, email, fresh);
+});

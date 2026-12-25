@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { noSidewaysScroll } from "./helpers";
+
 /** The public site (S-1, S-2, FR-9.1): every page works logged out, in both themes and at 360 px. */
 const PAGES = [
   { path: "/", heading: "Get your brand into AI answers", draft: false },
@@ -16,6 +18,9 @@ const PAGES = [
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/refunds", heading: "Refund Policy" },
   { path: "/cookies", heading: "Cookie notice" },
+  { path: "/signup", heading: "Create your free account", draft: false },
+  { path: "/login", heading: "Welcome back", draft: false },
+  { path: "/forgot-password", heading: "Reset your password", draft: false },
 ];
 
 for (const { name, colorScheme, width } of [
@@ -48,6 +53,13 @@ for (const { name, colorScheme, width } of [
     await page.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
     await page.goto("/unsubscribe?token=u1.sample.weekly_email.sig");
     await page.screenshot({ path: testInfo.outputPath(`unsubscribe-${name}.png`), fullPage: true });
+    // The human check is drawn, and the button opens once it passed (D-113).
+    await page.goto("/signup");
+    await expect(page.getByRole("button", { name: "Create account" })).toBeEnabled({
+      timeout: 20_000,
+    });
+    await noSidewaysScroll(page);
+    await page.screenshot({ path: testInfo.outputPath(`signup-${name}.png`), fullPage: true });
     await context.close();
   });
 }

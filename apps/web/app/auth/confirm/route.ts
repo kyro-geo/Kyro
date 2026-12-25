@@ -13,14 +13,21 @@ export async function GET(request: NextRequest) {
   const oauth = params.get("via") === "oauth";
   const code = params.get("code");
   const settings = params.get("next") === "settings";
+  const reset = params.get("next") === "reset";
   // The first of the two email-change links: the service accepted it and waits for the other one.
   if (settings && !code && params.get("message") && !params.get("error")) {
     return NextResponse.redirect(`${site}/settings?notice=email-half`);
   }
+  // A reset link that was used, is too old, or was opened in another browser.
+  if (reset && !code) return NextResponse.redirect(`${site}/forgot-password?notice=link`);
   // Cancelled at the provider, or refused by the sign-in service (for example no verified email).
   if (!code) return NextResponse.redirect(`${site}/login?notice=${oauth ? "oauth" : "link"}`);
   const client = await sessionClient();
   const { error } = await client.auth.exchangeCodeForSession(code);
+  if (reset)
+    return NextResponse.redirect(
+      `${site}${error ? "/forgot-password?notice=link" : "/reset-password"}`,
+    );
   // A new account goes on from /setup to the dashboard once it has a measured brand.
   if (!error && settings) return NextResponse.redirect(`${site}/settings?notice=email`);
   if (!error && oauth) return NextResponse.redirect(`${site}/dashboard`);

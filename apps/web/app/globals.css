@@ -490,3 +490,9 @@ input[type="checkbox"].switch {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Cloudflare's widget is 65 px high: keep the place, so the button does not jump (D-113). */
+.human-check {
+  min-height: 65px;
+  margin-top: 14px;
+}

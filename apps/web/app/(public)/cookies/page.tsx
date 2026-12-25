@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function CookiesPage() {
   return (
-    <LegalPage title="Cookie notice" updated="23 December 2026">
+    <LegalPage title="Cookie notice" updated="25 December 2026">
       <p>
         Kyro uses only what it needs to work. There are no analytics, advertising or tracking
         cookies, so there is nothing to accept or refuse.
@@ -41,8 +41,11 @@ export default function CookiesPage() {
                 <code>sb-…-auth-token-code-verifier</code>
               </td>
               <td>Cookie, strictly necessary</td>
-              <td>Protects a sign-in with Google or GitHub while it is in progress.</td>
-              <td>Removed when the sign-in completes</td>
+              <td>
+                Protects a sign-up, a password reset or a sign-in with Google or GitHub while it is
+                in progress.
+              </td>
+              <td>Removed when it completes</td>
             </tr>
             <tr>
               <td>
@@ -55,6 +58,13 @@ export default function CookiesPage() {
           </tbody>
         </table>
       </div>
+
+      <h2>The check that you are a person</h2>
+      <p>
+        The sign-up page and the first step of setup load Turnstile from Cloudflare, which looks at
+        your browser to tell people from programs. It is needed for security, is not used for
+        advertising, and may set a strictly necessary cookie of its own.
+      </p>
 
       <h2>Payment pages</h2>
       <p>

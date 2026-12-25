@@ -9,6 +9,8 @@ export default defineConfig({
   webServer: {
     command: "node node_modules/next/dist/bin/next start",
     url: "http://localhost:3000",
+    // Says that this production build runs on a development computer (lib/turnstile.ts).
+    env: { SITE_URL: "http://localhost:3000" },
     reuseExistingServer: !process.env.CI,
   },
 });

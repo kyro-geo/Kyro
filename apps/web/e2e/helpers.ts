@@ -23,8 +23,11 @@ export async function confirmationLink(email: string): Promise<string> {
 
 export async function signUp(page: Page, email: string, password: string) {
   await page.goto("/signup");
+  await page.getByLabel("Full name").fill("Ayesha Khan");
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill(password);
+  await page.getByRole("checkbox", { name: /I agree/ }).check();
+  // The button waits for the human check: Cloudflare's test widget, which always passes.
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 }

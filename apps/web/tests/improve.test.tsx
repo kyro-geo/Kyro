@@ -204,6 +204,7 @@ describe("Improve Pages", () => {
     );
     expect(screen.getByText(/answers the lost question “dentist fees in Lahore”/)).toBeTruthy();
     expect(screen.getAllByText("What does a check-up cost?")[0]).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Headings" }));
     const headings = screen.getByRole("region", { name: "Headings" });
     expect(within(headings).getByText("Example Dental is a dentist in Lahore.")).toBeTruthy();
     expect(within(headings).getByText("Do you open on Sunday?")).toBeTruthy();

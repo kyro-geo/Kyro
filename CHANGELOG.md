@@ -20,6 +20,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - Two-factor sign-in with an authenticator app, checked by the API on every request (D-114).
 - Dashboard: the Combined Visibility Index from the measured parts, every engine's score, the share of voice and a period menu for the Google data (D-115).
 - Setup in six steps: about 50 questions in topics with checkboxes, advanced details that become the owner's facts, progress per engine, and the competitor step (D-116).
+- Improve Pages: FAQs, JSON-LD and Evidence tabs with "Add fact", a preview of the fixed section and Copy HTML (D-117).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

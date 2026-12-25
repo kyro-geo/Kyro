@@ -132,3 +132,62 @@ a.box:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.code {
+  max-height: 320px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.facts_list {
+  padding: 0;
+  list-style: none;
+}
+
+.facts_list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.facts_list li > span:first-child {
+  flex: 1 1 220px;
+}
+
+.facts_list .muted,
+.facts_list :global(.muted) {
+  display: block;
+}
+
+.fact_form {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 10px 0;
+}
+
+.placeholder {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+.fixed {
+  display: grid;
+  gap: 12px;
+}
+
+.fixed p,
+.fixed ul {
+  margin: 6px 0;
+}

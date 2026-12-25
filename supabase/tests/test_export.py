@@ -7,6 +7,7 @@ from typing import Any
 
 import psycopg
 from fastapi.testclient import TestClient
+from kyro_api.improve.export import Applied, fragment
 from test_generation import (  # noqa: F401  (fixtures)
     GOOD,
     INVENTED,
@@ -43,6 +44,7 @@ def test_a_change_set_holds_only_accepted_edits(api: TestClient, db: Connection)
     after = body["blocks"][0]["after"]
     assert after.startswith(GOOD["proposed"]) and "98%" not in after
     assert "Our fees are fair." in body["blocks"][0]["before"]
+    assert body["html"].startswith("<p>") and GOOD["proposed"] in body["html"]
     again = api.post(f"{path}/opt-jobs/{job}/change-set", headers=headers)
     assert again.json()["id"] == body["id"]  # Made once.
     read = api.get(f"{path}/change-sets/{body['id']}", headers=headers)
@@ -124,3 +126,11 @@ def test_an_faq_question_with_an_unverified_fact_cannot_be_used(  # review findi
     used = api.post(f"{path}/edits/{pair['id']}/decision",
                     json={"decision": "accepted", "confirm": True}, headers=headers)  # fmt: skip
     assert used.status_code == 409 and used.json()["detail"]["code"] == "evidence_needed"
+
+
+def test_the_html_to_copy_holds_escaped_text_only() -> None:
+    hostile = "<script>alert(1)</script> & <img src=x onerror=alert(1)>\nsecond line\n\nnext"
+    assert fragment([Applied("", hostile)]) == (
+        "<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=alert(1)&gt;<br>\n"
+        "second line</p>\n<p>next</p>"
+    )

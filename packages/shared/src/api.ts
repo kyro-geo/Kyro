@@ -3366,6 +3366,8 @@ export interface components {
             url: string;
             /** Blocks */
             blocks: components["schemas"]["Block"][];
+            /** Html */
+            html: string;
         };
         /** CheckoutRequest */
         CheckoutRequest: {

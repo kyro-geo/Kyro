@@ -205,6 +205,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Password reset (D-113) and two-factor sign-in (D-114)
 - [ ] Email the owner when two-factor sign-in is turned on or off, or when the tries run out (after Q-019, D-114)
 - [x] Setup in six steps: topics with checkboxes, advanced details, competitors (D-116)
+- [x] Improve Pages: FAQs, JSON-LD and Evidence tabs, preview, Copy HTML (D-117)
 - [ ] Email the owner when the first measurement is finished (FR-2.14; after Q-019)
 - [ ] Offer "X vs Y" questions once competitors are known (FR-2.1)
 - [x] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51, D-113)

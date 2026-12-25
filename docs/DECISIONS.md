@@ -1663,3 +1663,18 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** a trial asks 5 more questions a week: about 5 x $0.23 a month on 3 engines, for 14 days.
 - **SRS replacement text:** SC-52.
 - **Reversible:** yes. The new columns can stay unused.
+
+## D-117: The parts of Improve Pages that had no screen
+
+- **Date:** 25 December 2026
+- **Affects:** FR-4.3, FR-4.5, FR-4.7, FR-4.12, BR-7, BR-15, BR-25
+- **Problem and evidence:** the API could build JSON-LD and keep the evidence list, but no screen used either (`docs/UI_AUDIT.md`), and the fixed text could only be downloaded.
+- **Decision:**
+  - **Preview:** the fixed section is shown as plain text, with the places to fill marked. Generated or crawled text is never put in the page as HTML, so nothing in it can run.
+  - **Copy HTML** copies escaped paragraphs and records the export. It replaces the button "I copied it".
+  - **JSON-LD** is built when the owner asks, for the page of the task. An FAQ block holds only FAQs the owner accepted, and the API checks each answer with the fact guard again. No model and no credit.
+  - **Evidence:** a crawled fact can be deleted, not edited, because the next crawl would bring the old wording back. A fact with a web address is an outside source; without one it is the owner's.
+- **Customer effect:** everything to place on the page is in one screen, and a wrong fact can be corrected before the next rewrite.
+- **Cost effect:** none.
+- **SRS replacement text:** none needed.
+- **Reversible:** yes.

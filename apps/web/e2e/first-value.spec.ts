@@ -287,6 +287,23 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText("Flagged", { exact: true })).toBeVisible();
     await expect(view.getByRole("button", { name: "Accept anyway" })).toBeVisible();
     await expect(view.getByRole("link", { name: "Download HTML" })).toBeVisible();
+    await expect(
+      view.getByRole("region", { name: "Preview of the fixed section" }).getByText(/Rs 2,000/),
+    ).toBeVisible();
+    await view.getByRole("tab", { name: "JSON-LD" }).click();
+    await view.getByRole("button", { name: "Build JSON-LD" }).click();
+    await expect(view.getByLabel("JSON-LD code")).toContainText('"@type": "Organization"');
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`jsonld-${name}.png`), fullPage: true });
+    await view.getByRole("tab", { name: "Evidence" }).click();
+    const fact = `Free parking behind the ${name} entrance`;
+    await view.getByLabel("Add a fact").fill(fact);
+    await view.getByRole("button", { name: "Add fact" }).click();
+    await expect(view.getByText(fact)).toBeVisible();
+    await noSidewaysScroll(view);
+    await view.screenshot({ path: testInfo.outputPath(`evidence-${name}.png`), fullPage: true });
+    await view.getByRole("button", { name: `Delete: ${fact}` }).click();
+    await expect(view.getByText(fact)).toHaveCount(0);
     await view.getByRole("tab", { name: "Measure" }).click();
     const measure = view.getByRole("region", { name: "Measure" });
     await expect(

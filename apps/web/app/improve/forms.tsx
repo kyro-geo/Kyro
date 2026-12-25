@@ -7,7 +7,6 @@ import {
   decide,
   type ImproveState,
   makeChangeSet,
-  markCopied,
   pullRequest,
   rewrite,
 } from "./actions";
@@ -103,10 +102,6 @@ export function MakeChangeSet({ brand, job }: { brand: string; job: string }) {
       busy="Preparing…"
     />
   );
-}
-
-export function Copied({ brand, change }: { brand: string; change: string }) {
-  return <Act action={markCopied} fields={{ brand, change }} label="I copied it" busy="Saving…" />;
 }
 
 export function ConfirmApplied({ brand, change }: { brand: string; change: string }) {

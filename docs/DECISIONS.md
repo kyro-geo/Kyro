@@ -1775,3 +1775,25 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none. The section makes no call.
 - **SRS replacement text:** None.
 - **Reversible:** yes.
+
+## D-127: The pricing section shows plans only
+
+- **Date:** 25 December 2026
+- **Affects:** FR-9.4, FT-105, S-1
+- **Problem and evidence:** The owner of the project asked to remove the "How credits work" and "Add-ons" panels, and to show visitors only what they need to choose a plan. The two panels took more height than the four plans.
+- **Decision:** The pricing section keeps the toggles, the plan cards, the trial line and "Compare all plan features". One link, "How credits and add-ons work", opens the Documentation page that already lists every credit cost, charging rule, top-up and add-on price from the same configuration. The app still shows the cost before each generation.
+- **Customer effect:** a shorter page. No price or rule is hidden: each is one link away.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-58.
+- **Reversible:** yes.
+
+## D-128: Three of the four candidate themes may have their own layout
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, S-1
+- **Problem and evidence:** After the first theme previews, the owner kept only Gauge and asked for three new themes with different layouts and design languages, so that they can compare whole versions and not only colours.
+- **Decision:** Gauge keeps the original layout. Atlas, Vitrine and Porcelain arrange the same sections, features and words in their own way. The rule in D-123 holds for the real pages until the owner chooses a theme; the choice also decides the layout. Only `/theme-preview` shows them.
+- **Customer effect:** none until a theme is chosen.
+- **Cost effect:** none.
+- **SRS replacement text:** None.
+- **Reversible:** yes.

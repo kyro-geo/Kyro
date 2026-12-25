@@ -4,8 +4,8 @@ import { noSidewaysScroll } from "./helpers";
 
 /** The public site (S-1, S-2, FR-9.1): every page works logged out, in both themes and at 360 px. */
 const PAGES = [
-  { path: "/", heading: "Get your brand into AI answers", draft: false },
-  { path: "/pricing", heading: "Plans you can read in one minute", draft: false },
+  { path: "/", heading: "Know if AI recommends you", draft: false },
+  { path: "/pricing", heading: "Start free. Pay when it earns its place.", draft: false },
   { path: "/docs", heading: "How Kyro works, and how to get the most from it", draft: false },
   { path: "/docs/cvi", heading: "Visibility score (CVI)", draft: false },
   { path: "/blog", heading: "Learn how AI search picks its answers", draft: false },

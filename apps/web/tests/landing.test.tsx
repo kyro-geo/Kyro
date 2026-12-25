@@ -28,9 +28,7 @@ test("the demo is labelled sample and shows no invented score or count (D-082)",
 test("the hero, trial line and engines come from the configuration (FR-9.1)", async () => {
   catalog.value = CATALOG;
   await draw();
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Get your brand into AI answers",
-  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Know if AI recommends you");
   expect(document.body.textContent).toContain("14-day Starter trial, no card needed");
   expect(document.body.textContent).toContain("Measured on Gemini · ChatGPT · Perplexity · Claude");
   expect(screen.getAllByRole("button", { name: "Analyze my website" })).toHaveLength(1);

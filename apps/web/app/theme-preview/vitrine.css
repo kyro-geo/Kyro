@@ -1,0 +1,706 @@
+/* Vitrine: glass panes over daylight. Glass is used where something lies behind it; dense
+   text keeps a nearly solid pane, so it reads the same everywhere. */
+
+[data-preview="vitrine"] {
+  --bar: light-dark(#0b5a66, #8fe3dc);
+  --bar-low: light-dark(#b4531f, #f5b58a);
+  --rival: light-dark(#83a4a8, #55777d);
+  --color-background: light-dark(#dcefec, #07222a);
+  --color-surface: light-dark(#f7fcfb, #113139);
+  --color-text: light-dark(#062c35, #ecf8f6);
+  --color-muted: light-dark(#3c575d, #c9e1e0);
+  --color-border: light-dark(#a9c7c7, #315259);
+  --color-accent: light-dark(#005a66, #8fe3dc);
+  --color-accent-soft: light-dark(#d3ebe8, #1c454c);
+  --color-button: light-dark(#083d48, #a6efe8);
+  --color-button-text: light-dark(#ffffff, #04252a);
+  --color-success: light-dark(#0f5a3c, #97e3bd);
+  --color-success-soft: light-dark(#cfeedd, #18463a);
+  --color-warning: light-dark(#71400c, #f7c79a);
+  --color-warning-soft: light-dark(#fbe6cf, #433220);
+  --color-error: light-dark(#9c2430, #ffb0ad);
+  --color-error-soft: light-dark(#fbdfe0, #4c2429);
+  --color-sidebar: light-dark(#f7fcfb, #0d2b33);
+  --color-subtle: light-dark(#e9f5f3, #0d2b33);
+  --color-ink: var(--color-button);
+  --color-ink-text: var(--color-button-text);
+  --color-feature: light-dark(#083d48, #a6efe8);
+  --color-band: var(--color-button);
+  --on-band: var(--color-button-text);
+  --stage: transparent;
+  --stage-text: var(--color-text);
+  --stage-muted: var(--color-muted);
+  --nav: var(--color-button);
+  --nav-text: var(--color-button-text);
+  --second: light-dark(#b4531f, #f5b58a);
+  --edge: light-dark(rgb(255 255 255 / 85%), rgb(214 255 250 / 24%));
+  --glass: light-dark(rgb(250 255 254 / 46%), rgb(150 220 220 / 10%));
+  --pane: light-dark(rgb(250 254 253 / 80%), rgb(17 49 57 / 84%));
+  --cast: light-dark(rgb(6 60 70 / 20%), rgb(0 10 14 / 55%));
+  --head: var(--mona), sans-serif;
+  --body: var(--mona), sans-serif;
+  --head-weight: 560;
+  --head-track: -0.045em;
+  --r-l: 28px;
+  --r-s: 14px;
+  --r-bar: 6px;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Daylight through a window: hard-edged planes, so the glass in front has something to blur. */
+[data-preview="vitrine"]::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 0 46%,
+      light-dark(rgb(255 255 255 / 60%), rgb(140 220 214 / 11%)) 46% 57%,
+      transparent 57% 61%,
+      light-dark(rgb(255 255 255 / 42%), rgb(140 220 214 / 7%)) 61% 66%,
+      transparent 66%
+    ),
+    linear-gradient(
+      118deg,
+      light-dark(#c4e6e2, #07222a),
+      light-dark(#d5ebf0, #0b2f3a) 42%,
+      light-dark(#fbe3c4, #3d3226) 78%,
+      light-dark(#f6c9ad, #55382a)
+    );
+}
+
+[data-preview="vitrine"] :is(.card, .tp-faq details, [class*="_compare"], li[class*="_plan"]),
+[data-preview="vitrine"] .vi-mosaic > li,
+[data-preview="vitrine"] .tp-section > [class*="_ask"],
+[data-preview="vitrine"] .tp-guides [class*="_cards"] a {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-l);
+  background: var(--pane);
+  box-shadow: 0 24px 48px -30px var(--cast);
+}
+
+[data-preview="vitrine"] nav[aria-label="Main"][class*="_bar"] {
+  border-color: var(--edge);
+  background: var(--glass);
+  box-shadow: 0 16px 36px -24px var(--cast);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+[data-preview="vitrine"] header [class*="_links"] {
+  border: 0;
+  background: none;
+}
+
+[data-preview="vitrine"] header [class*="_links"] details ul {
+  background: var(--color-surface);
+}
+
+/* Words left, a stage of glass right. */
+.vi-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  max-width: 1280px;
+  min-height: min(780px, calc(100svh - 90px));
+  margin: 0 auto;
+  padding: 48px 32px;
+}
+
+.vi-hero h1 {
+  font-size: clamp(46px, 5.9vw, 86px);
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.vi-words > p:not(.tp-small) {
+  max-width: 34em;
+  margin: 24px 0 30px;
+  color: var(--color-muted);
+  font-size: 19px;
+}
+
+.vi-stage {
+  --px: 0;
+  --py: 0;
+  position: relative;
+  height: 540px;
+  perspective: 1200px;
+}
+
+.vi-stage > div {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(calc(8deg - var(--py) * 14deg)) rotateY(calc(-16deg + var(--px) * 18deg));
+  transform-style: preserve-3d;
+  transition: transform 400ms var(--ease);
+}
+
+.vi-pane {
+  position: absolute;
+  padding: 26px;
+  border: 1px solid var(--edge);
+  border-radius: 28px;
+  background: var(--glass);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 40px 60px -34px var(--cast);
+  backdrop-filter: blur(14px) saturate(1.35);
+  animation: pane 900ms var(--ease) backwards;
+}
+
+.vi-pane small {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.vi-pane p {
+  margin: 0;
+}
+
+.vi-answer {
+  inset: 40px 40px 90px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transform: translateZ(0);
+}
+
+.vi-answer b {
+  font-size: 29px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.vi-answer i {
+  width: 88%;
+  height: 11px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+
+.vi-answer i:last-child {
+  width: 56%;
+}
+
+.vi-answer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.vi-answer mark {
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--color-button);
+  color: var(--color-button-text);
+  font-weight: 600;
+}
+
+.vi-range {
+  right: 0;
+  bottom: 14px;
+  width: 270px;
+  transform: translateZ(110px);
+  animation-delay: 140ms;
+}
+
+.vi-range strong {
+  display: block;
+  font-size: 76px;
+  font-weight: 560;
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+
+.vi-band {
+  display: block;
+  height: 10px;
+  margin: 8px 0 10px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-text) 14%, transparent) 38%,
+    var(--second) 38% 66%,
+    color-mix(in srgb, var(--color-text) 14%, transparent) 66%
+  );
+}
+
+.vi-named {
+  bottom: 0;
+  left: -14px;
+  width: 190px;
+  transform: translateZ(60px);
+  animation-delay: 240ms;
+}
+
+.vi-named p {
+  margin-top: 8px;
+  font-weight: 560;
+}
+
+/* The panes arrive from the depth they rest at. */
+@keyframes pane {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 40px, -220px);
+  }
+}
+
+/* A mosaic: wide and narrow panes take turns. */
+.vi-mosaic {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 44px !important;
+}
+
+.vi-mosaic > li {
+  display: grid;
+  grid-column: span 5;
+  align-content: space-between;
+  gap: 26px;
+  padding: 32px;
+}
+
+.vi-mosaic > li:is(:nth-child(1), :nth-child(4)) {
+  grid-column: span 7;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+}
+
+.vi-mosaic h3 {
+  font-size: 32px;
+}
+
+.vi-mosaic .tp-sample {
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--color-subtle);
+}
+
+[data-preview="vitrine"] .tp-section > [class*="_ask"] {
+  grid-template-columns: 5fr 7fr;
+}
+
+[data-preview="vitrine"] [class*="_askList"] {
+  background: none;
+}
+
+[data-preview="vitrine"] [class*="_askList"] li {
+  border: 0;
+  padding: 11px 0;
+  font-size: clamp(19px, 2vw, 27px);
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
+
+[data-preview="vitrine"] fieldset span {
+  background: var(--color-surface);
+}
+
+/* Plans: four panes, the full one in front. They lean to the pointer when it is over them. */
+[data-preview="vitrine"] .tp-pricing .tp-head {
+  margin-bottom: 32px;
+}
+
+[data-preview="vitrine"] .tp-pricing [class*="_toggles"] {
+  justify-content: flex-start;
+}
+
+[data-preview="vitrine"] .tp-pricing [class*="_center"] {
+  text-align: left;
+}
+
+[data-preview="vitrine"] [class*="_plans"] {
+  align-items: center;
+  perspective: 1400px;
+}
+
+[data-preview="vitrine"] li[class*="_plan"] {
+  min-height: 430px;
+  transition: transform 260ms var(--ease);
+}
+
+[data-preview="vitrine"] li[class*="_featured"] {
+  min-height: 500px;
+  background: var(--color-feature);
+  color: var(--color-button-text);
+}
+
+[data-preview="vitrine"]
+  li[class*="_featured"]
+  :is([class*="_for"], [class*="_price"] span, ul, h3) {
+  color: inherit;
+}
+
+[data-preview="vitrine"] li[class*="_featured"] [class*="_badge"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-preview="vitrine"] li[class*="_plan"]:hover {
+    transform: translateZ(40px) rotateX(3deg);
+  }
+}
+
+/* One guide large, two beside it. */
+[data-preview="vitrine"] .tp-guides [class*="_cards"] {
+  grid-template-columns: 7fr 5fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+[data-preview="vitrine"] .tp-guides [class*="_cards"] li:first-child {
+  grid-row: span 2;
+}
+
+[data-preview="vitrine"] .tp-guides [class*="_cards"] a {
+  height: 100%;
+}
+
+[data-preview="vitrine"] .tp-guides li:first-child [class*="_art"] {
+  height: 300px;
+}
+
+[data-preview="vitrine"] .tp-guides li:first-child strong {
+  font-size: 32px;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+[data-preview="vitrine"] .tp-guides li:not(:first-child) [class*="_art"] {
+  height: 70px;
+}
+
+[data-preview="vitrine"] .tp-faq > div:last-child {
+  columns: 2;
+  column-gap: 16px;
+  margin-top: 36px;
+}
+
+[data-preview="vitrine"] .tp-faq details {
+  margin-bottom: 16px;
+  padding: 0 24px;
+  break-inside: avoid;
+}
+
+[data-preview="vitrine"] footer {
+  border-color: var(--edge);
+  background: var(--glass);
+}
+
+@media (max-width: 1000px) {
+  .vi-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 40px 16px;
+  }
+
+  .vi-stage {
+    height: 570px;
+  }
+
+  .vi-answer {
+    inset: 20px 0 150px;
+  }
+
+  .vi-named {
+    display: none;
+  }
+
+  .vi-stage > div,
+  .vi-pane {
+    transform: none;
+  }
+
+  .vi-mosaic > li:nth-child(n) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-preview="vitrine"] .tp-section > [class*="_ask"],
+  [data-preview="vitrine"] .tp-guides [class*="_cards"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  [data-preview="vitrine"] .tp-faq > div:last-child {
+    columns: 1;
+  }
+
+  [data-preview="vitrine"] li[class*="_plan"]:nth-child(n) {
+    min-height: 0;
+  }
+}
+
+/* Dashboard: a floating pane of navigation and a mosaic with the score in the middle. */
+[data-preview="vitrine"] #dashboard .card {
+  padding: 24px;
+}
+
+[data-preview="vitrine"] #dashboard .card > h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+[data-preview="vitrine"] #dashboard h1 {
+  font-size: 40px;
+  letter-spacing: var(--head-track);
+}
+
+[data-preview="vitrine"] #dashboard .kpi strong {
+  font-size: 40px;
+  letter-spacing: var(--head-track);
+}
+
+[data-preview="vitrine"] #dashboard [class*="_top"] {
+  border: 0;
+  background: none;
+}
+
+@media (min-width: 801px) {
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard aside {
+    top: 16px;
+    height: calc(100vh - 32px);
+    margin: 16px 0 16px 16px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-l);
+    background: var(--glass);
+    box-shadow: 0 24px 48px -30px var(--cast);
+    backdrop-filter: blur(18px);
+  }
+}
+
+@media (min-width: 901px) {
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main > .row {
+    order: -9;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main [aria-labelledby="index"] {
+    grid-column: span 5;
+    grid-row: span 2;
+    order: -8;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="engines"] {
+    grid-column: span 7;
+    order: -8;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="did-it-work"] {
+    grid-column: span 7;
+    order: -7;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main > [class*="_kpis"] {
+    order: -6;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main > .note {
+    order: -5;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main [aria-labelledby="voice"] {
+    grid-column: span 7;
+    order: -4;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="readiness"] {
+    grid-column: span 5;
+    order: -4;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="ai-traffic"] {
+    grid-column: span 8;
+    order: -3;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="channels"] {
+    grid-column: span 4;
+    order: -2;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    > [class*="_columns"]:last-of-type
+    > .card {
+    grid-column: span 6;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="google-clicks"] {
+    grid-column: 1 / -1;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard main [aria-labelledby="fix"] {
+    grid-column: span 5;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"])
+    #dashboard
+    main
+    [aria-labelledby="questions"] {
+    grid-column: span 7;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard [class*="_ring"] {
+    width: 230px;
+    margin: 24px auto;
+  }
+
+  [data-preview="vitrine"]:not([data-layout="original"]) #dashboard [class*="_ring"] strong {
+    font-size: 78px;
+    letter-spacing: -0.06em;
+  }
+}
+
+/* ------------------------------ The same glass on the product's own layout, for the comparison */
+
+[data-layout="original"][data-preview="vitrine"] section[class*="_hero"] {
+  padding-block: 96px 88px;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_hero"] h1 {
+  font-size: clamp(36px, 7.6vw, 104px);
+  letter-spacing: -0.055em;
+}
+
+/* The signs are glass discs and the highlighted words lie on a pane. */
+[data-layout="original"][data-preview="vitrine"] [class*="_signs"] i {
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 12px 20px -12px var(--cast);
+  backdrop-filter: blur(10px) saturate(1.3);
+  animation: pane 900ms var(--ease) backwards;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_signs"] i:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_signs"] i:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_signs"] i:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_signs"] i:nth-child(5) {
+  animation-delay: 180ms;
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_hatch"] {
+  margin-top: 0.1em;
+  padding: 0.02em 0.2em 0.1em;
+  border-color: var(--edge);
+  border-radius: 0.24em;
+  background: var(--glass);
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 34px 50px -34px var(--cast);
+  backdrop-filter: blur(14px) saturate(1.35);
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_cta"] a:not([class*="_ink"]) {
+  border-color: var(--edge);
+  background: var(--pane);
+}
+
+[data-layout="original"][data-preview="vitrine"] section > :is(h2, [class*="_about"] h2) {
+  font-size: clamp(32px, 4.6vw, 60px);
+}
+
+/* The walk-through lies back in space and rises flat as it is scrolled to. */
+[data-layout="original"][data-preview="vitrine"] section[class*="_dark"] {
+  perspective: 1400px;
+}
+
+[data-layout="original"][data-preview="vitrine"] main [class*="_frame"] {
+  border: 1px solid var(--edge);
+  background: var(--pane);
+  box-shadow: 0 50px 80px -44px var(--cast);
+}
+
+@supports (animation-timeline: view()) {
+  [data-layout="original"][data-preview="vitrine"] main [class*="_frame"] {
+    transform-origin: 50% 100%;
+    animation: rise linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 90%;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: rotateX(18deg) scale(0.94);
+  }
+}
+
+[data-layout="original"][data-preview="vitrine"] main [class*="_chrome"] {
+  border-color: var(--color-border);
+  background: transparent;
+}
+
+[data-layout="original"][data-preview="vitrine"] main section > [class*="_ask"] {
+  border: 1px solid var(--edge);
+  border-radius: var(--r-l);
+  background: var(--pane);
+  box-shadow: 0 24px 48px -30px var(--cast);
+}
+
+[data-layout="original"][data-preview="vitrine"] main [class*="_cards"] a,
+[data-layout="original"][data-preview="vitrine"] main [class*="_faq"] details {
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--pane);
+  box-shadow: 0 24px 48px -30px var(--cast);
+}
+
+[data-layout="original"][data-preview="vitrine"] [class*="_plans"] {
+  align-items: stretch;
+}
+
+[data-layout="original"][data-preview="vitrine"] li[class*="_plan"] {
+  min-height: 0;
+}
+
+[data-layout="original"][data-preview="vitrine"] #dashboard [class*="_sidebar"] {
+  border-right: 1px solid var(--edge);
+  background: var(--glass);
+}
+
+[data-layout="original"][data-preview="vitrine"] main [class*="_faq"] {
+  display: grid;
+  gap: 10px;
+  border: 0;
+}
+
+[data-layout="original"][data-preview="vitrine"] main [class*="_faq"] details {
+  padding-inline: 24px;
+}

@@ -20,7 +20,7 @@ const Line = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 /** The shape of each result. No score, count or percentage: nothing here was measured (D-082). */
-const STEPS: Step[] = [
+export const STEPS: Step[] = [
   {
     tab: "Crawl",
     title: "Crawl your site",

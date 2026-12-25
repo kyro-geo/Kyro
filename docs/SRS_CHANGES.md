@@ -171,3 +171,7 @@ In FR-8.5, replace "calling the writing LLM" with "calling the configured assist
 
 In FR-10.18, add: "The monthly report email is sent on the 1st of the month, for each brand measured in the month before. It links to the print page of FR-8.3, which the user saves as a PDF. It attaches no file."
 
+
+## SC-58 (D-127): The pricing section shows plans only
+
+In FR-9.4, replace "a “How credits work” panel (credit costs and charging rules), an Add-ons panel (top-ups and extra questions, with the payment provider for the chosen currency)" with "a link to the Documentation page on credits and add-ons (credit costs, charging rules, top-ups and extra questions)".

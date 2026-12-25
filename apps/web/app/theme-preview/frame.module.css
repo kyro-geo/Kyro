@@ -35,6 +35,17 @@
   text-decoration: none;
 }
 
+.bar small {
+  display: none;
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.bar a[aria-current] small {
+  display: inline;
+}
+
 .bar a[aria-current] {
   background: #fff;
   color: #111;

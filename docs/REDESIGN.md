@@ -1,6 +1,6 @@
 # Redesign: findings and themes
 
-Branch `redesign/ui`. The layout stays; colour, type, corners, motion and component states change (D-123). Previews: `/theme-preview` (temporary).
+Branch `redesign/ui`. Gauge keeps the original layout; the three other themes each show their own (D-123, D-128). Previews: `/theme-preview` (temporary).
 
 ## 1. Findings on the app before the redesign
 
@@ -69,41 +69,38 @@ Some of these are part of the layout that stays. The theme can restyle them but 
 
 ## 2. The four themes
 
-Every theme has a light and a dark mode, because the site keeps its switch. The first mode named is the one it was designed for; the palette is for that mode.
+Second round. The owner kept Gauge from the first round and asked for three new themes with different design languages, their own layouts, light 3D, glass and soft relief. Roll Call, Blue Pencil and Signboard were dropped. Pages, features, facts and words are the same in all four, and every theme has a light and a dark mode.
 
-|                         | Gauge                                                             | Roll Call                                                          | Blue Pencil                          | Signboard                                                          |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------ |
-| Idea                    | Kyro as a measuring instrument: a reading and its tolerance       | A departures-style board: a lit tile means the assistant named you | An AI answer marked up by an editor  | The painted shop signs of Pakistan: getting your name seen         |
-| Main mode               | Light                                                             | Dark                                                               | Light                                | Light                                                              |
-| Background, surface     | `#eef1f0`, `#ffffff`                                              | `#0d1411`, `#15201b`                                               | `#ffffff`, `#ffffff`                 | `#e6f0ea`, `#ffffff`                                               |
-| Text, muted, border     | `#14191a`, `#536061`, `#c2cac9`                                   | `#edf3ec`, `#a3b5ab`, `#2b3b34`                                    | `#1a1d23`, `#586070`, `#d3d9e3`      | `#0b2a20`, `#486156`, `#b5cabf`                                    |
-| Accent                  | `#c4360a`                                                         | `#ffbd3e`                                                          | `#0a55bf`                            | `#c02320` with `#ffc727` and `#0a4b39`                             |
-| Success, warning, error | `#1b6b45`, `#6f4a00`, `#a3123f`                                   | amber tile `#ffbd3e`, dim tile `#213029`, `#ff9d94`                | `#1a6e45`, `#7a4a00`, `#b3261e`      | `#0b5a34`, `#6b4300`, `#a01c19`                                    |
-| Type                    | Archivo, wide; Martian Mono for figures                           | Sofia Sans Extra Condensed; Sofia Sans                             | Literata; Hanken Grotesk             | Lalezar; Readex Pro                                                |
-| Corners, depth          | 2 to 3 px, ruled lines                                            | 4 to 6 px, flat tiles                                              | 6 to 8 px, thin lines                | 11 to 16 px, painted inner line                                    |
-| Density                 | As the original                                                   | As the original, larger headings                                   | As the original                      | As the original                                                    |
-| Motion                  | Precise: bars settle on a reading                                 | Mechanical: tiles turn in order                                    | Calm: one stroke of the pencil       | Confident: painted from left to right                              |
-| Signature moment        | The headline's wide guess closes to the measured range on a ruler | "Named" tiles turn over, one after another                         | The highlighter crosses "AI answers" | The sign "AI answers" is painted                                   |
-| Strength                | Shows honest measurement best                                     | Strongest from the back of a room                                  | Easiest to read for long             | Belongs to its customers; no competitor looks like it              |
-| Risk                    | Can feel cold                                                     | A dark, loud board can tire on long pages                          | The least surprising                 | Must stay restrained in the app, and red must not read as an error |
+|                   | Gauge                                              | Atlas                                                              | Vitrine                                                             | Porcelain                                                              |
+| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Design language   | Swiss modernism                                    | Editorial, with 3D                                                 | Glass, with a bento grid                                            | Soft relief (neumorphism) with real controls                           |
+| Main mode         | Light                                              | Dark                                                               | Light                                                               | Light                                                                  |
+| Ground, accent    | `#eef1f0`, `#c4360a`                               | `#16090d`, `#ffb3bf`                                               | `#dcefec`, `#005a66`                                                | `#e8eaef`, `#1b3fb8`                                                   |
+| Type              | Archivo, wide; Martian Mono                        | Hedvig Letters Serif; Instrument Sans                              | Mona Sans                                                           | Wix Madefor Display                                                    |
+| Landing layout    | The original                                       | Tall opening screen; questions as a ledger; plans as rows          | Words beside a stage of panes; four steps as a mosaic               | The first screen is a device whose keys choose the questions           |
+| Dashboard layout  | The original                                       | Menu along the top; score, then fixes, then questions; no cards    | Floating menu; score beside engines and results                     | Menu as a keypad; score, engines and first fixes side by side          |
+| 3D                | A field of marks that settles into a peak (canvas) | A globe set in customers' questions, with one name lit (canvas)    | Panes at three depths that lean to the pointer (CSS)                | A leaning console, a knob that points at the choice, a switch (CSS)    |
+| Strength          | Shows honest measurement best                      | The strongest first impression; the idea is clear without a word   | Friendly and modern; shows the product at once                      | The visitor uses the product in the first screen                       |
+| Risk              | Can feel cold                                      | Rows without cards need care on the dense app pages                | Glass is a common style; it needs the daylight behind it            | Soft edges are weak by nature, so every state also needs a second sign |
 
-### References
+**Recommendation: Atlas.** Its picture says what Kyro does: customers' questions, and one name among them.
 
-| Theme       | Reference                                                                                                                   | What was taken                                    |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Gauge       | https://teenage.engineering                                                                                                 | Few colours, small precise marks                  |
-| Gauge       | https://service-manual.ons.gov.uk/data-visualisation/guidance/showing-uncertainty-in-charts                                 | Show the range together with the estimate         |
-| Roll Call   | https://www.vestaboard.com (top of the page only)                                                                           | Tiles that turn to a new state                    |
-| Roll Call   | https://data.europa.eu/apps/data-visualisation-guide/frequencies (search summary only)                                      | Countable units instead of a smooth bar           |
-| Blue Pencil | https://ia.net/writer                                                                                                       | Reading comes first; one accent                   |
-| Blue Pencil | https://web.hypothes.is                                                                                                     | Marks on top of a text                            |
-| Signboard   | https://www.thenews.com.pk/tns/detail/564428-painted-town-red, https://herald.dawn.com/news/1153417 (search summaries only) | Heavy hand-painted letters, red, yellow and green |
-| All         | https://peec.ai, https://www.tryprofound.com, https://otterly.ai                                                            | The look of the category, to stay away from it    |
+**Third round.** The owner prefers Vitrine and asked to see it on the original layout too. `/theme-preview/compare` shows both side by side at a real screen width; scrolling one scrolls the other. On the original layout the glass is in the bar, the signs and the highlighted words of the headline, and the walk-through rises flat as it is scrolled to.
 
-Dribbble, Pinterest, Mobbin and Awwwards could not be used. Screenshots from them are welcome.
+### Sources
 
-**Recommendation: Signboard.** Kyro helps a business get its name in front of buyers, which is what a painted shop sign does, and it is the only theme that could not belong to another product.
+- The globe follows the idea of "Globe Type Study" (MengTo, MIT): https://21st.dev/@mengto/components/globe-study
+- The leaning panes follow "Animated 3D Perspective Hero with Floating Glass Layers": https://21st.dev/@themeocean/components/animated-3d-perspective-hero-with-floating-glass-layers
+
+Both are written again by hand, without a new dependency.
+
+Sites studied for the category: geooptimizer.ai, geoptie.com, optimizegeo.ai, geoptimizer.io. Taken: plain, specific words and evidence near the top. Avoided: their navy gradients, white with Geist, black with purple, and paper with amber. geooptimizerai.org answered with a bot check and was not seen.
 
 ## 3. Checks on the previews
 
-Measured on the production build at 1440, 768 and 390 px in the main mode, and at 1440 in the other mode: no sideways overflow and no text below WCAG AA. The first 12 Tab stops of each theme have a visible focus ring. No animation runs under reduced motion.
+Measured on the production build:
+
+- No sideways overflow at 1440, 1024 (landing pages), 768 and 390 px, and no text on a solid ground below WCAG AA. Text on glass was calculated against the brightest and darkest parts of the background.
+- The first 12 Tab stops of each theme have a visible focus ring.
+- Under reduced motion only colours change; nothing moves.
+- Each scene comes to rest and then moves only with the pointer or the scroll. On the development machine all run at about 60 frames a second; with the processor slowed four times, Atlas runs at 22 to 26 and the others at 40 or more.

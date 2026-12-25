@@ -16,11 +16,14 @@ export function Frame({
   theme,
   screen,
   mode,
+  bare,
   children,
 }: {
   theme: string;
   screen: string;
   mode: "light" | "dark";
+  /** Without the switcher, for the two panes of the comparison. */
+  bare: boolean;
   children: ReactNode;
 }) {
   const [run, setRun] = useState(0);
@@ -30,6 +33,7 @@ export function Frame({
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = mode;
   }, [mode, theme]);
+  if (bare) return children;
   return (
     <>
       <div key={`${theme}-${screen}-${run}`}>{children}</div>
@@ -38,8 +42,12 @@ export function Frame({
           {THEMES.map((t) => (
             <Link key={t.id} href={to(t.id, screen)} aria-current={t.id === theme || undefined}>
               {t.name}
+              <small>{t.language}</small>
             </Link>
           ))}
+        </div>
+        <div>
+          <Link href={`/theme-preview/compare?screen=${screen}`}>Compare Vitrine layouts</Link>
         </div>
         <div>
           {SCREENS.map((s) => (

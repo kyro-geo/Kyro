@@ -747,14 +747,6 @@
   border-color: var(--color-surface);
 }
 
-.panels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.panel,
 .compare {
   padding: 22px 24px;
   border: 1px solid var(--color-border);
@@ -763,34 +755,6 @@
   font-size: 15px;
 }
 
-.panel table {
-  margin: 8px 0;
-}
-
-.panel th,
-.panel td {
-  padding: 4px 0;
-  border: 0;
-  color: var(--color-text);
-  font-size: 15px;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.panel td {
-  font-weight: 700;
-  text-align: right;
-}
-
-.panel ul {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0;
-  padding-left: 18px;
-}
-
-.panel caption,
 .compare caption {
   text-align: left;
 }
@@ -870,7 +834,6 @@
 
 @media (max-width: 700px) {
   .plans,
-  .panels,
   .ask,
   .stage {
     grid-template-columns: minmax(0, 1fr);
@@ -882,6 +845,10 @@
 
   .hero {
     padding: 56px 16px;
+  }
+
+  .hero h1 {
+    font-size: min(44px, 10.4vw);
   }
 
   .dark {

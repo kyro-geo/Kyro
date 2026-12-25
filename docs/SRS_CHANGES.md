@@ -163,3 +163,7 @@ In FR-2.12, add: "Test new query asks one new question at once on every engine o
 
 In FR-8.7, add: "The user opens a ticket on the Help page, on every plan, and sees its status (Waiting for the team, Answered, Closed) and the answers there. Emails to the team and to the user name no text of the ticket. An account can open 5 tickets and send 20 messages a day." In S-14, add the Help page.
 
+## SC-55 (D-120): The assistant's model and checks
+
+In FR-8.5, replace "calling the writing LLM" with "calling the configured assistant model". In FR-8.6, add: "Before an answer is shown, the server checks that every number in it stands in the injected context and that it makes no promise, forecast or claim of cause. An answer that fails becomes a support ticket (BR-33). Answers are in English until the checks read other languages. A question that asks for a promise gets a fixed answer without a model." In API-17, the request is brand_id, module, message and up to three earlier questions; the reply is answer, link, ticket_id and the messages left today.
+

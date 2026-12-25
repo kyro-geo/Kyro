@@ -118,7 +118,7 @@ def build(
             {"task": t.title[:200], "priority": t.priority, "why": [w[:200] for w in t.why[:2]]}
             for t in fix_first(brand, user, connection)
         ]
-        return rows or "no open task"
+        return {"how_many_shown": len(rows), "tasks": rows} if rows else "no open task"
 
     def competitors() -> dict[str, Any]:
         found = list_competitors(brand, user, connection)

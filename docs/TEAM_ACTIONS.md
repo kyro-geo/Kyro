@@ -16,6 +16,7 @@ The web app deploys from `main` by itself. The API and the worker are not hosted
   - `20261227100000_sign_up.sql` (full name, accepted terms, one free scan for each website; D-113)
   - `20261227110000_setup_details.sql` (the details typed in setup, and whether the setup is finished; D-116)
   - `20261227120000_new_questions.sql` (the week a new question starts to count; D-118)
+  - `20261227130000_assistant_flag.sql` (the switch of the assistant, off; D-120, and Q-031 for turning it on)
 - **B. Turnstile keys on Vercel** (Q-026): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. **Until both are there, the hosted site takes no new accounts.** Signing in and resetting a password work. Do not switch on Supabase's own CAPTCHA setting.
 - **C. Supabase Auth, URL configuration:** the redirect allow-list must contain `<SITE_URL>/auth/confirm**`, so that the reset link (`/auth/confirm?next=reset`) returns to Kyro.
 

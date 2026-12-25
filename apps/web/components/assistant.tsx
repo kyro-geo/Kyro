@@ -54,6 +54,7 @@ export function Assistant({
       .slice(-EARLIER)
       .map((line) => line.text);
     setText("");
+    input.current?.focus(); // A pressed button is switched off while Kyro reads.
     setBusy(true);
     setLines((now) => [...now, { from: "you", text: message }]);
     let said: Line;

@@ -6,22 +6,26 @@ never guesses. It is behind the feature flag `assistant`, off until the team tur
 message counts against the plan's daily limit and the spend caps.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+from functools import lru_cache
 from importlib.resources import files
+from threading import Lock
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from kyro_api import support
 from kyro_api.assistant import context as contexts
 from kyro_api.assistant import rules
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import limits, own_brand
+from kyro_api.brands import Brand, limits, own_brand
 from kyro_api.db import Database
 from kyro_api.entitlements import Entitlements
 from kyro_api.errors import problem, responses
@@ -29,6 +33,7 @@ from kyro_api.improve.writer import PRICES, Writer, schema
 from kyro_api.measure.provider import MILLION, ProviderError, Usage, price_in
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
 from kyro_api.settings import Settings, get_settings
+from kyro_api.text import is_plain
 
 log = structlog.stdlib.get_logger(__name__)
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -48,6 +53,11 @@ MAX_INPUT_TOKENS = int(
     (2 * (contexts.MOST_CHARS + (1 + MAX_EARLIER) * MAX_QUESTION) + len(PROMPT)) / 1.5
 )
 TIMEOUT = 8.0  # FR-8.5: an answer within 10 s, with the time to read the data.
+MOST_FAILURES = 10  # A failed message is given back, but not without end.
+# Each message holds one of the API's 10 database connections while the model writes.
+MOST_AT_ONCE = 4
+_working: set[UUID] = set()
+_lock = Lock()
 
 Screen = Literal[
     "dashboard", "scan", "queries", "competitors", "improve", "results", "blog", "pages",
@@ -105,10 +115,23 @@ class Message(support.Lines):
         default=[], max_length=MAX_EARLIER
     )
 
+    @field_validator("earlier")
+    @classmethod
+    def storable_lines(cls, value: list[str]) -> list[str]:
+        if not all(is_plain(text, lines=True) for text in value):
+            raise ValueError("Use plain text.")
+        return value
+
+
+@lru_cache(maxsize=2)
+def _writer(key: str, model: str) -> Writer:
+    """One client for the process, so that its circuit breaker sees every call."""
+    return Writer(key, model)
+
 
 def get_writer(settings: Annotated[Settings, Depends(get_settings)]) -> Writer | None:
     key = settings.anthropic_api_key.get_secret_value()
-    return Writer(key, settings.assistant_model) if key else None
+    return _writer(key, settings.assistant_model) if key else None
 
 
 def get_spend_guard(
@@ -158,13 +181,33 @@ def get_assistant(
 
 
 def ask(writer: Writer, content: str) -> tuple[Proposal, Usage]:
-    found, usage = writer.structured(
-        PROMPT, content, schema(Proposal), max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT
-    )
+    try:
+        found, usage = writer.structured(
+            PROMPT, content, schema(Proposal), max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT
+        )
+    except ProviderError as error:
+        if error.code != "provider_timeout":
+            raise
+        raise ProviderError("assistant_timeout", maybe_billed=True) from None
     try:
         return Proposal.model_validate(found), usage
     except ValidationError:
         raise ProviderError("rewrite_invalid", usage=usage) from None
+
+
+@contextmanager
+def _one_at_a_time(user: UUID) -> Iterator[None]:
+    """One message for each account, and a few for the process, so that the assistant can never
+    take the database connections of every other screen."""
+    with _lock:
+        if user in _working or len(_working) >= MOST_AT_ONCE:
+            raise problem(429, "assistant_busy", "The assistant is busy. Try again in a moment.")
+        _working.add(user)
+    try:
+        yield
+    finally:
+        with _lock:
+            _working.discard(user)
 
 
 @router.post("", operation_id="askAssistant", responses=responses(400, 401, 403, 404, 429, 503))
@@ -180,6 +223,26 @@ def ask_assistant(
         raise problem(503, "assistant_off", "The assistant is not switched on yet.")
     brand = own_brand(body.brand_id, user, connection)
     rights = limits(connection, user)
+    with _one_at_a_time(user):
+        return _answer(connection, rights, brand, body, writer, guard)
+
+
+def _answer(
+    connection: Connection, rights: Entitlements, brand: Brand, body: Message, writer: Writer,
+    guard: SpendGuard,
+) -> AssistantReply:  # fmt: skip
+    user = rights.user_id
+    failed = connection.execute(
+        "select count(*) from usage_events where user_id = %s and metric = %s "
+        "and period_start = %s and released_at is not null",
+        (user, METRIC, rights.period_start(METRIC)),
+    ).fetchone()
+    if failed and failed[0] >= MOST_FAILURES:
+        raise problem(
+            429, "assistant_paused",
+            "The assistant failed several times today. Ask the team instead. It starts again at "
+            "00:00 UTC.",
+        )  # fmt: skip
     # Never from the client: a repeated key would be a free message.
     key = f"assistant:{uuid4()}"
     try:

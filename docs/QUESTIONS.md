@@ -221,6 +221,10 @@ One test asks 1 question and uses one spot-check, which can hold 5. It is the on
 ### Q-030: Support tickets (D-119)
 **Defaults:** 5 tickets and 20 messages a day for each account; everybody in the admin console gets the email about a new ticket; Kyro promises no answer time. Tell us if you want other limits, one support address, or a promised answer time on the page.
 
+### Q-031: Turn the assistant on (D-120)
+The assistant is built and switched off. Before customers see it, somebody on the team should apply the migration `20261227130000_assistant_flag.sql`, set `ANTHROPIC_API_KEY`, turn on the flag `assistant` in the admin console on staging, ask about 20 real questions in English, Urdu and Roman Urdu, and read the answers.
+**Defaults:** off; Claude Haiku 5.5; answers in English also to Urdu questions, because the checks against promises read only English; 5, 20, 50 and 100 messages a day, as the plans configuration already said. Tell us if you want another model (Sonnet costs about 20 times as much a message) or other limits.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

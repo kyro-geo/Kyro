@@ -199,3 +199,36 @@ def test_it_is_off_without_the_flag_or_a_key_and_private(
     assert api.get(PATH, headers=headers).json()["enabled"] is False
     assert code(ask(api, headers, brand, "What now?")) == (503, "assistant_off")
     assert sent == [] and used(db, brand) == 0
+
+
+def test_failures_do_not_repeat_without_end(
+    api: TestClient, db: Connection, owner: tuple[dict[str, str], str]
+) -> None:
+    headers, brand = owner
+    sent = replying(api, db, says("x"), stop="refusal")
+    for _ in range(assistant.MOST_FAILURES):
+        assert ask(api, headers, brand, "What now?").status_code == 503
+    assert code(ask(api, headers, brand, "What now?")) == (429, "assistant_paused")
+    assert len(sent) == assistant.MOST_FAILURES
+
+
+def test_one_message_at_a_time(
+    api: TestClient, db: Connection, owner: tuple[dict[str, str], str]
+) -> None:
+    headers, brand = owner
+    inside: list[tuple[int, str]] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        inside.append(code(ask(api, headers, brand, "And now?")))
+        raise httpx2.ReadTimeout("slow")
+
+    replying(api, db)
+    writer = Writer("test-key", MODEL, transport=httpx2.MockTransport(answer))
+    api.app.dependency_overrides[assistant.get_writer] = lambda: writer  # type: ignore[attr-defined]
+    assert code(ask(api, headers, brand, "What now?")) == (503, "assistant_failed")
+    assert inside == [(429, "assistant_busy")] and used(db, brand) == 0
+    # A short deadline must not pause the provider for the other jobs (D-035).
+    codes = db.execute("select error_code from llm_calls where purpose = 'assistant'").fetchall()
+    assert codes == [("assistant_timeout",)]
+    replying(api, db, says("Read your open tasks."))
+    assert ask(api, headers, brand, "What now?").status_code == 200

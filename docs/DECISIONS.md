@@ -1711,3 +1711,26 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none, except the team's time and a few emails.
 - **SRS replacement text:** SC-54.
 - **Reversible:** yes.
+
+## D-120: The assistant answers with a small model, and the server checks every answer
+
+- **Date:** 25 December 2026
+- **Affects:** FR-8.5, FR-8.6, FR-8.7, BR-27, BR-30, BR-33, S-14, SEC-9, API-17, D-010, D-119
+- **Problem and evidence:** The SRS asks for the writing model (Claude Sonnet 5.5, $2 and $10 for a million tokens). A message sends about 3,000 tokens and gets up to 500 back, about $0.011. Starter's 20 messages a day at full use would cost about $6.60 a month, a third of its price, and the pricing model has no line for it. An instruction to "answer only from the context" also does not prove that a model did so.
+- **Options:** A: Sonnet, with fewer messages. B: Claude Haiku 5.5 ($0.10 and $0.50 for a million tokens; its documentation names chat as a use), with checks on the server. C: no model, only fixed answers.
+- **Decision:** B.
+  - The model is `ASSISTANT_MODEL`, `claude-haiku-5-5` by default. A message costs about $0.0006 with the same estimate.
+  - Every message carries the fields of FR-8.6, as the screens show them. A part that the plan does not include, or that was not measured, says so.
+  - The server shows an answer only when every number in it stands in that data, and when no rule finds a promise, a forecast or a claim of cause in it. Any other answer, and any question the data cannot answer, becomes a support ticket.
+  - **Answers are in English for now, whatever the language of the question.** The rules read English only, so an answer in Urdu or Roman Urdu is not shown but passed to the team.
+  - One message at a time for each account and four for the API process, because each holds a database connection while the model writes. After 10 failed messages in a day the assistant refuses until 00:00 UTC, so that messages that are given back cannot repeat without end. The assistant's own timeout of 8 seconds does not count towards the pause of a provider (D-035).
+  - A question that asks for a promise gets one fixed answer, and a wish to talk to a person opens a ticket. Neither calls a model.
+  - The daily limits are the plans' `assistant_messages_day` (5, 20, 50 and 100). Over the limit the answer is HTTP 429 with the reset time (00:00 UTC), on every plan. When the model fails or a spend cap is reached, the message is given back.
+  - Messages are not stored, except the question in a ticket. The model gets up to three earlier questions of the open panel.
+  - The feature flag `assistant` is off until the team turns it on in the admin console. While it is off, or without a Claude key, no screen shows the button; the Help page stays.
+- **Customer effect:** plain answers about their own numbers, and a person when there is no answer.
+- **Cost effect:** estimated $0.36 a month for Starter at 20 messages every day. The real cost is in `llm_calls`, purpose `assistant`.
+- **Known limits of the checks:** they are rules, not proof. A true number with the wrong name beside it ("your readiness is 31" when 31 is the index) passes, and so can a promise in unusual words. A correct answer can be refused; it then reaches the team. This is why the assistant stays off until the team has read real answers (Q-031).
+- **Not checked:** no real answer of the model was read, and no real answer time was measured: no paid call is made in development.
+- **SRS replacement text:** SC-55.
+- **Reversible:** yes (`feature_flags.assistant`, `ASSISTANT_MODEL`).

@@ -166,6 +166,7 @@ _EVENTS = {
     "user_modified": "Account details changed",
     "user_recovery_requested": "Password reset requested",
     "identity_unlinked": "Sign-in method removed",
+    "factor_unenrolled": "Authenticator app removed",
     "mfa_code_login": "Code from the authenticator app accepted",
 }
 # Only the events above and sign-ins; token refreshes would bury them. The last 90 days.
@@ -238,7 +239,8 @@ def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity
 
 
 # Six digits can be guessed when nobody counts (D-114). Ten wrong codes in an hour are not a slip of
-# the finger.
+# the finger. This counts the tries made through Kyro's pages; for calls straight to the sign-in
+# service only its own limit applies (the accepted risk in D-114).
 CODE_TRIES_PER_HOUR = 10
 
 

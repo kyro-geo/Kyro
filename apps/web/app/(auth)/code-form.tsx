@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { CONTACT } from "@/lib/contact";
+
 import { enterCode, logOut, type AuthState } from "./actions";
 import { keepFields } from "./auth-form";
 import styles from "./auth.module.css";
@@ -21,10 +23,12 @@ export function CodeForm({ reset }: { reset: boolean }) {
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={9}
+          aria-invalid={state.error ? true : undefined}
+          aria-describedby={state.error ? "code-error" : undefined}
           required
         />
         {state.error && (
-          <p className="note error" role="alert">
+          <p id="code-error" className="note error" role="alert">
             {state.error}
           </p>
         )}
@@ -33,8 +37,8 @@ export function CodeForm({ reset }: { reset: boolean }) {
         </button>
       </form>
       <p className="muted">
-        Lost your phone? Write to us from the email address of your account. We check that it is you
-        before we turn two-factor sign-in off.
+        Lost your phone? Write to {CONTACT} from the email address of your account. We check that it
+        is you, which takes at least a day, before we turn two-factor sign-in off.
       </p>
       <form action={logOut}>
         <button type="submit">Use another account</button>

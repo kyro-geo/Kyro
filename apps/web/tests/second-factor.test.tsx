@@ -85,6 +85,15 @@ test("the code page is only for a session that owes a code", async () => {
   await expect(CodePage(query())).rejects.toThrow("redirect:/login");
 });
 
+test("another kind of factor, or no answer, never loops or signs in", async () => {
+  signedIn([{ id: "f2", status: "verified", factor_type: "phone" }]);
+  render(await CodePage(query()));
+  expect((await enterCode({}, form({ code: "123456" }))).error).toMatch(/needs help/);
+  expect(mfa.challengeAndVerify).not.toHaveBeenCalled();
+  auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 0 } });
+  await expect(CodePage(query())).rejects.toThrow("unavailable");
+});
+
 test("a reset link alone cannot change the password", async () => {
   await expect(ResetPasswordPage()).rejects.toThrow("redirect:/login/code?next=reset");
   auth.updateUser.mockResolvedValue({ error: { code: "insufficient_aal", status: 403 } });

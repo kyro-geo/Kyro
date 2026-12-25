@@ -93,6 +93,14 @@ def test_the_other_checks_still_come_first(api: TestClient, db: Connection) -> N
     assert api.post(ATTEMPTS).status_code == 401
 
 
+def test_every_kind_of_second_factor_counts(api: TestClient, db: Connection) -> None:
+    user = account(db)
+    db.execute("update auth.mfa_factors set factor_type = 'phone' where id = %s",
+               (factor(db, user),))  # fmt: skip
+    refused = api.get("/api/account/profile", headers=bearer(user, aal="aal1"))
+    assert code(refused) == (403, "second_factor_required")
+
+
 # The tries --------------------------------------------------------------------------------
 
 
@@ -120,6 +128,10 @@ def test_only_an_owner_of_the_team_can_turn_it_off_for_somebody(
     customer, bystander = account(db), account(db)
     factor(db, customer)
     factor(db, bystander)
+    db.execute(
+        "update auth.users set encrypted_password = 'old' where id = any(%s)",
+        ([customer, bystander],),
+    )
     session(db, customer)
     session(db, customer)
     path = f"/api/admin/users/{customer}/second-factor/remove"
@@ -135,6 +147,13 @@ def test_only_an_owner_of_the_team_can_turn_it_off_for_somebody(
     left = db.execute("select user_id from auth.mfa_factors where user_id = any(%s)",
                       ([customer, bystander],)).fetchall()  # fmt: skip
     assert left == [(bystander,)]
+    passwords = dict(
+        db.execute(
+            "select id, encrypted_password from auth.users where id = any(%s)",
+            ([customer, bystander],),
+        ).fetchall()
+    )
+    assert passwords == {customer: "", bystander: "old"}
     assert audit_rows(db, owner) == [
         ("second_factor.remove", "user", str(customer), {"sessions_ended": 2})
     ]

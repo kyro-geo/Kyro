@@ -16,7 +16,11 @@ If anything is wrong, stop, leave it on, and tell the other owners.
 
 1. Open `/admin?tab=users` and search for the email address.
 2. Under the address, open "Lost phone", tick the box, and press "Turn off two-factor".
-3. The audit log shows `second_factor.remove`. Every session of the account has ended.
-4. Tell the customer to sign in, to change the password, and to turn two-factor sign-in on again with the new phone (Settings, Security & data).
+3. The audit log shows `second_factor.remove`. Every session of the account has ended, and its password no longer works.
+4. Tell the customer to use "Forgot password?" (or Google or GitHub), and to turn two-factor sign-in on again with the new phone (Settings, Security & data).
+
+## "Too many codes"
+
+Ten codes in an hour stop the sign-in until the next hour. If the customer did not type them, somebody else has the password: tell them to use "Forgot password?" in the next hour, before those tries are used up. If it goes on, do the checks above and turn two-factor sign-in off; that also cancels the known password.
 
 Never ask for the password or for a code.

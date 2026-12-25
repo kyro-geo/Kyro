@@ -543,7 +543,8 @@ class SecondFactorRemoved(BaseModel):
 @router.post("/users/{user_id}/second-factor/remove", responses=responses(409))
 def remove_second_factor(admin: Owner, connection: Database, user_id: UUID) -> SecondFactorRemoved:
     """For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account
-    keeps its password or its Google or GitHub sign-in; every session ends."""
+    loses its password too, so whoever asked needs the mailbox (a reset link) or the Google or
+    GitHub sign-in; an old, known password opens nothing. Every session ends."""
     with connection.transaction():
         if connection.execute("select from profiles where id = %s", (user_id,)).fetchone() is None:
             raise problem(404, "not_found", "No such user.")
@@ -552,6 +553,10 @@ def remove_second_factor(admin: Owner, connection: Database, user_id: UUID) -> S
         ).rowcount
         if not removed:
             raise problem(409, "no_second_factor", "This account has no two-factor sign-in.")
+        # As for an account that never had one. "Forgot password?" sets a new one.
+        connection.execute(
+            "update auth.users set encrypted_password = '' where id = %s", (user_id,)
+        )
         ended = connection.execute(
             "delete from auth.sessions where user_id = %s", (user_id,)
         ).rowcount

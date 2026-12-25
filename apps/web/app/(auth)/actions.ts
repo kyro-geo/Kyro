@@ -141,7 +141,8 @@ export async function enterCode(_: AuthState, form: FormData): Promise<AuthState
   const client = await sessionClient();
   const { signedIn, factor, owesCode } = await secondFactor(client);
   if (!signedIn) redirect("/login?notice=ended");
-  if (factor && owesCode) {
+  if (owesCode) {
+    if (!factor) return { error: "This account needs help from Kyro to sign in." };
     const error = await wrongCode(client, factor, text(form, "code"));
     if (error) return { error };
   }

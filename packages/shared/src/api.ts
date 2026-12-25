@@ -2419,7 +2419,8 @@ export interface paths {
         /**
          * Remove Second Factor
          * @description For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account
-         *     keeps its password or its Google or GitHub sign-in; every session ends.
+         *     loses its password too, so whoever asked needs the mailbox (a reset link) or the Google or
+         *     GitHub sign-in; an old, known password opens nothing. Every session ends.
          */
         post: operations["remove_second_factor_api_admin_users__user_id__second_factor_remove_post"];
         delete?: never;

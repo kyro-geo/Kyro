@@ -19,6 +19,7 @@ import httpx2
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kyro_api.improve.pack import ContextPack
+from kyro_api.measure import claude
 from kyro_api.measure.accuracy import _schema
 from kyro_api.measure.claude import API_VERSION, URL
 from kyro_api.measure.provider import (
@@ -47,6 +48,8 @@ PRICES = {
         output=Decimal("10.00"),
         search=Decimal(0),
     ),
+    # Its price for prompts up to 100,000 tokens; every prompt sent through here is shorter.
+    "claude-haiku-5-5": claude.PRICES["claude-haiku-5-5"],
 }
 
 

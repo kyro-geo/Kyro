@@ -1,0 +1,735 @@
+/* Four themes for one layout. Each block sets the app's own tokens for light and dark, then type,
+   corners and motion. Class names are matched by their ending, because CSS modules add a hash.
+   The chosen theme moves into tokens.css and the modules; this file is then deleted. */
+
+[data-preview] {
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-both: cubic-bezier(0.77, 0, 0.175, 1);
+  min-height: 100vh;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--body);
+  accent-color: var(--color-button);
+}
+
+[data-preview] ::selection {
+  background: var(--color-button);
+  color: var(--color-button-text);
+}
+
+/* Type */
+
+[data-preview] :is(h1, h2, h3, [class*="_price"], [class*="_word"], [class*="_logo"]),
+[data-preview] :is([class*="_ring"], .kpi) strong,
+[data-preview] [class*="_points"],
+[data-preview] header > nav > [class*="_brand"] {
+  font-family: var(--head);
+  font-weight: var(--head-weight);
+}
+
+[data-preview] main section > h2,
+[data-preview] [class*="_hero"] h1 {
+  letter-spacing: var(--head-track);
+}
+
+/* The one dark section, the sidebar and other places with fixed colours */
+
+[data-preview] section[class*="_dark"] {
+  background: var(--stage);
+}
+
+[data-preview] [class*="_dark"] > h2 {
+  color: var(--stage-text);
+}
+
+[data-preview] [class*="_dark"] > p {
+  color: var(--stage-muted);
+}
+
+[data-preview] [class*="_chip"] {
+  border-radius: var(--r-s);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--stage-muted) 55%, transparent);
+  color: var(--stage-muted);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-preview] [class*="_chrome"] i {
+  background: var(--color-border);
+}
+
+[data-preview] :is([class*="_eyebrow"], [class*="_group"], th) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+[data-preview] [class*="_sidebar"] {
+  color: var(--stage-text);
+}
+
+[data-preview] #dashboard nav a {
+  border-radius: var(--r-s);
+  color: var(--stage-muted);
+}
+
+[data-preview] #dashboard nav a svg {
+  display: block;
+}
+
+[data-preview] #dashboard nav a:hover {
+  background: color-mix(in srgb, var(--stage-text) 10%, transparent);
+  color: var(--stage-text);
+}
+
+[data-preview] #dashboard nav a[aria-current],
+[data-preview] p[class*="_logo"] span {
+  background: var(--nav);
+  color: var(--nav-text);
+}
+
+[data-preview] p[class*="_logo"] {
+  color: var(--stage-text);
+}
+
+[data-preview] [class*="_group"] {
+  color: var(--stage-muted);
+}
+
+[data-preview] :is([class*="_badge"], [class*="_toggle"] a[aria-current]),
+[data-preview] [class*="_tabs"] button[aria-current] {
+  color: var(--on-band);
+}
+
+[data-preview] [class*="_featured"] {
+  color: var(--stage-text);
+}
+
+[data-preview] [class*="_featured"] :is([class*="_for"], [class*="_price"] span, ul) {
+  color: var(--stage-muted);
+}
+
+[data-preview] [class*="_signs"] i {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+[data-preview] [class*="_signs"] :is([fill]:not([fill="none"])) {
+  fill: currentColor;
+}
+
+[data-preview] [class*="_signs"] [stroke] {
+  stroke: currentColor;
+}
+
+[data-preview] [class*="_ai"] {
+  --line: var(--color-button);
+}
+
+[data-preview] [class*="_google"] {
+  --line: var(--second);
+}
+
+[data-preview] .bar > span {
+  background: var(--bar);
+}
+
+[data-preview] .bar.low > span {
+  background: var(--bar-low);
+}
+
+[data-preview] [class*="_ring"] circle:nth-child(2) {
+  stroke: var(--bar);
+}
+
+[data-preview] [class*="_track"] i,
+[data-preview] [class*="_swatch"] {
+  background: var(--rival) !important;
+}
+
+[data-preview]
+  [class*="_bar_row"]:has(strong + *, strong):nth-child(2)
+  :is([class*="_track"] i, [class*="_swatch"]) {
+  background: var(--color-button) !important;
+}
+
+[data-preview] [class*="_art"] {
+  --shape: var(--color-button);
+  background: color-mix(in srgb, var(--shape) 14%, var(--color-surface));
+}
+
+[data-preview] [class*="_art"][class*="_amber"] {
+  --shape: var(--second);
+}
+
+[data-preview] [class*="_art"][class*="_green"] {
+  --shape: var(--color-muted);
+}
+
+[data-preview] [class*="_art"]::before {
+  background: color-mix(in srgb, var(--shape) 38%, var(--color-surface));
+}
+
+[data-preview] [class*="_art"]::after {
+  background: var(--shape);
+}
+
+[data-preview] :is([class*="_cards"] a, [class*="_ask"]:has(fieldset):not([class*="_askChoose"])) {
+  border-radius: var(--r-l);
+}
+
+[data-preview] [class*="_category"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+/* Corners and depth */
+
+[data-preview]
+  :is(
+    .card,
+    [class*="_plan"]:not(a),
+    [class*="_panel"],
+    [class*="_compare"],
+    [class*="_frame"],
+    [class*="_ask"]:not(ol, div div),
+    [class*="_bar"][aria-label="Main"],
+    article
+  ) {
+  border-radius: var(--r-l);
+}
+
+[data-preview]
+  :is(
+    button:not(.theme-button),
+    .button,
+    input:not([type="radio"], [type="checkbox"]),
+    .note,
+    .tag,
+    [class*="_cta"] a,
+    [class*="_plan"] > a,
+    [class*="_plain"],
+    [class*="_start"],
+    [class*="_badge"],
+    [class*="_links"],
+    [class*="_links"] :is(a, summary),
+    [class*="_toggle"],
+    [class*="_toggle"] a,
+    [class*="_ask"] fieldset span,
+    [class*="_sample"],
+    [class*="_label"],
+    [class*="_logo"] span
+  ) {
+  border-radius: var(--r-s);
+}
+
+[data-preview] :is(.bar, .bar > span, [class*="_track"], [class*="_track"] i) {
+  border-radius: var(--r-bar);
+}
+
+[data-preview] .card:hover {
+  box-shadow: none;
+}
+
+/* Feedback, the same in every theme */
+
+[data-preview]
+  :is(
+    button,
+    .button,
+    [class*="_cta"] a,
+    [class*="_plan"] > a,
+    [class*="_plain"],
+    [class*="_start"]
+  ) {
+  transition:
+    transform 140ms var(--ease),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+[data-preview]
+  :is(
+    button,
+    .button,
+    [class*="_cta"] a,
+    [class*="_plan"] > a,
+    [class*="_plain"],
+    [class*="_start"]
+  ):active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-preview]
+    :is(.button, [class*="_cta"] a:last-child, [class*="_plan"] > a, [class*="_plain"]):hover {
+    border-color: var(--color-button);
+    background: var(--color-button);
+    color: var(--color-button-text);
+  }
+
+  [data-preview]
+    :is([class*="_cta"] [class*="_ink"], [class*="_start"], [class*="_analyze"] button):hover {
+    background: color-mix(in srgb, var(--color-button) 84%, var(--color-text));
+    color: var(--color-button-text);
+  }
+}
+
+[data-preview] :is([class*="_ink"], [class*="_analyze"] button) {
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ Gauge: a measuring tool */
+
+[data-preview="gauge"] {
+  --bar: light-dark(#2f3d3d, #c3cecd);
+  --bar-low: var(--color-button);
+  --rival: light-dark(#93a3a3, #5d6d6d);
+  --color-background: light-dark(#eef1f0, #121717);
+  --color-surface: light-dark(#ffffff, #1a2121);
+  --color-text: light-dark(#14191a, #e9eeed);
+  --color-muted: light-dark(#536061, #a3b0b0);
+  --color-border: light-dark(#c2cac9, #354040);
+  --color-accent: light-dark(#b83208, #ff8f66);
+  --color-accent-soft: light-dark(#f9e3db, #43251b);
+  --color-button: light-dark(#c4360a, #ff8052);
+  --color-button-text: light-dark(#ffffff, #1f0a02);
+  --color-success: light-dark(#1b6b45, #7fd6a6);
+  --color-success-soft: light-dark(#dcefe5, #173527);
+  --color-warning: light-dark(#6f4a00, #f0c25e);
+  --color-warning-soft: light-dark(#f6ecd2, #37290c);
+  --color-error: light-dark(#a3123f, #ff9bb5);
+  --color-error-soft: light-dark(#fbe0e8, #44152a);
+  --color-sidebar: light-dark(#1c2424, #0c1010);
+  --color-subtle: light-dark(#f5f7f6, #151b1b);
+  --color-ink: light-dark(#c4360a, #ff8052);
+  --color-ink-text: light-dark(#ffffff, #1f0a02);
+  --color-feature: #1c2424;
+  --color-band: light-dark(#c4360a, #ff8052);
+  --on-band: light-dark(#ffffff, #1f0a02);
+  --stage: #1c2424;
+  --stage-text: #f3f6f5;
+  --stage-muted: #b3bfbe;
+  --nav: #ff8052;
+  --nav-text: #1f0a02;
+  --second: light-dark(#4b6b73, #8fb4bd);
+  --head: var(--archivo), sans-serif;
+  --body: var(--archivo), sans-serif;
+  --head-weight: 750;
+  --head-track: -0.035em;
+  --r-l: 3px;
+  --r-s: 2px;
+  --r-bar: 0;
+}
+
+[data-preview="gauge"] :is(h1, h2) {
+  font-stretch: 112%;
+}
+
+[data-preview="gauge"] [class*="_hero"] h1 {
+  font-size: clamp(38px, 7.4vw, 92px);
+}
+
+[data-preview="gauge"] :is(.kpi strong, .tick, code, td strong, .push) {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-preview="gauge"]
+  :is(.kpi, [class*="_ring"], [class*="_parts"] li, [class*="_engines"] li)
+  strong:last-child {
+  font-family: var(--martian), monospace;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+}
+
+/* The highlighted words stand on a ruler. */
+[data-preview="gauge"] [class*="_hatch"] {
+  position: relative;
+  padding-bottom: 0.2em;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, currentcolor 2px, transparent 2px) 0 100% / 10% 0.17em repeat-x,
+    linear-gradient(90deg, currentcolor 1px, transparent 1px) 0 100% / 2% 0.09em repeat-x;
+  border-bottom: 2px solid;
+}
+
+[data-preview="gauge"] [class*="_hatch"]::before {
+  content: "";
+  position: absolute;
+  inset: 12% 0 0.2em;
+  z-index: -1;
+  background: var(--color-accent-soft);
+  animation: gauge-settle 700ms var(--ease) backwards;
+}
+
+[data-preview="gauge"] [class*="_hero"] {
+  position: relative;
+  z-index: 0;
+}
+
+[data-preview="gauge"] :is(.bar > span, [class*="_track"] i) {
+  transform-origin: left;
+  animation: gauge-fill 600ms var(--ease) backwards;
+}
+
+[data-preview="gauge"] [class*="_track"] u {
+  animation: gauge-bracket 700ms var(--ease) backwards;
+}
+
+/* A wide first guess closes to the measured range. */
+@keyframes gauge-settle {
+  from {
+    opacity: 0;
+    transform: scaleX(1.5);
+  }
+}
+
+@keyframes gauge-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes gauge-bracket {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------- Roll Call: a board of names */
+
+[data-preview="roll-call"] {
+  --bar: light-dark(#0f5c44, #ffbd3e);
+  --bar-low: light-dark(#a86a00, #7fb89f);
+  --rival: light-dark(#8aa598, #6d8a7d);
+  --color-background: light-dark(#f0f4ef, #0d1411);
+  --color-surface: light-dark(#ffffff, #15201b);
+  --color-text: light-dark(#10201a, #edf3ec);
+  --color-muted: light-dark(#4d6158, #a3b5ab);
+  --color-border: light-dark(#ccd8d0, #2b3b34);
+  --color-accent: light-dark(#0f5c44, #ffc557);
+  --color-accent-soft: light-dark(#dcebe2, #33301b);
+  --color-button: light-dark(#ffbd3e, #ffbd3e);
+  --color-button-text: #201500;
+  --color-success: light-dark(#3d2a00, #201500);
+  --color-success-soft: #ffbd3e;
+  --color-warning: light-dark(#4d6158, #a9bab0);
+  --color-warning-soft: light-dark(#e2eae4, #213029);
+  --color-error: light-dark(#a32a22, #ff9d94);
+  --color-error-soft: light-dark(#fae1de, #421c19);
+  --color-sidebar: light-dark(#10201a, #0a100d);
+  --color-subtle: light-dark(#e8efe9, #1b2822);
+  --color-ink: #ffbd3e;
+  --color-ink-text: #201500;
+  --color-feature: light-dark(#10201a, #22332b);
+  --color-band: #ffbd3e;
+  --on-band: #201500;
+  --stage: light-dark(#10201a, #15201b);
+  --stage-text: #edf3ec;
+  --stage-muted: #b0c1b7;
+  --nav: #ffbd3e;
+  --nav-text: #201500;
+  --second: light-dark(#4f8a72, #7fb89f);
+  --head: var(--condensed), sans-serif;
+  --body: var(--sofia), sans-serif;
+  --head-weight: 800;
+  --head-track: -0.01em;
+  --r-l: 6px;
+  --r-s: 4px;
+  --r-bar: 1px;
+  font-size: 16px;
+}
+
+[data-preview="roll-call"] [class*="_hero"] h1 {
+  font-size: clamp(56px, 9.4vw, 134px);
+  line-height: 0.9;
+}
+
+[data-preview="roll-call"] :is([class*="_section"], [class*="_dark"], [class*="_about"]) > h2 {
+  font-size: clamp(42px, 6vw, 72px);
+  line-height: 0.95;
+}
+
+[data-preview="roll-call"] main h1:not([class*="_hero"] h1) {
+  font-size: 44px;
+  line-height: 1;
+}
+
+[data-preview="roll-call"] .card > h2,
+[data-preview="roll-call"] .card > .row > h2 {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+[data-preview="roll-call"] :is(.kpi strong, [class*="_points"], [class*="_price"]) {
+  font-size: 44px;
+  line-height: 1;
+}
+
+[data-preview="roll-call"] [class*="_ring"] strong {
+  font-size: 62px;
+  line-height: 0.85;
+}
+
+[data-preview="roll-call"] [class*="_askList"] li {
+  font: 700 clamp(24px, 2.5vw, 32px) / 1.05 var(--head);
+}
+
+[data-preview="roll-call"] main h3 {
+  font-size: 23px;
+}
+
+[data-preview="roll-call"] [class*="_price"] span {
+  font-family: var(--body);
+}
+
+/* The highlighted words are a tile that has just been called. */
+[data-preview="roll-call"] [class*="_hatch"] {
+  padding: 0.03em 0.14em 0.07em;
+  border: 0;
+  border-radius: 0.07em;
+  background: var(--color-button);
+  color: var(--color-button-text);
+  animation: roll-turn 480ms 120ms var(--ease) backwards;
+}
+
+[data-preview="roll-call"] [class*="_questions"] summary > .tag {
+  min-width: 132px;
+  padding: 5px 10px;
+  font-weight: 700;
+  animation: roll-turn 260ms var(--ease) backwards;
+}
+
+[data-preview="roll-call"] [class*="_questions"] li:nth-child(2) .tag {
+  animation-delay: 60ms;
+}
+
+[data-preview="roll-call"] [class*="_questions"] li:nth-child(3) .tag {
+  animation-delay: 115ms;
+}
+
+[data-preview="roll-call"] [class*="_questions"] li:nth-child(4) .tag {
+  animation-delay: 165ms;
+}
+
+[data-preview="roll-call"] [class*="_questions"] li:nth-child(n + 5) .tag {
+  animation-delay: 210ms;
+}
+
+/* Bars are made of tiles, like the board. */
+[data-preview="roll-call"] :is(.bar, [class*="_track"]) {
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / 5% 100%;
+  mask: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / 5% 100%;
+  height: 12px;
+}
+
+[data-preview="roll-call"] .bar > span {
+  animation: roll-fill 420ms steps(10) backwards;
+}
+
+@keyframes roll-turn {
+  from {
+    opacity: 0;
+    transform: perspective(500px) rotateX(-80deg);
+  }
+}
+
+@keyframes roll-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* ------------------------------------------------------------- Blue Pencil: an edited answer */
+
+[data-preview="blue-pencil"] {
+  --bar: var(--color-button);
+  --bar-low: light-dark(#a8572d, #e5a079);
+  --rival: light-dark(#93a0b5, #64728a);
+  --color-background: light-dark(#ffffff, #14181f);
+  --color-surface: light-dark(#ffffff, #1b212a);
+  --color-text: light-dark(#1a1d23, #e8ebf0);
+  --color-muted: light-dark(#586070, #a9b2c1);
+  --color-border: light-dark(#d3d9e3, #353e4c);
+  --color-accent: light-dark(#0a55bf, #8dbcff);
+  --color-accent-soft: light-dark(#e3eeff, #1f3454);
+  --color-button: light-dark(#0a55bf, #8dbcff);
+  --color-button-text: light-dark(#ffffff, #071a35);
+  --color-success: light-dark(#1a6e45, #82d4a8);
+  --color-success-soft: light-dark(#e0f1e8, #18352a);
+  --color-warning: light-dark(#7a4a00, #ecc06a);
+  --color-warning-soft: light-dark(#f8efdd, #372b12);
+  --color-error: light-dark(#b3261e, #ffa29b);
+  --color-error-soft: light-dark(#fbe5e3, #451d1a);
+  --color-sidebar: light-dark(#f2f5f9, #10141a);
+  --color-subtle: light-dark(#f2f5f9, #171c24);
+  --color-ink: light-dark(#0a55bf, #8dbcff);
+  --color-ink-text: light-dark(#ffffff, #071a35);
+  --color-feature: light-dark(#e3eeff, #1f3454);
+  --color-band: light-dark(#0a55bf, #8dbcff);
+  --on-band: light-dark(#ffffff, #071a35);
+  --stage: light-dark(#eaf0f8, #10141a);
+  --stage-text: light-dark(#1a1d23, #e8ebf0);
+  --stage-muted: light-dark(#4d5666, #a9b2c1);
+  --nav: light-dark(#cfe3ff, #1f3454);
+  --nav-text: light-dark(#0a2f66, #d6e6ff);
+  --second: light-dark(#a8572d, #e5a079);
+  --head: var(--literata), serif;
+  --body: var(--hanken), sans-serif;
+  --head-weight: 550;
+  --head-track: -0.03em;
+  --r-l: 8px;
+  --r-s: 6px;
+  --r-bar: 3px;
+  font-size: 16px;
+}
+
+[data-preview="blue-pencil"] [class*="_hero"] h1 {
+  font-size: clamp(42px, 7.8vw, 98px);
+}
+
+[data-preview="blue-pencil"] [class*="_frame"] {
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+}
+
+[data-preview="blue-pencil"] [class*="_askList"] li {
+  font: 500 clamp(18px, 1.8vw, 23px) / 1.35 var(--head);
+}
+
+[data-preview="blue-pencil"] [class*="_questions"] summary > span:first-child {
+  font: 500 18px/1.4 var(--head);
+}
+
+[data-preview="blue-pencil"] [class*="_sidebar"] {
+  border-right: 1px solid var(--color-border);
+}
+
+/* The pencil goes over the words that matter. */
+[data-preview="blue-pencil"] :is([class*="_hatch"], [class*="_after"] mark) {
+  padding: 0 0.08em;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(light-dark(#bcd8ff, #27508a), light-dark(#bcd8ff, #27508a)) 0 74% /
+    100% 62% no-repeat;
+  color: inherit;
+  animation: pencil 620ms 200ms var(--ease-both) backwards;
+}
+
+[data-preview="blue-pencil"] .bar > span {
+  animation: roll-fill 520ms var(--ease-both) backwards;
+}
+
+@keyframes pencil {
+  from {
+    background-size: 0 62%;
+  }
+}
+
+/* ------------------------------------------------------------ Signboard: a painted shop sign */
+
+[data-preview="signboard"] {
+  --bar: light-dark(#0a6b50, #6fc2a2);
+  --bar-low: light-dark(#c02320, #ffc727);
+  --rival: light-dark(#7fa596, #4f8571);
+  --color-background: light-dark(#e6f0ea, #0a211a);
+  --color-surface: light-dark(#ffffff, #103127);
+  --color-text: light-dark(#0b2a20, #eef6f1);
+  --color-muted: light-dark(#486156, #aac5b9);
+  --color-border: light-dark(#b5cabf, #2a5546);
+  --color-accent: light-dark(#b01f1c, #ffc727);
+  --color-accent-soft: light-dark(#fff0c2, #1d4738);
+  --color-button: light-dark(#c02320, #ffc727);
+  --color-button-text: light-dark(#ffffff, #2a1c00);
+  --color-success: light-dark(#0b5a34, #8fe0b4);
+  --color-success-soft: light-dark(#cfeadb, #17503a);
+  --color-warning: light-dark(#6b4300, #ffd970);
+  --color-warning-soft: light-dark(#ffeab0, #42370f);
+  --color-error: light-dark(#a01c19, #ffa8a2);
+  --color-error-soft: light-dark(#fbdfdc, #4d1f1c);
+  --color-sidebar: light-dark(#0a4b39, #071812);
+  --color-subtle: light-dark(#f1f7f3, #0d2a21);
+  --color-ink: light-dark(#c02320, #ffc727);
+  --color-ink-text: light-dark(#ffffff, #2a1c00);
+  --color-feature: #0a4b39;
+  --color-band: light-dark(#c02320, #ffc727);
+  --on-band: light-dark(#ffffff, #2a1c00);
+  --stage: #0a4b39;
+  --stage-text: #ffd24f;
+  --stage-muted: #cfe3d9;
+  --nav: #ffc727;
+  --nav-text: #2a1c00;
+  --second: light-dark(#0a6b50, #6fc2a2);
+  --head: var(--lalezar), sans-serif;
+  --body: var(--readex), sans-serif;
+  --head-weight: 400;
+  --head-track: 0;
+  --r-l: 16px;
+  --r-s: 11px;
+  --r-bar: 6px;
+}
+
+[data-preview="signboard"] [class*="_hero"] h1 {
+  font-size: clamp(48px, 9vw, 116px);
+  line-height: 1;
+}
+
+[data-preview="signboard"] .card > h2,
+[data-preview="signboard"] .card > .row > h2 {
+  font-size: 23px;
+}
+
+[data-preview="signboard"] main h1:not([class*="_hero"] h1) {
+  font-size: 40px;
+}
+
+/* A painted line inside the edge, as on an enamel sign. */
+[data-preview="signboard"] :is([class*="_hatch"], [class*="_featured"]) {
+  outline: 2px solid #c02320;
+  outline-offset: max(-8px, -0.08em);
+}
+
+[data-preview="signboard"] [class*="_featured"] {
+  outline-color: #ffc727;
+  outline-offset: -8px;
+}
+
+[data-preview="signboard"] [class*="_hatch"] {
+  padding: 0.1em 0.26em 0.02em;
+  border: 0;
+  border-radius: 0.16em;
+  background: #ffc727;
+  color: #0b2a20;
+  animation: roll-fill 760ms 120ms var(--ease-both) backwards;
+}
+
+[data-preview="signboard"] .bar > span {
+  animation: roll-fill 600ms var(--ease-both) backwards;
+}
+
+[data-preview="signboard"] .bar {
+  height: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-preview] *,
+  [data-preview] *::before {
+    animation: none !important;
+    transition-property: color, background-color, border-color !important;
+  }
+}
+
+[data-preview="roll-call"] [class*="_ai"] {
+  --line: var(--bar);
+}

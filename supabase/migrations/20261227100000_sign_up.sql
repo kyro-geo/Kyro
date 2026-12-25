@@ -36,7 +36,8 @@ $$;
 insert into public.terms_acceptances (user_id, terms_version, accepted_at)
   select p.id, u.raw_user_meta_data ->> 'terms_version', p.created_at
   from public.profiles p join auth.users u on u.id = p.id
-  where u.raw_user_meta_data ->> 'terms_version' ~ '^\d{4}-\d{2}-\d{2}$';
+  where u.raw_user_meta_data ->> 'terms_version' ~ '^\d{4}-\d{2}-\d{2}$'
+on conflict do nothing;
 update public.profiles p
   set display_name = nullif(btrim(left(regexp_replace(
     u.raw_user_meta_data ->> 'full_name', '[[:cntrl:]]', '', 'g'), 200)), '')

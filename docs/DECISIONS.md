@@ -1760,3 +1760,18 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** one email a month for each brand.
 - **SRS replacement text:** SC-56.
 - **Reversible:** yes. The switch is in Settings, Notifications.
+
+## D-123: The redesign keeps the layout, and "What do your customers ask AI?" replaces the address band
+
+- **Date:** 25 December 2026
+- **Affects:** FR-9.1, FR-9.3, S-1
+- **Problem and evidence:** The owner of the project asked for a new look on the original layout: the same pages, the same order and the navigation in the centre. They also asked to remove the full-width "The next buyer is asking an AI right now" band and to put something better in its place.
+- **Decision:**
+  - The redesign changes colour, type, corners, motion and component states. It does not move or reorder parts of a page.
+  - The band is replaced, in the same place, by a section where a visitor chooses a trade and a city and reads the first five questions Kyro asks. They come from the templates that setup uses (`kyro_api/measure/questions.py`), and a test fails if the two differ. No answer, score or customer is shown, because none was measured for the visitor.
+  - The website address box of FR-9.3 stays in this section.
+  - The navigation links are now in the exact centre of the bar.
+- **Customer effect:** a visitor sees what Kyro does for their own trade before signing up.
+- **Cost effect:** none. The section makes no call.
+- **SRS replacement text:** None.
+- **Reversible:** yes.

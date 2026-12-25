@@ -9,6 +9,7 @@ import { currencyOf, periodOf, type Plan, trialPlan } from "@/lib/pricing";
 import { ArticleCards } from "./blog/cards";
 import { Demo } from "./demo";
 import { faqs } from "./faq";
+import { FirstQuestions } from "./first-questions";
 import styles from "./landing.module.css";
 import { PricingSection } from "./pricing-section";
 
@@ -77,12 +78,15 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       </section>
 
       <section className={styles.section} aria-labelledby="start-title">
-        <div className={styles.band}>
-          <h2 id="start-title">The next buyer is asking an AI right now</h2>
-          <p>Find out whether it names you, and fix it if it doesn’t.</p>
+        <h2 id="start-title">What do your customers ask AI?</h2>
+        <p className={styles.lead}>
+          Pick a trade and a city. These are the first questions Kyro asks, and it checks every
+          answer for your name.
+        </p>
+        <FirstQuestions>
           <Analyze id="start-url" />
           <TrialLine trial={trial} />
-        </div>
+        </FirstQuestions>
       </section>
 
       <section className={styles.section} aria-labelledby="learn-title">

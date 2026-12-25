@@ -471,53 +471,140 @@
   }
 }
 
-/* The band with the address box */
+/* The first questions, with the address box */
 
-.band {
-  padding: 64px 28px;
-  border-radius: 28px;
-  background: var(--color-band);
-  color: #fff;
-  text-align: center;
+.ask {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 40px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
 }
 
-.band h2 {
-  max-width: 720px;
-  margin: 0 auto 12px;
-  font-size: clamp(30px, 4.6vw, 48px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  text-wrap: balance;
+.askChoose {
+  padding: 32px;
 }
 
-.band > p {
-  margin: 0 auto;
-  color: #e6e8ff;
-  font-size: 18px;
+.ask fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
 }
 
-.band > .small {
-  margin-top: 16px;
-  font-size: 14px;
+.ask legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+.ask fieldset label {
+  position: relative;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.ask fieldset input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ask fieldset span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.ask fieldset input:checked + span {
+  border-color: var(--color-button);
+  background: var(--color-button);
+  color: var(--color-button-text);
+  font-weight: 600;
+}
+
+.ask fieldset input:focus-visible + span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.askList {
+  display: grid;
+  align-content: center;
+  margin: 0;
+  padding: 20px 32px;
+  background: var(--color-subtle);
+  list-style: none;
+}
+
+.askList li {
+  padding: 17px 0;
+  font-size: clamp(17px, 1.7vw, 21px);
+  font-weight: 600;
+  line-height: 1.3;
+  animation: asked 200ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+.askList li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.askList li:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.askList li:nth-child(3) {
+  animation-delay: 75ms;
+}
+
+.askList li:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.askList li:nth-child(5) {
+  animation-delay: 130ms;
+}
+
+/* Shows that the list changed with the choice. */
+@keyframes asked {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .askList li {
+    animation: none;
+  }
 }
 
 .analyze {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  max-width: 560px;
-  margin: 28px auto 0;
 }
 
 .analyze input {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
   min-width: 0;
   min-height: 54px;
   padding: 0 18px;
-  border: 0;
+  border-color: var(--color-muted);
   border-radius: 12px;
-  color: var(--color-text);
   font-size: 16px;
 }
 
@@ -527,14 +614,10 @@
   padding: 0 26px;
   border: 0;
   border-radius: 12px;
-  background: #121214;
-  color: #fff;
+  background: var(--color-ink);
+  color: var(--color-ink-text);
   font-size: 16px;
   font-weight: 600;
-}
-
-.analyze :focus-visible {
-  outline-color: #fff;
 }
 
 /* Pricing */
@@ -788,6 +871,7 @@
 @media (max-width: 700px) {
   .plans,
   .panels,
+  .ask,
   .stage {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -806,5 +890,10 @@
 
   .stage {
     padding: 14px 16px 24px;
+  }
+
+  .askChoose,
+  .askList {
+    padding: 20px 16px;
   }
 }

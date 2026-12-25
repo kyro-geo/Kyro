@@ -149,6 +149,16 @@
   text-decoration: none;
 }
 
+/* Equal sides keep the links in the exact centre. */
+.bar > .brand,
+.bar > .actions {
+  flex: 1;
+}
+
+.actions {
+  justify-content: flex-end;
+}
+
 .menu {
   display: none;
   margin-left: auto;
@@ -191,6 +201,11 @@
   .links,
   .actions .wide {
     display: none;
+  }
+
+  .bar > .brand,
+  .bar > .actions {
+    flex: none;
   }
 
   .menu {

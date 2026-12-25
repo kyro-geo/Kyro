@@ -12,6 +12,8 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 **Interface follows the prototype, 24 December 2026** (D-110, #138 to #143): layout, wording, colours and lock states of every screen were compared with `inputs/Kyro_product.html` in both themes at 1280 and 360 px, on the local Docker stack with made-up accounts. `docs/UI_AUDIT.md` lists each difference, what stays different on purpose, and the parts of the prototype that are features Kyro does not have yet. Server behaviour, limits and API calls did not change.
 
+**Prototype features, from 25 December 2026:** the parts of the prototype that Kyro did not have are being built in the order of `docs/BACKLOG.md`. Done: password reset, Cloudflare Turnstile on sign-up and the free scan, one free scan per website, full name and stored acceptance of the terms (D-113). **The hosted database does not have migration `20261227100000_sign_up.sql` yet, and sign-up stays closed there until the Turnstile keys are set** (`docs/TEAM_ACTIONS.md`, item 0). Next: two-factor sign-in.
+
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 
 | Test | Result |
@@ -34,7 +36,7 @@ The exit checks of Phases 4 and 6 therefore stay open. Entries below that call t
 
 The exact next task: **run the pilot with `docs/runbooks/pilot.md`, in a new session, once the team has supplied the engine keys and budget (Q-006, Q-021), set up the main database (Q-006) and named the pilot businesses and labellers (Q-009).** Start with `docs/runbooks/main-db-and-keys.md` (set up the main database, get the keys), then section 2 of the pilot runbook (enrolment). Before the first owner signs up, run the read-only access check on the main database (`scripts/check_access.py`, D-106) and see `access check: no problems`. The pilot also runs the open exit checks of Phases 1, 3, 4, 5 and 6 (steps below).
 
-Until then, everything the team must supply or decide is in one ordered list: `docs/TEAM_ACTIONS.md`. Not a question but still blocking the launch: password reset, and Turnstile on sign-up and the free scan (`BACKLOG.md`).
+Until then, everything the team must supply or decide is in one ordered list: `docs/TEAM_ACTIONS.md`.
 
 ### The Phase 9 exit check
 
@@ -52,7 +54,7 @@ The launch line is still not met, for these reasons:
 - **Google data:** blocked (Q-015).
 - **Email:** nothing is sent until Q-019.
 - **Backups, the pilot and the evaluations:** not done (Q-006, Q-009).
-- **Accounts:** password reset and Turnstile are missing.
+- **Accounts:** password reset and Turnstile are built (D-113); the Turnstile keys are missing (`docs/TEAM_ACTIONS.md`, item 0).
 
 ### The Phase 8 exit check
 

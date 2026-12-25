@@ -6,7 +6,16 @@ Step by step, with the providers' sign-up and spend-limit pages: [`docs/runbooks
 
 Give names only. Never paste a key, password or token into chat, an issue, a pull request or this repository: put it in the secret store and confirm here by variable name.
 
-Last updated: 23 December 2026 (Phase 14).
+Last updated: 25 December 2026.
+
+## 0. Waiting now: the code on `main` is ahead of the main database and the hosted site
+
+The web app deploys from `main` by itself. The API and the worker are not hosted yet, so nothing below breaks a page that works today, except new sign-ups (item B).
+
+- **A. Migrations to apply**, after a backup, as in `docs/runbooks/main-db-and-keys.md` (A2 and A3), before the API or the worker runs from the current `main`:
+  - `20261227100000_sign_up.sql` (full name, accepted terms, one free scan for each website; D-113)
+- **B. Turnstile keys on Vercel** (Q-026): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. **Until both are there, the hosted site takes no new accounts.** Signing in and resetting a password work. Do not switch on Supabase's own CAPTCHA setting.
+- **C. Supabase Auth, URL configuration:** the redirect allow-list must contain `<SITE_URL>/auth/confirm**`, so that the reset link (`/auth/confirm?next=reset`) returns to Kyro.
 
 ## 1. Unblocks the most: measurement, the pilot and every evaluation
 
@@ -24,7 +33,7 @@ Last updated: 23 December 2026 (Phase 14).
 9. **Finish checking Safepay** (Q-017, D-109). The keys are set and the sandbox checkout opens. Still needed: one sandbox payment by hand and, once the API has a public address, `SAFEPAY_WEBHOOK_SECRET`.
 10. **Google data** (Q-015). The Google Cloud project, the OAuth client and `GOOGLE_TOKEN_KEYS` exist, and Connect Google works (24 December 2026). Still needed: a Search Console site and a GA4 property with real data, and Google's OAuth verification before customers. In testing mode the connection ends after 7 days. Unblocks: the Phase 4 exit check and the dashboard's Google cards.
 11. **A real pull request** (Q-006, Q-021). The GitHub App is registered and connected to a test repository (24 December 2026). Still needed: `ANTHROPIC_API_KEY` for the rewrites (item 1), and the test site scanned as a brand. Install the App on the one repository it needs, never on all of them. Unblocks: the Phase 6 exit check.
-12. **Cloudflare Turnstile and sign-in apps** (Q-006). `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`; `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Turnstile and password reset must exist before sign-up opens to the public.
+12. **Cloudflare Turnstile and sign-in apps** (Q-006). `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`; `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. Password reset and the Turnstile check are built (D-113); the hosted site needs the two Turnstile keys before it takes new accounts (section 0).
 13. **May the retention job delete?** (Q-018). `RETENTION_DELETE_ENABLED=true` on production, or not.
 
 ## 3. Decisions on defaults already in place

@@ -145,7 +145,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] The in-app assistant and its support tickets (FR-8.5 to FR-8.7, FT-23): not built
 - [ ] Email the team's alerts (Section 8) once the sending domain exists (Q-019)
 - [x] Sources section of the weekly email: a fixture with citations in two weeks (Phase 14)
-- [ ] Password reset, and Turnstile on sign-up (launch line)
+- [x] Password reset, and Turnstile on sign-up (launch line; D-113, the hosted site waits for the keys, Q-026)
 - [ ] Restore test of the backups (needs the hosted project, Q-006)
 
 ## After launch
@@ -201,9 +201,9 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Fact guard: claims without a number ("affordable", "long-term contracts") pass it; consider the accuracy judge for articles
 - [x] `Input.storable` (`kyro_api/brands.py`) refuses the zero-width non-joiner, which Urdu text uses; check the effect on Urdu drafts and allow it if safe (Phase 14: `kyro_api.text.is_plain` allows the joiner and zero-width joiner everywhere typed text is checked, and exports and emails keep them; bidi overrides stay refused)
 - [ ] Blog Writer: the analytics events for exported, detected and Verified articles (the PR's "how we will know")
-- [ ] Password reset (the change of email address is done, in Settings)
-- [ ] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51), when the keys exist
-- [ ] Decide whether Google and GitHub sign-ups also pass Turnstile and the disposable-email block (BR-51, D-036)
+- [x] Password reset (D-113)
+- [x] Turnstile on sign-up and the free scan, and one free scan per domain (BR-51, D-113)
+- [ ] Block disposable email addresses on Free, also for Google and GitHub sign-ups (CLAUDE.md Section 6). Both already pass Turnstile before their first scan (D-113)
 - [ ] Before staging: pass the customer's IP address to the sign-in service, so its limits count each customer and not the web server
 - [ ] "Email me when it is ready" after the scan, when Resend is set up
 - [ ] Content Security Policy for the web app, before staging

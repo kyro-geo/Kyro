@@ -107,7 +107,7 @@ The VPS is paid, so the team approves it first. Today the repository has only th
 
 ### A8. The web app on Vercel
 
-1. In the Vercel project, open **Settings > Environment Variables**. Add these for the environment that serves the app (Production): `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PUBLIC_INDEXING=false`, `TURNSTILE_SITE_KEY`. Mark secrets as sensitive. <https://vercel.com/docs/environment-variables>
+1. In the Vercel project, open **Settings > Environment Variables**. Add these for the environment that serves the app (Production): `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PUBLIC_INDEXING=false`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (without both, sign-up is closed; D-113). Mark secrets as sensitive. <https://vercel.com/docs/environment-variables>
 2. Never add `SUPABASE_SERVICE_KEY`, `DATABASE_URL` or an engine key to Vercel.
 3. Redeploy after every change: existing deployments keep the old values.
 

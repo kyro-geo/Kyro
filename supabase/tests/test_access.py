@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import check_access
 import psycopg
 import pytest
 from check_access import access_problems
@@ -58,8 +59,18 @@ def test_new_functions_are_closed_by_default(connection: Connection) -> None:
     assert access_problems(connection) == []
 
 
-def test_the_server_must_see_who_has_a_second_factor(connection: Connection) -> None:
-    assert not [p for p in access_problems(connection) if p.startswith("auth.")]
-    connection.execute("alter table auth.mfa_factors rename to elsewhere")
-    problems = access_problems(connection)
-    assert "auth.mfa_factors: does not exist, so the API refuses every request" in problems
+def test_the_server_must_see_who_has_a_second_factor(
+    connection: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert check_access.sign_in_problems(connection) == []
+    # The tests may not change auth tables, so they ask for a right and a table that are missing.
+    query = check_access.SIGN_IN.replace("'mfa_factors', 'delete'", "'mfa_factors', 'truncate'")
+    monkeypatch.setattr(check_access, "SIGN_IN", query)
+    connection.execute("set local role authenticator")
+    assert "auth.mfa_factors: the server's role cannot use it" in check_access.sign_in_problems(
+        connection
+    )
+    connection.execute("reset role")
+    monkeypatch.setattr(check_access, "SIGN_IN", query.replace("'mfa_factors'", "'elsewhere'"))
+    problems = check_access.sign_in_problems(connection)
+    assert problems == ["auth.elsewhere: does not exist, so the API refuses every request"]

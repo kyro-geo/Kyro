@@ -143,15 +143,13 @@ order by 1, 2
 # The API reads the sign-in service's tables with the role of DATABASE_URL. Without the right every
 # request fails; with rows hidden by Row Level Security, two-factor sign-in would look switched off.
 SIGN_IN = """
-select t.name, to_regclass('auth.' || t.name) is not null,
-       coalesce(has_table_privilege(to_regclass('auth.' || t.name), 'select'), false)
-         and coalesce(has_table_privilege(to_regclass('auth.' || t.name), 'delete'), false),
-       coalesce((select c.relrowsecurity from pg_class c
-                 where c.oid = to_regclass('auth.' || t.name)), false)
-         and not (select r.rolbypassrls or r.rolsuper from pg_roles r
-                  where r.rolname = current_user)
-from (values ('sessions'), ('mfa_factors')) t (name)
-where to_regclass('auth.sessions') is not null
+select t.name, c.oid is not null,
+       has_table_privilege(c.oid, 'select') and has_table_privilege(c.oid, t.change),
+       c.relrowsecurity and not (r.rolbypassrls or r.rolsuper)
+from (values ('sessions', 'delete'), ('mfa_factors', 'delete'), ('users', 'update'))
+     t (name, change)
+join pg_roles r on r.rolname = current_user
+left join pg_class c on c.relnamespace = 'auth'::regnamespace and c.relname = t.name
 """
 
 
@@ -192,11 +190,17 @@ def access_problems(connection: psycopg.Connection[Any]) -> list[str]:
             problems.append(f"{signature}: {role} can call it")
         if unsafe:
             problems.append(f"{signature}: SECURITY DEFINER needs an empty search_path")
+    return problems
+
+
+def sign_in_problems(connection: psycopg.Connection[Any]) -> list[str]:
+    """Only for a database that has the sign-in service, so not part of the migration check."""
+    problems = []
     for name, exists, allowed, hidden in connection.execute(SIGN_IN):
         if not exists:
             problems.append(f"auth.{name}: does not exist, so the API refuses every request")
         elif not allowed:
-            problems.append(f"auth.{name}: the server's role cannot read and delete rows")
+            problems.append(f"auth.{name}: the server's role cannot use it")
         elif hidden:
             problems.append(f"auth.{name}: Row Level Security hides rows from the server's role")
     return problems
@@ -244,6 +248,7 @@ def check(connection: psycopg.Connection[Any]) -> tuple[list[str], list[str]]:
         connection.execute("select set_config('statement_timeout', %s, true)", (STATEMENT_TIMEOUT,))
         lines, problems = migration_lines(connection)
         problems += access_problems(connection)
+        problems += sign_in_problems(connection)
     finally:
         connection.rollback()
     return lines, problems

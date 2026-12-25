@@ -157,6 +157,34 @@ def test_usage_equals_the_ledger(api: TestClient, db: Connection, queue: Jobs) -
     assert usage["spot_checks"] == {"used": 0, "limit": 4}
 
 
+def test_usage_counts_this_weeks_stored_answers(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    subscribe(db, user, "starter")
+    brand = create(api, headers)["id"]
+    insert(db, "competitors", brand_id=brand, domain="rival.example", name="Rival")
+    prompt = insert(db, "prompts", brand_id=brand, text="Who files taxes?",
+                    normalized_text="who files taxes", status="active",
+                    source="user", is_branded=False, activated_at=datetime.now(UTC))  # fmt: skip
+    week = api.get("/api/account/usage", headers=headers).json()["week"]
+    stored = {"status": "succeeded", "model_id": "m", "answer_text": "a",
+              "answered_at": datetime.now(UTC)}  # fmt: skip
+    for number, values in enumerate(
+        [{"week": week, **stored}, {"week": week, **stored}, {"week": week, "status": "failed"},
+         {"week": datetime.fromisoformat(week).date() - timedelta(days=7), **stored}], 1,
+    ):  # fmt: skip
+        insert(db, "probe_runs", brand_id=brand, prompt_id=prompt, engine="gemini",
+               run_no=number, **values)  # fmt: skip
+    usage = api.get("/api/account/usage", headers=headers).json()
+    assert [(e["engine"], e["answers"]) for e in usage["engine_answers"]] == [("gemini", 2)]
+    assert usage["competitors"] == {"used": 1, "limit": 2}
+    assert usage["pages_per_scan"] == 50
+    other = api.get("/api/account/usage", headers=login(db)).json()
+    assert other["engine_answers"] == [] and other["competitors"]["used"] == 0
+
+
 def test_free_usage_has_no_credits(api: TestClient, db: Connection) -> None:
     usage = api.get("/api/account/usage", headers=login(db)).json()
     assert usage["credits"]["left"] == 0

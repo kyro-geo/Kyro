@@ -1,5 +1,6 @@
 import { LockedButton, LockNote } from "@/components/locks";
-import { PriorityTag, StatusTag } from "@/components/tags";
+import { ListTable } from "@/components/list-table";
+import { PRIORITY_ORDER, PriorityTag, StatusTag } from "@/components/tags";
 import type {
   ArticleChecks,
   ArticleDraft,
@@ -111,50 +112,63 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
         </p>
       ) : (
         <>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Topic</th>
-                  <th scope="col">Competitors seen</th>
-                  <th scope="col">Priority</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
+          <ListTable
+            noun="topics"
+            sorts={[
+              { key: "title", label: "Topic, A to Z" },
+              { key: "priority", label: "Priority, high first" },
+              { key: "competitors", label: "Most competitors", descending: true },
+            ]}
+            rows={topics.topics.map((topic) => ({
+              id: topic.task_id,
+              text: `${topic.topic} ${topic.competitors.join(" ")}`,
+              status: topic.status,
+              sort: {
+                title: topic.topic,
+                priority: PRIORITY_ORDER[topic.priority] ?? 3,
+                competitors: topic.competitors.length,
+              },
+              row: (
+                <tr key={topic.task_id}>
+                  <td>
+                    <a
+                      href={`/blog-writer?topic=${topic.task_id}`}
+                      aria-current={topic.task_id === current ? "true" : undefined}
+                    >
+                      {topic.topic}
+                    </a>
+                    {topic.why[0] && <p className="muted">{topic.why[0]}</p>}
+                  </td>
+                  <td>{topic.competitors.join(", ") || "None"}</td>
+                  <td>
+                    <PriorityTag priority={topic.priority} />
+                  </td>
+                  <td>
+                    <StatusTag status={topic.status} />
+                  </td>
+                  <td>
+                    <a
+                      className="button"
+                      href={`/blog-writer?topic=${topic.task_id}`}
+                      aria-label={`Open: ${topic.topic}`}
+                    >
+                      Open
+                    </a>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {topics.topics.map((topic) => (
-                  <tr key={topic.task_id}>
-                    <td>
-                      <a
-                        href={`/blog-writer?topic=${topic.task_id}`}
-                        aria-current={topic.task_id === current ? "true" : undefined}
-                      >
-                        {topic.topic}
-                      </a>
-                      {topic.why[0] && <p className="muted">{topic.why[0]}</p>}
-                    </td>
-                    <td>{topic.competitors.join(", ") || "None"}</td>
-                    <td>
-                      <PriorityTag priority={topic.priority} />
-                    </td>
-                    <td>
-                      <StatusTag status={topic.status} />
-                    </td>
-                    <td>
-                      <a
-                        className="button"
-                        href={`/blog-writer?topic=${topic.task_id}`}
-                        aria-label={`Open: ${topic.topic}`}
-                      >
-                        Open
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ),
+            }))}
+          >
+            <thead>
+              <tr>
+                <th scope="col">Topic</th>
+                <th scope="col">Competitors seen</th>
+                <th scope="col">Priority</th>
+                <th scope="col">Status</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+          </ListTable>
           <p className="muted">
             Source: your stored AI answers. Data as of{" "}
             {topics.data_as_of ? dateTime(topics.data_as_of) : "not measured yet"}.

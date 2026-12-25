@@ -1,5 +1,7 @@
 /** Priority and status as the prototype colours them. The word always says it, not only the colour. */
 const PRIORITY: Record<string, string> = { high: "tag error", medium: "tag warning", low: "tag" };
+/** High before medium before low, for a sort by priority. */
+export const PRIORITY_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 const STATUS: Record<string, string> = {
   open: "tag warning",
   in_progress: "tag",

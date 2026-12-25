@@ -1,5 +1,6 @@
 import { LockedButton } from "@/components/locks";
-import { StatusTag } from "@/components/tags";
+import { ListTable } from "@/components/list-table";
+import { PRIORITY_ORDER, StatusTag } from "@/components/tags";
 import type {
   Brand,
   CitationGaps,
@@ -128,60 +129,73 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
           media or video page is cited for another business and not for you.
         </p>
       ) : (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Source</th>
-                <th scope="col">Type</th>
-                <th scope="col">Cited for</th>
-                <th scope="col">Prompts affected</th>
-                <th scope="col">Engines</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
+        <ListTable
+          noun="sources"
+          sorts={[
+            { key: "title", label: "Source, A to Z" },
+            { key: "priority", label: "Priority, high first" },
+            { key: "answers", label: "Most answers", descending: true },
+          ]}
+          rows={gaps.rows.map((g) => ({
+            id: g.source,
+            text: `${g.example_title ?? ""} ${g.source} ${g.cited_for.join(" ")}`,
+            status: g.status,
+            sort: {
+              title: g.example_title ?? g.source,
+              priority: g.current ? (PRIORITY_ORDER[g.priority] ?? 3) : 4,
+              answers: g.current ? g.prompts_affected : 0,
+            },
+            row: (
+              <tr key={g.source}>
+                <td>
+                  <b>{g.example_title ?? g.source}</b>
+                  <div className="muted">{g.source}</div>
+                </td>
+                <td>{g.kind ? KIND[g.kind] : "–"}</td>
+                <td>{g.cited_for.join(", ") || "–"}</td>
+                <td>
+                  {g.current
+                    ? `${g.prompts_affected} of ${gaps.tracked_answers} answers`
+                    : "Not a gap this week"}
+                </td>
+                <td>{engines(g.engines) || "–"}</td>
+                <td>{g.current ? PRIORITY[g.priority] : "–"}</td>
+                <td>
+                  <StatusTag status={g.status} />
+                  {g.status === "done" && <div className="muted">No visible change yet</div>}
+                </td>
+                <td className={styles.actions}>
+                  {!g.current ? (
+                    <GapStatus brand={brand.id} source={g.source} status={g.status} />
+                  ) : draftLock ? (
+                    <LockedButton lock={draftLock}>Get listed</LockedButton>
+                  ) : (
+                    <a
+                      className="button"
+                      href={`/offsite?gap=${encodeURIComponent(g.source)}#workspace`}
+                      aria-label={`${g.status === "open" ? "Get listed" : "Continue"}: ${g.source}`}
+                    >
+                      {g.status === "open" ? "Get listed" : "Continue"}
+                    </a>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {gaps.rows.map((g) => (
-                <tr key={g.source}>
-                  <td>
-                    <b>{g.example_title ?? g.source}</b>
-                    <div className="muted">{g.source}</div>
-                  </td>
-                  <td>{g.kind ? KIND[g.kind] : "–"}</td>
-                  <td>{g.cited_for.join(", ") || "–"}</td>
-                  <td>
-                    {g.current
-                      ? `${g.prompts_affected} of ${gaps.tracked_answers} answers`
-                      : "Not a gap this week"}
-                  </td>
-                  <td>{engines(g.engines) || "–"}</td>
-                  <td>{g.current ? PRIORITY[g.priority] : "–"}</td>
-                  <td>
-                    <StatusTag status={g.status} />
-                    {g.status === "done" && <div className="muted">No visible change yet</div>}
-                  </td>
-                  <td className={styles.actions}>
-                    {!g.current ? (
-                      <GapStatus brand={brand.id} source={g.source} status={g.status} />
-                    ) : draftLock ? (
-                      <LockedButton lock={draftLock}>Get listed</LockedButton>
-                    ) : (
-                      <a
-                        className="button"
-                        href={`/offsite?gap=${encodeURIComponent(g.source)}#workspace`}
-                        aria-label={`${g.status === "open" ? "Get listed" : "Continue"}: ${g.source}`}
-                      >
-                        {g.status === "open" ? "Get listed" : "Continue"}
-                      </a>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ),
+          }))}
+        >
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Type</th>
+              <th scope="col">Cited for</th>
+              <th scope="col">Prompts affected</th>
+              <th scope="col">Engines</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+        </ListTable>
       )}
       {(() => {
         const gap = gaps.rows.find((r) => r.current && r.source === chosen);

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { AccountRights, Billing, Brand, Catalog, Usage } from "@/lib/api";
-import { dateTime } from "@/lib/words";
+import { date, dateTime } from "@/lib/words";
 
 import {
   buyTopUp,
@@ -589,9 +589,34 @@ export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string,
           used={usage.scans_today.used}
           limit={usage.scans_today.limit}
         />
+        <Meter
+          label="Competitors tracked"
+          used={usage.competitors.used}
+          limit={usage.competitors.limit}
+        />
+        {usage.pages_per_scan !== null && (
+          <Line title="Pages per scan" detail={`Up to ${usage.pages_per_scan} for each website`} />
+        )}
         <p className="muted">
           Measuring never uses credits. Unused monthly credits do not roll over. Kyro stops at a
           limit and never charges overages.
+        </p>
+      </Card>
+      <Card title="Answers this week">
+        {usage.engine_answers.length === 0 ? (
+          <p className="muted">No answers yet this week.</p>
+        ) : (
+          usage.engine_answers.map((row) => (
+            <Line
+              key={row.engine}
+              title={row.name}
+              detail={`${row.answers} ${row.answers === 1 ? "answer" : "answers"}`}
+            />
+          ))
+        )}
+        <p className="muted">
+          Stored since {date(usage.week)} for all your brands: weekly runs, re-runs and spot-checks.
+          They are included in your plan.
         </p>
       </Card>
       {Object.keys(costs).length > 0 && (

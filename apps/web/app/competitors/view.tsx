@@ -88,7 +88,7 @@ export function CompetitorsView(props: Props) {
         top={props.keywords.filters.i_top}
         q={props.keywords.filters.i_q}
       />
-      <NewPagesSection data={props.newPages} />
+      <NewPagesSection brand={props.brand.id} data={props.newPages} />
     </div>
   );
 }

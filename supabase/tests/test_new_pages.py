@@ -221,6 +221,50 @@ def test_the_section_lists_new_pages_for_pro_only(api: TestClient, db: Connectio
     assert api.get(f"/api/brands/{brand}/new-competitor-pages", headers=other).status_code == 404
 
 
+def test_cover_this_topic_makes_one_task_with_its_reason(api: TestClient, db: Connection) -> None:
+    _, brand, _, domain, headers = setup(db)
+    site = Site(domain, "/", "/old-page")
+    now = datetime.now(UTC)
+    new_pages.check_brand(db, site, brand, now=now - timedelta(days=2))
+    site.publish("/", "/old-page", "/services/payroll-for-schools.html", "/p/123")
+    new_pages.check_brand(db, site, brand, now=now - timedelta(hours=1))
+    path = f"/api/brands/{brand}/new-competitor-pages"
+    topics = {p["url"]: p["topic"] for p in api.get(path, headers=headers).json()["pages"]}
+    url = f"https://{domain}/services/payroll-for-schools.html"
+    assert topics == {url: "Payroll for schools", f"https://{domain}/p/123": None}
+
+    def cover(address: str, who: dict[str, str] = headers) -> Any:
+        return api.post(f"{path}/cover", json={"url": address}, headers=who)
+
+    made = cover(url)
+    assert made.status_code == 200, made.text
+    assert made.json()["target"].startswith("/blog-writer?topic=Payroll%20for%20schools&task=")
+    assert cover(url).json() == made.json()
+    [topic] = api.get(f"/api/brands/{brand}/blog/topics", headers=headers).json()["topics"]
+    assert (topic["topic"], topic["status"], topic["competitors"]) == (
+        "Payroll for schools", "in_progress", ["Rival"],
+    )  # fmt: skip
+    assert url in topic["why"][0]
+    # Only a page of the section: not the baseline, not any address.
+    assert cover(f"https://{domain}/old-page").status_code == 404
+    assert cover("https://elsewhere.example/x").status_code == 404
+    assert cover(f"https://{domain}/p/123").status_code == 409
+    _, _, _, _, other = setup(db)
+    assert cover(url, other).status_code == 404
+    db.execute("update competitors set status = 'removed' where brand_id = %s", (brand,))
+    assert cover(url).status_code == 404
+
+
+@pytest.mark.parametrize(("url", "topic"), [
+    ("https://a.example/", None),
+    ("https://a.example/2026/12/", None),
+    ("https://a.example/blog/tax_filing-guide/", "Tax filing guide"),
+    ("https://a.example/%D9%B9%DB%8C%DA%A9%D8%B3-%D9%81%DB%8C%D8%B3", "ٹیکس فیس"),
+])  # fmt: skip
+def test_a_topic_is_read_from_the_address(url: str, topic: str | None) -> None:
+    assert new_pages.topic_of(url) == topic
+
+
 def test_customers_cannot_write_the_diff(db: Connection) -> None:
     grants = db.execute(
         "select privilege_type from information_schema.role_table_grants "

@@ -1,5 +1,6 @@
 import { LockedButton } from "@/components/locks";
-import { PriorityTag, StatusTag } from "@/components/tags";
+import { ListTable } from "@/components/list-table";
+import { PRIORITY_ORDER, PriorityTag, StatusTag } from "@/components/tags";
 import type {
   Brand,
   PageBatch,
@@ -116,56 +117,68 @@ function Patterns({
           place, a service or an audience.
         </p>
       ) : (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Pattern</th>
-                <th scope="col">Matching questions</th>
-                <th scope="col">Example</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
+        <ListTable
+          noun="patterns"
+          sorts={[
+            { key: "title", label: "Pattern, A to Z" },
+            { key: "priority", label: "Priority, high first" },
+            { key: "questions", label: "Most questions", descending: true },
+          ]}
+          rows={patterns.patterns.map((p) => ({
+            id: p.key,
+            text: `${p.name} ${p.example}`,
+            status: p.status,
+            sort: {
+              title: p.name,
+              priority: PRIORITY_ORDER[p.priority] ?? 3,
+              questions: p.prompts.length,
+            },
+            row: (
+              <tr key={p.key}>
+                <td>
+                  <strong>{p.name}</strong>
+                  {p.existing_pages > 0 && (
+                    <div className="muted">
+                      Your site already has {p.existing_pages} page(s) for this. Improve them first.
+                    </div>
+                  )}
+                </td>
+                <td>{p.prompts.length}</td>
+                <td>{p.example}</td>
+                <td>
+                  <span title={p.why.join(" ")}>
+                    <PriorityTag priority={p.priority} />
+                  </span>
+                </td>
+                <td>
+                  <StatusTag status={p.status} />
+                </td>
+                <td>
+                  {p.template_id ? (
+                    <a className="button" href={`/page-builder?template=${p.template_id}`}>
+                      Open template
+                    </a>
+                  ) : lock ? (
+                    <LockedButton lock={lock}>Create template</LockedButton>
+                  ) : (
+                    <CreateTemplate brand={brand.id} pattern={p.key} />
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {patterns.patterns.map((p) => (
-                <tr key={p.key}>
-                  <td>
-                    <strong>{p.name}</strong>
-                    {p.existing_pages > 0 && (
-                      <div className="muted">
-                        Your site already has {p.existing_pages} page(s) for this. Improve them
-                        first.
-                      </div>
-                    )}
-                  </td>
-                  <td>{p.prompts.length}</td>
-                  <td>{p.example}</td>
-                  <td>
-                    <span title={p.why.join(" ")}>
-                      <PriorityTag priority={p.priority} />
-                    </span>
-                  </td>
-                  <td>
-                    <StatusTag status={p.status} />
-                  </td>
-                  <td>
-                    {p.template_id ? (
-                      <a className="button" href={`/page-builder?template=${p.template_id}`}>
-                        Open template
-                      </a>
-                    ) : lock ? (
-                      <LockedButton lock={lock}>Create template</LockedButton>
-                    ) : (
-                      <CreateTemplate brand={brand.id} pattern={p.key} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ),
+          }))}
+        >
+          <thead>
+            <tr>
+              <th scope="col">Pattern</th>
+              <th scope="col">Matching questions</th>
+              <th scope="col">Example</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+        </ListTable>
       )}
       {patterns.single_location && patterns.patterns.length > 0 && (
         <p className="muted">

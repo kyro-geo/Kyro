@@ -182,6 +182,30 @@ label {
   gap: 10px;
 }
 
+.list-tools {
+  margin-bottom: 10px;
+}
+
+.list-tools input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.list-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.list-choice label {
+  margin: 0;
+}
+
+.list-choice select {
+  width: auto;
+}
+
 .push {
   margin-left: auto;
 }

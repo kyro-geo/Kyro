@@ -79,6 +79,18 @@ export async function setTaskStatus(_: ActionState, form: FormData): Promise<Act
   return {};
 }
 
+/** "Cover this topic": a new competitor page goes to Blog Writer, pre-filled. */
+export async function coverPage(_: ActionState, form: FormData): Promise<ActionState> {
+  const reply = await api<{ target: string }>(
+    "POST",
+    `${brandPath(form)}/new-competitor-pages/cover`,
+    { url: text(form, "url") },
+  );
+  if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/competitors");
+  redirect(reply.data.target);
+}
+
 /** FR-3.8: a keyword row goes to Blog Writer or Improve Pages, pre-filled. */
 export async function optimizeKeyword(_: ActionState, form: FormData): Promise<ActionState> {
   const reply = await api<{ target: string }>("POST", `${brandPath(form)}/keywords/optimize`, {

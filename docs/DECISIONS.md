@@ -1734,3 +1734,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Not checked:** no real answer of the model was read, and no real answer time was measured: no paid call is made in development.
 - **SRS replacement text:** SC-55.
 - **Reversible:** yes (`feature_flags.assistant`, `ASSISTANT_MODEL`).
+
+## D-121: Tables, usage figures and "Cover this topic" from the prototype
+
+- **Date:** 25 December 2026
+- **Affects:** FR-3.5, FR-3.8, FR-5.1, FR-7.1, FR-7.3, FR-9.1, FR-10.11, S-7, S-9, S-10, S-11
+- **Problem and evidence:** The prototype searches, filters and sorts the tables of Blog Writer, Off-Site and Page Builder, shows more figures in Usage, and has a "Cover this topic" button for a new competitor page. Kyro knows only the address of such a page: the sitemap has no title, and reading the page would be a new crawl.
+- **Decision:**
+  - One table part for the four tables. It searches, filters by status and sorts the rows that the server sent. The first order stays the server's: evidence first.
+  - "Cover this topic" reads the topic from the address ("/services/payroll-for-schools" is "Payroll for schools") and opens Blog Writer with it. A page whose address names no topic has no button. No credit is used, and the owner checks the topic before anything is written.
+  - Usage shows the competitors and the answers of this week for each engine, counted from the stored runs of all brands, and the plan's pages for each scan.
+- **Customer effect:** long lists can be used, and a new competitor page leads to an action.
+- **Cost effect:** none.
+- **SRS replacement text:** None.
+- **Reversible:** yes.

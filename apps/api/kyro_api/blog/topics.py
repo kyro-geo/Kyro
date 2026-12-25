@@ -67,7 +67,12 @@ _TOPICS = """
 select t.id as task_id, t.source, t.title, t.prompt_id, q.text as prompt_text, t.priority,
   t.status, t.why, t.created_at, d.id as draft_id,
   coalesce((select array_agg(k.name order by k.name) from competitors k
-            where k.id = any(g.competitor_ids)), '{}') as gap_competitors
+            where k.id = any(g.competitor_ids)),
+           -- "Cover this topic": the competitor that added the page (D-121).
+           (select array_agg(distinct coalesce(k.name, k.domain)) from competitor_pages_seen s
+            join competitors k on k.id = s.competitor_id
+            where t.source = 'topic' and s.brand_id = t.brand_id and s.url = t.target_url),
+           '{}') as gap_competitors
 from tasks t
 left join prompts q on q.id = t.prompt_id
 left join article_drafts d on d.task_id = t.id and d.discarded_at is null

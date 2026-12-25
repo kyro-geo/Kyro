@@ -844,6 +844,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/new-competitor-pages/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cover Page
+         * @description "Cover this topic" (FR-3.5, FR-3.8, D-121): the topic goes to Blog Writer. Only a page in
+         *     the section can be sent, no credit is used, and repeating it returns the same task.
+         */
+        post: operations["coverCompetitorPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/report": {
         parameters: {
             query?: never;
@@ -3672,6 +3693,11 @@ export interface components {
             /** Impressions */
             impressions: number;
         };
+        /** CoverPage */
+        CoverPage: {
+            /** Url */
+            url: string;
+        };
         /** CrawlStatus */
         CrawlStatus: {
             /**
@@ -3996,6 +4022,15 @@ export interface components {
         EditedOffsiteDraft: {
             /** Body */
             body: string;
+        };
+        /** EngineAnswers */
+        EngineAnswers: {
+            /** Engine */
+            engine: string;
+            /** Name */
+            name: string;
+            /** Answers */
+            answers: number;
         };
         /**
          * EngineScore
@@ -4835,6 +4870,8 @@ export interface components {
              * Format: date-time
              */
             first_seen_at: string;
+            /** Topic */
+            topic: string | null;
         };
         /** NewPages */
         NewPages: {
@@ -6443,6 +6480,16 @@ export interface components {
             spot_checks: components["schemas"]["Meter"];
             offsite_drafts: components["schemas"]["Meter"];
             scans_today: components["schemas"]["Meter"];
+            competitors: components["schemas"]["Meter"];
+            /** Pages Per Scan */
+            pages_per_scan: number | null;
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Engine Answers */
+            engine_answers: components["schemas"]["EngineAnswers"][];
             /** Recent */
             recent: components["schemas"]["Activity"][];
         };
@@ -9581,6 +9628,86 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    coverCompetitorPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverPage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Payment Required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

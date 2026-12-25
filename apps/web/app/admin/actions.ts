@@ -44,6 +44,13 @@ export async function setFlag(form: FormData) {
   );
 }
 
+/** For a customer who lost the phone (D-114). The runbook says how to check who asks. */
+export async function removeSecondFactor(form: FormData) {
+  const user = text(form, "user");
+  if (!UUID.test(user) || form.get("checked") !== "on") refuse("users");
+  back("users", await api("POST", `/admin/users/${user}/second-factor/remove`));
+}
+
 export async function grantCredits(form: FormData) {
   const user = text(form, "user");
   if (!UUID.test(user)) refuse("users");

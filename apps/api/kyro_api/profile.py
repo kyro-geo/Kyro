@@ -8,7 +8,7 @@ because every request checks that its session still exists (auth.py).
 
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import available_timezones
 
 import psycopg
@@ -18,7 +18,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import terms
-from kyro_api.auth import CurrentCaller, CurrentUser
+from kyro_api.auth import CurrentCaller, CurrentUser, FirstStepCaller
 from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import FREE_SCAN, load
 from kyro_api.errors import problem, responses
@@ -129,6 +129,7 @@ class AccountActivity(BaseModel):
 
 class AccountSecurity(BaseModel):
     has_password: bool
+    two_factor: bool  # Turned on with a code from an authenticator app (API-55).
     sign_in_methods: list[AccountSignInMethod]
     sessions: list[AccountSession]
     activity: list[AccountActivity]
@@ -165,6 +166,7 @@ _EVENTS = {
     "user_modified": "Account details changed",
     "user_recovery_requested": "Password reset requested",
     "identity_unlinked": "Sign-in method removed",
+    "mfa_code_login": "Code from the authenticator app accepted",
 }
 # Only the events above and sign-ins; token refreshes would bury them. The last 90 days.
 _ACTIVITY = """
@@ -206,8 +208,13 @@ def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity
             events = connection.execute(_ACTIVITY, (str(user), ["login", *_EVENTS])).fetchall()
     except psycopg.errors.QueryCanceled:
         log.warning("activity_log_too_slow")
+    two_factor = connection.execute(
+        "select exists (select from auth.mfa_factors where user_id = %s and status = 'verified')",
+        (user,),
+    ).fetchone()
     now = datetime.now(UTC)
     return AccountSecurity(
+        two_factor=bool(two_factor and two_factor[0]),
         has_password=any(row[0] == "email" for row in methods),
         sign_in_methods=[
             AccountSignInMethod(provider=p, email=e, connected_at=c, last_used_at=u)
@@ -228,6 +235,29 @@ def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity
             for at, action, provider in events
         ],
     )
+
+
+# Six digits can be guessed when nobody counts (D-114). A code that was typed wrongly ten times in an
+# hour is not a slip of the finger.
+CODE_TRIES_PER_HOUR = 10
+
+
+@router.post(
+    "/second-factor/attempts",
+    status_code=204,
+    operation_id="countCodeAttempt",
+    responses=responses(401, 403, 429),
+)
+def count_code_attempt(connection: Database, caller: FirstStepCaller) -> None:
+    """Counts one try at a code, before the web server passes it to the sign-in service."""
+    now = datetime.now(UTC)
+    allowed = connection.execute(
+        "select private.use_allowance(%s, 'second_factor_try', %s, %s, 1, %s, %s)",
+        (caller.user_id, now.strftime("%H"), now.date(), CODE_TRIES_PER_HOUR, str(uuid4())),
+    ).fetchone()
+    if not (allowed and allowed[0]):
+        log.warning("second_factor_tries_used")
+        raise problem(429, "too_many_codes", "Too many codes. Wait an hour, then try again.")
 
 
 class SessionsEnded(BaseModel):

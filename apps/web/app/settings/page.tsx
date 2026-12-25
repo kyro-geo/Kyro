@@ -46,6 +46,7 @@ import {
   WeeklyEmailForm,
 } from "./forms";
 import styles from "./settings.module.css";
+import { TwoFactor } from "./two-factor";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
 
@@ -66,6 +67,9 @@ const NOTICES: Record<string, string> = {
   failed: "That did not work. Try again in a moment.",
   "email-half": "One link opened. Now open the link sent to your other address.",
   email: "Your email address is changed.",
+  "two-factor-on":
+    "Two-factor sign-in is on. Every other device is signed out, and Kyro asks for a code from now on.",
+  "two-factor-off": "Two-factor sign-in is off.",
   "google-connected": "Google is connected. Choose a property for each product.",
   "google-chosen": "Saved. The first import runs within the hour.",
   "google-expired": "That Google window expired. Connect again.",
@@ -769,7 +773,7 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
     enabledProviders(),
   ]);
   if (!security.ok) return <Failed message={security.problem.message} />;
-  const { has_password, sign_in_methods, sessions, activity } = security.data;
+  const { has_password, two_factor, sign_in_methods, sessions, activity } = security.data;
   const email = sign_in_methods.find((m) => m.email)?.email;
   const domain = brands.ok ? brands.data[0]?.domain : undefined;
   const deleteHint = domain ? `your website's domain (${domain})` : "your email address";
@@ -804,9 +808,17 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
             </Line>
           );
         })}
-        <Line title="Two-factor sign-in" detail="Optional. A code from an authenticator app.">
-          <span className="tag">Not available yet</span>
+        <Line
+          title="Two-factor sign-in"
+          detail={
+            two_factor
+              ? "Kyro asks for a code from your authenticator app each time you sign in."
+              : "Optional. A code from an authenticator app, each time you sign in."
+          }
+        >
+          {two_factor ? <span className="tag success">On</span> : <span className="tag">Off</span>}
         </Line>
+        <TwoFactor on={two_factor} />
       </Card>
       <Card title="Sessions">
         {sessions.map((session) => (

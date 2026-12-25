@@ -235,6 +235,9 @@ export async function api<T>(
     .json()
     .then((json: { detail?: Problem }) => json.detail)
     .catch(() => undefined);
+  // Signed in with the password only, on an account with two-factor sign-in (D-114).
+  if (typeof detail === "object" && detail.code === "second_factor_required")
+    redirect("/login/code");
   return {
     ok: false,
     status: response.status,

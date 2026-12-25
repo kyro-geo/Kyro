@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { isProvider } from "@/lib/providers";
+import { secondFactor, wrongCode } from "@/lib/second-factor";
 import { sessionClient } from "@/lib/session";
 import { siteHint } from "@/lib/site-hint";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -128,10 +129,23 @@ export async function resetPassword(_: AuthState, form: FormData): Promise<AuthS
   if (error?.code === "same_password")
     return { error: "Choose a password you have not used here." };
   if (error?.code === "weak_password") return { error: "Choose a stronger password." };
+  if (error?.code === "insufficient_aal") redirect("/login/code?next=reset");
   if (error?.status === 429) return { error: TOO_MANY };
   if (error) return { error: "The password could not be changed. Ask for a new link." };
   await client.auth.signOut({ scope: "others" });
   redirect("/dashboard");
+}
+
+/** The second step of sign-in (D-114): the code from the authenticator app. */
+export async function enterCode(_: AuthState, form: FormData): Promise<AuthState> {
+  const client = await sessionClient();
+  const { signedIn, factor, owesCode } = await secondFactor(client);
+  if (!signedIn) redirect("/login?notice=ended");
+  if (factor && owesCode) {
+    const error = await wrongCode(client, factor, text(form, "code"));
+    if (error) return { error };
+  }
+  redirect(form.get("next") === "reset" ? "/reset-password" : "/dashboard");
 }
 
 export async function logOut(): Promise<void> {

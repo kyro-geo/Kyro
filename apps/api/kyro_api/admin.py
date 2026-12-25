@@ -100,6 +100,7 @@ class AdminUser(BaseModel):
     email: str
     created_at: datetime
     confirmed: bool
+    two_factor: bool
     plan: str
     plan_source: str
     brands: int
@@ -128,6 +129,8 @@ def list_users(
               -- The column differs between sign-in service versions, as in auth.py.
               coalesce(to_jsonb(u) ->> 'email_confirmed_at', to_jsonb(u) ->> 'confirmed_at')
                 is not null as confirmed,
+              exists (select from auth.mfa_factors f
+                where f.user_id = p.id and f.status = 'verified') as two_factor,
               (select count(*) from brands b where b.user_id = p.id) as brands,
               (select coalesce(sum(e.amount), 0) from credit_entries e
                  join credit_grants g on g.id = e.grant_id
@@ -531,6 +534,34 @@ def grant_credits(
                 {"grant_id": str(grant_id), "credits": credits, "reason": adjustment.reason},
             )  # fmt: skip
     return Granted(grant_id=grant_id, credits=credits, expires_at=expires_at)
+
+
+class SecondFactorRemoved(BaseModel):
+    sessions_ended: int
+
+
+@router.post("/users/{user_id}/second-factor/remove", responses=responses(409))
+def remove_second_factor(
+    admin: Owner, connection: Database, user_id: UUID
+) -> SecondFactorRemoved:
+    """For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account
+    keeps its password or its Google or GitHub sign-in; every session ends."""
+    with connection.transaction():
+        if connection.execute("select from profiles where id = %s", (user_id,)).fetchone() is None:
+            raise problem(404, "not_found", "No such user.")
+        removed = connection.execute(
+            "delete from auth.mfa_factors where user_id = %s and status = 'verified'", (user_id,)
+        ).rowcount
+        if not removed:
+            raise problem(409, "no_second_factor", "This account has no two-factor sign-in.")
+        ended = connection.execute(
+            "delete from auth.sessions where user_id = %s", (user_id,)
+        ).rowcount
+        _audit(
+            connection, admin, "second_factor.remove", "user", str(user_id),
+            {"sessions_ended": ended},
+        )  # fmt: skip
+    return SecondFactorRemoved(sessions_ended=ended)
 
 
 # Audit log and support -----------------------------------------------------------------------

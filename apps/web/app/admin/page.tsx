@@ -17,7 +17,7 @@ import {
 } from "@/lib/api";
 import { dateTime } from "@/lib/words";
 
-import { grantCredits, resolveAlert, retryJob, setFlag } from "./actions";
+import { grantCredits, removeSecondFactor, resolveAlert, retryJob, setFlag } from "./actions";
 import styles from "./admin.module.css";
 
 export const metadata: Metadata = { title: "Admin · Kyro", robots: { index: false } };
@@ -38,6 +38,7 @@ type Tab = (typeof TABS)[number]["id"];
 const NOTICES: Record<string, string> = {
   done: "Done. The change is in the audit log.",
   not_failed: "That job is not failed any more, or was already retried.",
+  no_second_factor: "This account has no two-factor sign-in any more.",
   not_open: "That alert is already resolved.",
   queue_unavailable:
     "The job queue did not answer. A crawl was marked failed again; a probe stays queued. Retry later.",
@@ -270,6 +271,20 @@ async function Users({ search, canGrant }: { search: string; canGrant: boolean }
                   <td>
                     {user.email}
                     {!user.confirmed && <div className="muted">Not confirmed</div>}
+                    {user.two_factor && <div className="muted">Two-factor sign-in on</div>}
+                    {user.two_factor && canGrant && (
+                      <details>
+                        <summary>Lost phone</summary>
+                        <form action={removeSecondFactor} className={styles.inline}>
+                          <input type="hidden" name="user" value={user.id} />
+                          <label>
+                            <input type="checkbox" name="checked" required /> I checked who asks, as
+                            the runbook says
+                          </label>
+                          <button type="submit">Turn off two-factor</button>
+                        </form>
+                      </details>
+                    )}
                   </td>
                   <td>
                     {user.plan}

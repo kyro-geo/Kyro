@@ -205,3 +205,16 @@
 .limit > :global(.tag) {
   flex: none;
 }
+
+/* White in both themes: a camera needs the contrast. */
+.qr {
+  display: block;
+  max-width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.key {
+  overflow-wrap: anywhere;
+}

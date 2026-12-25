@@ -565,6 +565,56 @@
         ]
       }
     },
+    "/api/account/second-factor/attempts": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Count Code Attempt",
+        "description": "Counts one try at a code, before the web server passes it to the sign-in service.",
+        "operationId": "countCodeAttempt",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/account/sessions/{session_id}": {
       "delete": {
         "tags": [
@@ -12407,6 +12457,85 @@
         }
       }
     },
+    "/api/admin/users/{user_id}/second-factor/remove": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Remove Second Factor",
+        "description": "For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account\nkeeps its password or its Google or GitHub sign-in; every session ends.",
+        "operationId": "remove_second_factor_api_admin_users__user_id__second_factor_remove_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorRemoved"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/audit": {
       "get": {
         "tags": [
@@ -13797,6 +13926,10 @@
             "type": "boolean",
             "title": "Has Password"
           },
+          "two_factor": {
+            "type": "boolean",
+            "title": "Two Factor"
+          },
           "sign_in_methods": {
             "items": {
               "$ref": "#/components/schemas/AccountSignInMethod"
@@ -13822,6 +13955,7 @@
         "type": "object",
         "required": [
           "has_password",
+          "two_factor",
           "sign_in_methods",
           "sessions",
           "activity"
@@ -14142,6 +14276,10 @@
             "type": "boolean",
             "title": "Confirmed"
           },
+          "two_factor": {
+            "type": "boolean",
+            "title": "Two Factor"
+          },
           "plan": {
             "type": "string",
             "title": "Plan"
@@ -14165,6 +14303,7 @@
           "email",
           "created_at",
           "confirmed",
+          "two_factor",
           "plan",
           "plan_source",
           "brands",
@@ -21529,6 +21668,19 @@
           "data_as_of"
         ],
         "title": "SearchConsole"
+      },
+      "SecondFactorRemoved": {
+        "properties": {
+          "sessions_ended": {
+            "type": "integer",
+            "title": "Sessions Ended"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sessions_ended"
+        ],
+        "title": "SecondFactorRemoved"
       },
       "Section": {
         "properties": {

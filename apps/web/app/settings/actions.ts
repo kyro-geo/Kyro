@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { logOut } from "@/app/(auth)/actions";
 import { api, type AccountProfile, type Notifications } from "@/lib/api";
+import { secondFactor, wrongCode } from "@/lib/second-factor";
 import { sessionClient } from "@/lib/session";
 
 export type SettingsState = { error?: string; done?: string };
@@ -58,6 +59,52 @@ export async function changePassword(_: SettingsState, form: FormData): Promise<
     return { error: "For your safety, sign out and sign in again, then change it." };
   if (error) return { error: "The password could not be changed. Try again in a few minutes." };
   return { done: "Password changed." };
+}
+
+export type TwoFactorSetup = SettingsState & { factor?: string; qr?: string; secret?: string };
+
+/** Step 1 of turning it on: a new key, shown once. Nothing changes until a code confirms it. */
+export async function startTwoFactor(): Promise<TwoFactorSetup> {
+  const failed = { error: "Two-factor sign-in could not be set up. Try again in a few minutes." };
+  const client = await sessionClient();
+  const { data: known, error: unread } = await client.auth.mfa.listFactors();
+  if (unread) return failed;
+  // Left over from a set-up that was never finished.
+  for (const factor of known.all)
+    if (factor.status === "unverified") await client.auth.mfa.unenroll({ factorId: factor.id });
+  const { data, error } = await client.auth.mfa.enroll({
+    factorType: "totp",
+    friendlyName: "Authenticator app",
+    issuer: "Kyro",
+  });
+  if (error) return failed;
+  const svg = data.totp.qr_code.slice(data.totp.qr_code.indexOf("<"));
+  return {
+    factor: data.id,
+    // Shown as a picture (<img>), so nothing in it can run.
+    qr: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    secret: data.totp.secret,
+  };
+}
+
+/** Step 2: the first code turns it on. The sign-in service then ends every other session. */
+export async function confirmTwoFactor(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const client = await sessionClient();
+  const error = await wrongCode(client, text(form, "factor"), text(form, "code"));
+  if (error) return { error };
+  redirect("/settings?tab=security&notice=two-factor-on");
+}
+
+export async function turnOffTwoFactor(_: SettingsState, form: FormData): Promise<SettingsState> {
+  const client = await sessionClient();
+  const { factor } = await secondFactor(client);
+  if (factor) {
+    const wrong = await wrongCode(client, factor, text(form, "code"));
+    if (wrong) return { error: wrong };
+    const { error } = await client.auth.mfa.unenroll({ factorId: factor });
+    if (error) return { error: "It could not be turned off. Try again in a few minutes." };
+  }
+  redirect("/settings?tab=security&notice=two-factor-off");
 }
 
 /** Signs one device out. When it is this device, this browser is signed out too. */

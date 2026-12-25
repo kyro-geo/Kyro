@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { confirmationLink, mailLink, noSidewaysScroll, signUp } from "./helpers";
@@ -189,4 +191,95 @@ test("a forgotten password: the emailed link sets a new one", async ({ page }, t
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("The email or the password is not right.")).toBeVisible();
   await signIn(page, email, fresh);
+});
+
+/** The code an authenticator app shows (RFC 6238: SHA-1, 30 seconds, 6 digits). */
+function appCode(key: string, at = Date.now()): string {
+  const bits = [...key]
+    .map((letter) =>
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0"),
+    )
+    .join("");
+  const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const hash = createHmac("sha1", secret).update(counter).digest();
+  const number = hash.readUInt32BE(hash[19]! & 15) & 0x7fffffff;
+  return String(number % 1_000_000).padStart(6, "0");
+}
+
+test("two-factor sign-in: on, asked at sign-in and at a reset, and off", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const email = `e2e-two-factor-${Date.now()}@example.test`;
+  const [password, fresh] = [`local-${crypto.randomUUID()}`, `local-${crypto.randomUUID()}`];
+  await signUp(page, email, password);
+  await page.goto(await confirmationLink(email));
+  await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  // Another device, signed in before it is turned on.
+  const phone = await (await browser.newContext()).newPage();
+  const signIn = async (on: typeof page, secret: string) => {
+    await on.goto("/login");
+    await on.getByLabel("Work email").fill(email);
+    await on.getByLabel("Password").fill(secret);
+    await on.getByRole("button", { name: "Sign in", exact: true }).click();
+  };
+  await signIn(phone, password);
+  await expect(phone.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  await page.goto("/settings?tab=security");
+  await page.getByRole("button", { name: "Turn on two-factor sign-in" }).click();
+  await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: testInfo.outputPath("two-factor-phone.png"), fullPage: true });
+  const key = (await page.locator("form code").textContent()) ?? "";
+  await page.getByLabel(/Type the 6 digits/).fill("000000");
+  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(page.getByText("This code is not right")).toBeVisible();
+  await page.getByLabel(/Type the 6 digits/).fill(appCode(key));
+  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(page.getByText("Two-factor sign-in is on.")).toBeVisible();
+  await phone.goto("/dashboard");
+  await expect(phone.getByText("Your session has ended")).toBeVisible();
+
+  // The password alone opens no page.
+  await signIn(phone, password);
+  await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+  for (const path of ["/dashboard", "/settings", "/setup"]) {
+    await phone.goto(path);
+    await expect(phone).toHaveURL(/\/login\/code$/);
+  }
+  await phone.setViewportSize({ width: 360, height: 800 });
+  await noSidewaysScroll(phone);
+  await phone.screenshot({ path: testInfo.outputPath("code-phone.png"), fullPage: true });
+  await phone.getByLabel("Code").fill(appCode(key));
+  await phone.getByRole("button", { name: "Continue" }).click();
+  await expect(phone.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  // Neither does the link in a reset email.
+  await phone.context().clearCookies();
+  await phone.goto("/forgot-password");
+  await phone.getByLabel("Work email").fill(email);
+  await phone.getByRole("button", { name: "Send reset link" }).click();
+  await phone.goto(await mailLink(email, "recovery"));
+  await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+  await phone.getByLabel("Code").fill(appCode(key));
+  await phone.getByRole("button", { name: "Continue" }).click();
+  await phone.getByLabel("New password").fill(fresh);
+  await phone.getByLabel("Type it again").fill(fresh);
+  await phone.getByRole("button", { name: "Save new password" }).click();
+  await expect(phone.getByRole("heading", { name: "Add your website" })).toBeVisible();
+
+  await phone.goto("/settings?tab=security");
+  await phone.getByLabel(/To turn it off/).fill(appCode(key));
+  await phone.getByRole("button", { name: "Turn off two-factor sign-in" }).click();
+  await expect(phone.getByText("Two-factor sign-in is off.")).toBeVisible();
+  await phone.context().clearCookies();
+  await signIn(phone, fresh);
+  await expect(phone.getByRole("heading", { name: "Add your website" })).toBeVisible();
+  await phone.context().close();
 });

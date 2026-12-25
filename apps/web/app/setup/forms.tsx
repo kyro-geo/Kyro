@@ -234,7 +234,7 @@ export function FinishForm({ brand }: { brand: string }) {
     <Step
       action={finishSetup}
       brand={brand}
-      back="/setup?step=competitors"
+      back="/setup?step=connections"
       next="Go to dashboard"
     />
   );

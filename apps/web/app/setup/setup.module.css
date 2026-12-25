@@ -46,7 +46,7 @@
 
 .steps li + li::before {
   content: "";
-  width: 28px;
+  width: 12px;
   height: 2px;
   background: var(--color-border);
 }
@@ -74,6 +74,10 @@
   border-color: var(--color-button);
   background: var(--color-button);
   color: var(--color-button-text);
+}
+
+.connections {
+  margin-top: 18px;
 }
 
 .actions {

@@ -1,4 +1,4 @@
-/** Google and GitHub sign-in (FR-10.1). Each is shown only when the sign-in service has it on. */
+/** Google and GitHub sign-in (FR-10.1). Both are always shown; one that is off says so. */
 export const PROVIDERS = ["google", "github"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 

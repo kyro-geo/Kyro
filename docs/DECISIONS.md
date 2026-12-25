@@ -1777,3 +1777,32 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-125: A Connections step in setup
+
+- **Date:** 25 December 2026 (asked for by the team)
+- **Affects:** FR-2.14, FR-4.6, FR-10.17, S-3, UC-1
+- **Problem and evidence:** a customer could connect GitHub, Search Console and Analytics only from the dashboard or Settings, after setup. The last page of setup only mentioned it.
+- **Options:** (A) before the scan; (B) right after sign-in; (C) after Competitors, just before the end.
+- **Decision:** C. The connections belong to a brand, so the brand must exist, and the first answers must not wait for them.
+  - Setup has seven steps: Website, Scan, Questions, Analysis, Competitors, **Connections**, Complete. While measuring is switched off, Connections comes right after Questions.
+  - The step is optional: the button is "Skip for now" while nothing is connected, and "Continue" after that. Any combination works: none, one, two or all three.
+  - The forms are the ones in Settings. A short-lived cookie holds one word, "setup" or "settings", so Google and GitHub lead back to the right page. No address comes from the browser.
+  - A customer who signs in with GitHub is asked only to choose the repository. GitHub's own page for the Kyro app still opens once: signing in gives Kyro no access to code.
+  - If GitHub gives access to exactly one repository that the customer can push to, Kyro chooses it. This also holds in Settings.
+  - On Free, the step shows the locks. On the dashboard, what is not connected keeps its Connect button.
+- **Customer effect:** the numbers from their own accounts can be there on the first visit to the dashboard.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-57.
+- **Reversible:** yes.
+
+## D-126: The Google and GitHub buttons are always shown
+
+- **Date:** 25 December 2026 (asked for by the team)
+- **Affects:** FR-10.1, S-2
+- **Problem and evidence:** "Continue with Google" and "Continue with GitHub" were shown only when the sign-in service has them switched on. They are not switched on yet, so the pages differed from the prototype.
+- **Decision:** both buttons are on "Sign in" and "Create account", as in the prototype. If a provider is not switched on, the click answers "Google sign-in is not switched on yet. Use your email." and opens no error page.
+- **Customer effect:** until the team adds the two sign-in apps (`TEAM_ACTIONS.md`, item 12), the buttons only give that message. Add the apps before the first real customer.
+- **Cost effect:** none.
+- **SRS replacement text:** none; it is what FR-10.1 asks for.
+- **Reversible:** yes.

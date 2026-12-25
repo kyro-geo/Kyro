@@ -56,7 +56,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       {busy && <Refresh seconds={15} />}
       {brand.status === "active" && !brand.setup_finished && (
         <p className="note info">
-          Your setup has two steps left. <Link href="/setup">Finish setup</Link>
+          Your setup is not finished yet. <Link href="/setup">Finish setup</Link>
         </p>
       )}
       <DashboardView

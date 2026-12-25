@@ -36,7 +36,7 @@ const SCREENS = [
   { id: "offsite", sign: "🔗", name: "Off-Site", href: "/offsite" },
 ] as const;
 
-type Screen = (typeof SCREENS)[number]["id"] | "settings";
+type Screen = (typeof SCREENS)[number]["id"] | "settings" | "help";
 
 /** The first letters of the customer's name, or of the email address when no name is set. */
 export function initials(name: string | null | undefined, email: string): string {
@@ -97,6 +97,9 @@ export async function Shell({
       <a href="/settings" aria-current={current === "settings" ? "page" : undefined}>
         <span aria-hidden="true">⚙</span>Settings
       </a>
+      <a href="/help" aria-current={current === "help" ? "page" : undefined}>
+        <span aria-hidden="true">?</span>Help
+      </a>
     </>
   );
   return (
@@ -145,6 +148,7 @@ export async function Shell({
               </summary>
               <div className={styles.menu}>
                 <a href="/settings">Settings</a>
+                <a href="/help">Help</a>
                 <form action={logOut}>
                   <button type="submit">Sign out</button>
                 </form>
@@ -153,12 +157,16 @@ export async function Shell({
           </div>
         </header>
         <main className={styles.content}>
-          {line && line.status === "active" && !line.measured && current !== "settings" && (
-            <p className="note info" role="status">
-              First measurement in progress for {brand?.name ?? brand?.domain}. Numbers appear here
-              when its first answers arrive.
-            </p>
-          )}
+          {line &&
+            line.status === "active" &&
+            !line.measured &&
+            current !== "settings" &&
+            current !== "help" && (
+              <p className="note info" role="status">
+                First measurement in progress for {brand?.name ?? brand?.domain}. Numbers appear
+                here when its first answers arrive.
+              </p>
+            )}
           {children}
         </main>
       </div>

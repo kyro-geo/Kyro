@@ -22,6 +22,7 @@ from kyro_api import (
     results,
     share_of_voice,
     spot_checks,
+    support,
     topic_gaps,
     visibility,
 )
@@ -132,6 +133,7 @@ def create_app() -> FastAPI:
     app.include_router(account_data.router)
     app.include_router(billing_webhooks.router)
     app.include_router(email_events.router)
+    app.include_router(support.router)
     return app
 
 

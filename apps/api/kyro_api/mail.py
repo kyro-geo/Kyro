@@ -36,7 +36,7 @@ WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the s
 REMINDER_AHEAD = timedelta(days=7)
 KINDS = (
     "receipt", "payment_failed", "renewal_reminder", "weekly", "new_competitor_pages",
-    "score_change", "usage_limit",
+    "score_change", "usage_limit", "support_team", "support_answer",
 )  # fmt: skip
 # Alert emails and the notification switch that controls each (FR-10.18, D-096).
 ALERTS = {
@@ -44,6 +44,7 @@ ALERTS = {
     "score_change": "alert_real_change",
     "usage_limit": "alert_usage_limit",
 }
+SUPPORT = ("support_team", "support_answer")  # Service emails about one ticket (D-119).
 BILLING = ("receipt", "payment_failed", "renewal_reminder")
 
 
@@ -103,6 +104,8 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
             return None
         subject, text, headers = made
         return Message(to, subject, text, "weekly", tuple(headers.items()))
+    if kind in SUPPORT:
+        return _support(connection, to, kind, ref, settings.site_url)
     if kind in ALERTS:
         return _alert(connection, row, to, settings)
     billing = f"{settings.site_url}/settings?tab=billing"
@@ -172,6 +175,25 @@ def compose(connection: Connection, row: dict[str, Any], settings: Settings) -> 
                        f"period to keep it: {billing}\nIf you do nothing, the account "
                        "moves to Free and keeps its data.\n")  # fmt: skip
     return None
+
+
+def _support(connection: Connection, to: str, kind: str, ref: str, site: str) -> Message | None:
+    """Says that there is something to read, never what: a ticket can hold anything."""
+    ticket = connection.execute(
+        "select status from support_tickets where id::text = %s", (ref.partition(":")[0],)
+    ).fetchone()
+    if ticket is None or (kind == "support_team") != (ticket[0] == "open"):
+        return None  # Deleted, answered or opened again since it was queued.
+    if kind == "support_team":
+        return Message(to, "A customer asks the Kyro team for help",
+                       "A customer is waiting for an answer.\n\n"
+                       f"Read and answer it: {site}/admin?tab=tickets\n", "support")  # fmt: skip
+    if ticket[0] != "answered":
+        return None
+    return Message(to, "The Kyro team answered your question",
+                   "We answered the question you asked in Kyro.\n\n"
+                   f"Read the answer, or write back: {site}/help\n",
+                   "support")  # fmt: skip
 
 
 def queue_renewal_reminders(connection: Connection, *, now: datetime | None = None) -> int:
@@ -251,7 +273,7 @@ def _give_up(connection: Connection, row: dict[str, Any], code: str) -> None:
         "update email_log set status = 'failed', error_code = %s where id = %s", (code, row["id"])
     )
     with connection.transaction():  # A failed alert insert never undoes the update above.
-        what = row["kind"] if row["kind"] in ("weekly", *ALERTS) else "billing"
+        what = row["kind"] if row["kind"] in ("weekly", *SUPPORT, *ALERTS) else "billing"
         raise_alert(connection, f"{what}_email_failed", f"{row['kind']}:{code}",
                     f"A {what} email could not be sent.", email=row["kind"],
                     code=code)  # fmt: skip

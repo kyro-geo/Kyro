@@ -19,7 +19,7 @@ Provider steps were checked against each provider's official documentation on 23
 
 ### A2. Back up before changing anything
 
-**Done on 23 December 2026:** a dump (schema, data, roles) was taken outside the repository, the 15 missing migrations (`20261222100000_faq_edits.sql` to `20261226100000_page_builder.sql`) were applied with `migrate.py`, and `check_access.py` reported 40 of 40 migrations and `access check: no problems`. Steps A2 to A4 below are kept for future migrations.
+**Done on 23 December 2026:** a dump (schema, data, roles) was taken outside the repository, the 15 missing migrations (`20261222100000_faq_edits.sql` to `20261226100000_page_builder.sql`) were applied with `migrate.py`, and `check_access.py` reported 40 of 40 migrations and `access check: no problems`. **Checked on 25 December 2026:** the next four (`20261227100000_sign_up.sql` to `20261227130000_assistant_flag.sql`) are applied too: 44 of 44, `access check: no problems`. Steps A2 to A4 below are kept for future migrations.
 
 1. Check the project's plan in the Supabase dashboard. Daily backups exist only on Pro, Team and Enterprise (7, 14 and up to 30 days kept). On the Free plan there are no automatic backups. <https://supabase.com/docs/guides/platform/backups>
 2. If the project is on the Free plan, take a manual dump before step A3: `supabase db dump` with the Supabase CLI (the backups page above recommends it). Store the file outside this repository.
@@ -45,7 +45,7 @@ Run these in PowerShell from the repository root. The main database address is s
    ```powershell
    uv run python scripts/migrate.py --dry-run
    ```
-   Expect the 15 files from `20261222100000_faq_edits.sql` onward, and nothing else. If the script reports "versions without a file" or "older than", **stop** and ask in Q-006. Do not apply anything.
+   Expect only the files added since the last run, or `nothing to apply` when the database is up to date. If the script reports "versions without a file" or "older than", **stop** and ask in Q-006. Do not apply anything.
 4. Confirm the backup from A2 exists. Then apply the files:
    ```powershell
    uv run python scripts/migrate.py
@@ -65,7 +65,7 @@ Do not change the main schema by hand in the dashboard. Supabase warns that dire
    ```powershell
    uv run python scripts/check_access.py
    ```
-   It opens a read-only session, changes nothing, and lists every table without Row Level Security or a known policy, and every table, view or function that the wrong role can reach. It also says how many migrations are applied. Expect `access check: no problems` and `40 of 40 migrations applied`.
+   It opens a read-only session, changes nothing, and lists every table without Row Level Security or a known policy, and every table, view or function that the wrong role can reach. It also says how many migrations are applied. Expect `access check: no problems` and the same number twice, for example `44 of 44 migrations applied`.
 2. If it lists problems, do not let anyone sign up. Copy the list into Q-006. Hosted projects can grant `anon` and `authenticated` more than the local image does. Supabase notes that policies do not remove grants, so grants must be revoked in a new migration. <https://supabase.com/docs/guides/database/postgres/row-level-security>
 3. Also open **Advisors > Security Advisor** in the Supabase dashboard, and fix or explain every ERROR (for example `rls_disabled_in_public`). <https://supabase.com/docs/guides/database/database-advisors>
 

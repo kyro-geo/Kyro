@@ -8,11 +8,11 @@ Give names only. Never paste a key, password or token into chat, an issue, a pul
 
 Last updated: 25 December 2026.
 
-## 0. Waiting now: the code on `main` is ahead of the main database and the hosted site
+## 0. Waiting now: settings of the hosted site
 
 The web app deploys from `main` by itself. The API and the worker are not hosted yet, so nothing below breaks a page that works today, except new sign-ups (item B).
 
-- **A. Migrations to apply**, after a backup, as in `docs/runbooks/main-db-and-keys.md` (A2 and A3), before the API or the worker runs from the current `main`:
+- **A. Done: the migrations are applied.** Checked on 25 December 2026: `scripts/migrate.py --dry-run` had nothing to apply, and `scripts/check_access.py` reported `44 of 44 migrations applied` and `access check: no problems`. When they were applied, and whether a backup was taken first, is not recorded here. The last four were:
   - `20261227100000_sign_up.sql` (full name, accepted terms, one free scan for each website; D-113)
   - `20261227110000_setup_details.sql` (the details typed in setup, and whether the setup is finished; D-116)
   - `20261227120000_new_questions.sql` (the week a new question starts to count; D-118)
@@ -23,7 +23,7 @@ The web app deploys from `main` by itself. The API and the worker are not hosted
 ## 1. Unblocks the most: measurement, the pilot and every evaluation
 
 1. **Engine keys and a budget** (Q-006, Q-021, Q-024). `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`, each from an account with a monthly limit set. Also the daily caps: `SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`. Unblocks: probing and scores, AI Queries, the Accuracy Check, competitors, Improve Pages rewrites, Blog Writer, Page Builder, the nightly live smoke test, evaluations 1, 2, 3 (on a real model), 7, 8 and 10, and the exit checks of Phases 1, 3 and 5.
-2. **Finish the main database** (Q-006). A hosted Supabase project exists since 19 December 2026, with **all 40 migrations applied on 23 December 2026** after a backup, and the read-only access check passed (`access check: no problems`); its keys are in a developer's `.env` only. Still needed: move `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` and `DATABASE_URL` to the secret store, and host the API and worker (Hetzner) with `SENTRY_DSN`. The web app is on Vercel. Unblocks: real sign-ups (evaluation 12), the pilot, the backup restore test.
+2. **Finish the main database** (Q-006). A hosted Supabase project exists since 19 December 2026, with **all 44 migrations applied** (the first 40 on 23 December 2026 after a backup; all 44 checked on 25 December 2026), and the read-only access check passed (`access check: no problems`); its keys are in a developer's `.env` only. Still needed: move `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` and `DATABASE_URL` to the secret store, and host the API and worker (Hetzner) with `SENTRY_DSN`. The web app is on Vercel. Unblocks: real sign-ups (evaluation 12), the pilot, the backup restore test.
 3. **Pilot businesses and two labellers** (Q-009). 3 to 5 businesses for 4 to 6 weeks, with written consent (`docs/runbooks/pilot.md`, section 0). Unblocks: evaluations 1, 2, 8, 9 (real pages) and 11, real verdicts, and Phase 14's exit check.
 4. **The FYP submission date** (Q-001). The pilot needs 4 to 6 weeks and a verdict needs 3 weekly snapshots after a change; neither can be shortened.
 

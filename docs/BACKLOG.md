@@ -25,7 +25,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Money: plans, subscriptions, ledger and reservations (D-017), webhook events, `llm_calls`, spend counters
 - [x] Operations: admin roles, audit log, feature flags, email log, tickets, overrides
 - [x] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
-- [ ] Apply the migrations to the hosted staging project (waits for Q-006)
+- [x] Apply the migrations to the hosted project, now the main database (D-108): 44 of 44 on 25 December 2026
 
 ## Phase 1: thin slice (built; the exit check waits for the team)
 - [x] Choose and write the script that applies migrations to the local and staging databases

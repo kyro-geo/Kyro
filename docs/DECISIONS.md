@@ -1688,7 +1688,8 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
   - A test asks the question once on every engine of the plan, as **one spot-check**. No new limit is needed, and the cost stays inside what the plan already allows (1 question instead of 5).
   - **This first answer is never scored.** An owner chooses the question after seeing answers, and the week is already running (BR-22). The question is asked weekly from the next Monday (`prompts.weekly_from`); until then the table says "New, not in score yet".
   - **No room in the plan:** the question is asked once and then paused as "plan limit", so it comes back by itself after an upgrade.
-  - When the queue is down, the spot-check is given back and the question is removed.
+  - When the queue is down, the spot-check is given back and the question is deleted, so the same request can be sent again.
+  - A question first asked after a change went live is left out of that change's before-and-after rates: it has no "before".
   - **Funnel stage** comes from words in the question, without a model. On Kyro's 50 templates it is right for 28, wrong for 2 and silent for 20. The words were chosen on these same templates, so real questions will do worse. Without a clear word no stage is shown.
 - **Customer effect:** an answer in a minute or two for any question, without disturbing the score.
 - **Cost effect:** at most the spot-checks of the plan, used for one question each.

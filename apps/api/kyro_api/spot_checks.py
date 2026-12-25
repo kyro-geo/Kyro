@@ -202,22 +202,30 @@ def test_new_query(
 ) -> Tested:
     """Asks a new question now, as one spot-check, and tracks it weekly from next week when the
     plan has room (D-118). This first answer is shown and never scored (BR-22, D-044)."""
-    rights = limits(connection, user)
-    rights.require(FEATURE)
+    limits(connection, user).require(FEATURE)
     engines = engines_for(connection, user, settings)
     if not engines:
         raise problem(503, "engine_unavailable", "Measuring is not switched on yet.")
-    if brand.status != "active":
-        raise problem(409, "not_measured", "Finish your setup first.")
     key = normalized(body.text)
     if not key:
         raise problem(400, "empty_question", "Write the question in words.")
-    usage_key = f"spot_check:{brand.id}:{body.idempotency_key}"
+    usage_key = ""
     runs: list[UUID] = []
-    again = _tested(connection, brand.id, body.idempotency_key)
-    if again is None:
-        with connection.transaction():
-            connection.execute("select private.lock_account(%s)", (user,))
+    with connection.transaction():
+        # The same lock order as billing: the account's question pool, then the account. The
+        # plan and the brand are read after both, because either can change while this waits.
+        elsewhere = questions_elsewhere(connection, user, brand.id)
+        connection.execute("select private.lock_account(%s)", (user,))
+        again = _tested(connection, brand.id, body.idempotency_key)
+        if again is None:
+            rights = limits(connection, user)
+            rights.require(FEATURE)
+            live = connection.execute(
+                "select 1 from brands where id = %s and status = 'active' "
+                "and archived_at is null", (brand.id,)
+            ).fetchone()  # fmt: skip
+            if live is None:
+                raise problem(409, "not_measured", "Finish your setup first.")
             known = connection.execute(
                 "select status from prompts where brand_id = %s and normalized_text = %s "
                 "and status <> 'removed'",
@@ -231,7 +239,6 @@ def test_new_query(
                     if known[0] == "active"
                     else "This question is already in your list, but paused.",
                 )
-            elsewhere = questions_elsewhere(connection, user, brand.id)
             here = connection.execute(
                 "select count(*) from prompts where brand_id = %s "
                 "and status in ('suggested', 'active')",
@@ -239,7 +246,6 @@ def test_new_query(
             ).fetchone()
             limit = rights.limit("questions")
             tracked = limit is None or elsewhere + (here[0] if here else 0) < limit
-            rights.use(connection, METRIC, key=usage_key)
             names = [name for name in (brand.name, *brand.aliases) if name]
             row = connection.execute(
                 "insert into prompts (brand_id, text, normalized_text, funnel_stage, is_branded, "
@@ -252,15 +258,20 @@ def test_new_query(
                 ),
             ).fetchone()  # fmt: skip
             assert row is not None  # noqa: S101 - an insert returns its row
+            prompt_id = row[0]
+            # Keyed by the question made here, because a released key cannot be used again.
+            usage_key = f"spot_check:new:{prompt_id}"
+            rights.use(connection, METRIC, key=usage_key)
             spot_check_id, runs = _insert(
-                connection, brand.id, [row[0]], engines, body.idempotency_key
+                connection, brand.id, [prompt_id], engines, body.idempotency_key
             )
+    if again is None:
         if not _send(connection, queue, user, usage_key, runs):
-            # Nothing was asked: take the question back, so that it can be tried again.
-            connection.execute(
-                "update prompts set status = 'removed', pause_reason = null where id = %s",
-                (row[0],),
-            )
+            # Nothing was asked: take all of it back, so that the same request can be tried again.
+            with connection.transaction():
+                connection.execute("delete from probe_runs where id = any(%s)", (runs,))
+                connection.execute("delete from spot_checks where id = %s", (spot_check_id,))
+                connection.execute("delete from prompts where id = %s", (prompt_id,))
             raise problem(503, "queue_unavailable", "This could not be asked now. Try again later.")
     else:
         spot_check_id, asked, status = again

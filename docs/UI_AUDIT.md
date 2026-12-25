@@ -54,7 +54,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Dashboard      | Questions and answers list, and Export PDF, are not in the prototype                                                 | –      | Kept: the answers are the evidence for the score                                                                                                                        |
 | AI Queries     | Answers were a list; the prototype has a card with two tabs, engine pills and a table                                | High   | Fixed. Answers open in a row across the table                                                                                                                           |
 | AI Queries     | "Your brand appeared in 42% of AI answers"                                                                           | –      | Kyro says "Named in 33% of the questions asked", because it counts questions, not answers                                                                               |
-| AI Queries     | "+ Test new query"                                                                                                   | Medium | Not built. Listed below                                                                                                                                                 |
+| AI Queries     | "+ Test new query"                                                                                                   | Medium | Built (D-118) |
 | Accuracy Check | Was a separate card under the questions                                                                              | Medium | Fixed: it is the second tab                                                                                                                                             |
 | Website Scan   | Checks were lists without an action                                                                                  | High   | Fixed: tables with Check, Result and Action, and a link to Improve Pages                                                                                                |
 | Website Scan   | 17 checks                                                                                                            | –      | Kyro shows the checks it runs, with their points, and names the ones it does not run                                                                                    |
@@ -108,7 +108,6 @@ These parts of the prototype are features, not styling. This work did not add th
 
 - The assistant (chat button on every screen).
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
-- AI Queries: "Test new query".
 - Competitors: "Cover this topic" for new competitor pages.
 - Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.
 - Settings: a monthly PDF by email, answers per engine.

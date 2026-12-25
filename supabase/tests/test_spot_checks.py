@@ -8,6 +8,7 @@ import jwt
 import psycopg
 from conftest import Jobs
 from fastapi.testclient import TestClient
+from kyro_api.billing.plans import reconcile
 from kyro_api.measure.run import current_week, queue_week
 from seed import insert
 from test_brands_api import code, login, prepare
@@ -241,5 +242,17 @@ def test_a_new_query_that_cannot_be_sent_is_taken_back(
     assert code(failed) == (503, "queue_unavailable")
     assert used(db) == 0
     queue.down = False
-    again = ask_new(api, path, headers, "Is it open on Sunday?", "down-key-2")
-    assert again.status_code == 202
+    again = ask_new(api, path, headers, "Is it open on Sunday?", "down-key-1")
+    assert (again.status_code, again.json()["tracked"], used(db)) == (202, False, 1)
+    assert len(queue.sent) == len(again.json()["spot_check"]["results"]) > 0
+    # Room on a bigger plan in the middle of the week: it still starts in a full week.
+    brand = path.rsplit("/", 1)[1]
+    db.execute("update prompts set weekly_from = current_date - 30 where brand_id = %s "
+               "and weekly_from is not null", (brand,))  # fmt: skip
+    db.execute("update prompts set status = 'removed' where id in (select id from prompts "
+               "where brand_id = %s and status = 'active' limit 1)", (brand,))  # fmt: skip
+    owner = db.execute("select user_id from brands where id = %s", (brand,)).fetchone()
+    assert owner is not None and reconcile(db, owner[0]).resumed == 1
+    begins = db.execute("select weekly_from from prompts where brand_id = %s "
+                        "and weekly_from is not null", (brand,)).fetchone()  # fmt: skip
+    assert begins == (current_week(db, brand) + timedelta(days=7),)  # type: ignore[arg-type]

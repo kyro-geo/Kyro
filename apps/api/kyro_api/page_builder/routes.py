@@ -63,6 +63,7 @@ def _named(connection: Connection, brand_id: UUID, ids: list[str]) -> tuple[int,
         "select count(*), count(*) filter (where exists (select 1 from mentions m "
         "where m.run_id = r.id and m.is_own)) from probe_runs r where r.brand_id = %s "
         "and r.prompt_id = any(%s::uuid[]) and r.status = 'succeeded' "
+        "and r.spot_check_id is null and r.run_no = 1 "
         "and r.week > (current_date - %s * 7)",
         (brand_id, ids, WEEKS),
     ).fetchone()

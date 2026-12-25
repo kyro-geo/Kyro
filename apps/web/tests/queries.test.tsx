@@ -119,7 +119,7 @@ describe("AI Queries screen", () => {
     );
     expect(screen.getByText(/one-time snapshot/)).toBeDefined();
     expect(screen.queryByRole("button", { name: /Pin/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Needs Starter/ })).toBeDefined();
+    expect(screen.getByRole("link", { name: /Spot-check pinned/ })).toBeDefined();
   });
 
   it("shows a load error, not an empty list", () => {
@@ -182,6 +182,6 @@ describe("AI Queries screen", () => {
     const lock = { id: "starter", name: "Starter" };
     render(<QueriesView {...base} results={[answer("a", "chatgpt", true)]} lock={lock} />);
     expect(screen.queryByLabelText("Your question")).toBeNull();
-    expect(screen.getByText(/Test new query/).closest("button, a")).toBeDefined();
+    expect(screen.getByRole("link", { name: /Test new query/ })).toBeDefined();
   });
 });

@@ -22,7 +22,7 @@ from kyro_api.billing.plans import claim_free_scan, release_free_scans, start_tr
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
-from kyro_api.db import Database, user_transaction
+from kyro_api.db import Database, read_as_user, user_transaction
 from kyro_api.entitlements import FREE_SCAN, Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.human_check import HumanCheckDep
@@ -215,11 +215,10 @@ from brands b where b.archived_at is null
 
 def own_brand(brand_id: Annotated[UUID, Path()], user: CurrentUser, connection: Database) -> Brand:
     """404 for another account's brand too, so nobody can find out which ones exist."""
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        row = cursor.execute(_BRAND + " and b.id = %s", (brand_id,)).fetchone()
-    if row is None:
+    rows = read_as_user(connection, user, _BRAND + " and b.id = %s", (brand_id,))
+    if not rows:
         raise problem(404, "brand_not_found", "We can't find this brand.")
-    return Brand.model_validate(row)
+    return Brand.model_validate(rows[0])
 
 
 OwnBrand = Annotated[Brand, Depends(own_brand)]
@@ -227,8 +226,7 @@ OwnBrand = Annotated[Brand, Depends(own_brand)]
 
 @router.get("", operation_id="listBrands", responses=responses(401, 403))
 def list_brands(user: CurrentUser, connection: Database) -> list[Brand]:
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(_BRAND + " order by b.created_at").fetchall()
+    rows = read_as_user(connection, user, _BRAND + " order by b.created_at")
     return [Brand.model_validate(row) for row in rows]
 
 

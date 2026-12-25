@@ -241,32 +241,39 @@ def get_usage(rights: Rights, connection: Database) -> Usage:
         "start_day": rights.period_start("spot_checks_month"),
         "today": rights.period_start("scans_per_brand_day"),
     }
-    row = connection.execute(_USAGE, values).fetchone()
+    week = _week(connection, user)
+    with connection.pipeline():  # One round trip.
+        asked_usage = connection.execute(_USAGE, values)
+        asked_extra = connection.execute(
+            "select kind, credits, remaining, expires_at from credit_grants where user_id = %s "
+            "and kind <> 'monthly' and remaining > 0 and revoked_at is null "
+            "and valid_from <= now() and expires_at > now() order by expires_at",
+            (user,),
+        )
+        asked_recent = connection.execute(
+            "select action, quantity, coalesce(charged_credits, credits), state, created_at "
+            "from credit_reservations where user_id = %s order by created_at desc limit 20",
+            (user,),
+        )
+        asked_engines = connection.execute(
+            "select e.id, e.name, count(*)::int from probe_runs r "
+            "join engines e on e.id = r.engine "
+            "join brands b on b.id = r.brand_id where b.user_id = %s and r.week = %s "
+            "and r.status = 'succeeded' group by e.id, e.name order by e.name",
+            (user, week),
+        )
+        asked_tracked = connection.execute(
+            "select count(*)::int from competitors c join brands b on b.id = c.brand_id "
+            "where b.user_id = %s and b.archived_at is null and c.status = 'active'",
+            (user,),
+        )
+    row = asked_usage.fetchone()
     assert row is not None  # noqa: S101 - an aggregate always returns a row
     monthly, monthly_left, left, held, charged, questions, brands, spots, drafts, scans = row
-    extra = connection.execute(
-        "select kind, credits, remaining, expires_at from credit_grants where user_id = %s "
-        "and kind <> 'monthly' and remaining > 0 and revoked_at is null "
-        "and valid_from <= now() and expires_at > now() order by expires_at",
-        (user,),
-    ).fetchall()
-    recent = connection.execute(
-        "select action, quantity, coalesce(charged_credits, credits), state, created_at "
-        "from credit_reservations where user_id = %s order by created_at desc limit 20",
-        (user,),
-    ).fetchall()
-    week = _week(connection, user)
-    engines = connection.execute(
-        "select e.id, e.name, count(*)::int from probe_runs r join engines e on e.id = r.engine "
-        "join brands b on b.id = r.brand_id where b.user_id = %s and r.week = %s "
-        "and r.status = 'succeeded' group by e.id, e.name order by e.name",
-        (user, week),
-    ).fetchall()
-    tracked = connection.execute(
-        "select count(*)::int from competitors c join brands b on b.id = c.brand_id "
-        "where b.user_id = %s and b.archived_at is null and c.status = 'active'",
-        (user,),
-    ).fetchone()
+    extra = asked_extra.fetchall()
+    recent = asked_recent.fetchall()
+    engines = asked_engines.fetchall()
+    tracked = asked_tracked.fetchone()
     per_brand, brand_limit = rights.limit("competitors_per_brand"), rights.limit("brands")
     # The limit that brands.py enforces: for the account, so a changed address gives no new scans.
     daily_scans = (rights.limit("scans_per_brand_day") or 0) * (rights.limit("brands") or 0)

@@ -1,14 +1,21 @@
-"""Database access: for a signed-in user, and for jobs."""
+"""Database access: for a signed-in user, and for jobs.
 
-from collections.abc import Iterator
+The database may be far away (D-124), so statements that do not need each other's answers go out
+together in one pipeline: one round trip instead of one for each statement.
+"""
+
+import time
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, LiteralString
 from uuid import UUID
 
 import psycopg
 from fastapi import Depends
+from psycopg import sql
 from psycopg.pq import TransactionStatus
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
 
 from kyro_api.settings import get_settings
@@ -28,9 +35,45 @@ def user_transaction(connection: psycopg.Connection[Any], user_id: UUID) -> Iter
     if connection.info.transaction_status != TransactionStatus.IDLE:
         # In a nested transaction the user's rights would last until the outer one ends.
         raise RuntimeError("user_transaction cannot run inside another transaction")
-    with connection.transaction():
-        connection.execute(ACT_AS_USER, {"user_id": str(user_id)})
+    try:
+        with connection.pipeline():
+            connection.execute("begin")
+            connection.execute(ACT_AS_USER, {"user_id": str(user_id)})
         yield
+    except BaseException:
+        _roll_back(connection)
+        raise
+    connection.commit()
+
+
+def _roll_back(connection: psycopg.Connection[Any]) -> None:
+    """Ends the transaction, and with it the user's rights. A broken connection has none."""
+    if not connection.closed and connection.info.transaction_status != TransactionStatus.IDLE:
+        connection.rollback()
+
+
+def read_as_user(
+    connection: psycopg.Connection[Any],
+    user_id: UUID,
+    query: LiteralString | sql.SQL | sql.Composed,
+    params: Sequence[Any] | Mapping[str, Any] | None = None,
+) -> list[DictRow]:
+    """One read-only query with the rights of `user_id`, as in `user_transaction`, in one round
+    trip. The database refuses a write here."""
+    if connection.info.transaction_status != TransactionStatus.IDLE:
+        raise RuntimeError("read_as_user cannot run inside another transaction")
+    try:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            with connection.pipeline():
+                connection.execute("begin read only")
+                connection.execute(ACT_AS_USER, {"user_id": str(user_id)})
+                cursor.execute(query, params)
+                connection.execute("commit")
+            # After the pipeline: fetching inside it would cost a second round trip.
+            return cursor.fetchall()
+    except BaseException:
+        _roll_back(connection)
+        raise
 
 
 @contextmanager
@@ -47,18 +90,40 @@ def only_one(connection: psycopg.Connection[Any], row_id: UUID) -> Iterator[bool
             connection.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", key)
 
 
-def _unlock_all(connection: psycopg.Connection[Any]) -> None:
+# A connection that answered this recently is not asked again before it is used.
+FRESH_SECONDS = 60
+
+
+class PooledConnection(psycopg.Connection[Any]):
+    answered_at = 0.0
+
+
+def _opened(connection: PooledConnection) -> None:
+    connection.answered_at = time.monotonic()
+
+
+def _unlock_all(connection: PooledConnection) -> None:
+    """Runs after the answer was sent, when a request gives its connection back."""
     connection.execute("select pg_advisory_unlock_all()")
+    connection.answered_at = time.monotonic()
+
+
+def _check(connection: PooledConnection) -> None:
+    if time.monotonic() - connection.answered_at > FRESH_SECONDS:
+        ConnectionPool.check_connection(connection)
 
 
 @lru_cache
-def _pool() -> ConnectionPool:
+def _pool() -> ConnectionPool[PooledConnection]:
     """For the API. Opened by the first request, so the process starts without a database."""
     return ConnectionPool(
         get_settings().database_url.get_secret_value(),
-        min_size=1, max_size=10, timeout=5, open=True,
+        connection_class=PooledConnection,
+        # One screen asks for several things at once, and opening a connection takes many trips.
+        min_size=5, max_size=10, timeout=5, open=True,
         kwargs={"autocommit": True, "connect_timeout": 5},
-        check=ConnectionPool.check_connection,
+        configure=_opened,
+        check=_check,
         # A session lock (db.only_one) must never pass to the next request on this connection.
         reset=_unlock_all,
     )  # fmt: skip

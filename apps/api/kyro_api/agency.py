@@ -12,11 +12,10 @@ from uuid import UUID
 import psycopg
 import structlog
 from fastapi import APIRouter, Path
-from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
 from kyro_api.auth import CurrentUser
-from kyro_api.db import Database, user_transaction
+from kyro_api.db import Database, read_as_user, user_transaction
 from kyro_api.entitlements import load
 from kyro_api.errors import problem, responses
 from kyro_api.google import store as google_store
@@ -73,8 +72,7 @@ order by b.archived_at nulls first, b.created_at
 def brand_overview(user: CurrentUser, connection: Database) -> BrandOverview:
     """Settings > Brands and the brand switcher. Read with the customer's rights (RLS)."""
     rights = load(connection, user)
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        rows = cursor.execute(_LINES).fetchall()
+    rows = read_as_user(connection, user, _LINES)
     lines = [BrandLine.model_validate(row) for row in rows]
     live = [line for line in lines if line.status != "archived"]
     return BrandOverview(

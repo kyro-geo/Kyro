@@ -118,34 +118,37 @@ def _ga4(connection: Any, brand_id: UUID, days: int) -> Ga4Summary | None:
         return None
     name, start, end = period
     window = {"b": brand_id, "s": start, "e": end}
-    daily = dict(connection.execute(
-        "select date, sessions from ga4_daily "
-        "where brand_id = %(b)s and date between %(s)s and %(e)s",
-        window,
-    ).fetchall())  # fmt: skip
-    if (
-        not daily
-        and not connection.execute(
+    with connection.pipeline():  # One round trip.
+        asked_daily = connection.execute(
+            "select date, sessions from ga4_daily "
+            "where brand_id = %(b)s and date between %(s)s and %(e)s",
+            window,
+        )
+        asked_any = connection.execute(
             "select 1 from ga4_metrics where brand_id = %(b)s limit 1", window
-        ).fetchone()
-    ):
+        )
+        asked_ai = connection.execute(
+            "select date, sum(sessions)::int from ga4_metrics where brand_id = %(b)s "
+            "and ai_referral and date between %(s)s and %(e)s group by date",
+            window,
+        )
+        asked_channels = connection.execute(
+            "select channel, sum(sessions)::int from ga4_metrics where brand_id = %(b)s "
+            "and date between %(s)s and %(e)s group by channel order by 2 desc, 1 limit 8",
+            window,
+        )
+        asked_sources = connection.execute(
+            "select source, sum(sessions)::int from ga4_metrics where brand_id = %(b)s "
+            "and ai_referral and date between %(s)s and %(e)s group by source",
+            window,
+        )
+    daily = dict(asked_daily.fetchall())
+    if not daily and not asked_any.fetchone():
         return None
-    ai_daily = dict(connection.execute(
-        "select date, sum(sessions)::int from ga4_metrics where brand_id = %(b)s and ai_referral "
-        "and date between %(s)s and %(e)s group by date",
-        window,
-    ).fetchall())  # fmt: skip
-    channels = connection.execute(
-        "select channel, sum(sessions)::int from ga4_metrics where brand_id = %(b)s "
-        "and date between %(s)s and %(e)s group by channel order by 2 desc, 1 limit 8",
-        window,
-    ).fetchall()
+    ai_daily = dict(asked_ai.fetchall())
+    channels = asked_channels.fetchall()
     sources: dict[str, int] = {}
-    for source, sessions in connection.execute(
-        "select source, sum(sessions)::int from ga4_metrics where brand_id = %(b)s and ai_referral "
-        "and date between %(s)s and %(e)s group by source",
-        window,
-    ).fetchall():
+    for source, sessions in asked_sources.fetchall():
         sources[assistant(source)] = sources.get(assistant(source), 0) + sessions
     return Ga4Summary(
         property_name=name,
@@ -169,19 +172,22 @@ def _gsc(connection: Any, brand_id: UUID, days: int) -> GscSummary | None:
         return None
     name, start, end = period
     window = {"b": brand_id, "s": start, "e": end}
-    rows = connection.execute(
-        "select date, clicks, impressions from gsc_daily where brand_id = %(b)s "
-        "and date between %(s)s and %(e)s",
-        window,
-    ).fetchall()
+    with connection.pipeline():  # One round trip.
+        asked_rows = connection.execute(
+            "select date, clicks, impressions from gsc_daily where brand_id = %(b)s "
+            "and date between %(s)s and %(e)s",
+            window,
+        )
+        asked_countries = connection.execute(
+            "select country, sum(clicks)::int, sum(impressions)::int from gsc_countries "
+            "where brand_id = %(b)s and date between %(s)s and %(e)s group by country "
+            "order by 2 desc, 3 desc, 1 limit 10",
+            window,
+        )
+    rows = asked_rows.fetchall()
     if not rows:
         return None
-    countries = connection.execute(
-        "select country, sum(clicks)::int, sum(impressions)::int from gsc_countries "
-        "where brand_id = %(b)s and date between %(s)s and %(e)s group by country "
-        "order by 2 desc, 3 desc, 1 limit 10",
-        window,
-    ).fetchall()
+    countries = asked_countries.fetchall()
     return GscSummary(
         property_name=name,
         start=start,

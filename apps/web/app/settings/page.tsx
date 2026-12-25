@@ -1,8 +1,10 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { LockedButton, LockedCard } from "@/components/locks";
-import { Shell } from "@/components/shell";
+import { LockedCard } from "@/components/locks";
+import { Pending } from "@/components/pending";
+import { preloadShell, Shell } from "@/components/shell";
 import {
   api,
   type AccountProfile,
@@ -13,28 +15,20 @@ import {
   type BrandOverview,
   type Catalog,
   type GitHubStatus,
-  type GoogleChoices,
   type GoogleStatus,
   type Notifications,
   type Usage,
 } from "@/lib/api";
 import { switchBrand } from "@/app/brands/actions";
 import { chooseBrand } from "@/lib/brand";
+import { CONNECTION_FAILURES, CONNECTION_NOTICES } from "@/lib/connections";
 import { lockFor, type Lock } from "@/lib/locks";
 import { PROVIDER_NAMES, PROVIDERS } from "@/lib/providers";
 import { enabledProviders } from "@/lib/sign-in-options";
-import { countries, date, dateTime } from "@/lib/words";
+import { countries, dateTime } from "@/lib/words";
 
-import {
-  chooseGitHub,
-  chooseGoogle,
-  disconnectGitHub,
-  disconnectGoogle,
-  endOtherSessions,
-  endSession,
-  startGitHub,
-  startGoogle,
-} from "./actions";
+import { endOtherSessions, endSession } from "./actions";
+import { GitHubBrand, GitHubLocked, GoogleBrand, GoogleLocked, Line } from "./connections";
 import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billing";
 import {
   DeleteAccountForm,
@@ -70,42 +64,13 @@ const NOTICES: Record<string, string> = {
   "two-factor-on":
     "Two-factor sign-in is on. Every other device is signed out, and Kyro asks for a code from now on.",
   "two-factor-off": "Two-factor sign-in is off.",
-  "google-connected": "Google is connected. Choose a property for each product.",
-  "google-chosen": "Saved. The first import runs within the hour.",
-  "google-expired": "That Google window expired. Connect again.",
-  "google-denied": "Google access was not given, so nothing was connected.",
-  "google-no-access":
-    "Google gave no access to Analytics or Search Console. Connect again and tick both boxes.",
-  "google-plan": "Google data starts on Starter.",
+  ...CONNECTION_NOTICES,
   "brand-deleted": "The brand is deleted. Its Google and GitHub connections have ended.",
-  "google-busy": "Finish the Google window you opened first, or wait ten minutes.",
-  "google-disconnected": "Google is disconnected, and Kyro's access at Google is removed.",
-  "google-disconnected-here":
-    "Google is disconnected here. The same Google account is still used by another brand, so remove Kyro at myaccount.google.com/permissions once no brand needs it.",
-  "google-failed": "That did not work. Try again in a moment.",
-  "github-connected": "GitHub is connected. Choose the repository that holds your site.",
-  "github-chosen": "Saved. Improve Pages can now open pull requests there.",
-  "github-expired": "That GitHub window expired. Connect again.",
-  "github-not-yours":
-    "That GitHub installation is not one your GitHub account can use, so nothing was connected.",
-  "github-plan": "GitHub pull requests start on Starter.",
-  "github-busy": "Finish the GitHub window you opened first, or wait ten minutes.",
-  "github-disconnected":
-    "GitHub is disconnected here. To remove Kyro's access fully, uninstall the Kyro app in your GitHub settings.",
-  "github-failed": "That did not work. Try again in a moment.",
 };
-const FAILURES = new Set([
-  "failed",
-  "google-failed",
-  "google-expired",
-  "google-denied",
-  "google-no-access",
-  "github-failed",
-  "github-expired",
-  "github-not-yours",
-]);
+const FAILURES = new Set(["failed", ...CONNECTION_FAILURES]);
 
 export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  preloadShell();
   const { tab: asked, notice, choose, currency, period, downgrade, cancel } = await searchParams;
   const tab: Tab = TABS.find((t) => t.id === asked)?.id ?? "profile";
   const [brands, rights, catalog] = await Promise.all([
@@ -131,13 +96,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
       </div>
       <nav className="tabs" aria-label="Settings">
         {TABS.map((t) => (
-          <a
+          <Link
             key={t.id}
             href={`/settings?tab=${t.id}`}
             aria-current={t.id === tab ? "page" : undefined}
           >
             {t.name}
-          </a>
+            <Pending />
+          </Link>
         ))}
       </nav>
       {message && (
@@ -186,26 +152,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h2>{title}</h2>
       {children}
     </section>
-  );
-}
-
-function Line({
-  title,
-  detail,
-  children,
-}: {
-  title: string;
-  detail: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div className={styles.line}>
-      <div>
-        <strong>{title}</strong>
-        <div className="muted">{detail}</div>
-      </div>
-      {children}
-    </div>
   );
 }
 
@@ -266,7 +212,7 @@ async function BrandsTab({
       )}
       {live.length === 0 ? (
         <p>
-          No brand yet. <a href="/setup">Add your website</a>.
+          No brand yet. <Link href="/setup">Add your website</Link>.
         </p>
       ) : (
         <div>
@@ -323,9 +269,9 @@ async function BrandsTab({
       <div className="row">
         {room ? (
           <>
-            <a className="button primary" href="/setup?step=website&add=1">
+            <Link className="button primary" href="/setup?step=website&add=1">
               + Add brand
-            </a>
+            </Link>
             {limit !== null && (
               <span className="muted">
                 {limit - slots.used} more on your plan. Adding a brand runs the setup for it.
@@ -398,21 +344,6 @@ async function UsageSection({ costs }: { costs: Record<string, number> }) {
 }
 
 type Reply<T> = Awaited<ReturnType<typeof api<T>>>;
-const PRODUCTS = [
-  {
-    id: "gsc",
-    name: "Google Search Console",
-    about: "Clicks, impressions and keyword positions. Read-only.",
-    connect: "Connect Search Console",
-  },
-  {
-    id: "ga4",
-    name: "Google Analytics 4",
-    about: "AI visits, channels and countries. Read-only.",
-    connect: "Connect Analytics",
-  },
-] as const;
-
 async function ConnectionsTab({
   lock,
   brands,
@@ -437,12 +368,7 @@ async function ConnectionsTab({
           uses the minimum scopes. {list.length > 1 && "Each brand has its own connections."}
         </p>
         {!brands.ok && <Failed message={brands.problem.message} />}
-        {google &&
-          PRODUCTS.map((product) => (
-            <Line key={product.id} title={product.name} detail={product.about}>
-              <LockedButton lock={google}>{product.connect}</LockedButton>
-            </Line>
-          ))}
+        {google && <GoogleLocked lock={google} />}
         {!google &&
           list.map((brand, index) => (
             <GoogleBrand
@@ -454,12 +380,7 @@ async function ConnectionsTab({
             />
           ))}
         {github ? (
-          <Line
-            title="GitHub"
-            detail="Open pull requests with fixes. Pull requests only, never merges."
-          >
-            <LockedButton lock={github}>Connect GitHub</LockedButton>
-          </Line>
+          <GitHubLocked lock={github} />
         ) : (
           list.map((brand, index) => (
             <GitHubBrand
@@ -471,190 +392,6 @@ async function ConnectionsTab({
           ))
         )}
       </Card>
-    </>
-  );
-}
-
-/**
- * GitHub for one brand (D-065): connect through the Kyro GitHub App, then choose one repository
- * the customer's own GitHub account can push to.
- */
-async function GitHubBrand({
-  brand,
-  status,
-  titled,
-}: {
-  brand: Brand;
-  status: Reply<GitHubStatus> | undefined;
-  titled: boolean;
-}) {
-  const title = titled ? `GitHub · ${brand.name ?? brand.domain}` : "GitHub";
-  const about = "Open pull requests with fixes. Pull requests only, never merges.";
-  if (!status?.ok) return <Failed message="Your GitHub connection could not be loaded." />;
-  const { available, connected, repository } = status.data;
-  const hidden = <input type="hidden" name="brand" value={brand.id} />;
-  if (!available)
-    return (
-      <Line title={title} detail={`${about} Not set up on this Kyro server yet.`}>
-        <span className="tag">Not available yet</span>
-      </Line>
-    );
-  if (!connected)
-    return (
-      <Line title={title} detail={about}>
-        <form action={startGitHub}>
-          {hidden}
-          <button className="button">Connect GitHub</button>
-        </form>
-      </Line>
-    );
-  const repositories = repository
-    ? null
-    : await api<string[]>("GET", `/brands/${brand.id}/github/repositories`);
-  return (
-    <>
-      <Line
-        title={title}
-        detail={
-          repository ? `Pull requests go to ${repository}.` : "Choose the repository of your site."
-        }
-      >
-        <form action={disconnectGitHub}>
-          {hidden}
-          <button className="button">Disconnect GitHub</button>
-        </form>
-      </Line>
-      {repositories &&
-        (repositories.ok && repositories.data.length > 0 ? (
-          <form action={chooseGitHub} className="row">
-            {hidden}
-            <label htmlFor={`repo-${brand.id}`}>Repository</label>
-            <select id={`repo-${brand.id}`} name="repository" required>
-              {repositories.data.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <button className="button">Save</button>
-          </form>
-        ) : (
-          <p className="muted">
-            {repositories.ok
-              ? "Your GitHub account cannot push to any repository of this installation."
-              : "The repositories could not be loaded."}
-          </p>
-        ))}
-    </>
-  );
-}
-
-async function GoogleBrand({
-  brand,
-  status,
-  titled,
-  choose,
-}: {
-  brand: Brand;
-  status: Reply<GoogleStatus> | undefined;
-  titled: boolean;
-  choose: boolean;
-}) {
-  if (!status?.ok) return <Failed message="Your Google connections could not be loaded." />;
-  const { available, connections } = status.data;
-  const find = (id: string) => connections.find((c) => c.provider === id);
-  const picking = choose || connections.some((c) => c.status === "choose_property");
-  const choices = picking
-    ? await api<GoogleChoices>("GET", `/brands/${brand.id}/google/properties`)
-    : null;
-  const label = titled ? ` · ${brand.name ?? brand.domain}` : "";
-  const connect = (text: string) =>
-    available ? (
-      <form action={startGoogle}>
-        <input type="hidden" name="brand" value={brand.id} />
-        <button type="submit">{text}</button>
-      </form>
-    ) : (
-      <span className="tag">Not switched on yet</span>
-    );
-  return (
-    <>
-      {PRODUCTS.map((product) => {
-        const found = find(product.id);
-        const options = choices?.ok ? choices.data[product.id] : null;
-        let detail: ReactNode = product.about;
-        let action: ReactNode = connect("Connect Google");
-        if (found?.status === "reconnect") {
-          detail = `Google access has ended (${found.google_email ?? "unknown account"}). History is kept.`;
-          action = connect("Reconnect");
-        } else if (found?.status === "active") {
-          detail = (
-            <>
-              Connected as {found.google_email ?? "a Google account"} · “{found.property_name}” ·
-              read-only ·{" "}
-              {found.imported_through
-                ? `data as of ${date(found.imported_through)}`
-                : "first import within the hour"}
-              {found.error_code && ` · last import failed (${found.error_code})`}
-            </>
-          );
-          action = (
-            <>
-              <span className="tag success">Connected</span>
-              <a className="button" href={`/settings?tab=connections&choose=${brand.id}`}>
-                Change property
-              </a>
-            </>
-          );
-        }
-        const showChoice = found && (found.status === "choose_property" || (choose && found));
-        return (
-          <Line key={product.id} title={`${product.name}${label}`} detail={detail}>
-            {showChoice && options ? (
-              <form action={chooseGoogle} className="row">
-                <input type="hidden" name="brand" value={brand.id} />
-                <input type="hidden" name="product" value={product.id} />
-                <label>
-                  <span className="muted">
-                    Choose {product.id === "ga4" ? "a property" : "a site"}
-                  </span>{" "}
-                  <select name="property" defaultValue={found.property ?? undefined} required>
-                    {options.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.account ? `${o.account} · ${o.name}` : o.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="submit">Save</button>
-              </form>
-            ) : showChoice ? (
-              <span className="muted">
-                {choices && !choices.ok
-                  ? choices.problem.message
-                  : "This Google account has none to choose."}
-              </span>
-            ) : (
-              action
-            )}
-          </Line>
-        );
-      })}
-      {connections.length > 0 && (
-        <form action={disconnectGoogle} className={styles.line}>
-          <input type="hidden" name="brand" value={brand.id} />
-          <div>
-            <strong>Disconnect Google{label}</strong>
-            <div className="muted">
-              Kyro deletes its access at once. Imported history stays unless you tick the box.
-            </div>
-            <label className={styles.tick}>
-              <input type="checkbox" name="delete_data" /> Also delete the imported Google data
-            </label>
-          </div>
-          <button type="submit">Disconnect</button>
-        </form>
-      )}
     </>
   );
 }

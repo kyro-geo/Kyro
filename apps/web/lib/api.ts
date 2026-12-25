@@ -2,6 +2,7 @@ import "server-only";
 
 import type { components, paths } from "@kyro/shared";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { accessToken } from "@/lib/session";
 
@@ -210,9 +211,43 @@ const FAILED: Problem = {
   message: "Something went wrong on our side. Try again in a moment.",
 };
 
+type Verb = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** One request for each path and page, also when the page and its frame both need the answer. */
+const read = cache((path: string) => send<unknown>("GET", path));
+
+const PLANS_MS = 60_000;
+let plans: { at: number; reply: Reply<unknown> } | null = null;
+
+/** The plans configuration is public and the same for everybody, so this server keeps it for a
+ * minute. The API still decides every limit from the database. */
+async function readPlans(): Promise<Reply<unknown>> {
+  if (plans && Date.now() - plans.at < PLANS_MS) return plans.reply;
+  const reply = await read("/plans");
+  if (reply.ok) plans = { at: Date.now(), reply };
+  return reply;
+}
+
+/** Starts reading what the page needs later, so the requests run side by side. The page still
+ * reads each answer with `api`, which also handles a failure. */
+export function preload(...paths: string[]): void {
+  for (const path of paths) void api("GET", path).catch(() => {});
+}
+
 /** Calls the API as the signed-in customer. Goes to the login page when the session has ended. */
 export async function api<T>(
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  method: Verb,
+  path: string,
+  body?: unknown,
+  timeout = TIMEOUT_MS,
+): Promise<Reply<T>> {
+  if (method === "GET" && timeout === TIMEOUT_MS)
+    return (await (path === "/plans" ? readPlans() : read(path))) as Reply<T>;
+  return send<T>(method, path, body, timeout);
+}
+
+async function send<T>(
+  method: Verb,
   path: string,
   body?: unknown,
   timeout = TIMEOUT_MS,

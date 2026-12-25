@@ -72,7 +72,7 @@ export async function saveQuestions(_: FormState, form: FormData): Promise<FormS
     if (!started.ok) return { error: started.problem.message };
     redirect("/setup");
   }
-  redirect("/dashboard");
+  redirect("/setup?step=connections");
 }
 
 /** The last step (FR-2.14). */

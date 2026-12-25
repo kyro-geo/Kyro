@@ -171,6 +171,9 @@ In FR-8.5, replace "calling the writing LLM" with "calling the configured assist
 
 In FR-10.18, add: "The monthly report email is sent on the 1st of the month, for each brand measured in the month before. It links to the print page of FR-8.3, which the user saves as a PDF. It attaches no file."
 
+## SC-57 (D-125): The Connections step
+
+In FR-2.14, replace the list of steps with "Website, Scan, Questions, Analysis, Competitors, Connections, Complete", and add: "In Connections the user may connect GitHub, Google Search Console and Google Analytics 4, in any combination, or skip the step. A user who signs in with GitHub is asked only for the repository. If GitHub gives access to one repository that the user can push to, it is chosen. After Google or GitHub, the user returns to this step. On Free the step shows the plan that is needed."
 
 ## SC-58 (D-127): The pricing section shows plans only
 

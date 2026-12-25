@@ -14,12 +14,11 @@ from zoneinfo import available_timezones
 import psycopg
 import structlog
 from fastapi import APIRouter, Path
-from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import terms
 from kyro_api.auth import CurrentCaller, CurrentUser, FirstStepCaller
-from kyro_api.db import Database, user_transaction
+from kyro_api.db import Database, read_as_user, user_transaction
 from kyro_api.entitlements import FREE_SCAN, load
 from kyro_api.errors import problem, responses
 
@@ -68,11 +67,13 @@ class AccountProfileChange(BaseModel):
 
 
 def _profile(connection: Database, user: CurrentUser) -> AccountProfile:
-    with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
-        row = cursor.execute(
-            "select display_name, company, country, timezone, language from profiles where id = %s",
-            (user,),
-        ).fetchone()
+    rows = read_as_user(
+        connection,
+        user,
+        "select display_name, company, country, timezone, language from profiles where id = %s",
+        (user,),
+    )
+    row = rows[0] if rows else None
     email = connection.execute("select email from auth.users where id = %s", (user,)).fetchone()
     if row is None or email is None:
         raise problem(404, "not_found", "This account has no profile.")

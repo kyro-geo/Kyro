@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { Lock } from "@/lib/locks";
@@ -10,14 +11,14 @@ const needs = (lock: Lock) => (lock.name ? `Needs ${lock.name}` : "Not on your p
 /** A button that cannot be used on this plan. It leads to the plans instead. */
 export function LockedButton({ lock, children }: { lock: Lock; children: ReactNode }) {
   return (
-    <a
+    <Link
       className="button"
       href="/settings?tab=billing"
       aria-label={`${typeof children === "string" ? children : "Locked"}. ${needs(lock)}.`}
     >
       <span aria-hidden="true">🔒 </span>
       {lock.name ?? children}
-    </a>
+    </Link>
   );
 }
 
@@ -28,9 +29,9 @@ export function LockNote({ lock, children }: { lock: Lock; children: ReactNode }
       <span aria-hidden="true">🔒</span>
       <span className={styles.text}>{children}</span>
       {lock.name && (
-        <a className={`button primary ${styles.small}`} href="/settings?tab=billing">
+        <Link className={`button primary ${styles.small}`} href="/settings?tab=billing">
           See {lock.name}
-        </a>
+        </Link>
       )}
     </div>
   );
@@ -64,9 +65,9 @@ export function LockedCard({
           {lock.name ? `${lock.name} plan` : "Not on your plan"}
         </strong>
         {lock.name && (
-          <a className={`button primary ${styles.small}`} href="/settings?tab=billing">
+          <Link className={`button primary ${styles.small}`} href="/settings?tab=billing">
             Upgrade
-          </a>
+          </Link>
         )}
       </div>
     </section>
@@ -111,13 +112,13 @@ export function LockedPage({
         )}
         <div className={`row ${styles.actions}`}>
           {lock.name && (
-            <a className="button primary" href="/settings?tab=billing">
+            <Link className="button primary" href="/settings?tab=billing">
               Compare plans
-            </a>
+            </Link>
           )}
-          <a className="button" href="/dashboard">
+          <Link className="button" href="/dashboard">
             Back to dashboard
-          </a>
+          </Link>
         </div>
       </section>
     </>

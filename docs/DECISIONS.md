@@ -1761,6 +1761,51 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **SRS replacement text:** SC-56.
 - **Reversible:** yes. The switch is in Settings, Notifications.
 
+## D-124: Fewer trips to the database, and a hosted site next to it
+
+- **Date:** 25 December 2026
+- **Affects:** NF-01, D-023, D-031, BR-46
+- **Problem and evidence:** The team found the app slow. With the local database behind a delay of 148 ms for each round trip (measured from the team's computer to the database in London), a full page load took 5 to 9 seconds. Three causes: one API request made about 10 to 15 trips; a page read its brand, then its data, then its frame, one after the other; and each menu click loaded the whole site again. The hosted site ran in Washington (`iad1`), far from the database.
+- **Options:** (A) move the database; (B) keep copies of answers in a cache; (C) make fewer trips, and make them side by side.
+- **Decision:** C. A copy could show an old score or an old limit.
+  - **API.** Statements that do not need each other's answers go out in one pipeline. A read with the customer's rights is one trip instead of five, and the database refuses a write in it. The rights end with the transaction, as before. A pooled connection that answered in the last minute is not tested again. The price: after a restart of the database, up to one request for each such connection (10 at most) can fail before the pool replaces it. Each API process now holds 5 to 10 connections, so check the database's connection limit before adding processes.
+  - **Web app.** A page and its frame read side by side, and the same answer is read once. Only the public plans configuration is kept, for one minute: the API still decides every limit from the database.
+  - **Clicks.** Menu links change the page without a full load, and show the menu and grey blocks at once. Links to the same screen, which reset a form, still load it in full. While a job runs, the dashboard asks for news every 15 seconds instead of every 5.
+  - **Region.** The web app runs in London (`lhr1`, `apps/web/vercel.json`). The API must be hosted in Europe.
+- **Found on the way:** the server renewed the login only on some pages. On the others, such as AI Queries, a login older than an hour was renewed again by each request of the page, and never stored. Every page behind the login now renews it once.
+- **Customer effect:** pages open faster, and every click shows something at once. No number changes.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.
+
+## D-125: A Connections step in setup
+
+- **Date:** 25 December 2026 (asked for by the team)
+- **Affects:** FR-2.14, FR-4.6, FR-10.17, S-3, UC-1
+- **Problem and evidence:** a customer could connect GitHub, Search Console and Analytics only from the dashboard or Settings, after setup. The last page of setup only mentioned it.
+- **Options:** (A) before the scan; (B) right after sign-in; (C) after Competitors, just before the end.
+- **Decision:** C. The connections belong to a brand, so the brand must exist, and the first answers must not wait for them.
+  - Setup has seven steps: Website, Scan, Questions, Analysis, Competitors, **Connections**, Complete. While measuring is switched off, Connections comes right after Questions.
+  - The step is optional: the button is "Skip for now" while nothing is connected, and "Continue" after that. Any combination works: none, one, two or all three.
+  - The forms are the ones in Settings. A short-lived cookie holds one word, "setup" or "settings", so Google and GitHub lead back to the right page. No address comes from the browser.
+  - A customer who signs in with GitHub is asked only to choose the repository. GitHub's own page for the Kyro app still opens once: signing in gives Kyro no access to code.
+  - If GitHub gives access to exactly one repository that the customer can push to, Kyro chooses it. This also holds in Settings.
+  - On Free, the step shows the locks. On the dashboard, what is not connected keeps its Connect button.
+- **Customer effect:** the numbers from their own accounts can be there on the first visit to the dashboard.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-57.
+- **Reversible:** yes.
+
+## D-126: The Google and GitHub buttons are always shown
+
+- **Date:** 25 December 2026 (asked for by the team)
+- **Affects:** FR-10.1, S-2
+- **Problem and evidence:** "Continue with Google" and "Continue with GitHub" were shown only when the sign-in service has them switched on. They are not switched on yet, so the pages differed from the prototype.
+- **Decision:** both buttons are on "Sign in" and "Create account", as in the prototype. If a provider is not switched on, the click answers "Google sign-in is not switched on yet. Use your email." and opens no error page.
+- **Customer effect:** until the team adds the two sign-in apps (`TEAM_ACTIONS.md`, item 12), the buttons only give that message. Add the apps before the first real customer.
+- **Cost effect:** none.
+- **SRS replacement text:** none; it is what FR-10.1 asks for.
+
 ## D-123: The redesign keeps the layout, and "What do your customers ask AI?" replaces the address band
 
 - **Date:** 25 December 2026

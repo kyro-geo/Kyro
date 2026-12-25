@@ -292,3 +292,48 @@
     padding-inline: 16px;
   }
 }
+
+/* The page while its data is read (loading-screen.tsx). */
+.waiting {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.waiting i {
+  height: 200px;
+  border-radius: 14px;
+  background: var(--color-border);
+  opacity: 0.5;
+  animation: waiting 1.2s ease-in-out infinite alternate;
+}
+
+.waiting i:first-child {
+  grid-column: 1 / -1;
+  width: 240px;
+  max-width: 100%;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.waiting i:last-child {
+  grid-column: 1 / -1;
+}
+
+@keyframes waiting {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (max-width: 900px) {
+  .waiting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting i {
+    animation: none;
+  }
+}

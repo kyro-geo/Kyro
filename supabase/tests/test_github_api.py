@@ -44,7 +44,9 @@ def test_a_pull_request_end_to_end(api: TestClient, db: Connection) -> None:
     fake = FakeGitHub(text="<p>Our fees are fair.</p>\n")
     with_github(api, fake)
     path, headers, job = accepted_job(api, db)
-    assert connect(api, path, headers).status_code == 200
+    connected = connect(api, path, headers)
+    # GitHub gave access to one repository this user can push to, so nothing is left to choose.
+    assert (connected.status_code, connected.json()["repository"]) == (200, "zafar/site")
     assert api.get(f"{path}/github/repositories", headers=headers).json() == ["zafar/site"]
     for other in ("someone/else", "zafar/billing"):  # billing: the user cannot push there.
         bad = api.put(f"{path}/github", json={"repository": other}, headers=headers)

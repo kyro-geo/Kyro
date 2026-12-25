@@ -32,6 +32,7 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await page.getByLabel("What you are, in the plural").fill("clinics");
   await page.getByRole("button", { name: "Looks right, continue" }).click();
   await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // A one-brand plan: Add brand is locked.
@@ -76,6 +77,7 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await page.getByLabel("What you are, in the plural").fill("shops");
   await page.getByRole("button", { name: "Looks right, continue" }).click();
   await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // The switcher lists both and goes back to the first.

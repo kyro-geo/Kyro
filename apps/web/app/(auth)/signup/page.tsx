@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { enabledProviders } from "@/lib/sign-in-options";
 import { siteHint } from "@/lib/site-hint";
 import { turnstileSiteKey } from "@/lib/turnstile";
 
@@ -10,12 +9,5 @@ export const metadata: Metadata = { title: "Create account · Kyro" };
 
 export default async function SignUpPage({ searchParams }: PageProps<"/signup">) {
   const { site } = await searchParams;
-  return (
-    <AuthForm
-      mode="signup"
-      providers={await enabledProviders()}
-      site={siteHint(site)}
-      siteKey={turnstileSiteKey()}
-    />
-  );
+  return <AuthForm mode="signup" site={siteHint(site)} siteKey={turnstileSiteKey()} />;
 }

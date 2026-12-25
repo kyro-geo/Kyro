@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Brand, SiteReadiness } from "@/lib/api";
 import { groups, NOT_CHECKED, passed, scored, type Verdict, verdict } from "@/lib/scan";
 import { dateTime } from "@/lib/words";
@@ -146,9 +147,9 @@ function Group({
                   </td>
                   <td>
                     {(result === "Partly" || result === "Needs fixing") && (
-                      <a href="/improve" aria-label={`Fix in Improve Pages: ${check.label}`}>
+                      <Link href="/improve" aria-label={`Fix in Improve Pages: ${check.label}`}>
                         Fix in Improve Pages
-                      </a>
+                      </Link>
                     )}
                   </td>
                 </tr>

@@ -1,8 +1,10 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { Pending } from "@/components/pending";
 import { Refresh } from "@/components/refresh";
-import { Shell } from "@/components/shell";
+import { preloadShell, Shell } from "@/components/shell";
 import { api, type Brand } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
 
@@ -18,19 +20,20 @@ const words = (days: Period) => `Last ${days} days`;
  * measures itself is weekly. */
 function PeriodMenu({ days }: { days: Period }) {
   return (
-    <details className={styles.period}>
+    <details className={styles.period} data-menu>
       <summary className="button">
         {words(days)} <span aria-hidden="true">▾</span>
       </summary>
       <ul>
         {PERIODS.map((one) => (
           <li key={one}>
-            <a
+            <Link
               href={one === 30 ? "/dashboard" : `/dashboard?days=${one}`}
               aria-current={one === days ? "true" : undefined}
             >
               {words(one)}
-            </a>
+              <Pending />
+            </Link>
           </li>
         ))}
         <li className="muted">For your Google data. Scores are weekly.</li>
@@ -40,6 +43,7 @@ function PeriodMenu({ days }: { days: Period }) {
 }
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
+  preloadShell();
   const asked = Number((await searchParams).days);
   const days = PERIODS.find((one) => one === asked) ?? 30;
   const brands = await api<Brand[]>("GET", "/brands");
@@ -49,10 +53,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { props, busy, hasPeriod } = await loadDashboard(brand, days);
   return (
     <Shell brand={brand} current="dashboard">
-      {busy && <Refresh seconds={5} />}
+      {busy && <Refresh seconds={15} />}
       {brand.status === "active" && !brand.setup_finished && (
         <p className="note info">
-          Your setup has two steps left. <a href="/setup">Finish setup</a>
+          Your setup is not finished yet. <Link href="/setup">Finish setup</Link>
         </p>
       )}
       <DashboardView
@@ -60,9 +64,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         actions={
           <div className="row">
             {hasPeriod && <PeriodMenu days={days} />}
-            <a className="button" href="/report">
+            <Link className="button" href="/report">
               Export PDF
-            </a>
+            </Link>
           </div>
         }
       />
@@ -78,9 +82,9 @@ function Unavailable({ message }: { message: string }) {
         {message}
       </p>
       <p>
-        <a className="button" href="/dashboard">
+        <Link className="button" href="/dashboard">
           Try again
-        </a>
+        </Link>
       </p>
     </main>
   );

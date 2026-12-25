@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @kyro/web dev",
+    "local": "node scripts/local_web.mjs",
     "build": "pnpm --filter @kyro/web build",
     "lint": "pnpm --filter @kyro/web lint",
     "typecheck": "pnpm --filter @kyro/web typecheck",

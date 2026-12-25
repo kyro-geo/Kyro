@@ -1,10 +1,11 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { loadDashboard } from "@/app/dashboard/data";
 import { DashboardView } from "@/app/dashboard/view";
 import { LockedPage } from "@/components/locks";
-import { Shell } from "@/components/shell";
+import { preloadShell, Shell } from "@/components/shell";
 import { type AccountRights, api, type Brand, type Catalog, type Report } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
 import { lockFor } from "@/lib/locks";
@@ -25,6 +26,7 @@ export default async function ReportPage({
 }: {
   searchParams: Promise<{ white_label?: string; brand?: string }>;
 }) {
+  preloadShell();
   const brands = await api<Brand[]>("GET", "/brands");
   const { white_label, brand: linked } = await searchParams;
   // The monthly email names its brand; anything else follows the switcher.
@@ -70,7 +72,7 @@ export default async function ReportPage({
   return (
     <main className={styles.page}>
       <div className={`row ${styles.toolbar}`}>
-        <a href="/dashboard">Back to the dashboard</a>
+        <Link href="/dashboard">Back to the dashboard</Link>
         <div className="push row">
           {report.white_label_available &&
             (report.white_label ? (
@@ -84,7 +86,7 @@ export default async function ReportPage({
       {refusedWhiteLabel && (
         <p className={`note ${styles.toolbar}`} role="status">
           White label is on the Agency plan. This is the standard report.{" "}
-          <a href="/settings?tab=billing">See plans</a>
+          <Link href="/settings?tab=billing">See plans</Link>
         </p>
       )}
       <header className={styles.cover}>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Refresh } from "@/components/refresh";
-import { Shell } from "@/components/shell";
+import { preloadShell, Shell } from "@/components/shell";
 import {
   type AccountRights,
   api,
@@ -33,6 +33,7 @@ export default async function BlogWriterPage({
 }: {
   searchParams: Promise<{ topic?: string; draft?: string; job?: string; notice?: string }>;
 }) {
+  preloadShell();
   const brands = await api<Brand[]>("GET", "/brands");
   const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");

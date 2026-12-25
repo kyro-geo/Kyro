@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { Shell } from "@/components/shell";
+import { preloadShell, Shell } from "@/components/shell";
 import {
   api,
   type Brand,
@@ -24,6 +24,7 @@ export default async function OffsitePage({
 }: {
   searchParams: Promise<{ gap?: string; thread?: string; review?: string }>;
 }) {
+  preloadShell();
   const brands = await api<Brand[]>("GET", "/brands");
   const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");

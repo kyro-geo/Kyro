@@ -95,7 +95,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Plan & billing                   | The chosen currency and period could not be read; the current plan was a plain line; prices had the text colour | High   | Fixed: pills, a current-plan card, prices in the accent colour, full-width buttons                 |
 | Plan & billing                   | "Downgrade" on the Free card, "Visa ending 4421", a separate billing email                                      | –      | Cancel plan does the first. Kyro stores no card data: Stripe's portal shows the card and the email |
 | Usage                            | Thin meters without a percentage; no "What uses credits" and "Need more this month?" cards                      | Medium | Fixed. Costs come from the plans configuration                                                     |
-| Usage                            | Answers per engine this week, pages per scan, competitors, non-credit activity                                  | Low    | Not built: the usage API does not return them                                                      |
+| Usage                            | Answers per engine this week, pages per scan, competitors, non-credit activity                                  | Low    | Built (D-121): answers per engine this week, pages per scan and competitors. The activity list shows credits only |
 | Connections                      | The box for deleting Google data was out of line                                                                | Low    | Fixed                                                                                              |
 | Notifications                    | Oversized checkboxes and full-width Save buttons                                                                | High   | Fixed: switches. Each keeps its own Save, so a change is always confirmed by the server            |
 | Security & data                  | Password form in three columns; Delete was not red                                                              | Medium | Fixed                                                                                              |
@@ -107,9 +107,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 These parts of the prototype are features, not styling. This work did not add them.
 
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
-- Competitors: "Cover this topic" for new competitor pages.
-- Blog Writer, Off-Site, Page Builder: search, filter and sort of the tables.
-- Settings: a monthly PDF by email, answers per engine.
+- Settings: a monthly PDF by email.
 
 ## Final comparison, 24 December 2026
 

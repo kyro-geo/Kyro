@@ -4,8 +4,9 @@ The web app reads these to draw lock states. The API enforces the same decisions
 changing anything in the browser changes nothing (FT-107, FT-114).
 """
 
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -14,6 +15,7 @@ from kyro_api.credits import ensure_monthly_credits
 from kyro_api.db import Database
 from kyro_api.entitlements import FeatureValue, Rights, Source
 from kyro_api.errors import responses
+from kyro_api.measure.run import week_of
 from kyro_api.settings import Settings, get_settings
 
 router = APIRouter(prefix="/api", tags=["account"])
@@ -172,6 +174,12 @@ class Activity(BaseModel):
     at: datetime
 
 
+class EngineAnswers(BaseModel):
+    engine: str
+    name: str
+    answers: int
+
+
 class Usage(BaseModel):
     cycle_start: datetime
     cycle_end: datetime
@@ -181,6 +189,11 @@ class Usage(BaseModel):
     spot_checks: Meter
     offsite_drafts: Meter
     scans_today: Meter
+    competitors: Meter  # All brands together.
+    pages_per_scan: int | None
+    # Answers stored this week for each engine: weekly runs, re-runs and spot-checks (D-121).
+    week: date
+    engine_answers: list[EngineAnswers]
     recent: list[Activity]
 
 
@@ -211,6 +224,11 @@ where g.user_id = %(user)s
 """
 
 
+def _week(connection: Database, user: UUID) -> date:
+    row = connection.execute("select timezone from profiles where id = %s", (user,)).fetchone()
+    return week_of(datetime.now(UTC), row[0] if row else "UTC")
+
+
 @router.get("/account/usage", operation_id="getUsage", responses=responses(401, 403))
 def get_usage(rights: Rights, connection: Database) -> Usage:
     """FR-10.3, FR-10.11: every number is a sum of ledger rows (FT-97, FT-108). Questions and
@@ -237,6 +255,19 @@ def get_usage(rights: Rights, connection: Database) -> Usage:
         "from credit_reservations where user_id = %s order by created_at desc limit 20",
         (user,),
     ).fetchall()
+    week = _week(connection, user)
+    engines = connection.execute(
+        "select e.id, e.name, count(*)::int from probe_runs r join engines e on e.id = r.engine "
+        "join brands b on b.id = r.brand_id where b.user_id = %s and r.week = %s "
+        "and r.status = 'succeeded' group by e.id, e.name order by e.name",
+        (user, week),
+    ).fetchall()
+    tracked = connection.execute(
+        "select count(*)::int from competitors c join brands b on b.id = c.brand_id "
+        "where b.user_id = %s and b.archived_at is null and c.status = 'active'",
+        (user,),
+    ).fetchone()
+    per_brand, brand_limit = rights.limit("competitors_per_brand"), rights.limit("brands")
     # The limit that brands.py enforces: for the account, so a changed address gives no new scans.
     daily_scans = (rights.limit("scans_per_brand_day") or 0) * (rights.limit("brands") or 0)
     return Usage(
@@ -258,6 +289,13 @@ def get_usage(rights: Rights, connection: Database) -> Usage:
         spot_checks=Meter(used=spots, limit=rights.limit("spot_checks_month")),
         offsite_drafts=Meter(used=drafts, limit=rights.limit("offsite_drafts_month")),
         scans_today=Meter(used=scans, limit=daily_scans),
+        competitors=Meter(
+            used=tracked[0] if tracked else 0,
+            limit=None if per_brand is None or brand_limit is None else per_brand * brand_limit,
+        ),
+        pages_per_scan=rights.limit("pages_per_scan"),
+        week=week,
+        engine_answers=[EngineAnswers(engine=i, name=n, answers=a) for i, n, a in engines],
         recent=[
             Activity(action=action, quantity=quantity, credits=amount, state=state, at=at)
             for action, quantity, amount, state, at in recent

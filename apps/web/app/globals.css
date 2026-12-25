@@ -182,6 +182,24 @@ label {
   gap: 10px;
 }
 
+.list-tools {
+  margin-bottom: 10px;
+}
+
+.list-tools input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.list-tools label {
+  margin: 0;
+}
+
+.list-tools select {
+  width: auto;
+}
+
 .push {
   margin-left: auto;
 }

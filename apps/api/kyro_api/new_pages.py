@@ -1,23 +1,28 @@
 """New competitor pages: the daily sitemap diff, its section on the Competitors page and its email
 alert (FR-3.5, BR-9, FT-16, D-096)."""
 
+import hashlib
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
+from urllib.parse import quote, unquote, urlsplit
 from uuid import UUID
 
 import psycopg
 import structlog
 from fastapi import APIRouter
 from psycopg.rows import dict_row
-from pydantic import BaseModel
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field
 
 from kyro_api import entitlements, mail
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import OwnBrand, limits
+from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.crawler.network import Fetcher
 from kyro_api.crawler.sitemaps import SitemapUnreadable, read
 from kyro_api.db import Database, user_transaction
-from kyro_api.errors import responses
+from kyro_api.errors import problem, responses
+from kyro_api.topic_gaps import Routed
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["competitors"])
 log = structlog.stdlib.get_logger(__name__)
@@ -150,6 +155,7 @@ class NewPage(BaseModel):
     url: str
     competitor: str
     first_seen_at: datetime
+    topic: str | None  # Read from the address. None when the address names no topic.
 
 
 class SitemapStatus(BaseModel):
@@ -163,6 +169,17 @@ class NewPages(BaseModel):
     pages: list[NewPage]  # Found in the last 30 days, newest first.
     sitemaps: list[SitemapStatus]
     data_as_of: datetime | None
+
+
+def topic_of(url: str) -> str | None:
+    """The words of the address's last part. The sitemap gives no title, and Kyro does not open
+    the page for this, so the owner checks the topic before anything is written."""
+    for part in reversed([p for p in unquote(urlsplit(url).path).split("/") if p]):
+        text = re.sub(r"\.(?:html?|php|aspx?)$", "", part, flags=re.IGNORECASE)
+        words = " ".join(re.sub(r"[-_+.\s]+", " ", text).split())
+        if len(re.findall(r"[^\W\d_]", words)) >= 3 and words.isprintable():
+            return (words[0].upper() + words[1:])[:200]
+    return None
 
 
 REASONS = {
@@ -210,10 +227,65 @@ def get_new_pages(brand: OwnBrand, user: CurrentUser, connection: Database) -> N
     ]  # fmt: skip
     times = [s.checked_at for s in statuses if s.checked_at]
     return NewPages(
-        pages=[NewPage(**p) for p in pages],
+        pages=[NewPage(**p, topic=topic_of(p["url"])) for p in pages],
         sitemaps=statuses,
         data_as_of=max(times) if times else None,
     )
+
+
+class CoverPage(Input):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+@router.post(
+    "/new-competitor-pages/cover",
+    operation_id="coverCompetitorPage",
+    responses=responses(401, 402, 403, 404, 409),
+)
+def cover_page(body: CoverPage, brand: OwnBrand, user: CurrentUser, connection: Database) -> Routed:
+    """ "Cover this topic" (FR-3.5, FR-3.8, D-121): the topic goes to Blog Writer. Only a page in
+    the section can be sent, no credit is used, and repeating it returns the same task."""
+    limits(connection, user).require(FEATURE)
+    with connection.transaction():
+        page = connection.execute(
+            """
+            select p.url, coalesce(c.name, c.domain), p.first_seen_at
+            from competitor_pages_seen p
+            join competitors c on c.id = p.competitor_id and c.status = 'active'
+            where p.brand_id = %s and p.url = %s and not p.baseline and p.first_seen_at > %s
+            """,
+            (brand.id, body.url, datetime.now(UTC) - timedelta(days=SHOWN_DAYS)),
+        ).fetchone()
+        if page is None:
+            raise problem(404, "page_not_found", "This page is not in the list any more.")
+        url, competitor, seen = page
+        topic = topic_of(url)
+        if topic is None:
+            raise problem(409, "no_topic", "The address of this page names no topic.")
+        why = [f"{competitor} added this page, first seen on {seen.day} {seen:%B %Y}: {url}"]
+        row = connection.execute(
+            """
+            insert into tasks (brand_id, module, source, title, target_url, priority, status, why,
+                               dedupe_key)
+            values (%s, 'blog_writer', 'topic', %s, %s, 'medium', 'in_progress', %s, %s)
+            on conflict (brand_id, dedupe_key) do update set dismissed_at = null
+            returning id, status, xmax = 0
+            """,
+            (brand.id, topic, url, Jsonb(why),
+             f"new-page:{hashlib.sha256(url.encode()).hexdigest()[:32]}"),
+        ).fetchone()  # fmt: skip
+        assert row is not None  # noqa: S101
+        task_id, status, created = row
+        if created:
+            connection.execute(
+                "insert into task_events (brand_id, task_id, from_status, to_status, actor) "
+                "values (%s, %s, null, 'in_progress', 'user')",
+                (brand.id, task_id),
+            )
+    return Routed(
+        task_id=task_id, status=status, module="blog_writer",
+        target=f"/blog-writer?topic={quote(topic)}&task={task_id}",
+    )  # fmt: skip
 
 
 def compose(

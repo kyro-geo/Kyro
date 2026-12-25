@@ -5,6 +5,7 @@ import { type ReactNode, useActionState, useState } from "react";
 import {
   type ActionState,
   addCompetitor,
+  coverPage,
   optimizeGap,
   optimizeKeyword,
   refreshSection,
@@ -158,6 +159,18 @@ export function OptimizeButton(props: { brand: string; gap: string; topic: strin
       label={`Optimize: ${props.topic}`}
     >
       Optimize
+    </Action>
+  );
+}
+
+export function CoverPage(props: { brand: string; url: string; topic: string }) {
+  return (
+    <Action
+      act={coverPage}
+      fields={{ brand: props.brand, url: props.url }}
+      label={`Cover this topic: ${props.topic}`}
+    >
+      Cover this topic
     </Action>
   );
 }

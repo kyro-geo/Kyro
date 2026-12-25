@@ -17,6 +17,7 @@ vi.mock("@/app/competitors/actions", () => ({
   removeCompetitor: vi.fn(),
   rejectSuggestion: vi.fn(),
   refreshSection: vi.fn(),
+  coverPage: vi.fn(),
   optimizeGap: vi.fn(),
   optimizeKeyword: vi.fn(),
   setTaskStatus: vi.fn(),
@@ -262,6 +263,7 @@ describe("Competitors screen", () => {
             url: "https://lta.example/new-service",
             competitor: "Lahore Tax Advisors",
             first_seen_at: "2026-12-20T06:00:00Z",
+            topic: "New service",
           },
         ],
         sitemaps: [
@@ -282,6 +284,7 @@ describe("Competitors screen", () => {
       },
     });
     expect(screen.getByText("https://lta.example/new-service")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cover this topic: New service" })).toBeTruthy();
     expect(screen.getByText(/Tariq & Associates: No sitemap was found/)).toBeTruthy();
     expect(screen.getByText(/not proof that AI assistants will cite it/)).toBeTruthy();
   });

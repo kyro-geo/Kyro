@@ -3,6 +3,7 @@ import type { NewPages } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
+import { CoverPage } from "./forms";
 
 export type NewPagesData = NewPages | Lock | "error";
 
@@ -12,7 +13,7 @@ const day = (iso: string | null) =>
     : null;
 
 /** FR-3.5 (S-7, Pro): pages added to competitors' sitemaps, found by the daily diff. */
-export function NewPagesSection({ data }: { data: NewPagesData }) {
+export function NewPagesSection({ brand, data }: { brand: string; data: NewPagesData }) {
   const badge = data === "error" ? "–" : "name" in data ? "🔒" : data.pages.length;
   return (
     <details className="card" open data-section id="new-pages">
@@ -30,14 +31,14 @@ export function NewPagesSection({ data }: { data: NewPagesData }) {
             <a href="/settings?tab=billing">See plans</a>
           </p>
         ) : (
-          <Body data={data} />
+          <Body brand={brand} data={data} />
         )}
       </div>
     </details>
   );
 }
 
-function Body({ data }: { data: NewPages }) {
+function Body({ brand, data }: { brand: string; data: NewPages }) {
   const skipped = data.sitemaps.filter((s) => s.status === "skipped");
   const checked = data.sitemaps.some((s) => s.status === "succeeded");
   return (
@@ -52,6 +53,7 @@ function Body({ data }: { data: NewPages }) {
                 <th scope="col">Page</th>
                 <th scope="col">Competitor</th>
                 <th scope="col">First seen</th>
+                <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -60,6 +62,13 @@ function Body({ data }: { data: NewPages }) {
                   <td className={styles.url}>{p.url}</td>
                   <td>{p.competitor}</td>
                   <td>{day(p.first_seen_at)}</td>
+                  <td>
+                    {p.topic ? (
+                      <CoverPage brand={brand} url={p.url} topic={p.topic} />
+                    ) : (
+                      <span className="muted">No topic in the address</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

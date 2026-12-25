@@ -3964,6 +3964,115 @@
         }
       }
     },
+    "/api/brands/{brand_id}/new-competitor-pages/cover": {
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Cover Page",
+        "description": "\"Cover this topic\" (FR-3.5, FR-3.8, D-121): the topic goes to Blog Writer. Only a page in\nthe section can be sent, no credit is used, and repeating it returns the same task.",
+        "operationId": "coverCompetitorPage",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoverPage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Routed"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/report": {
       "get": {
         "tags": [
@@ -17010,6 +17119,22 @@
         ],
         "title": "Country"
       },
+      "CoverPage": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "CoverPage"
+      },
       "CrawlStatus": {
         "properties": {
           "status": {
@@ -17959,6 +18084,29 @@
           "body"
         ],
         "title": "EditedOffsiteDraft"
+      },
+      "EngineAnswers": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "name",
+          "answers"
+        ],
+        "title": "EngineAnswers"
       },
       "EngineScore": {
         "properties": {
@@ -20351,13 +20499,25 @@
             "type": "string",
             "format": "date-time",
             "title": "First Seen At"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic"
           }
         },
         "type": "object",
         "required": [
           "url",
           "competitor",
-          "first_seen_at"
+          "first_seen_at",
+          "topic"
         ],
         "title": "NewPage"
       },
@@ -24994,6 +25154,32 @@
           "scans_today": {
             "$ref": "#/components/schemas/Meter"
           },
+          "competitors": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "pages_per_scan": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Per Scan"
+          },
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "engine_answers": {
+            "items": {
+              "$ref": "#/components/schemas/EngineAnswers"
+            },
+            "type": "array",
+            "title": "Engine Answers"
+          },
           "recent": {
             "items": {
               "$ref": "#/components/schemas/Activity"
@@ -25012,6 +25198,10 @@
           "spot_checks",
           "offsite_drafts",
           "scans_today",
+          "competitors",
+          "pages_per_scan",
+          "week",
+          "engine_answers",
           "recent"
         ],
         "title": "Usage"

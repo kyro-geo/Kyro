@@ -50,6 +50,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   return (
     <Shell brand={brand} current="dashboard">
       {busy && <Refresh seconds={5} />}
+      {brand.status === "active" && !brand.setup_finished && (
+        <p className="note info">
+          Your setup has two steps left. <a href="/setup">Finish setup</a>
+        </p>
+      )}
       <DashboardView
         {...props}
         actions={

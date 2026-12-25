@@ -1573,6 +1573,95 @@
         }
       }
     },
+    "/api/brands/{brand_id}/setup/finish": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Finish Setup",
+        "description": "The last step (FR-2.14). Pressed again, it changes nothing.",
+        "operationId": "finishSetup",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account/brands": {
       "get": {
         "tags": [
@@ -16543,7 +16632,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "Details",
-        "description": "\"Advanced details (optional)\" of the first step (FR-2.1). An empty one is left to the scan."
+        "description": "The first step's optional details (FR-2.1). An empty one is left to the scan."
       },
       "Diagnostics": {
         "properties": {
@@ -21042,6 +21131,10 @@
             ],
             "title": "Topic"
           },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -21065,6 +21158,7 @@
           "id",
           "text",
           "topic",
+          "own",
           "status",
           "is_branded",
           "pinned"

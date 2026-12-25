@@ -5,8 +5,9 @@ from typing import Any
 
 import psycopg
 import pytest
+from conftest import Jobs
 from fastapi.testclient import TestClient
-from test_brands_api import code, create, login
+from test_brands_api import code, create, login, prepare
 from test_spot_checks import on_starter
 
 Connection = psycopg.Connection[Any]
@@ -103,9 +104,9 @@ def test_questions_come_in_topics_with_the_plans_number_chosen(
     wanted = [q["text"] for q in listed["questions"][:3]]
     body = [*wanted, idea["text"], {"text": "Who can file my FBR return?", "topic": "tax filing"}]
     saved = api.put(f"{path}/prompts", json={"questions": body}, headers=headers).json()
-    assert [(q["text"], q["topic"]) for q in saved["questions"][3:]] == [
-        (idea["text"], idea["topic"]),
-        ("Who can file my FBR return?", "tax filing"),
+    assert [(q["text"], q["topic"], q["own"]) for q in saved["questions"][3:]] == [
+        (idea["text"], idea["topic"], False),
+        ("Who can file my FBR return?", "tax filing", True),
     ]
     stages = db.execute(
         "select source, funnel_stage is null from prompts where text = any(%s) order by source",
@@ -117,3 +118,19 @@ def test_questions_come_in_topics_with_the_plans_number_chosen(
     too_many = [q["text"] for q in [*saved["ideas"][:16]]]
     refused = api.put(f"{path}/prompts", json={"questions": too_many}, headers=headers)
     assert code(refused) == (402, "question_limit")
+
+
+def test_setup_is_finished_after_the_first_measurement(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    headers = login(db)
+    path = prepare(api, headers)
+    refused = api.post(f"{path}/setup/finish", headers=headers)
+    assert code(refused) == (409, "not_measured")
+    api.post(f"{path}/measure", headers=headers).raise_for_status()
+    assert api.get(path, headers=headers).json()["setup_finished"] is False
+    for _ in range(2):  # Pressed twice.
+        done = api.post(f"{path}/setup/finish", headers=headers)
+        assert (done.status_code, done.json()["setup_finished"]) == (200, True)
+    stranger = api.post(f"{path}/setup/finish", headers=login(db))
+    assert code(stranger) == (404, "brand_not_found")

@@ -154,6 +154,7 @@ class Question(BaseModel):
     id: UUID
     text: str
     topic: str | None
+    own: bool  # Written by the owner, not chosen from Kyro's suggestions.
     status: Literal["suggested", "active", "paused"]
     is_branded: bool
     pinned: bool  # Pinned questions can be re-run at once with a spot-check (FR-2.12, FR-2.16).
@@ -553,8 +554,8 @@ def list_prompts(
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         elsewhere = _questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
-            "select id, text, topic, status, is_branded, pinned from prompts where brand_id = %s "
-            "and status <> 'removed' order by created_at, id",
+            "select id, text, topic, source = 'user' as own, status, is_branded, pinned "
+            "from prompts where brand_id = %s and status <> 'removed' order by created_at, id",
             (brand.id,),
         ).fetchall()
     listed = {normalized(row["text"]) for row in rows}
@@ -692,4 +693,22 @@ def start_measurement(
                 (runs[number:],),
             )
             break
+    return own_brand(brand.id, user, connection)
+
+
+@router.post(
+    "/{brand_id}/setup/finish",
+    operation_id="finishSetup",
+    responses=responses(401, 403, 404, 409),
+)
+def finish_setup(brand: OwnBrand, user: CurrentUser, connection: Database) -> Brand:
+    """The last step (FR-2.14). Pressed again, it changes nothing."""
+    if brand.status == "setup":
+        raise problem(409, "not_measured", "Start the first measurement before you finish.")
+    with user_transaction(connection, user):
+        connection.execute(
+            "update brands set setup_finished_at = now() "
+            "where id = %s and setup_finished_at is null",
+            (brand.id,),
+        )
     return own_brand(brand.id, user, connection)

@@ -20,6 +20,7 @@ export async function addCompetitor(_: ActionState, form: FormData): Promise<Act
   // FR-10.4: at the plan limit the refusal comes with the upgrade path.
   if (!reply.ok)
     return { error: reply.problem.message, upgrade: reply.problem.code === "competitor_limit" };
+  revalidatePath("/setup");
   revalidatePath("/competitors");
   return { done: "Added. Kyro is reading its site and counting it in your stored answers." };
 }
@@ -28,6 +29,7 @@ export async function removeCompetitor(_: ActionState, form: FormData): Promise<
   const id = encodeURIComponent(text(form, "competitor"));
   const reply = await api<null>("DELETE", `${brandPath(form)}/competitors/${id}`);
   if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/setup");
   revalidatePath("/competitors");
   return {};
 }
@@ -37,6 +39,7 @@ export async function rejectSuggestion(_: ActionState, form: FormData): Promise<
     name: text(form, "name"),
   });
   if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/setup");
   revalidatePath("/competitors");
   return {};
 }

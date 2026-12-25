@@ -32,7 +32,7 @@ _TEMPLATES = (
 )
 _SERVICE = (
     ("awareness", "Who is the best for {service}{place}?"),
-    ("decision", "How much does {service} cost{place}?"),
+    ("decision", "What is a fair price for {service}{place}?"),
     ("consideration", "Which {what}{place} are known for {service}?"),
     ("decision", "Who can help me with {service}{place} this week?"),
     ("consideration", "What should I ask before I pay for {service}?"),
@@ -55,7 +55,7 @@ _MORE = (
     (TRUST, "consideration", "Which {what}{place} have the fewest complaints?"),
     (SERVICE, "decision", "Which {what}{place} offer appointments online?"),
     (FINDING, "awareness", "Which new {what}{place} are worth trying?"),
-    (CHOOSING, "consideration", "Are large or small {what}{place} better for me?"),
+    (CHOOSING, "consideration", "Is a large or a small firm better when I need {what}{place}?"),
     (PRICES, "decision", "Which {what}{place} let me pay in instalments?"),
     (TRUST, "consideration", "What mistakes should I avoid with {what}{place}?"),
     (SERVICE, "decision", "Which {what}{place} answer fastest?"),

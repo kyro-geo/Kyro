@@ -15,18 +15,10 @@ import type { Lock } from "@/lib/locks";
 import { place } from "@/lib/words";
 
 import styles from "./competitors.module.css";
-import {
-  AddCompetitor,
-  CollapseAll,
-  MarkDone,
-  OptimizeButton,
-  RefreshButton,
-  RejectSuggestion,
-  RemoveCompetitor,
-  TrendToggle,
-} from "./forms";
+import { CollapseAll, MarkDone, OptimizeButton, RefreshButton, TrendToggle } from "./forms";
 import { type KeywordTable, KeywordSection } from "./keywords";
 import { NewPagesSection, type NewPagesData } from "./new-pages";
+import { CompetitorPicker } from "./picker";
 
 type Loaded<T> = T | "error";
 type Props = {
@@ -125,7 +117,6 @@ function YourCompetitors({ brand, competitors, planName, keys }: Props) {
         {failed}
       </Section>
     );
-  const { limit } = competitors;
   const used = competitors.competitors.length;
   return (
     <Section
@@ -139,58 +130,7 @@ function YourCompetitors({ brand, competitors, planName, keys }: Props) {
         )
       }
     >
-      {used === 0 ? (
-        <p className="muted">No competitors yet. Add one, or accept a business AI named.</p>
-      ) : (
-        <ul className={styles.chips}>
-          {competitors.competitors.map((c) => (
-            <li key={c.id} className="tag">
-              <strong title={c.domain}>{c.name ?? c.domain}</strong>
-              <span>
-                ·{" "}
-                {c.crawl?.status === "failed"
-                  ? "Site not read"
-                  : c.crawl?.status === "succeeded" || c.crawl?.status === "partial"
-                    ? `${c.crawl.pages_read} pages read`
-                    : "Reading site…"}
-              </span>
-              <RemoveCompetitor brand={brand.id} id={c.id} name={c.name ?? c.domain} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddCompetitor brand={brand.id} full={limit !== null && used >= limit} />
-      <p className="muted">
-        {limit === null ? `${used} tracked` : `${Math.min(used, limit)} of ${limit} on ${planName}`}
-        . Directories and media are not competitors: they appear in Off-Site.
-      </p>
-      {competitors.suggestions.length > 0 && (
-        <>
-          <h3>Suggested from AI answers</h3>
-          <p className="muted">
-            Businesses named in your last {competitors.answers} answers. Accept the ones that really
-            compete with you.
-          </p>
-          <ul className={styles.suggestions}>
-            {competitors.suggestions.map((s) => (
-              <li key={s.name}>
-                <span>
-                  <strong>{s.name}</strong>{" "}
-                  <span className="muted">
-                    named in {s.answers} of {competitors.answers} answers
-                  </span>
-                </span>
-                {limit === null || used < limit ? (
-                  <AddCompetitor brand={brand.id} name={s.name} />
-                ) : (
-                  <span className="muted">Plan limit reached</span>
-                )}
-                <RejectSuggestion brand={brand.id} name={s.name} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <CompetitorPicker brand={brand.id} competitors={competitors} planName={planName} />
     </Section>
   );
 }

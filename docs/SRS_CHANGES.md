@@ -150,3 +150,8 @@ In FR-10.19, after "optional two-factor sign-in", add "(a code from an authentic
 ## SC-51 (D-115): What the index is made of each week
 
 In FR-2.3, add: "The measured part is the mean of the engines that have a score in the latest scored week; an engine without one is left out and named. Its band is the mean of the engines' bands. The change against the week before is shown only when both weeks have the same engines and the same parts." In FR-8.1, add: "The period menu (7, 30 or 90 days) applies to the Google cards and graphs."
+
+## SC-52 (D-116): What setup asks and chooses
+
+In FR-2.1, remove "language and goal (leads, calls or sales)" from the advanced details until a feature uses them. In FR-2.12, add: "On Agency, the recommended set of a new brand is the pool divided by the plan's number of brands; the owner may choose more while the pool has room." In FR-2.14, add: "After the first measurement has started, Back shows the questions without letting them be changed."
+

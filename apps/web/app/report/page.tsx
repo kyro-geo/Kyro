@@ -23,13 +23,17 @@ const day = (iso: string) =>
 export default async function ReportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ white_label?: string }>;
+  searchParams: Promise<{ white_label?: string; brand?: string }>;
 }) {
   const brands = await api<Brand[]>("GET", "/brands");
-  const brand = brands.ok ? await chooseBrand(brands.data) : undefined;
+  const { white_label, brand: linked } = await searchParams;
+  // The monthly email names its brand; anything else follows the switcher.
+  const brand = brands.ok
+    ? (brands.data.find((one) => one.id === linked) ?? (await chooseBrand(brands.data)))
+    : undefined;
   if (brands.ok && (!brand?.name || !brand.category)) redirect("/setup");
   if (!brand) return <Shell current="dashboard">{null}</Shell>;
-  const asked = (await searchParams).white_label === "1";
+  const asked = white_label === "1";
   const path = `/brands/${brand.id}`;
   let gate = await api<Report>("GET", `${path}/report${asked ? "?white_label=true" : ""}`);
   let refusedWhiteLabel = false;
@@ -70,9 +74,9 @@ export default async function ReportPage({
         <div className="push row">
           {report.white_label_available &&
             (report.white_label ? (
-              <a href="/report">Show Kyro’s name</a>
+              <a href={`/report?brand=${brand.id}`}>Show Kyro’s name</a>
             ) : (
-              <a href="/report?white_label=1">White label</a>
+              <a href={`/report?brand=${brand.id}&white_label=1`}>White label</a>
             ))}
           <PrintButton />
         </div>

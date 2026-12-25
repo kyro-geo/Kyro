@@ -1748,3 +1748,15 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** None.
 - **Reversible:** yes.
+
+## D-122: The monthly report comes as a link
+
+- **Date:** 25 December 2026
+- **Affects:** FR-8.3, FR-10.18, D-080, D-097
+- **Problem and evidence:** The prototype's switch says "Attach the monthly PDF". Kyro makes no PDF on the server: the report is a page behind sign-in that the browser saves (D-097). The switch existed and sent nothing.
+- **Options:** (A) run a browser on the worker, sign it in as the customer and attach the file; (B) an email with a link to the report; (C) keep the switch without an email.
+- **Decision:** B. On the 1st of each month, from 08:00 in the owner's time zone, Kyro sends one email for each brand with a stored score in the month that ended. The email holds a link and no score. On Agency it also holds the link without Kyro's name. A works only with a way for the worker to act as a customer, and an attached file can be forwarded to anybody.
+- **Customer effect:** the email opens the report of the right brand, and "Save as PDF" makes the file. The email has a one-click unsubscribe that turns off this email only.
+- **Cost effect:** one email a month for each brand.
+- **SRS replacement text:** SC-56.
+- **Reversible:** yes. The switch is in Settings, Notifications.

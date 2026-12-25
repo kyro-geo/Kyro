@@ -58,7 +58,13 @@ GATE: dict[Switch, str | None] = {
 # Emails that exist today (kyro_api.weekly). The others are stored, so they start right when they
 # are built; no switch may promise an email that is never sent (D-080).
 BUILT: frozenset[Switch] = frozenset(
-    {"weekly_email", "alert_new_competitor_page", "alert_real_change", "alert_usage_limit"}
+    {
+        "weekly_email",
+        "pdf_report",
+        "alert_new_competitor_page",
+        "alert_real_change",
+        "alert_usage_limit",
+    }
 )
 
 
@@ -154,7 +160,12 @@ def set_notifications(body: Change, user: CurrentUser, connection: Database) -> 
 # One-click unsubscribe (RFC 8058) ---------------------------------------------------------------
 
 Scope = Literal[
-    "weekly_email", "alert_new_competitor_page", "alert_real_change", "alert_usage_limit", "all"
+    "weekly_email",
+    "pdf_report",
+    "alert_new_competitor_page",
+    "alert_real_change",
+    "alert_usage_limit",
+    "all",
 ]
 _VERSION = "u1"
 _HEX = re.compile(r"[0-9a-f]{32}")

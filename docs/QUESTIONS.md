@@ -225,6 +225,9 @@ One test asks 1 question and uses one spot-check, which can hold 5. It is the on
 The assistant is built and switched off. Before customers see it, somebody on the team should apply the migration `20261227130000_assistant_flag.sql`, set `ANTHROPIC_API_KEY`, turn on the flag `assistant` in the admin console on staging, ask about 20 real questions in English, Urdu and Roman Urdu, and read the answers.
 **Defaults:** off; Claude Haiku 5.5; answers in English also to Urdu questions, because the checks against promises read only English; 5, 20, 50 and 100 messages a day, as the plans configuration already said. Tell us if you want another model (Sonnet costs about 20 times as much a message) or other limits.
 
+### Q-032: The monthly report as a file (D-122)
+The monthly email links to the report, and the owner saves it as a PDF. **Default:** a link. Tell us if customers ask for the file itself: the worker would then need a browser and a safe way to open one customer's report.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

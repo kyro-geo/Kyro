@@ -300,6 +300,8 @@ export const DOCS: Doc[] = [
           ? `p:Included on ${on.map((p) => p.name).join(", ")}. Turn it off in Settings, Notifications, or with the one-click unsubscribe link in every email.`
           : "p:Turn it off in Settings, Notifications, or with the one-click unsubscribe link in every email.",
         "n:If an email to your address bounces or is marked as spam, Kyro stops sending it (billing emails excepted) until you change your email address.",
+        "h:The monthly report",
+        "p:On the 1st of each month, plans with the PDF report also get a short email with a link to the report of each measured brand. Sign in, open it and choose “Save as PDF”. It has its own switch in Settings, Notifications.",
       ];
     },
   },

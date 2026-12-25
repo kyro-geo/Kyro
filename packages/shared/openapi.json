@@ -25110,6 +25110,7 @@
             "type": "string",
             "enum": [
               "weekly_email",
+              "pdf_report",
               "alert_new_competitor_page",
               "alert_real_change",
               "alert_usage_limit",

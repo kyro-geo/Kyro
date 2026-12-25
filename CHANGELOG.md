@@ -25,6 +25,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - Support tickets: a Help page to ask the team, with the answers and the status; the team answers in the admin console (D-119).
 - The assistant: answers about your own numbers on every screen, or passes the question to the team; off until the team turns it on (D-120).
 - Search, status filter and sort in the tables of Blog Writer, Off-Site and Page Builder; "Cover this topic" for a new competitor page; answers per engine in Usage (D-121).
+- The monthly report email: on the 1st, a link to each measured brand's report (D-122).
 
 ## v0.13.0: Page Builder (23 December 2026)
 

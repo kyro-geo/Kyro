@@ -36,13 +36,14 @@ WAIT = timedelta(minutes=10)  # A payment_failed email waits this long for the s
 REMINDER_AHEAD = timedelta(days=7)
 KINDS = (
     "receipt", "payment_failed", "renewal_reminder", "weekly", "new_competitor_pages",
-    "score_change", "usage_limit", "support_team", "support_answer",
+    "score_change", "usage_limit", "monthly_report", "support_team", "support_answer",
 )  # fmt: skip
 # Alert emails and the notification switch that controls each (FR-10.18, D-096).
 ALERTS = {
     "new_competitor_pages": "alert_new_competitor_page",
     "score_change": "alert_real_change",
     "usage_limit": "alert_usage_limit",
+    "monthly_report": "pdf_report",  # Not an alert, but sent under its own switch (D-122).
 }
 SUPPORT = ("support_team", "support_answer")  # Service emails about one ticket (D-119).
 BILLING = ("receipt", "payment_failed", "renewal_reminder")
@@ -283,7 +284,7 @@ def _alert(
     connection: Connection, row: dict[str, Any], to: str, settings: Settings
 ) -> Message | None:
     """An alert email, with a one-click unsubscribe for its own switch (RFC 8058, D-083)."""
-    from kyro_api import alerts, new_pages  # Here: those modules import this one.
+    from kyro_api import alerts, monthly, new_pages  # Here: those modules import this one.
     from kyro_api.notifications import unsubscribe_token
 
     key = settings.email_token_key.get_secret_value()
@@ -293,6 +294,7 @@ def _alert(
         "new_competitor_pages": new_pages.compose,
         "score_change": alerts.compose_score,
         "usage_limit": alerts.compose_usage,
+        "monthly_report": monthly.compose,
     }[row["kind"]]
     made = composer(connection, row["user_id"], row["ref"], settings.site_url)
     if made is None:
@@ -301,11 +303,12 @@ def _alert(
     switch = ALERTS[row["kind"]]
     token = unsubscribe_token(key, row["user_id"], switch)  # type: ignore[arg-type]
     site = settings.site_url
+    noun = "monthly report" if switch == "pdf_report" else "alert"
     lines += [
         "",
         "--",
-        "You get this because this alert is on for your Kyro account.",
-        f"Turn off this alert in one click: {site}/unsubscribe?token={token}",
+        f"You get this because this {noun} is on for your Kyro account.",
+        f"Turn off this {noun} in one click: {site}/unsubscribe?token={token}",
         f"Email settings: {site}/settings?tab=notifications",
     ]
     headers = (

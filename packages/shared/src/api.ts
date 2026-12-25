@@ -510,6 +510,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Visibility */
+        get: operations["getVisibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brand_id}/prompts/{prompt_id}/pin": {
         parameters: {
             query?: never;
@@ -4204,6 +4221,20 @@ export interface components {
              */
             status: "ok";
         };
+        /** IndexValue */
+        IndexValue: {
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Value */
+            value: number;
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
+        };
         /** InstallUrl */
         InstallUrl: {
             /** Url */
@@ -4840,6 +4871,11 @@ export interface components {
             /** Data As Of */
             data_as_of: string | null;
         };
+        /**
+         * Period
+         * @enum {integer}
+         */
+        Period: 7 | 30 | 90;
         /** Pin */
         Pin: {
             /** Pinned */
@@ -6115,6 +6151,28 @@ export interface components {
              */
             created_at: string;
         };
+        /** Visibility */
+        Visibility: {
+            index: components["schemas"]["IndexValue"] | null;
+            /** Measured */
+            measured: number | null;
+            /** Readiness */
+            readiness: number | null;
+            /** Google */
+            google: number | null;
+            weights: components["schemas"]["Weights"];
+            /** Missing */
+            missing: ("readiness" | "google")[];
+            /** Engines */
+            engines: string[];
+            /** Left Out */
+            left_out: string[];
+            previous: components["schemas"]["IndexValue"] | null;
+            /** Change */
+            change: ("up" | "down" | "within_noise") | null;
+            /** Computed At */
+            computed_at: string | null;
+        };
         /** WeekPoint */
         WeekPoint: {
             /**
@@ -6139,6 +6197,15 @@ export interface components {
             lost: components["schemas"]["Change-Output"][];
             /** Data As Of */
             data_as_of: string | null;
+        };
+        /** Weights */
+        Weights: {
+            /** Measured */
+            measured: number;
+            /** Readiness */
+            readiness: number;
+            /** Google */
+            google: number;
         };
         /** WhereTheyWin */
         WhereTheyWin: {
@@ -7798,6 +7865,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccuracyClaim"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visibility"];
                 };
             };
             /** @description Unauthorized */
@@ -9552,7 +9677,9 @@ export interface operations {
     };
     getGoogleSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                days?: components["schemas"]["Period"];
+            };
             header?: never;
             path: {
                 brand_id: string;

@@ -2,17 +2,32 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AskAgain } from "@/app/setup/ask-again";
-import type { Brand, EngineScore, Result, SiteReadiness } from "@/lib/api";
+import { Snapshot } from "@/app/competitors/view";
+import type {
+  Brand,
+  EngineScore,
+  Result,
+  ShareOfVoice,
+  SiteReadiness,
+  Visibility,
+} from "@/lib/api";
 import { date, dateTime, questionError, scanError } from "@/lib/words";
 
 import styles from "./dashboard.module.css";
 
 type Props = {
   brand: Brand;
-  score: EngineScore | null | "error";
+  /** Every engine of the plan that was asked, in the plan's order. */
+  scores: EngineScore[] | "error";
+  /** The Combined Visibility Index and its parts (FR-2.3). */
+  visibility: Visibility | "error";
+  /** Null on a plan without Share of Voice. */
+  sov?: ShareOfVoice | "error" | null;
+  /** Claims in the answers that the website contradicts (FR-2.13). */
+  contradicted?: number;
   results: Result[] | "error";
   readiness: SiteReadiness | "checking" | "error" | null;
-  /** The engine shown: the one the score and answers come from. Null before any question. */
+  /** The engine whose answers are listed. Null before any question. */
   engine?: Engine | null;
   /** Whether the plan asks every week; null when the plan could not be read. */
   weekly?: boolean | null;
@@ -28,13 +43,16 @@ type Props = {
   actions?: ReactNode;
 };
 
-type Engine = { name: string; provider: string };
-const ANY_ENGINE: Engine = { name: "the AI engine", provider: "the engine’s maker" };
+type Engine = { name: string };
+const ANY_ENGINE: Engine = { name: "the AI engine" };
 
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
 export function DashboardView({
   brand,
-  score,
+  scores,
+  visibility,
+  sov = null,
+  contradicted = 0,
   results,
   readiness,
   engine,
@@ -46,15 +64,15 @@ export function DashboardView({
   title = "Dashboard",
   actions,
 }: Props) {
-  const { name, provider } = engine ?? ANY_ENGINE;
-  const asOf = score !== "error" && score?.measured != null ? score.computed_at : null;
+  const { name } = engine ?? ANY_ENGINE;
+  const asOf = visibility !== "error" && visibility.index ? visibility.computed_at : null;
   return (
     <>
       <div className="row">
         <div>
           <h1>{title}</h1>
           <p className="muted">
-            How often {name} names you, and how ready your website is
+            How often AI assistants name you, and how ready your website is
             {asOf && ` · data as of ${dateTime(asOf)}`}
           </p>
         </div>
@@ -62,22 +80,32 @@ export function DashboardView({
       </div>
       {googleCards}
       <div className={styles.columns}>
-        <ScoreCard brand={brand} score={score} name={name}>
-          {weekly === true && "Each question is asked once a week on every engine of your plan. "}
-          {weekly === false && "Free plan: your questions are asked once. "}
-          {engine
-            ? `The answers come from ${provider}’s official API with web search on. The ${name} app can answer differently, and each answer can change from day to day.`
-            : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
-        </ScoreCard>
         <div className={styles.stack}>
+          <IndexCard visibility={visibility} />
           <ReadinessCard brand={brand} readiness={readiness} />
+        </div>
+        <div className={styles.stack}>
+          <EnginesCard brand={brand} scores={scores}>
+            {weekly === true && "Each question is asked once a week on every engine of your plan. "}
+            {weekly === false && "Free plan: your questions are asked once. "}
+            {engine
+              ? "The answers come from the engine makers’ official APIs with web search on. The apps your customers use can answer differently, and each answer can change from day to day."
+              : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
+          </EnginesCard>
           {googleChannels}
         </div>
       </div>
       <div className={styles.columns}>
-        <NamedInstead results={results} name={name} />
+        {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} name={name} />}
         {changes ?? <FixFirst readiness={readiness} />}
       </div>
+      {contradicted > 0 && (
+        <p className={`note info ${styles.flat}`}>
+          Accuracy: {contradicted} {contradicted === 1 ? "claim" : "claims"} AI makes about you{" "}
+          {contradicted === 1 ? "is" : "are"} contradicted by your website.{" "}
+          <Link href="/queries?tab=accuracy">Review in AI Queries</Link>
+        </p>
+      )}
       {googleDetails}
       {changes && <FixFirst readiness={readiness} />}
       <Questions results={results} name={name} />
@@ -93,104 +121,231 @@ function Failed({ what }: { what: string }) {
   );
 }
 
-function ScoreCard({
-  brand,
-  score,
-  name,
-  children,
-}: {
-  brand: Brand;
-  score: Props["score"];
-  name: string;
-  children: ReactNode;
-}) {
+const PART_NAMES = { readiness: "website readiness", google: "Google presence" } as const;
+const both = (names: string[]) => names.join(" and ");
+const weight = (value: number) => value.toFixed(2);
+
+/** FR-2.3: the index from the parts that exist. A missing part is named, never guessed (D-115). */
+function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
+  if (visibility === "error")
+    return (
+      <section className="card" aria-labelledby="index">
+        <h2 id="index">Combined Visibility Index</h2>
+        <Failed what="the index" />
+      </section>
+    );
+  const { index, measured, readiness, google, weights, missing, engines, left_out } = visibility;
+  const part = (share: number, name: string, value: number | null) =>
+    `${weight(share)} × ${name} (${value === null ? "not measured" : Math.round(value)})`;
   return (
-    <section className="card" aria-labelledby="score">
-      <h2 id="score">Measured Score on {name}</h2>
-      <ScoreBody brand={brand} score={score} name={name} />
-      <p className="note info">{children}</p>
-      <hr />
-      <p className="muted">
-        <strong>Combined Visibility Index: not measured yet.</strong> It also needs your Google
-        presence, which Kyro does not measure yet.
-      </p>
+    <section className="card" aria-labelledby="index">
+      <h2 id="index">Combined Visibility Index</h2>
+      <Ring value={index?.value ?? null} />
+      {!index ? (
+        <p className={`muted ${styles.center}`}>
+          The index starts with the first measured answers.
+          {readiness !== null && (
+            <>
+              {" "}
+              Until then: <strong>Readiness (estimate) {Math.round(readiness)} / 100</strong>.
+            </>
+          )}
+        </p>
+      ) : (
+        <>
+          <IndexChange visibility={visibility} />
+          <p className={`muted ${styles.center}`}>
+            95% band {Math.round(index.low)}–{Math.round(index.high)} · across {both(engines)}
+            {left_out.length > 0 &&
+              `. Not in it, because this week has no score yet: ${both(left_out)}`}
+          </p>
+          <p className={`muted ${styles.center}`}>
+            Index = {part(weights.measured, "Measured", measured)} +{" "}
+            {part(weights.readiness, "Readiness", readiness)} +{" "}
+            {part(weights.google, "Google presence", google)}
+          </p>
+          {missing.length > 0 && (
+            <p className="note">
+              <strong>
+                {missing
+                  .map((name) => PART_NAMES[name].replace(/^./, (l) => l.toUpperCase()))
+                  .join(" and ")}{" "}
+                unavailable.
+              </strong>{" "}
+              {missing.includes("google") && "Kyro does not measure your place in Google yet. "}
+              The weight of {both(missing.map((name) => PART_NAMES[name]))} is spread over the other{" "}
+              {missing.length === 1 ? "parts" : "part"}.
+            </p>
+          )}
+          <p className="muted">
+            The weights are a starting point. They have not been tested against results.
+          </p>
+        </>
+      )}
     </section>
   );
 }
 
-function ScoreBody({ brand, score, name }: { brand: Brand; score: Props["score"]; name: string }) {
-  if (score === "error") return <Failed what="your score" />;
-  if (!score)
+/** Algorithm 2: up or down only when the two bands do not overlap. */
+function IndexChange({ visibility }: { visibility: Visibility }) {
+  const { index, previous, change } = visibility;
+  if (!index || !previous || !change)
     return (
-      <>
-        <Ring value={null} />
+      <p className={`muted ${styles.center}`}>
+        No earlier week with the same engines and parts to compare with yet.
+      </p>
+    );
+  const points = Math.round(index.value) - Math.round(previous.value);
+  const moved = `${points > 0 ? "+" : ""}${points} vs the week of ${date(previous.week)}`;
+  return change === "within_noise" ? (
+    <p className={styles.center}>
+      <strong>{moved} · within noise</strong>
+      <br />
+      <span className="muted">
+        The bands of the two weeks overlap, so this is not a confirmed change.
+      </span>
+    </p>
+  ) : (
+    <p className={styles.center}>
+      <strong>
+        {change === "up" ? "▲" : "▼"} {moved}
+      </strong>
+      <br />
+      <span className="muted">The bands of the two weeks do not overlap.</span>
+    </p>
+  );
+}
+
+function EnginesCard({
+  brand,
+  scores,
+  children,
+}: {
+  brand: Brand;
+  scores: Props["scores"];
+  children: ReactNode;
+}) {
+  const asked = scores === "error" ? [] : scores;
+  const lost = asked.filter(
+    ({ progress: p }) => p.waiting <= p.lost && p.lost + p.failed + p.unread,
+  );
+  return (
+    <section className="card" aria-labelledby="engines">
+      <h2 id="engines">Measured Score per engine</h2>
+      {scores === "error" ? (
+        <Failed what="your scores" />
+      ) : !asked.length ? (
         <p className="muted">
           Your questions have not been asked, so there is no score.{" "}
           <Link href="/setup?step=questions">Check your questions</Link>
         </p>
-      </>
-    );
-
-  const { progress, measured, low, high, answers, mentions } = score;
-  const done = progress.questions - progress.waiting;
-  if (progress.waiting > progress.lost)
-    return (
-      <div role="status">
-        <Ring value={null} />
-        <p>
-          Asking {name}: {done} of {progress.questions} questions finished.
-        </p>
-        <Bar share={done / progress.questions} />
-        <p className="muted">This page updates by itself. You can close it and come back.</p>
-      </div>
-    );
-
-  const missing = progress.lost + progress.failed + progress.unread;
-  return (
-    <>
-      <Ring value={measured} />
-      {measured != null && low != null && high != null ? (
+      ) : (
         <>
-          <p className={styles.center}>
-            {name} named you in{" "}
-            <strong>
-              {mentions} of {answers}
-            </strong>{" "}
-            {answers === 1 ? "answer" : "answers"}.
-          </p>
-          <p className={`muted ${styles.center}`}>
-            95% band {Math.round(low)}–{Math.round(high)}. With {answers}{" "}
-            {answers === 1 ? "answer" : "answers"}, the real value can be anywhere in this range.
-            {!score.previous && " One snapshot shows no trend."}
-          </p>
-          {score.previous && <Change score={score} previous={score.previous} />}
+          <ul className={styles.engines}>
+            {asked.map((score) => (
+              <li key={score.engine}>
+                <EngineRow score={score} />
+              </li>
+            ))}
+          </ul>
+          {lost.length > 0 && <AskAgain brand={brand.id} label="Ask the missing questions again" />}
           <details>
             <summary>How this score is made</summary>
             <p className="muted">
               35% how often you are named, 25% how often your website is a source, 20% how early you
               are named, 20% the tone. These weights are a starting point and have not been tested
-              against results. Model: {score.model_id}.
+              against results. The band is the range the real value can be in with this number of
+              answers. Models:{" "}
+              {asked.map((s) => `${s.engine_name} ${s.model_id ?? "not known yet"}`).join(", ")}.
             </p>
           </details>
         </>
-      ) : (
+      )}
+      <p className="note info">{children}</p>
+    </section>
+  );
+}
+
+function EngineRow({ score }: { score: EngineScore }) {
+  const { progress, measured, low, high, answers, mentions } = score;
+  const name = score.engine_name;
+  if (progress.waiting > progress.lost) {
+    const done = progress.questions - progress.waiting;
+    return (
+      <div role="status">
+        <p className="row">
+          <strong>{name}</strong>
+          <span className="muted push">
+            Asking: {done} of {progress.questions} questions finished
+          </span>
+        </p>
+        <Bar share={done / progress.questions} />
+        <p className="muted">This page updates by itself. You can close it and come back.</p>
+      </div>
+    );
+  }
+  const missing = progress.lost + progress.failed + progress.unread;
+  return (
+    <>
+      <p className="row">
+        <strong>{name}</strong>
+        {measured != null && low != null && high != null ? (
+          <>
+            <span className="muted">
+              95% band {Math.round(low)}–{Math.round(high)} · {answers}{" "}
+              {answers === 1 ? "answer" : "answers"}, {mentions} {mentions === 1 ? "names" : "name"}{" "}
+              you
+            </span>
+            <strong className="push">{Math.round(measured)}</strong>
+          </>
+        ) : (
+          <span className="muted push">Not measured yet</span>
+        )}
+      </p>
+      {measured != null && <Bar share={measured / 100} />}
+      {measured != null && score.previous && <Change score={score} previous={score.previous} />}
+      {missing > 0 && (
         <p className="muted">
-          {progress.unread > 0
-            ? `${progress.unread} of ${progress.answered} answers could not be read, so there is no score.`
-            : "No question got a usable answer, so there is no score."}
+          {measured == null && progress.unread > 0
+            ? `${progress.unread} of ${progress.answered} answers could not be read, so there is no score. `
+            : `${missing} of ${progress.questions} questions ${missing === 1 ? "has" : "have"} no result. `}
+          {questionError(progress.failure_codes[0])}
         </p>
       )}
-      {missing > 0 && (
+    </>
+  );
+}
+
+function VoiceCard({ sov }: { sov: ShareOfVoice | "error" }) {
+  const latest = sov === "error" ? undefined : sov.weeks.at(-1);
+  const you = sov === "error" ? undefined : sov.businesses.find((b) => b.is_own);
+  return (
+    <section className="card" aria-labelledby="voice">
+      <h2 id="voice">Share of voice vs competitors</h2>
+      {sov === "error" ? (
+        <Failed what="your share of voice" />
+      ) : !latest || !you?.current ? (
+        <p className="muted">
+          Not measured yet. It appears after the first full week of answers from every engine of
+          your plan.
+        </p>
+      ) : (
         <>
-          <p className="note">
-            {missing} of {progress.questions} questions{" "}
-            {missing === 1 ? "has no result" : "have no result"}.{" "}
-            {questionError(progress.failure_codes[0])}
-          </p>
-          <AskAgain brand={brand.id} label="Ask the missing questions again" />
+          <Snapshot sov={sov} latest={latest} />
+          {you.rank_within_noise && (
+            <p className="muted">
+              Your band overlaps a competitor’s, so your place among them is not certain.
+            </p>
+          )}
+          {sov.businesses.length === 1 && (
+            <p className="muted">Add a competitor to compare your share with theirs.</p>
+          )}
         </>
       )}
-    </>
+      <p>
+        <Link href="/competitors">Open Competitors</Link>
+      </p>
+    </section>
   );
 }
 
@@ -209,7 +364,7 @@ function Change({
       ? ` The model changed from ${score.previous_model_id} to ${score.model_id}, which can move the score by itself.`
       : "";
   return (
-    <p className={`muted ${styles.center}`}>
+    <p className="muted">
       {score.change === "within_noise"
         ? `Within noise: the bands overlap with the ${since}, ${before}.`
         : `${score.change === "up" ? "Up" : "Down"} beyond noise since the ${since}, ${before}: the bands do not overlap.`}

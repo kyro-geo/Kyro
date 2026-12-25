@@ -146,3 +146,7 @@ In FR-10.1, after "reset passwords by email link", add "(the link works once, in
 ## SC-50 (D-114): Two-factor sign-in
 
 In FR-10.19, after "optional two-factor sign-in", add "(a code from an authenticator app; turning it on or off needs a code, and turning it on signs out every other device)". In FR-10.1, add: "When an account has two-factor sign-in, the API refuses every request of a session that has not given a code (HTTP 403)." Remove API-55: the web app calls the sign-in service; the API counts the tries at `POST /api/account/second-factor/attempts` (at most 10 an hour).
+
+## SC-51 (D-115): What the index is made of each week
+
+In FR-2.3, add: "The measured part is the mean of the engines that have a score in the latest scored week; an engine without one is left out and named. Its band is the mean of the engines' bands. The change against the week before is shown only when both weeks have the same engines and the same parts." In FR-8.1, add: "The period menu (7, 30 or 90 days) applies to the Google cards and graphs."

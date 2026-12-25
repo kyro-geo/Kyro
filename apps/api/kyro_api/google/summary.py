@@ -1,10 +1,12 @@
 """The dashboard's Google cards and graphs (FR-8.1, FT-73, BR-37, BR-42, D-052).
 
-Only imported rows from the owner's own accounts, for the 30 days that end on "data as of". A
+Only imported rows from the owner's own accounts, for the 7, 30 or 90 days that end on "data as of"
+(90 is what the first import reads, so no day of a period was left unread). A
 product with no imported data is null, and the screen shows a connect prompt instead of a number.
 """
 
 from datetime import date, timedelta
+from enum import IntEnum
 from typing import Any
 from uuid import UUID
 
@@ -18,7 +20,14 @@ from kyro_api.errors import responses
 from kyro_api.google.iso3 import alpha2
 
 router = APIRouter(tags=["google"])
-DAYS = 30
+
+
+class Period(IntEnum):
+    WEEK = 7
+    MONTH = 30
+    QUARTER = 90
+
+
 # How a source is named on "AI traffic by source". Others keep GA4's source.
 ASSISTANTS = (
     ("chatgpt.com", "ChatGPT"), ("openai.com", "ChatGPT"), ("perplexity.ai", "Perplexity"),
@@ -88,7 +97,7 @@ def _days(start: date, end: date, values: dict[date, int]) -> list[Day]:
 
 
 def _period(
-    connection: Any, brand_id: UUID, product: str, table: str
+    connection: Any, brand_id: UUID, product: str, table: str, days: int
 ) -> tuple[Any, date, date] | None:
     row = connection.execute(
         f"select (select property_name from google_connections where brand_id = %(b)s "  # noqa: S608
@@ -100,11 +109,11 @@ def _period(
     if row is None or row[1] is None:
         return None
     end: date = row[1]
-    return row[0], end - timedelta(days=DAYS - 1), end
+    return row[0], end - timedelta(days=days - 1), end
 
 
-def _ga4(connection: Any, brand_id: UUID) -> Ga4Summary | None:
-    period = _period(connection, brand_id, "ga4", "ga4_daily")
+def _ga4(connection: Any, brand_id: UUID, days: int) -> Ga4Summary | None:
+    period = _period(connection, brand_id, "ga4", "ga4_daily", days)
     if period is None:
         return None
     name, start, end = period
@@ -154,8 +163,8 @@ def _ga4(connection: Any, brand_id: UUID) -> Ga4Summary | None:
     )
 
 
-def _gsc(connection: Any, brand_id: UUID) -> GscSummary | None:
-    period = _period(connection, brand_id, "gsc", "gsc_daily")
+def _gsc(connection: Any, brand_id: UUID, days: int) -> GscSummary | None:
+    period = _period(connection, brand_id, "gsc", "gsc_daily", days)
     if period is None:
         return None
     name, start, end = period
@@ -190,7 +199,11 @@ def _gsc(connection: Any, brand_id: UUID) -> GscSummary | None:
     operation_id="getGoogleSummary",
     responses=responses(401, 402, 403, 404),
 )
-def get_summary(brand: OwnBrand, user: CurrentUser, connection: Database) -> GoogleSummary:
+def get_summary(
+    brand: OwnBrand, user: CurrentUser, connection: Database, days: Period = Period.MONTH
+) -> GoogleSummary:
     limits(connection, user).require("google_data")
     with user_transaction(connection, user):
-        return GoogleSummary(ga4=_ga4(connection, brand.id), gsc=_gsc(connection, brand.id))
+        return GoogleSummary(
+            ga4=_ga4(connection, brand.id, days), gsc=_gsc(connection, brand.id, days)
+        )

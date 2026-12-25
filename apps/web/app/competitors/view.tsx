@@ -338,7 +338,8 @@ function colourOf(sov: ShareOfVoice, business: ShareOfVoice["businesses"][number
   return LINE_COLOURS[1 + (place % (LINE_COLOURS.length - 1))];
 }
 
-function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string }) {
+/** Also on the dashboard (FR-8.1). */
+export function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string }) {
   const shown = sov.businesses.filter((b) => b.current);
   const top = scaleTop(shown.map((b) => b.current?.high ?? 0));
   const at = (share: number) => `${Math.min(100, (share / top) * 100)}%`;

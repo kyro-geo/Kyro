@@ -80,6 +80,17 @@ def test_the_cards_add_up_what_was_imported(api: TestClient, db: Connection) -> 
     ]
 
 
+def test_the_period_can_be_a_week_or_a_quarter(api: TestClient, db: Connection) -> None:
+    path, brand_id, headers = brand(api, db)
+    for ago in (0, 6, 7, 89, 90):
+        insert(db, "gsc_daily", brand_id=brand_id, date=AS_OF - timedelta(days=ago), clicks=1,
+               impressions=1)  # fmt: skip
+    for days, clicks in ((7, 2), (30, 3), (90, 4)):
+        gsc = api.get(f"{path}?days={days}", headers=headers).json()["gsc"]
+        assert (gsc["clicks"], len(gsc["daily_clicks"])) == (clicks, days)
+    assert api.get(f"{path}?days=365", headers=headers).status_code == 422
+
+
 def test_another_accounts_data_is_not_found(api: TestClient, db: Connection) -> None:
     path, brand_id, _ = brand(api, db)
     insert(db, "gsc_daily", brand_id=brand_id, date=AS_OF, clicks=1, impressions=1)

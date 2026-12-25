@@ -23,6 +23,7 @@ from kyro_api import (
     share_of_voice,
     spot_checks,
     topic_gaps,
+    visibility,
 )
 from kyro_api.billing import routes as billing
 from kyro_api.billing import webhooks as billing_webhooks
@@ -91,6 +92,7 @@ def create_app() -> FastAPI:
     app.include_router(brands.router)
     app.include_router(agency.router)
     app.include_router(results.router)
+    app.include_router(visibility.router)
     app.include_router(spot_checks.router)
     app.include_router(competitors.router)
     app.include_router(share_of_voice.router)

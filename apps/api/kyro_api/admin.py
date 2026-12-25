@@ -541,9 +541,7 @@ class SecondFactorRemoved(BaseModel):
 
 
 @router.post("/users/{user_id}/second-factor/remove", responses=responses(409))
-def remove_second_factor(
-    admin: Owner, connection: Database, user_id: UUID
-) -> SecondFactorRemoved:
+def remove_second_factor(admin: Owner, connection: Database, user_id: UUID) -> SecondFactorRemoved:
     """For a customer who lost the phone (D-114). Check who asks first: docs/runbooks. The account
     keeps its password or its Google or GitHub sign-in; every session ends."""
     with connection.transaction():

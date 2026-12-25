@@ -237,8 +237,8 @@ def get_security(connection: Database, caller: CurrentCaller) -> AccountSecurity
     )
 
 
-# Six digits can be guessed when nobody counts (D-114). A code that was typed wrongly ten times in an
-# hour is not a slip of the finger.
+# Six digits can be guessed when nobody counts (D-114). Ten wrong codes in an hour are not a slip of
+# the finger.
 CODE_TRIES_PER_HOUR = 10
 
 

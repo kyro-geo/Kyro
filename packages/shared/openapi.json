@@ -2050,6 +2050,84 @@
         }
       }
     },
+    "/api/brands/{brand_id}/visibility": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Get Visibility",
+        "operationId": "getVisibility",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visibility"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brand_id}/prompts/{prompt_id}/pin": {
       "put": {
         "tags": [
@@ -4436,6 +4514,15 @@
               "type": "string",
               "format": "uuid",
               "title": "Brand Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30
             }
           }
         ],
@@ -18044,6 +18131,35 @@
         ],
         "title": "Health"
       },
+      "IndexValue": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date",
+            "title": "Week"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "low": {
+            "type": "number",
+            "title": "Low"
+          },
+          "high": {
+            "type": "number",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "value",
+          "low",
+          "high"
+        ],
+        "title": "IndexValue"
+      },
       "InstallUrl": {
         "properties": {
           "url": {
@@ -19966,6 +20082,15 @@
           "data_as_of"
         ],
         "title": "Patterns"
+      },
+      "Period": {
+        "type": "integer",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "title": "Period"
       },
       "Pin": {
         "properties": {
@@ -23595,6 +23720,134 @@
         ],
         "title": "Version"
       },
+      "Visibility": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndexValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readiness"
+          },
+          "google": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Google"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/Weights"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "readiness",
+                "google"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndexValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down",
+                  "within_noise"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "measured",
+          "readiness",
+          "google",
+          "weights",
+          "missing",
+          "engines",
+          "left_out",
+          "previous",
+          "change",
+          "computed_at"
+        ],
+        "title": "Visibility"
+      },
       "WeekPoint": {
         "properties": {
           "week": {
@@ -23681,6 +23934,29 @@
           "data_as_of"
         ],
         "title": "WeeklyChanges"
+      },
+      "Weights": {
+        "properties": {
+          "measured": {
+            "type": "number",
+            "title": "Measured"
+          },
+          "readiness": {
+            "type": "number",
+            "title": "Readiness"
+          },
+          "google": {
+            "type": "number",
+            "title": "Google"
+          }
+        },
+        "type": "object",
+        "required": [
+          "measured",
+          "readiness",
+          "google"
+        ],
+        "title": "Weights"
       },
       "WhereTheyWin": {
         "properties": {

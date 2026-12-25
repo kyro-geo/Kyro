@@ -6,26 +6,59 @@ import { Shell } from "@/components/shell";
 import { api, type Brand } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
 
-import { loadDashboard } from "./data";
+import styles from "./dashboard.module.css";
+import { loadDashboard, PERIODS, type Period } from "./data";
 import { DashboardView } from "./view";
 
 export const metadata: Metadata = { title: "Dashboard · Kyro" };
 
-export default async function DashboardPage() {
+const words = (days: Period) => `Last ${days} days`;
+
+/** The prototype's period menu. It changes the Google cards and graphs: everything that Kyro
+ * measures itself is weekly. */
+function PeriodMenu({ days }: { days: Period }) {
+  return (
+    <details className={styles.period}>
+      <summary className="button">
+        {words(days)} <span aria-hidden="true">▾</span>
+      </summary>
+      <ul>
+        {PERIODS.map((one) => (
+          <li key={one}>
+            <a
+              href={one === 30 ? "/dashboard" : `/dashboard?days=${one}`}
+              aria-current={one === days ? "true" : undefined}
+            >
+              {words(one)}
+            </a>
+          </li>
+        ))}
+        <li className="muted">For your Google data. Scores are weekly.</li>
+      </ul>
+    </details>
+  );
+}
+
+export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
+  const asked = Number((await searchParams).days);
+  const days = PERIODS.find((one) => one === asked) ?? 30;
   const brands = await api<Brand[]>("GET", "/brands");
   if (!brands.ok) return <Unavailable message={brands.problem.message} />;
   const brand = await chooseBrand(brands.data);
   if (!brand?.name || !brand.category) redirect("/setup");
-  const { props, busy } = await loadDashboard(brand);
+  const { props, busy, hasPeriod } = await loadDashboard(brand, days);
   return (
     <Shell brand={brand} current="dashboard">
       {busy && <Refresh seconds={5} />}
       <DashboardView
         {...props}
         actions={
-          <a className="button" href="/report">
-            Export PDF
-          </a>
+          <div className="row">
+            {hasPeriod && <PeriodMenu days={days} />}
+            <a className="button" href="/report">
+              Export PDF
+            </a>
+          </div>
         }
       />
     </Shell>

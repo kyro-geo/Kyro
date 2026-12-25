@@ -61,7 +61,7 @@ export default async function ReportPage({
     );
   }
   const report = gate.data;
-  const { props, scores } = await loadDashboard(brand);
+  const { props } = await loadDashboard(brand);
   const title = props.brand.name ?? brand.domain;
   return (
     <main className={styles.page}>
@@ -90,37 +90,6 @@ export default async function ReportPage({
         </h1>
         {!report.white_label && <p className="muted">Prepared with Kyro</p>}
       </header>
-      {scores !== "error" && scores.length > 0 && (
-        <section className="card" aria-labelledby="engines">
-          <h2 id="engines">Measured Score per engine</h2>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Engine</th>
-                <th scope="col">Answers that name you</th>
-                <th scope="col">95% range</th>
-              </tr>
-            </thead>
-            <tbody>
-              {scores.map((s) => (
-                <tr key={s.engine}>
-                  <td>{s.engine_name}</td>
-                  <td>
-                    {s.measured == null
-                      ? "Not measured yet"
-                      : `${Math.round(s.measured)}% (${s.mentions} of ${s.answers})`}
-                  </td>
-                  <td>
-                    {s.low == null || s.high == null
-                      ? "–"
-                      : `${Math.round(s.low)}–${Math.round(s.high)}%`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
       <DashboardView {...props} title="Dashboard" />
       <p className="muted">
         Scores come from the official engine APIs, which can answer differently from the consumer

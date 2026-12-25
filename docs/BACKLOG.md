@@ -109,7 +109,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Exit check: open a real pull request on the test repository (needs `ANTHROPIC_API_KEY`; steps in `PROGRESS.md`)
 - [x] FAQ pairs with the rewrite (FR-4.3, FT-36) and heading and entity suggestions (FR-4.4, FT-37), D-067
 - [ ] Store dismissed heading suggestions (FR-4.4: accept, edit, dismiss)
-- [ ] The prototype's per-page tabs (Diagnostics, FAQs, Headings, JSON-LD, Evidence) on the screen: the API exists for diagnosis, JSON-LD and evidence; the screen shows the task, edits, export and Measure
+- [x] The prototype's per-page tabs on the screen (D-117)
 - [x] Connect GitHub and choose a repository in Settings > Connections (#72)
 - [ ] Keep a GitHub connect attempt when the session expires during the install: today it is lost and the user lands on the login page (review of #72)
 - [ ] Re-check a saved GitHub repository list when the user reconnects, and count failed token revokes as a metric (review follow-ups, D-065)
@@ -229,4 +229,4 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Upgrade Pillow and remove the time-boxed ignore of GHSA-rr9w-vmjp-9cg9 in the CI audit (D-068; CI fails after 2027-01-21 or once a fix ships)
 - [ ] New competitor pages: a competitor removed and added again keeps its old sitemap rows, so pages added in the gap show as new in one burst; reset its baseline on re-add. A competitor on a shared host (github.io, blogspot.com) lets its sitemap list other tenants' subdomains (review of #116)
 - [ ] New competitor pages: if the send job sends a brand's alert between two competitors' commits in the same check, the second competitor's pages miss the email (they still show on the page); queue one email per competitor or sweep for unreported pages. Report `robots_unreachable` when every sitemap host's robots.txt failed (re-review of #116)
-- [ ] Parts of the prototype that are features Kyro does not have yet: the list "Not built, listed for later" in `docs/UI_AUDIT.md` (D-110)
+- [x] Parts of the prototype that were features Kyro did not have (D-113 to D-122). Left: the traffic of the top 5 competitors, which needs a provider (Q-023)

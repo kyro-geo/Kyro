@@ -9,7 +9,18 @@ from uuid import UUID
 
 import psycopg
 import structlog
-from kyro_api import alerts, credits, jobs, mail, new_pages, outcomes, pipeline, retention, weekly
+from kyro_api import (
+    alerts,
+    credits,
+    jobs,
+    mail,
+    monthly,
+    new_pages,
+    outcomes,
+    pipeline,
+    retention,
+    weekly,
+)
 from kyro_api.billing import plans as billing_plans
 from kyro_api.blog import generation as blog_generation
 from kyro_api.blog import live as blog_live
@@ -453,8 +464,13 @@ def check_sitemaps(brand_id: str) -> int:
 
 @app.task(name=jobs.QUEUE_ALERTS, time_limit=600)  # type: ignore[untyped-decorator]
 def queue_alerts() -> int:
-    """Hourly: real score changes (FR-2.5) and usage near a monthly limit (D-098)."""
+    """Hourly: real score changes (FR-2.5), usage near a monthly limit (D-098) and the monthly
+    report (D-122)."""
     if not get_settings().email_token_key.get_secret_value():
         return 0  # No unsubscribe link can be made: queue nothing (D-083).
     with database() as connection:
-        return alerts.queue_score_alerts(connection) + alerts.queue_usage_alerts(connection)
+        return (
+            alerts.queue_score_alerts(connection)
+            + alerts.queue_usage_alerts(connection)
+            + monthly.queue_monthly(connection)
+        )

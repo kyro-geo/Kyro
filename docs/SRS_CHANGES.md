@@ -167,3 +167,7 @@ In FR-8.7, add: "The user opens a ticket on the Help page, on every plan, and se
 
 In FR-8.5, replace "calling the writing LLM" with "calling the configured assistant model". In FR-8.6, add: "Before an answer is shown, the server checks that every number in it stands in the injected context and that it makes no promise, forecast or claim of cause. An answer that fails becomes a support ticket (BR-33). Answers are in English until the checks read other languages. A question that asks for a promise gets a fixed answer without a model." In API-17, the request is brand_id, module, message and up to three earlier questions; the reply is answer, link, ticket_id and the messages left today.
 
+## SC-56 (D-122): The monthly report by email
+
+In FR-10.18, add: "The monthly report email is sent on the 1st of the month, for each brand measured in the month before. It links to the print page of FR-8.3, which the user saves as a PDF. It attaches no file."
+

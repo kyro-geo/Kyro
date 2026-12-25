@@ -660,7 +660,7 @@ async function GoogleBrand({
 }
 
 const ALERT_NAMES: Record<string, string> = {
-  pdf_report: "PDF report",
+  pdf_report: "Monthly report",
   alert_real_change: "A real change in a score",
   alert_fix_verified: "A fix verified",
   alert_new_competitor_page: "A new competitor page",
@@ -669,6 +669,7 @@ const ALERT_NAMES: Record<string, string> = {
 };
 
 const ALERT_DETAILS: Record<string, string> = {
+  pdf_report: "On the 1st of each month: a link to the report, which you save as a PDF.",
   alert_real_change: "Only when the new range no longer overlaps the last one.",
   alert_fix_verified: "When a later measurement shows a result for a fix.",
   alert_new_competitor_page: "From the daily sitemap check.",

@@ -15,6 +15,7 @@ type Shown = { title: string; text: string; error?: boolean };
 
 const RESULTS: Record<
   | "weekly_email"
+  | "pdf_report"
   | "alert_new_competitor_page"
   | "alert_real_change"
   | "alert_usage_limit"
@@ -26,6 +27,10 @@ const RESULTS: Record<
   weekly_email: {
     title: "You are unsubscribed from the weekly email",
     text: "Kyro will not send you the weekly email again. Billing emails about payments still arrive while you are on a paid plan. You can turn the weekly email back on in Settings, Notifications.",
+  },
+  pdf_report: {
+    title: "You are unsubscribed from the monthly report",
+    text: "Kyro will not send you the monthly report email again. You can still open the report from your dashboard, and turn the email back on in Settings, Notifications.",
   },
   alert_new_competitor_page: {
     title: "You will not get new competitor page alerts",

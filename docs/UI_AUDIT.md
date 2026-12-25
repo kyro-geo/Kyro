@@ -97,17 +97,16 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Usage                            | Thin meters without a percentage; no "What uses credits" and "Need more this month?" cards                      | Medium | Fixed. Costs come from the plans configuration                                                     |
 | Usage                            | Answers per engine this week, pages per scan, competitors, non-credit activity                                  | Low    | Built (D-121): answers per engine this week, pages per scan and competitors. The activity list shows credits only |
 | Connections                      | The box for deleting Google data was out of line                                                                | Low    | Fixed                                                                                              |
-| Notifications                    | Oversized checkboxes and full-width Save buttons                                                                | High   | Fixed: switches. Each keeps its own Save, so a change is always confirmed by the server            |
+| Notifications                    | Oversized checkboxes and full-width Save buttons                                                                | High   | Fixed: switches. Each keeps its own Save, so a change is always confirmed by the server. The monthly report is an email with a link, not an attachment (D-122) |
 | Security & data                  | Password form in three columns; Delete was not red                                                              | Medium | Fixed                                                                                              |
 | Security & data                  | Two-factor sign-in, the place of a session or an event                                                          | Medium | Two-factor sign-in built (D-114). Kyro stores no location                                           |
 | Admin, status, report, not found | Not in the prototype                                                                                            | –      | Use the same cards, tabs, tags and tables                                                          |
 
 ## Not built, listed for later
 
-These parts of the prototype are features, not styling. This work did not add them.
+This part of the prototype is a feature, not styling, and it waits for a provider. The others were built from 25 December 2026 (D-113 to D-122).
 
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
-- Settings: a monthly PDF by email.
 
 ## Final comparison, 24 December 2026
 

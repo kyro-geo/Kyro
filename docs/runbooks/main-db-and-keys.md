@@ -88,7 +88,7 @@ Use Redis on the VPS, inside Docker, reachable only from the API and worker cont
 
 The VPS is paid, so the team approves it first. Today the repository has only the local `infra/docker-compose.yml`, not a production deploy file. Writing one is a follow-up.
 
-1. Create the server in the Hetzner Cloud console. Add an SSH key **while creating it**: the console cannot add one later. Choose a public IPv4 and IPv6 address if you will use the direct database connection. <https://docs.hetzner.com/cloud/servers/getting-started/creating-a-server>
+1. Create the server in the Hetzner Cloud console. **Choose a location in Germany (Nuremberg or Falkenstein), never the USA or Singapore:** the database is in London, and every page makes several trips to it (D-124). Add an SSH key **while creating it**: the console cannot add one later. Choose a public IPv4 and IPv6 address if you will use the direct database connection. <https://docs.hetzner.com/cloud/servers/getting-started/creating-a-server>
 2. Create a firewall and attach it. Inbound: SSH (22) from the team's addresses only, and 443 (HTTPS) for the API. Hetzner drops all inbound traffic that no rule allows. Leave outbound open: the crawler and the engine APIs need it. <https://docs.hetzner.com/cloud/firewalls/getting-started/creating-a-firewall>
 3. Install Docker. Build the image from `infra/Dockerfile`. Run `api`, `worker` and exactly **one** `beat`, as in `infra/docker-compose.yml`, behind an HTTPS reverse proxy.
 4. Write the environment file on the server, readable by root only, with these names (values from the steps above and Part B):

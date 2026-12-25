@@ -344,23 +344,25 @@ async function Connections({
           {message}
         </p>
       )}
-      {githubLock ? (
-        <GitHubLocked lock={githubLock} />
-      ) : (
-        <GitHubBrand
-          brand={brand}
-          status={github}
-          place="setup"
-          signedIn={
-            security.ok && security.data.sign_in_methods.some((m) => m.provider === "github")
-          }
-        />
-      )}
-      {googleLock ? (
-        <GoogleLocked lock={googleLock} />
-      ) : (
-        <GoogleBrand brand={brand} status={google} choose={choosing} place="setup" />
-      )}
+      <div className={styles.connections}>
+        {githubLock ? (
+          <GitHubLocked lock={githubLock} />
+        ) : (
+          <GitHubBrand
+            brand={brand}
+            status={github}
+            place="setup"
+            signedIn={
+              security.ok && security.data.sign_in_methods.some((m) => m.provider === "github")
+            }
+          />
+        )}
+        {googleLock ? (
+          <GoogleLocked lock={googleLock} />
+        ) : (
+          <GoogleBrand brand={brand} status={google} choose={choosing} place="setup" />
+        )}
+      </div>
       <Buttons
         back={unmeasured ? "/setup?step=questions" : "/setup?step=competitors"}
         next={{

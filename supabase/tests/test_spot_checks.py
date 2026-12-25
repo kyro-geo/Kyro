@@ -90,7 +90,7 @@ def test_a_spot_check_asks_the_pinned_questions_on_every_engine(
 
     # Never in the weekly results or the score.
     weekly = api.get(f"{path}/results", headers=headers).json()
-    assert len(weekly) == 20  # 10 questions on 2 engines.
+    assert len(weekly) == 30  # 15 questions on 2 engines.
     listed = api.get(f"{path}/spot-checks", headers=headers).json()
     assert [c["id"] for c in listed] == [check["id"]]
 

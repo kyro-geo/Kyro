@@ -7,7 +7,14 @@ import { HumanCheck } from "@/components/human-check";
 import type { Brand, QuestionList } from "@/lib/api";
 import type { Country } from "@/lib/words";
 
-import { addWebsite, saveProfile, saveQuestions, scanAgain, type FormState } from "./actions";
+import {
+  addWebsite,
+  finishSetup,
+  saveProfile,
+  saveQuestions,
+  scanAgain,
+  type FormState,
+} from "./actions";
 import styles from "./setup.module.css";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -76,7 +83,8 @@ function Step({
 
 /** `typed` is the address from the landing page (FR-9.3): it pre-fills the box, nothing more. */
 export function WebsiteForm({
-  domain,
+  brand,
+  countries,
   typed,
   replaces,
   back,
@@ -84,7 +92,9 @@ export function WebsiteForm({
   closed,
   askTerms = false,
 }: {
-  domain?: string;
+  /** The brand in setup, on "Back": its address and details are filled in. */
+  brand?: Brand;
+  countries: Country[];
   typed?: string;
   /** The brand in setup that a new address replaces ("Back"). None when adding a brand. */
   replaces?: string;
@@ -97,7 +107,7 @@ export function WebsiteForm({
   return (
     <Step
       action={addWebsite}
-      back={back ?? (domain ? "/setup" : "/")}
+      back={back ?? (brand ? "/setup" : "/")}
       next="Analyze"
       siteKey={siteKey}
       closed={closed}
@@ -107,7 +117,7 @@ export function WebsiteForm({
       <input
         id="url"
         name="url"
-        defaultValue={domain ?? typed}
+        defaultValue={brand?.domain ?? typed}
         placeholder="yourbusiness.com"
         autoComplete="url"
         autoCapitalize="none"
@@ -115,6 +125,44 @@ export function WebsiteForm({
         maxLength={2048}
         required
       />
+      <details className={styles.advanced}>
+        <summary>Advanced details (optional)</summary>
+        <p className="muted">
+          Kyro reads these from your site when you leave them empty. What you write here is kept as
+          facts from you, which drafts may use.
+        </p>
+        <div className={styles.fields}>
+          <Field name="name" label="Business name" value={brand?.name} length={200} />
+          <Services value={brand?.services} />
+          <Field name="city" label="City" value={brand?.city} length={100} />
+          <CountryField countries={countries} value={brand?.country} />
+          <Field
+            name="customers"
+            label="Target customers"
+            value={brand?.customers}
+            hint="e.g. small businesses"
+            length={200}
+          />
+          <div>
+            <label htmlFor="founded_year">Year founded</label>
+            <input
+              id="founded_year"
+              name="founded_year"
+              type="number"
+              min={1000}
+              max={new Date().getFullYear()}
+              defaultValue={brand?.founded_year ?? ""}
+            />
+          </div>
+          <Field
+            name="known_competitors"
+            label="Known competitors"
+            value={brand?.known_competitors.join(", ")}
+            hint="Separate them with commas"
+            length={1000}
+          />
+        </div>
+      </details>
       {askTerms && (
         <label className={styles.agree}>
           <input type="checkbox" name="terms" required />
@@ -131,6 +179,64 @@ export function WebsiteForm({
         </label>
       )}
     </Step>
+  );
+}
+
+function Field(props: {
+  name: string;
+  label: string;
+  value?: string | null;
+  hint?: string;
+  length: number;
+}) {
+  return (
+    <div>
+      <label htmlFor={props.name}>{props.label}</label>
+      <input
+        id={props.name}
+        name={props.name}
+        defaultValue={props.value ?? ""}
+        placeholder={props.hint ?? "Read from your site"}
+        maxLength={props.length}
+      />
+    </div>
+  );
+}
+
+const Services = ({ value }: { value?: string[] }) => (
+  <Field
+    name="services"
+    label="Services"
+    value={value?.join(", ")}
+    hint="e.g. tax filing, audit"
+    length={1000}
+  />
+);
+
+function CountryField({ countries, value }: { countries: Country[]; value?: string | null }) {
+  return (
+    <div>
+      <label htmlFor="country">Country</label>
+      <select id="country" name="country" defaultValue={value ?? ""}>
+        <option value="">Choose a country</option>
+        {countries.map(({ code, name }) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function FinishForm({ brand }: { brand: string }) {
+  return (
+    <Step
+      action={finishSetup}
+      brand={brand}
+      back="/setup?step=competitors"
+      next="Go to dashboard"
+    />
   );
 }
 
@@ -172,17 +278,8 @@ export function ProfileForm({ brand, countries }: { brand: Brand; countries: Cou
           <label htmlFor="city">City</label>
           <input id="city" name="city" defaultValue={brand.city ?? ""} maxLength={100} />
         </div>
-        <div>
-          <label htmlFor="country">Country</label>
-          <select id="country" name="country" defaultValue={brand.country ?? ""}>
-            <option value="">Choose a country</option>
-            {countries.map(({ code, name }) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CountryField countries={countries} value={brand.country} />
+        <Services value={brand.services} />
       </div>
       <label htmlFor="aliases">Other names people use for you</label>
       <input
@@ -199,49 +296,210 @@ export function ProfileForm({ brand, countries }: { brand: Brand; countries: Cou
   );
 }
 
+const OWN = "Your own questions";
+type Row = { key: string; text: string; topic: string; chosen: boolean; own: boolean };
+
+/** FR-2.12: every suggestion in its topic, with the recommended ones chosen. The server counts
+ * again: this counter only mirrors the plan. */
 export function QuestionsForm({ brand, list }: { brand: string; list: QuestionList }) {
-  const [rows, setRows] = useState(() => list.questions.map(({ id, text }) => ({ key: id, text })));
+  const [rows, setRows] = useState<Row[]>(() => {
+    return [
+      ...list.questions.map(({ id, text, topic, own }) => ({
+        key: id,
+        text,
+        topic: topic ?? OWN,
+        chosen: true,
+        own,
+      })),
+      ...list.ideas.map(({ text, topic }) => ({
+        key: text,
+        text,
+        topic,
+        chosen: false,
+        own: false,
+      })),
+    ];
+  });
+  const [more, setMore] = useState<string[]>([]);
+  const chosen = rows.filter((row) => row.chosen).length;
+  const topics = [...new Set([...rows.map((row) => row.topic), ...more])];
+  const set = (key: string, change: Partial<Row>) =>
+    setRows(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
+  const all = (topic: string, wanted: boolean) => {
+    let room = list.limit - chosen;
+    setRows(
+      rows.map((row) => {
+        if (row.topic !== topic || row.chosen === wanted || (wanted && room-- <= 0)) return row;
+        return { ...row, chosen: wanted };
+      }),
+    );
+  };
+  const add = (topic: string, text: string) =>
+    setRows([
+      ...rows,
+      { key: crypto.randomUUID(), text, topic, chosen: chosen < list.limit, own: true },
+    ]);
   return (
     <Step
       action={saveQuestions}
       brand={brand}
-      back="/setup"
-      next={list.can_measure ? "Start measuring" : "Save and continue"}
+      back="/setup?step=profile"
+      next={list.can_measure ? "Run analysis" : "Save and continue"}
     >
-      <ol className={styles.questions}>
-        {rows.map(({ key, text }, index) => (
-          <li key={key}>
-            <label htmlFor={key} className="hidden-text">
-              Question {index + 1}
-            </label>
-            <input id={key} name="question" defaultValue={text} minLength={5} maxLength={300} />
-            <button
-              type="button"
-              aria-label={`Remove question ${index + 1}`}
-              onClick={() => setRows(rows.filter((row) => row.key !== key))}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="row">
-        <button
-          type="button"
-          disabled={rows.length >= list.limit}
-          onClick={() => setRows([...rows, { key: crypto.randomUUID(), text: "" }])}
-        >
-          Add a question
-        </button>
-        <span className="muted">
-          {rows.length} of {list.limit} questions in your plan
-        </span>
-      </div>
+      <p className={`row ${styles.counter}`} role="status">
+        <strong>
+          {chosen} / {list.limit} selected
+        </strong>
+        {chosen >= list.limit && (
+          <span className="muted">
+            Your plan is full. Clear one to choose another, or{" "}
+            <Link href="/settings?tab=billing">see the plans</Link>.
+          </span>
+        )}
+      </p>
+      {topics.map((topic) => (
+        <Topic
+          key={topic}
+          topic={topic}
+          rows={rows.filter((row) => row.topic === topic)}
+          full={chosen >= list.limit}
+          onChoose={(key, value) => set(key, { chosen: value })}
+          onText={(key, text) => set(key, { text })}
+          onAll={(value) => all(topic, value)}
+          onAdd={(text) => add(topic, text)}
+        />
+      ))}
+      <AddLine
+        label="New topic"
+        button="Add topic"
+        onAdd={(name) => setMore(topics.includes(name) ? more : [...more, name])}
+        length={100}
+      />
       <p className="note info">
         {list.can_measure
-          ? "Each question is asked once, with web search on. The questions can't be changed after that."
+          ? "Each chosen question is asked now, with web search on. The questions can't be changed after that."
           : "Measuring is not switched on yet. Kyro saves your questions and shows the readiness of your site."}
       </p>
     </Step>
+  );
+}
+
+function Topic(props: {
+  topic: string;
+  rows: Row[];
+  full: boolean;
+  onChoose: (key: string, chosen: boolean) => void;
+  onText: (key: string, text: string) => void;
+  onAll: (chosen: boolean) => void;
+  onAdd: (text: string) => void;
+}) {
+  const { topic, rows, full } = props;
+  const chosen = rows.filter((row) => row.chosen).length;
+  return (
+    <details open className={styles.topic}>
+      <summary>
+        <strong>{topic}</strong>{" "}
+        <span className="muted">
+          {chosen} of {rows.length} selected
+        </span>
+      </summary>
+      <div className="row">
+        <button
+          type="button"
+          className="link"
+          aria-label={`Select all in ${topic}`}
+          onClick={() => props.onAll(true)}
+          disabled={full}
+        >
+          Select all
+        </button>
+        <button
+          type="button"
+          className="link"
+          aria-label={`Deselect all in ${topic}`}
+          onClick={() => props.onAll(false)}
+        >
+          Deselect all
+        </button>
+      </div>
+      <ul className={styles.questions}>
+        {rows.map((row, index) => (
+          <li key={row.key}>
+            <input
+              type="checkbox"
+              aria-label={`Ask: ${row.text}`}
+              checked={row.chosen}
+              disabled={full && !row.chosen}
+              onChange={(event) => props.onChoose(row.key, event.target.checked)}
+            />
+            {row.chosen ? (
+              <>
+                <input
+                  name="question"
+                  aria-label={`${topic}, question ${index + 1}`}
+                  value={row.text}
+                  onChange={(event) => props.onText(row.key, event.target.value)}
+                  minLength={5}
+                  maxLength={300}
+                />
+                <input type="hidden" name="topic" value={topic === OWN ? "" : topic} />
+              </>
+            ) : (
+              <span className="muted">{row.text}</span>
+            )}
+            {row.own && <span className="tag">yours</span>}
+          </li>
+        ))}
+      </ul>
+      <AddLine
+        label={`Add a question to ${topic}`}
+        button="Add"
+        onAdd={props.onAdd}
+        length={300}
+        least={5}
+      />
+    </details>
+  );
+}
+
+function AddLine({
+  label,
+  button,
+  onAdd,
+  length,
+  least = 2,
+}: {
+  label: string;
+  button: string;
+  onAdd: (text: string) => void;
+  length: number;
+  least?: number;
+}) {
+  const [text, setText] = useState("");
+  const typed = text.trim();
+  const send = () => {
+    if (typed.length < least) return;
+    onAdd(typed);
+    setText("");
+  };
+  return (
+    <div className={`row ${styles.add}`}>
+      <input
+        aria-label={label}
+        placeholder={`${label}…`}
+        value={text}
+        maxLength={length}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          // Not the form: that would start the measurement.
+          event.preventDefault();
+          send();
+        }}
+      />
+      <button type="button" onClick={send} disabled={typed.length < least}>
+        {button}
+      </button>
+    </div>
   );
 }

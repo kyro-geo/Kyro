@@ -5,6 +5,8 @@ Free unless the team gives them a subscription or an override.
 """
 
 import hashlib
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -24,11 +26,11 @@ from kyro_api.db import Database, user_transaction
 from kyro_api.entitlements import FREE_SCAN, Entitlements, load
 from kyro_api.errors import problem, responses
 from kyro_api.human_check import HumanCheckDep
-from kyro_api.measure.questions import is_branded, normalized, suggest
+from kyro_api.measure.questions import Suggestion, is_branded, normalized, suggest
 from kyro_api.measure.run import current_week, queue_week
 from kyro_api.measure.schedule import WEEKLY, usable_engines
 from kyro_api.settings import Settings, get_settings
-from kyro_api.text import is_plain
+from kyro_api.text import is_plain, text_key
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
@@ -50,6 +52,35 @@ class Input(BaseModel):
         return value
 
 
+Year = Annotated[int, Field(ge=1000, le=2100)]
+Service = Annotated[str, Field(min_length=2, max_length=100)]
+
+
+class Details(Input):
+    """The first step's optional details (FR-2.1). An empty one is left to the scan."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    city: str | None = Field(default=None, min_length=1, max_length=100)
+    country: str | None = None
+    services: list[Service] = Field(default=[], max_length=10)
+    customers: str | None = Field(default=None, min_length=1, max_length=200)
+    founded_year: Year | None = None
+    known_competitors: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
+        default=[], max_length=10
+    )
+
+    @field_validator("country")
+    @classmethod
+    def known_country(cls, value: str | None) -> str | None:
+        return _known_country(value)
+
+
+def _known_country(value: str | None) -> str | None:
+    if value is not None and value not in COUNTRY_CODES:
+        raise ValueError("Unknown country.")
+    return value
+
+
 class NewBrand(Input):
     url: str = Field(min_length=1, max_length=2048)
     # "Back" in the setup of this brand: it is replaced while it was never measured. Without it,
@@ -59,6 +90,7 @@ class NewBrand(Input):
     human_proof: str | None = Field(default=None, max_length=2048)
     # For accounts that never saw the sign-up form (Google, GitHub): the terms, accepted in setup.
     accept_terms: bool = False
+    details: Details | None = None
 
 
 class Profile(Input):
@@ -69,19 +101,24 @@ class Profile(Input):
     aliases: list[Annotated[str, Field(min_length=2, max_length=200)]] = Field(
         default=[], max_length=10
     )
+    services: list[Service] | None = Field(default=None, max_length=10)  # None keeps them.
 
     @field_validator("country")
     @classmethod
     def known_country(cls, value: str | None) -> str | None:
-        if value is not None and value not in COUNTRY_CODES:
-            raise ValueError("Unknown country.")
-        return value
+        return _known_country(value)
+
+
+QuestionText = Annotated[str, Field(min_length=5, max_length=300)]
+
+
+class NewQuestion(Input):
+    text: QuestionText
+    topic: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class Questions(Input):
-    questions: list[Annotated[str, Field(min_length=5, max_length=300)]] = Field(
-        min_length=1, max_length=200
-    )
+    questions: list[QuestionText | NewQuestion] = Field(min_length=1, max_length=200)
 
 
 class CrawlStatus(BaseModel):
@@ -103,20 +140,36 @@ class Brand(BaseModel):
     city: str | None
     country: str | None
     aliases: list[str]
+    services: list[str]
+    customers: str | None
+    founded_year: int | None
+    known_competitors: list[str]
     status: Literal["setup", "active", "archived"]
+    # False while the steps after the first measurement are open (FR-2.14).
+    setup_finished: bool
     crawl: CrawlStatus | None
 
 
 class Question(BaseModel):
     id: UUID
     text: str
+    topic: str | None
+    own: bool  # Written by the owner, not chosen from Kyro's suggestions.
     status: Literal["suggested", "active", "paused"]
     is_branded: bool
     pinned: bool  # Pinned questions can be re-run at once with a spot-check (FR-2.12, FR-2.16).
 
 
+class Idea(BaseModel):
+    text: str
+    topic: str
+
+
 class QuestionList(BaseModel):
     questions: list[Question]
+    # In setup: Kyro's other suggestions, which the owner may choose instead. They are not stored
+    # and do not count (D-116).
+    ideas: list[Idea]
     limit: int
     can_measure: bool  # False when this server has no engine to ask.
 
@@ -145,6 +198,8 @@ def _questions_elsewhere(connection: Connection, user: UUID, brand_id: UUID) -> 
 
 _BRAND = """
 select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.status,
+  b.services, b.customers, b.founded_year, b.known_competitors,
+  b.setup_finished_at is not null as setup_finished,
   (select jsonb_build_object(
      'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
      'pages_read', (select count(*) from page_diagnostics d where d.crawl_id = c.id),
@@ -237,9 +292,25 @@ def create_brand(
             assert row is not None  # noqa: S101
             brand_id = row[0]
             crawl_id = _new_crawl(connection, user, brand_id, "setup", plan)
+        if body.details:
+            _save_details(connection, brand_id, body.details)
     if crawl_id:
         _send_crawl(connection, queue, crawl_id)
     return own_brand(brand_id, user, connection)
+
+
+def _save_details(connection: Connection, brand_id: UUID, details: Details) -> None:
+    """Before the scan, which fills only what is empty. An emptied box is left to it again, but a
+    name or place that the owner confirmed later in the setup is not wiped."""
+    connection.execute(
+        "update brands set name = coalesce(%s, name), city = coalesce(%s, city), "
+        "country = coalesce(%s, country), services = %s, customers = %s, founded_year = %s, "
+        "known_competitors = %s where id = %s and status = 'setup'",
+        (
+            details.name, details.city, details.country, details.services, details.customers,
+            details.founded_year, details.known_competitors, brand_id,
+        ),
+    )  # fmt: skip
 
 
 def _new_crawl(
@@ -336,27 +407,33 @@ def save_profile(
     """The owner checks what Kyro found. The first questions are made from it."""
     plan = limits(connection, user)
     names = [body.name, *body.aliases]
+    services = brand.services if body.services is None else body.services
     with user_transaction(connection, user):
         elsewhere = _questions_elsewhere(connection, user, brand.id)
         room = max(0, (plan.limit("questions") or 0) - elsewhere)
         _lock_setup(connection, brand.id)
         connection.execute(
-            "update brands set name = %s, category = %s, city = %s, country = %s, aliases = %s "
-            "where id = %s",
-            (body.name, body.category, body.city or None, body.country, body.aliases, brand.id),
-        )
-        offer_changed = (brand.category, brand.city, brand.country) != (
+            "update brands set name = %s, category = %s, city = %s, country = %s, aliases = %s, "
+            "services = %s where id = %s",
+            (
+                body.name, body.category, body.city or None, body.country, body.aliases, services,
+                brand.id,
+            ),
+        )  # fmt: skip
+        _save_facts(connection, brand, services)
+        offer_changed = (brand.category, brand.city, brand.country, brand.services) != (
             body.category,
             body.city or None,
             body.country,
+            services,
         )
         own = connection.execute(
             "select source from prompts where brand_id = %s and status = 'suggested'", (brand.id,)
         ).fetchall()
         # New suggestions, unless the owner has already worked on the list.
         if not own or (offer_changed and all(source == "suggested" for (source,) in own)):
-            suggestions = suggest(body.category, body.city, body.country, room)
-            _replace(connection, brand.id, [(s.text, s.stage) for s in suggestions], names)
+            suggestions = suggest(body.category, body.city, body.country, services)
+            _replace(connection, brand.id, suggestions[: min(room, _fair_share(plan))], names)
         else:
             for id, text in connection.execute(
                 "select id, text from prompts where brand_id = %s and status = 'suggested'",
@@ -368,6 +445,39 @@ def save_profile(
                 )
     _refresh_readiness(queue, brand.id)
     return own_brand(brand.id, user, connection)
+
+
+def _save_facts(connection: Connection, brand: Brand, services: list[str]) -> None:
+    """What the owner typed goes to the evidence store as owner-provided information (FR-2.1): it
+    is all that generated text may state besides the site itself (BR-25)."""
+    facts = []
+    if services:
+        facts.append(f"Services: {', '.join(services)}.")
+    if brand.customers:
+        facts.append(f"Customers: {brand.customers.rstrip('.')}.")
+    if brand.founded_year:
+        facts.append(f"Founded in {brand.founded_year}.")
+    keys = [text_key(fact) for fact in facts]
+    # Only the setup writes facts in these forms, and only before the first measurement.
+    connection.execute(
+        "update evidence_items set deleted_at = now() where brand_id = %s and source = 'user' "
+        "and deleted_at is null and text_key <> all(%s) "
+        "and (text ~ '^(Services|Customers): ' or text ~ '^Founded in [0-9]{4}[.]$')",
+        (brand.id, keys),
+    )
+    for fact, key in zip(facts, keys, strict=True):
+        connection.execute(
+            "insert into evidence_items (brand_id, source, text, text_key) "
+            "values (%s, 'user', %s, %s) on conflict (brand_id, text_key) "
+            "where text_key is not null do update set deleted_at = null",
+            (brand.id, fact, key),
+        )
+
+
+def _fair_share(plan: Entitlements) -> int:
+    """How many questions are chosen at first. Brands share one pool on Agency (BR-47), so a new
+    brand takes its part of it; the owner may choose more while the pool has room."""
+    return (plan.limit("questions") or 0) // max(1, plan.limit("brands") or 1)
 
 
 def _lock_setup(connection: Connection, brand_id: UUID) -> None:
@@ -386,11 +496,11 @@ def _lock_setup(connection: Connection, brand_id: UUID) -> None:
 def _replace(
     connection: Connection,
     brand_id: UUID,
-    questions: list[tuple[str, str | None]],
+    questions: Sequence[Suggestion | NewQuestion],
     names: list[str],
 ) -> None:
     """Keep the rows of unchanged questions, remove the others, add the new ones."""
-    wanted = {normalized(text): (text, stage) for text, stage in questions}
+    wanted = {normalized(question.text): question for question in questions}
     known = dict(
         connection.execute(
             "select normalized_text, id from prompts where brand_id = %s and status = 'suggested'",
@@ -401,19 +511,23 @@ def _replace(
         "update prompts set status = 'removed' where id = any(%s)",
         ([id for text, id in known.items() if text not in wanted],),
     )
-    for key, (text, stage) in wanted.items():
+    for key, question in wanted.items():
+        text = question.text
+        stage = question.stage if isinstance(question, Suggestion) else None
         if key in known:
             connection.execute(
-                "update prompts set text = %s, is_branded = %s where id = %s",
-                (text, is_branded(text, names), known[key]),
+                "update prompts set text = %s, topic = %s, is_branded = %s where id = %s",
+                (text, question.topic, is_branded(text, names), known[key]),
             )
         else:
             connection.execute(
-                "insert into prompts (brand_id, text, normalized_text, funnel_stage, is_branded, "
-                "source, created_at) values (%s, %s, %s, %s, %s, %s, clock_timestamp())",
+                "insert into prompts (brand_id, text, topic, normalized_text, funnel_stage, "
+                "is_branded, source, created_at) "
+                "values (%s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
                 (
                     brand_id,
                     text,
+                    question.topic,
                     key,
                     stage,
                     is_branded(text, names),
@@ -440,16 +554,28 @@ def list_prompts(
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         elsewhere = _questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
-            "select id, text, status, is_branded, pinned from prompts where brand_id = %s "
-            "and status <> 'removed' order by created_at, id",
+            "select id, text, topic, source = 'user' as own, status, is_branded, pinned "
+            "from prompts where brand_id = %s and status <> 'removed' order by created_at, id",
             (brand.id,),
         ).fetchall()
+    listed = {normalized(row["text"]) for row in rows}
     return QuestionList(
         questions=[Question.model_validate(row) for row in rows],
+        ideas=[
+            Idea(text=s.text, topic=s.topic)
+            for s in (_suggestions(brand) if brand.status == "setup" else [])
+            if normalized(s.text) not in listed
+        ],
         # What this brand may use: on Agency, the pool minus the other brands' questions.
         limit=max(0, pool - elsewhere),
         can_measure=bool(engines_for(connection, user, settings)),
     )
+
+
+def _suggestions(brand: Brand) -> list[Suggestion]:
+    if not brand.category:
+        return []
+    return suggest(brand.category, brand.city, brand.country, brand.services)
 
 
 def engines_for(connection: Connection, user: UUID, settings: Settings) -> list[str]:
@@ -474,14 +600,21 @@ def save_prompts(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
     """Replaces the list before the first measurement."""
-    wanted = len({normalized(text) for text in body.questions})
+    asked = [NewQuestion(text=q) if isinstance(q, str) else q for q in body.questions]
+    wanted = len({normalized(question.text) for question in asked})
+    ours = {normalized(s.text): s for s in _suggestions(brand)}
     rights = limits(connection, user)
     with user_transaction(connection, user):
         elsewhere = _questions_elsewhere(connection, user, brand.id)
         rights.require_room("questions", elsewhere, wanted, code="question_limit")
         _lock_setup(connection, brand.id)
         names = [name for name in (brand.name, *brand.aliases) if name]
-        _replace(connection, brand.id, [(text, None) for text in body.questions], names)
+        # A chosen suggestion keeps its topic and stage; the rest is the owner's own.
+        chosen = [
+            replace(ours[key], text=q.text) if (key := normalized(q.text)) in ours else q
+            for q in asked
+        ]
+        _replace(connection, brand.id, chosen, names)
     _refresh_readiness(queue, brand.id)
     return list_prompts(brand, user, connection, settings)
 
@@ -560,4 +693,22 @@ def start_measurement(
                 (runs[number:],),
             )
             break
+    return own_brand(brand.id, user, connection)
+
+
+@router.post(
+    "/{brand_id}/setup/finish",
+    operation_id="finishSetup",
+    responses=responses(401, 403, 404, 409),
+)
+def finish_setup(brand: OwnBrand, user: CurrentUser, connection: Database) -> Brand:
+    """The last step (FR-2.14). Pressed again, it changes nothing."""
+    if brand.status == "setup":
+        raise problem(409, "not_measured", "Start the first measurement before you finish.")
+    with user_transaction(connection, user):
+        connection.execute(
+            "update brands set setup_finished_at = now() "
+            "where id = %s and setup_finished_at is null",
+            (brand.id,),
+        )
     return own_brand(brand.id, user, connection)

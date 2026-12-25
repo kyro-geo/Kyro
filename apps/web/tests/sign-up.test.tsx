@@ -176,14 +176,14 @@ test("the reset never says whether an account exists", async () => {
 });
 
 test("setup asks for a person only when it must, and says when free scans are closed", () => {
-  render(<WebsiteForm siteKey={null} />); // A paid plan.
+  render(<WebsiteForm countries={[]} siteKey={null} />); // A paid plan.
   expect(screen.getByRole("button", { name: "Analyze" })).toHaveProperty("disabled", false);
   cleanup();
-  render(<WebsiteForm siteKey={null} closed />);
+  render(<WebsiteForm countries={[]} siteKey={null} closed />);
   expect(screen.getByRole("status").textContent).toMatch(/not open right now/);
   expect(screen.getByRole("button", { name: "Analyze" })).toHaveProperty("disabled", true);
   cleanup();
-  render(<WebsiteForm siteKey="1x00000000000000000000AA" askTerms />);
+  render(<WebsiteForm countries={[]} siteKey="1x00000000000000000000AA" askTerms />);
   expect(screen.getByRole("button", { name: "Analyze" })).toHaveProperty("disabled", true);
   expect(screen.getByRole("status").textContent).toMatch(/Checking/);
   expect(screen.getByRole("checkbox")).toHaveProperty("required", true);

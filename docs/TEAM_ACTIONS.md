@@ -14,6 +14,7 @@ The web app deploys from `main` by itself. The API and the worker are not hosted
 
 - **A. Migrations to apply**, after a backup, as in `docs/runbooks/main-db-and-keys.md` (A2 and A3), before the API or the worker runs from the current `main`:
   - `20261227100000_sign_up.sql` (full name, accepted terms, one free scan for each website; D-113)
+  - `20261227110000_setup_details.sql` (the details typed in setup, and whether the setup is finished; D-116)
 - **B. Turnstile keys on Vercel** (Q-026): `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. **Until both are there, the hosted site takes no new accounts.** Signing in and resetting a password work. Do not switch on Supabase's own CAPTCHA setting.
 - **C. Supabase Auth, URL configuration:** the redirect allow-list must contain `<SITE_URL>/auth/confirm**`, so that the reset link (`/auth/confirm?next=reset`) returns to Kyro.
 

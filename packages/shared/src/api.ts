@@ -384,6 +384,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brand_id}/setup/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Setup
+         * @description The last step (FR-2.14). Pressed again, it changes nothing.
+         */
+        post: operations["finishSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/brands": {
         parameters: {
             query?: never;
@@ -3162,11 +3182,21 @@ export interface components {
             country: string | null;
             /** Aliases */
             aliases: string[];
+            /** Services */
+            services: string[];
+            /** Customers */
+            customers: string | null;
+            /** Founded Year */
+            founded_year: number | null;
+            /** Known Competitors */
+            known_competitors: string[];
             /**
              * Status
              * @enum {string}
              */
             status: "setup" | "active" | "archived";
+            /** Setup Finished */
+            setup_finished: boolean;
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
         /** BrandLine */
@@ -3612,6 +3642,32 @@ export interface components {
         DeleteRequest: {
             /** Confirm */
             confirm: string;
+        };
+        /**
+         * Details
+         * @description The first step's optional details (FR-2.1). An empty one is left to the scan.
+         */
+        Details: {
+            /** Name */
+            name?: string | null;
+            /** City */
+            city?: string | null;
+            /** Country */
+            country?: string | null;
+            /**
+             * Services
+             * @default []
+             */
+            services: string[];
+            /** Customers */
+            customers?: string | null;
+            /** Founded Year */
+            founded_year?: number | null;
+            /**
+             * Known Competitors
+             * @default []
+             */
+            known_competitors: string[];
         };
         /** Diagnostics */
         Diagnostics: {
@@ -4221,6 +4277,13 @@ export interface components {
              */
             status: "ok";
         };
+        /** Idea */
+        Idea: {
+            /** Text */
+            text: string;
+            /** Topic */
+            topic: string;
+        };
         /** IndexValue */
         IndexValue: {
             /**
@@ -4496,6 +4559,7 @@ export interface components {
              * @default false
              */
             accept_terms: boolean;
+            details?: components["schemas"]["Details"] | null;
         };
         /** NewCompetitor */
         NewCompetitor: {
@@ -4607,6 +4671,13 @@ export interface components {
             sitemaps: components["schemas"]["SitemapStatus"][];
             /** Data As Of */
             data_as_of: string | null;
+        };
+        /** NewQuestion */
+        NewQuestion: {
+            /** Text */
+            text: string;
+            /** Topic */
+            topic?: string | null;
         };
         /** NewTemplate */
         NewTemplate: {
@@ -5072,6 +5143,8 @@ export interface components {
              * @default []
              */
             aliases: string[];
+            /** Services */
+            services?: string[] | null;
         };
         /** Progress */
         Progress: {
@@ -5133,6 +5206,10 @@ export interface components {
             id: string;
             /** Text */
             text: string;
+            /** Topic */
+            topic: string | null;
+            /** Own */
+            own: boolean;
             /**
              * Status
              * @enum {string}
@@ -5147,6 +5224,8 @@ export interface components {
         QuestionList: {
             /** Questions */
             questions: components["schemas"]["Question"][];
+            /** Ideas */
+            ideas: components["schemas"]["Idea"][];
             /** Limit */
             limit: number;
             /** Can Measure */
@@ -5155,7 +5234,7 @@ export interface components {
         /** Questions */
         Questions: {
             /** Questions */
-            questions: string[];
+            questions: (string | components["schemas"]["NewQuestion"])[];
         };
         /** Rate */
         Rate: {
@@ -7553,6 +7632,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    finishSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

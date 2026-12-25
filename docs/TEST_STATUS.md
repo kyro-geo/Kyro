@@ -99,13 +99,13 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-47 | Free audit (FR-9.6) | 9 | Not written | No new AI calls before email verification (D-016) |
 | FT-48 | Registration, login, logout (FR-10.1) | 1 | Passing | `apps/web/e2e/first-value.spec.ts` and `settings.spec.ts` (sign up, confirm, sign in, sign out, reset the password), `apps/web/tests/sign-up.test.tsx`, `supabase/tests/test_sign_up.py` |
 | FT-49 | Upgrade, downgrade, cancel (FR-10.6) | 8 | Passing | On Stripe fixtures: `supabase/tests/test_billing_api.py` (upgrade prorated at once, declined upgrade keeps the plan, downgrade scheduled and undone, cancel), `supabase/tests/test_stripe_events.py` (applied only from signed events). Not yet in Stripe test mode (Q-016) |
-| FT-50 | URL-only setup | 3 | Not written |  |
+| FT-50 | URL-only setup | 3 | Passing | `apps/web/e2e/first-value.spec.ts`, `supabase/tests/test_setup.py` |
 | FT-51 | Uncrawlable site | 3 | Not written |  |
 | FT-52 | AI Queries engine filter | 3 | Not written |  |
 | FT-53 | Share of voice | 5 | Not written |  |
 | FT-54 | Runs per prompt | 3 | Not written | One run per question per engine, plus a re-run; not two runs |
 | FT-55 | Within noise label | 3 | Not written |  |
-| FT-56 | Prompt review counter | 3 | Not written |  |
+| FT-56 | Prompt review counter | 3 | Passing | `apps/web/tests/setup.test.tsx`, `supabase/tests/test_setup.py` |
 | FT-57 | Contradicted claim routing | 3 | Not written | Task is created in Phase 3 and opens its workspace in Phase 6 |
 | FT-58 | Competitor chips | 5 | Passing | `supabase/tests/test_competitors_api.py`, `apps/web/tests/competitors.test.tsx` |
 | FT-59 | Where they win | 5 | Passing | `supabase/tests/test_share_of_voice.py` |
@@ -240,3 +240,4 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 - **D-113, sign-up and reset:** `apps/api/tests/test_human_check.py` (test keys only when local, refusal without real keys, anything but a clear yes refused, Cloudflare unreachable), `supabase/tests/test_sign_up.py` (name and terms from the sign-up, nonsense never stops one, the record cannot be written by a customer, terms in setup, the check before a free scan and not on a paid plan, one free scan for each website with four accounts at once, after deletion, and the backfill), `apps/web/tests/sign-up.test.tsx`, and a browser test of the whole reset in `apps/web/e2e/settings.spec.ts`. The browser tests use Cloudflare's test widget. Real keys were never used.
 - **D-114, two-factor sign-in:** `supabase/tests/test_second_factor.py` (every route for customers and the console refuses a session that owes its code, odd token claims, the count of tries, the lost phone), `apps/web/tests/second-factor.test.tsx`, and `apps/web/e2e/settings.spec.ts` (a real code from a computed key: on, asked at sign-in and at a reset, off).
 - **D-115, the index on the dashboard:** `supabase/tests/test_visibility.py` (the formula by hand, missing parts, an engine left out, up, down and within noise, weeks that cannot be compared), `supabase/tests/test_google_summary.py` (7, 30 and 90 days) and `apps/web/tests/dashboard.test.tsx`.
+- **D-116, setup:** `supabase/tests/test_setup.py` (details, facts, topics, the plan's limit, the last step), `apps/web/tests/setup.test.tsx` and `apps/web/e2e/first-value.spec.ts` (all six steps with Back).

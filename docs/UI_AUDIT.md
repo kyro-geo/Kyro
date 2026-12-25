@@ -40,7 +40,7 @@ All numbers and names in the prototype are sample data. Where the prototype show
 | Sign up                   | Full name and a terms checkbox                                                                                                                  | Medium | Built on 25 December 2026, with Cloudflare Turnstile (D-113)                                                                                           |
 | Sign in                   | "Forgot password?"                                                                                                                              | High   | Built on 25 December 2026 (D-113)                                                                                                                      |
 | Setup                     | No lines between the steps; no Back on the first step                                                                                           | Medium | Fixed: Back on the first step returns to the landing page                                                                                              |
-| Setup                     | Four steps instead of six; questions in one list instead of topics with checkboxes; no "Advanced details" and no competitor step                | Medium | Structure of the stored setup, not of the page. Listed below                                                                                           |
+| Setup                     | Four steps instead of six; questions in one list instead of topics with checkboxes; no "Advanced details" and no competitor step                | Medium | Built (D-116): six steps, questions in topics with checkboxes, advanced details, the competitor step. Language and goal are not asked, because nothing uses them yet |
 | Google and GitHub buttons | Hidden while the providers are off                                                                                                              | –      | Deliberate: a button that cannot work is not shown                                                                                                     |
 
 ## Dashboard, AI Queries, Accuracy Check, Website Scan
@@ -106,7 +106,6 @@ All numbers and names in the prototype are sample data. Where the prototype show
 
 These parts of the prototype are features, not styling. This work did not add them.
 
-- Setup: topic groups with checkboxes, advanced details, a step for competitors.
 - The assistant (chat button on every screen).
 - Dashboard: top 5 competitors with estimated traffic (needs a provider, Q-023).
 - AI Queries: "Test new query".

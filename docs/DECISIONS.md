@@ -1646,3 +1646,20 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none; it reads stored rows.
 - **SRS replacement text:** SC-51.
 - **Reversible:** yes.
+
+## D-116: Setup has six steps, questions in topics, and optional details
+
+- **Date:** 25 December 2026
+- **Affects:** FR-2.1, FR-2.12, FR-2.14, FR-4.12, BR-28, BR-40, BR-47, D-027
+- **Problem and evidence:** setup had four steps, ten questions in one list, and ended on the dashboard before the owner could say who the competitors are.
+- **Decision:**
+  - **Questions.** About 50 suggestions in topics, made by templates from the category, the place and up to 5 services. No model is called, so they cost nothing. The recommended ones come first; the plan's number is chosen, and every service is among them. Suggestions that are not chosen are not stored: they are made again when the page opens, and never count.
+  - **How many are chosen:** the plan's limit; on Agency the pool divided by the number of brands (15), so that one new brand does not use up the pool. The trial therefore starts with Starter's 15 questions, not 10.
+  - **Advanced details** are optional and stored with the brand. Services, customers and the founding year also become owner-provided facts in the evidence store when the owner confirms the profile. Known competitors are offered in the competitor step, never tracked by themselves.
+  - **Language and goal are not asked.** Nothing would use them, and a question without an effect wastes the owner's time.
+  - **After the measurement starts,** setup goes on with Analysis, Competitors and Complete, and continues there after a reload until the owner finishes. The dashboard can be opened at any time and links back. The questions can be seen again but not changed (D-027).
+  - Where measuring is not switched on, setup ends on the dashboard as before.
+- **Customer effect:** better first questions, and competitors from day one.
+- **Cost effect:** a trial asks 5 more questions a week: about 5 x $0.23 a month on 3 engines, for 14 days.
+- **SRS replacement text:** SC-52.
+- **Reversible:** yes. The new columns can stay unused.

@@ -47,6 +47,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   await expect(page.getByLabel("Website")).toHaveValue("http://127.0.0.1");
 
   await page.getByLabel("Website").fill(website);
+  await page.getByText("Advanced details (optional)").click();
+  await page.getByLabel("Services").fill("teeth whitening, dental implants");
+  await page.getByLabel("Year founded").fill("2011");
   await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible({
     timeout: 60_000,
@@ -57,24 +60,36 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   // Back keeps the address.
   await page.getByRole("link", { name: "← Back" }).click();
   await expect(page.getByLabel("Website")).toHaveValue(website);
+  await page.getByText("Advanced details (optional)").click();
+  await expect(page.getByLabel("Year founded")).toHaveValue("2011");
   await page.getByRole("link", { name: "← Back" }).click();
+  // The first step has a box with the same label.
+  await expect(page.getByRole("heading", { name: "Tell us about your business" })).toBeVisible();
 
   await page.getByLabel("Business name").fill("Example Dental");
   await page.getByLabel("What you are, in the plural").fill("dentists");
   await page.getByLabel("City").fill("Lahore");
   await page.getByLabel("Country").selectOption("PK");
   await page.getByRole("button", { name: "Looks right, continue" }).click();
-  await expect(page.getByRole("heading", { name: "Questions your customers ask" })).toBeVisible();
-  await expect(page.getByLabel("Question 1", { exact: true })).toHaveValue(
+  await expect(page.getByRole("heading", { name: "Review questions" })).toBeVisible();
+  // The plan's number is chosen, and no more can be (FR-2.12).
+  await expect(page.getByText("15 / 15 selected")).toBeVisible();
+  await expect(page.getByLabel("Finding dentists, question 1")).toHaveValue(
     "What are the best dentists in Lahore?",
   );
-  await page.getByLabel("Question 2", { exact: true }).fill("Who fixes a broken tooth in Lahore?");
-  await page.getByRole("button", { name: "Remove question 3" }).click();
+  await expect(page.getByLabel(/^Ask: Who is the best for teeth whitening/)).toBeChecked();
+  await expect(
+    page.getByLabel("Ask: Which dentists in Lahore are open on weekends?"),
+  ).toBeDisabled();
+  await page.getByLabel("Finding dentists, question 2").fill("Who fixes a broken tooth in Lahore?");
+  await page.getByLabel("Ask: What are the top rated dentists in Lahore right now?").uncheck();
+  await page.getByLabel("Ask: Which dentists in Lahore are open on weekends?").check();
+  await noSidewaysScroll(page);
   await shot("questions");
   await page.getByRole("link", { name: "← Back" }).click();
   await expect(page.getByLabel("Business name")).toHaveValue("Example Dental");
   await page.getByRole("button", { name: "Looks right, continue" }).click();
-  await expect(page.getByRole("button", { name: /^Remove question/ })).toHaveCount(10);
+  await expect(page.getByText("15 / 15 selected")).toBeVisible();
 
   // Without a key nothing is measured, and the screen says so.
   await expect(page.getByText("Measuring is not switched on yet")).toBeVisible();
@@ -91,6 +106,27 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
      "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
     { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "results.sql")) },
   );
+  // The last steps of setup, with Back on each (FR-2.14, FT-101).
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: "Finish setup" }).click();
+  await expect(page.getByRole("heading", { name: "Analysis" })).toBeVisible();
+  await expect(page.getByText("10 of 10 questions finished")).toBeVisible();
+  await shot("analysis");
+  await page.getByRole("link", { name: "← Back" }).click();
+  await expect(page.getByRole("heading", { name: "Your questions" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to the analysis" }).click();
+  await page.getByRole("link", { name: "Review competitors" }).click();
+  await expect(page.getByRole("heading", { name: "Competitors", exact: true })).toBeVisible();
+  await expect(page.getByText(/Competitor tracking starts on Starter/)).toBeVisible();
+  await expect(page.getByText("named in 9 of 9 answers")).toBeVisible();
+  await shot("setup-competitors");
+  await page.getByRole("link", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "You’re all set" })).toBeVisible();
+  await page.getByRole("link", { name: "← Back" }).click();
+  await page.getByRole("link", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Go to dashboard" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Finish setup" })).toHaveCount(0);
   const state = await page.context().storageState();
   for (const { name, colorScheme, width } of [
     { name: "light", colorScheme: "light", width: 1280 },

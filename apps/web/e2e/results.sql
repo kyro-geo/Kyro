@@ -2,6 +2,9 @@
 \set ON_ERROR_STOP on
 begin;
 select b.id as brand from brands b join auth.users u on u.id = b.user_id where u.email = :'email' \gset
+-- Measured on Free, which has 10 questions; the trial had chosen 15.
+update prompts set status = 'removed' where id in (select id from prompts where brand_id = :'brand'
+  and status = 'suggested' order by created_at, id offset 10);
 update prompts set status = 'active', activated_at = now() where brand_id = :'brand' and status = 'suggested';
 update brands set status = 'active' where id = :'brand';
 -- The 14-day trial that the first brand started is over: this account is on Free (BR-48).

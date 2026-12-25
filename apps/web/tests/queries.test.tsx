@@ -14,6 +14,8 @@ const question = (id: string, pinned = false): Question => ({
   text: `Question ${id}?`,
   status: "active",
   is_branded: false,
+  topic: null,
+  own: false,
   pinned,
 });
 const answer = (prompt: string, engine: string, mentioned: boolean | null, run_no = 1): Result => ({
@@ -79,7 +81,7 @@ describe("AI Queries numbers", () => {
 describe("AI Queries screen", () => {
   const base = {
     brand,
-    questions: { questions: [question("a", true)], limit: 15, can_measure: true },
+    questions: { questions: [question("a", true)], limit: 15, ideas: [], can_measure: true },
     checks: [],
     claims: [],
     engines: ["chatgpt"],

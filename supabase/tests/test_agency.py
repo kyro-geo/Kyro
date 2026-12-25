@@ -154,14 +154,14 @@ def test_questions_are_one_pool_across_brands(api: TestClient, db: Connection) -
     pool = limit(db, "agency", "questions")
     first, second = _with_profile(api, headers), _with_profile(api, headers)
     ok = api.put(
-        f"{first}/prompts", json={"questions": _questions(pool - 10, "a")}, headers=headers
+        f"{first}/prompts", json={"questions": _questions(pool - 15, "a")}, headers=headers
     )
     assert ok.status_code == 200, ok.text
     too_many = api.put(
-        f"{second}/prompts", json={"questions": _questions(11, "b")}, headers=headers
+        f"{second}/prompts", json={"questions": _questions(16, "b")}, headers=headers
     )
     assert code(too_many)[1] == "question_limit"
-    fits = api.put(f"{second}/prompts", json={"questions": _questions(10, "b")}, headers=headers)
+    fits = api.put(f"{second}/prompts", json={"questions": _questions(15, "b")}, headers=headers)
     assert fits.status_code == 200, fits.text
     overview = api.get("/api/account/brands", headers=headers).json()
     assert overview["questions"] == {"used": pool, "limit": pool}

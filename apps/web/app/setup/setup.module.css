@@ -97,6 +97,48 @@
 .questions li {
   display: flex;
   gap: 8px;
+  align-items: center;
+}
+
+.questions input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.questions input:not([type]) {
+  min-width: 0;
+}
+
+.topic,
+.advanced {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.topic summary,
+.advanced summary {
+  cursor: pointer;
+}
+
+.add {
+  flex-wrap: nowrap;
+}
+
+.add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.counter {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 0;
+  background: var(--color-surface);
 }
 
 .working {
@@ -156,4 +198,12 @@
   width: 18px;
   height: 18px;
   margin: 2px 0 0;
+}
+
+.stages {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
 }

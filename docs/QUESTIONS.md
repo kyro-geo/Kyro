@@ -211,6 +211,10 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
 - **Lost phone:** `docs/runbooks/lost-phone.md` says how to check who asks before an owner turns it off. Are the checks enough? **Default:** as written there.
 - **The team's own accounts:** should everybody with a role in the admin console have to use it? **Default:** recommended, not required.
 
+### Q-028: Setup's questions (D-116)
+- **Wording:** Kyro's 50 suggestions are written by templates in English (`apps/api/kyro_api/measure/questions.py`). Please read them as a customer would, and mark the ones nobody would ask. Urdu and Roman Urdu sets need a native speaker (as in Q-022). **Default:** as written there.
+- **Agency:** 15 questions are chosen for a new brand (75 for 5 brands). **Default:** that share; the owner can choose more.
+
 ## Report and study
 
 ### Q-025: Review the fact guard's labels (D-107)

@@ -2,18 +2,22 @@ import type { ReactNode } from "react";
 
 import styles from "./public.module.css";
 
-/** Text blocks of Documentation and articles: "p:", "h:", "l:" (grouped into a list) and "n:". */
+/** Text blocks of Documentation and articles: "p:", "h:", "n:", and "l:" (list) or "s:" (numbered
+ * steps), which are grouped. A short term before a colon stands out in a list. */
 export function Blocks({ blocks, heading = "h2" }: { blocks: string[]; heading?: "h2" | "h3" }) {
   const out: ReactNode[] = [];
   let list: string[] = [];
+  let List: "ul" | "ol" = "ul";
   const flush = (key: number) => {
     if (list.length)
       out.push(
-        <ul key={`l${key}`}>
+        <List key={`l${key}`}>
           {list.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <Item text={item} />
+            </li>
           ))}
-        </ul>,
+        </List>,
       );
     list = [];
   };
@@ -21,7 +25,10 @@ export function Blocks({ blocks, heading = "h2" }: { blocks: string[]; heading?:
   blocks.forEach((block, i) => {
     const kind = block.slice(0, 2);
     const text = block.slice(2);
-    if (kind === "l:") {
+    if (kind === "l:" || kind === "s:") {
+      const next = kind === "s:" ? "ol" : "ul";
+      if (next !== List) flush(i);
+      List = next;
       list.push(text);
       return;
     }
@@ -37,6 +44,17 @@ export function Blocks({ blocks, heading = "h2" }: { blocks: string[]; heading?:
   });
   flush(blocks.length);
   return <>{out}</>;
+}
+
+function Item({ text }: { text: string }) {
+  const term = /^[^:.]{2,60}(?=: )/.exec(text)?.[0];
+  if (!term) return text;
+  return (
+    <>
+      <strong>{term}</strong>
+      {text.slice(term.length)}
+    </>
+  );
 }
 
 export function published(day: string): string {

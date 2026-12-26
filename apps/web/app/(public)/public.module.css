@@ -491,8 +491,58 @@
   font-size: 18px;
 }
 
+.docsHead ~ .page {
+  grid-column: 1 / -1;
+}
+
 .docsHead ~ .page h2 {
   margin-top: 0;
+}
+
+.page p.about {
+  margin: 0 0 24px;
+  color: var(--color-muted);
+  font-size: 19px;
+}
+
+.topics {
+  margin-bottom: 28px;
+}
+
+.topics ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topics a {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-m);
+  background: var(--pane);
+  color: var(--color-text);
+  font-size: 15px;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.topics a:hover {
+  border-color: var(--color-accent);
+}
+
+.topics strong {
+  font-size: 17px;
+}
+
+.topics span {
+  color: var(--color-muted);
 }
 
 .sidebar {

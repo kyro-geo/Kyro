@@ -40,9 +40,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         <div className={styles.say}>
           <h1>Know if AI recommends you</h1>
           <p className={styles.lead}>
-            Your customers now ask {engines.length > 0 ? listed(engines) : "AI assistants"} who to
-            choose. Kyro shows whether they name you, who they name instead, and which page to fix
-            first.
+            Kyro asks {engines.length > 0 ? listed(engines) : "AI assistants"} what your customers
+            ask. You see who gets named, why, and which page to fix first.
           </p>
           <Address />
         </div>
@@ -50,8 +49,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
 
       <section id="features" className={styles.section} aria-labelledby="features-title">
         <Head id="features-title" title="Watch the four moves Kyro runs on a site">
-          Kyro reads your site, measures how often AI names you, drafts the fix and checks whether
-          it worked. Add your website to see your own numbers.
+          Crawl, score, rewrite, track. Your own numbers appear once your site is measured.
         </Head>
         <Demo />
       </section>

@@ -5,7 +5,7 @@ import { DOCS } from "@/lib/docs";
 import styles from "../public.module.css";
 
 /** The Documentation sections (FR-9.5): Getting started, Measure, Improve, Account and Guides. */
-export function DocsNav({ current }: { current?: string }) {
+export function DocsNav({ current }: { current: string }) {
   const groups = [...new Set(DOCS.map((d) => d.group))];
   return (
     <nav className={styles.sidebar} aria-label="Documentation">

@@ -85,12 +85,23 @@ test("without the API, no number is invented", async () => {
   }
 });
 
-test("features that are not built say so", async () => {
+test("the pages say what exists today, and what does not", async () => {
+  api.catalog = CATALOG;
+  api.method = METHOD;
+  await doc("competitors");
+  expect(document.body.textContent).toContain("Keyword tables are not available yet");
+  cleanup();
   for (const slug of ["blog-writer", "off-site"]) {
     await doc(slug);
-    expect(document.body.textContent).toContain("Not available yet");
+    expect(document.body.textContent).not.toMatch(/not available yet|not built/i);
     cleanup();
   }
+});
+
+test("steps are a numbered list, and every page has a one-line summary", async () => {
+  await doc("quick-start");
+  expect(document.querySelectorAll("article ol > li").length).toBeGreaterThan(4);
+  for (const d of DOCS) expect(d.about.length, d.slug).toBeLessThan(90);
 });
 
 test("Page Builder says Kyro never publishes and charges only delivered pages", async () => {
@@ -135,7 +146,7 @@ test("the weekly email page names the plans that include it and how to stop it (
   api.catalog = CATALOG;
   await doc("weekly-email");
   const text = document.body.textContent ?? "";
-  expect(text).toContain("Included on Starter, Pro, Agency.");
+  expect(text).toContain("Included on Starter, Pro and Agency.");
   expect(text).toContain("No visible change yet");
   expect(text).toContain("one-click unsubscribe");
 });

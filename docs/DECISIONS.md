@@ -1896,6 +1896,7 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
   - The side menu is always open, as in the prototype. The button of D-130 that folds it is gone.
   - What the prototype shows and Kyro does not store stays out: the card number, the date of the last password change and the place of a sign-in.
 - **Fixed on the way:** the switch of the monthly report could not be saved, because the web app refused its name.
+- **Independent review (billing, account and Off-Site forms):** one blocking problem, fixed with a test. The new upgrade button in the current plan's card sent the period of the page's switch, so a yearly plan could have moved to monthly payments with a charge at once and no price beside the button. It now keeps the paid period, and shows the price and that the charge is prorated. Also fixed: the label of the competitors figure, "Measured weekly" on Free, marking a thread as posted without a draft, a message when Google's list of properties cannot be read, and a saved profile whose email change fails. Kept, because the screen says so before: "Draft again" and another language of a review request each use one draft.
 - **Customer effect:** one look on every page, and the layout that the prototype promised.
 - **Cost effect:** none. No new call to a provider, and no change to the API, limits or credits.
 - **SRS replacement text:** SC-61.

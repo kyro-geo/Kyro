@@ -259,7 +259,7 @@ export async function GoogleBrand({
               </a>
             </>
           );
-          if (!(choose && options))
+          if (!choose)
             return (
               <OpenLine
                 key={product.id}

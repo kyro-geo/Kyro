@@ -182,12 +182,16 @@ export function BillingTab({
                 ? `${paidPrice ? `${money(paidPrice.amount_minor, "USD")} per ` : "Billed each "}${sub.period === "year" ? "year" : "month"} · renews ${date(sub.current_period_end)}`
                 : `Current period ends ${dateTime(rights.cycle_end)}.`;
   const next = plans.find((p) => p.rank === current.rank + 1);
-  const upgrade = (plan: Plan, label: string) =>
+  // The button of the current plan keeps the period that is paid now; the plans below follow the
+  // switch above them, beside their price.
+  const kept = ((paid && sub.period) || period) as Period;
+  const nextPrice = next && priceOf(next, currency, kept);
+  const upgrade = (plan: Plan, label: string, per: Period = period) =>
     !paid || prepaid ? (
       // An upgrade of a prepaid plan keeps the period it was paid for.
       <form action={startCheckout}>
         <input type="hidden" name="plan" value={plan.id} />
-        <input type="hidden" name="period" value={prepaid ? (sub.period ?? period) : period} />
+        <input type="hidden" name="period" value={prepaid ? (sub.period ?? per) : per} />
         <input type="hidden" name="currency" value={currency} />
         <button className="button primary" type="submit" disabled={!open}>
           {label}
@@ -196,7 +200,7 @@ export function BillingTab({
     ) : (
       <form action={changePlan}>
         <input type="hidden" name="plan" value={plan.id} />
-        <input type="hidden" name="period" value={period} />
+        <input type="hidden" name="period" value={per} />
         <button className="button primary" type="submit" disabled={!open}>
           {label}
         </button>
@@ -245,7 +249,15 @@ export function BillingTab({
           <p className="muted">{status}</p>
         </div>
         <div className={styles.actions}>
-          {next && upgrade(next, `Upgrade to ${next.name}`)}
+          {next && nextPrice && (
+            <div>
+              {upgrade(next, `Upgrade to ${next.name}`, kept)}
+              <small className="muted">
+                {money(nextPrice.amount_minor, currency)} a {kept}
+                {paid && !prepaid && ". Applies at once with a prorated charge."}
+              </small>
+            </div>
+          )}
           {prepaid && (
             <form action={startCheckout}>
               <input type="hidden" name="plan" value={sub.plan_id} />
@@ -593,15 +605,13 @@ export function UsageTab({
   catalog,
   billing,
   plan,
-  brand,
   pagesRead,
 }: {
   usage: Usage;
   catalog: Catalog | null;
   billing: Billing | null;
   plan: string;
-  /** The brand on screen, and the pages its last crawl could read. */
-  brand: string | null;
+  /** The pages that the last crawl of the brand on screen could read. */
   pagesRead: number | null;
 }) {
   const { credits } = usage;
@@ -648,10 +658,9 @@ export function UsageTab({
         <Meter
           plan={plan}
           label="Competitors"
-          about="Per brand"
+          about="In the whole account"
           used={usage.competitors.used}
           limit={usage.competitors.limit}
-          note={!shared && brand ? `for ${brand}` : undefined}
         />
         <Meter
           plan={plan}

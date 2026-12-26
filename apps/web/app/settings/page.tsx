@@ -113,7 +113,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
         </p>
       )}
       {tab === "profile" && <ProfileTab />}
-      {tab === "brands" && <BrandsTab current={current} catalog={catalog} />}
+      {tab === "brands" && (
+        <BrandsTab
+          current={current}
+          catalog={catalog}
+          weekly={rights.ok && rights.data.plan.id !== "free"}
+        />
+      )}
       {tab === "billing" && (
         <BillingSection
           rights={rights}
@@ -169,7 +175,10 @@ async function ProfileTab() {
 async function BrandsTab({
   current,
   catalog,
+  weekly,
 }: {
+  /** Free questions are asked once, not every week. */
+  weekly: boolean;
   current: Brand | undefined;
   catalog: Awaited<ReturnType<typeof api<Catalog>>>;
 }) {
@@ -239,7 +248,9 @@ async function BrandsTab({
                   <td>
                     <span className={b.measured ? "tag success" : "tag warning"}>
                       {b.measured
-                        ? "Measured weekly"
+                        ? weekly
+                          ? "Measured weekly"
+                          : "Measured"
                         : b.status === "setup"
                           ? "Setting up"
                           : "First measurement"}
@@ -357,7 +368,6 @@ async function UsageSection({
       catalog={catalog.ok ? catalog.data : null}
       billing={billing.ok ? billing.data : null}
       plan={rights.ok ? rights.data.plan.name : ""}
-      brand={current ? (current.name ?? current.domain) : null}
       pagesRead={readiness?.ok ? readiness.data.pages_read : null}
     />
   );

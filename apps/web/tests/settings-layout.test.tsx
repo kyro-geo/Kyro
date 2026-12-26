@@ -12,6 +12,7 @@ vi.mock("@/app/(auth)/actions", () => ({ logOut: vi.fn() }));
 vi.mock("@/app/brands/actions", () => ({ deleteBrand: vi.fn() }));
 
 import { saveAlert, saveProfile } from "@/app/settings/actions";
+import { BillingTab } from "@/app/settings/billing";
 import { OpenLine } from "@/app/settings/open-line";
 
 const form = (values: Record<string, string>) => {
@@ -57,4 +58,59 @@ test("a row opens its form only when its button is pressed", () => {
   fireEvent.click(button);
   expect(button.getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText("Type it to confirm")).toBeTruthy();
+});
+
+test("the upgrade button of a yearly plan stays yearly and shows its price", () => {
+  const plan = (id: string, name: string, rank: number, month: number, year: number) => ({
+    id,
+    name,
+    rank,
+    engines: [],
+    limits: { brands: 1 },
+    features: {},
+    prices: [
+      { currency: "USD", period: "month", amount_minor: month },
+      { currency: "USD", period: "year", amount_minor: year },
+    ],
+  });
+  const props = {
+    billing: {
+      usd_open: true,
+      pkr_open: false,
+      test_mode: false,
+      extra_questions: [],
+      subscription: {
+        plan_id: "starter",
+        status: "active",
+        provider: "stripe",
+        currency: "USD",
+        period: "year",
+        current_period_end: "2027-06-01T00:00:00Z",
+        cancel_at_period_end: false,
+        scheduled_plan_id: null,
+      },
+      invoices: [],
+    },
+    catalog: {
+      plans: [plan("starter", "Starter", 1, 1900, 19000), plan("pro", "Pro", 2, 4900, 49000)],
+      add_ons: [],
+      credit_costs: {},
+    },
+    rights: {
+      plan: { id: "starter", name: "Starter", rank: 1 },
+      source: "subscription",
+      trial_ends_at: null,
+      cycle_end: "2027-06-01T00:00:00Z",
+    },
+    brands: [],
+    currency: "USD",
+    // The switch on the page starts on Monthly.
+    period: "month",
+    downgrade: null,
+    cancelling: false,
+  } as unknown as Parameters<typeof BillingTab>[0];
+  render(<BillingTab {...props} />);
+  const button = screen.getByRole("button", { name: "Upgrade to Pro" }) as HTMLButtonElement;
+  expect(new FormData(button.form!).get("period")).toBe("year");
+  expect(screen.getByText(/\$490 a year\. Applies at once with a prorated charge\./)).toBeTruthy();
 });

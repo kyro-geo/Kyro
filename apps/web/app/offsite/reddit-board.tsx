@@ -8,6 +8,7 @@ import type { RedditPanel } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
 import type { Lock } from "@/lib/locks";
 
+import { ThreadStatus } from "./forms";
 import styles from "./offsite.module.css";
 
 type Thread = RedditPanel["threads"][number];
@@ -35,9 +36,11 @@ export function RedditBoard({
   subreddits,
   rules,
   answers,
+  brand,
   draftLock,
   note,
 }: {
+  brand: string;
   threads: Thread[];
   subreddits: RedditPanel["subreddits"];
   rules: string[];
@@ -176,6 +179,10 @@ export function RedditBoard({
                         >
                           Draft reply
                         </a>
+                      )}
+                      {/* Marking a thread needs no draft, so it never needs the workspace. */}
+                      {(draftLock || t.status === "in_progress") && (
+                        <ThreadStatus brand={brand} thread={t.key} status={t.status} />
                       )}
                     </td>
                   </tr>

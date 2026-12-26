@@ -51,6 +51,7 @@ export function RedditSection(props: {
         threads={reddit.threads}
         subreddits={reddit.subreddits}
         rules={RULES}
+        brand={props.brand}
         answers={reddit.tracked_answers}
         draftLock={props.draftLock}
         note={

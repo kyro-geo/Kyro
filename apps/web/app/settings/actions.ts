@@ -29,7 +29,9 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   const email = text(form, "email");
   if (!email || email === text(form, "email_now")) return { done: "Profile saved." };
   const sent = await changeEmail({}, form);
-  return sent.error ? sent : { done: `Profile saved. ${sent.done}` };
+  return sent.error
+    ? { ...sent, error: `Profile saved, but the email address was not changed. ${sent.error}` }
+    : { done: `Profile saved. ${sent.done}` };
 }
 
 /**

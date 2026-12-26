@@ -28,7 +28,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the hosted site: its API is not hosted yet. NF-01 stays open until it is.
 
-**The board design is the interface, 26 December 2026** (D-123, D-127 to D-131): every page has the look described in `docs/DESIGN.md`, and the screens after sign-in follow the layout of the prototype. Routes, limits, credits and the API did not change. Checked: 224 unit tests; all browser tests of `apps/web/e2e` on a local stack with the real API, worker and database and made-up accounts, in light, dark and at 360 px. **Not checked:** the screens with a real customer's data, a completed payment, and a real Google or GitHub connection. Vitrine, the design before it, went to `main` as #157 and was undone the same day (`aed68f3`).
+**The board design is the interface, 26 December 2026** (D-123, D-127 to D-131): every page has the look described in `docs/DESIGN.md`, and the screens after sign-in follow the layout of the prototype. Routes, limits, credits and the API did not change. Checked: 225 unit tests; all browser tests of `apps/web/e2e` on a local stack with the real API, worker and database and made-up accounts, in light, dark and at 360 px. **Not checked:** the screens with a real customer's data, a completed payment, and a real Google or GitHub connection. Vitrine, the design before it, went to `main` as #157 and was undone the same day (`aed68f3`).
 
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 

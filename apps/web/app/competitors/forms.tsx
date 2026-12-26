@@ -66,10 +66,13 @@ export function AddCompetitor({
   brand,
   name,
   full = false,
+  count,
 }: {
   brand: string;
   name?: string;
   full?: boolean;
+  /** How many of the plan's competitors are used, beside the button. */
+  count?: string;
 }) {
   const [state, submit, pending] = useActionState<ActionState, FormData>(addCompetitor, {});
   const id = name ? `site-${name.replace(/\W+/g, "-")}` : "new";
@@ -102,6 +105,7 @@ export function AddCompetitor({
       <button className="button" disabled={pending || full}>
         {name ? `Accept ${name}` : "Add"}
       </button>
+      {count && <span className="muted">{count}</span>}
       {full && !state.error && (
         <p className="note info" role="status">
           You have reached your plan&apos;s competitor limit.{" "}
@@ -202,16 +206,27 @@ export function MarkDone(props: { brand: string; task: string; topic: string; do
 }
 
 /** FR-3.2: Chart or Table, both from the same stored values. */
-export function TrendToggle({ chart, table }: { chart: ReactNode; table: ReactNode }) {
+export function TrendToggle({
+  title,
+  chart,
+  table,
+}: {
+  title: ReactNode;
+  chart: ReactNode;
+  table: ReactNode;
+}) {
   const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <div>
-      <div className="segmented" role="group" aria-label="Trend view">
-        {(["chart", "table"] as const).map((v) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-            {v === "chart" ? "Chart" : "Table"}
-          </button>
-        ))}
+      <div className="row">
+        {title}
+        <div className="segmented push" role="group" aria-label="Trend view">
+          {(["chart", "table"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+              {v === "chart" ? "Chart" : "Table"}
+            </button>
+          ))}
+        </div>
       </div>
       {view === "chart" ? chart : table}
     </div>

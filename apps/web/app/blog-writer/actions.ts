@@ -23,7 +23,10 @@ async function send(path: string, body: unknown, done: string): Promise<BlogStat
 export async function generate(_: BlogState, form: FormData): Promise<BlogState> {
   const brand = id(form, "brand");
   const task = id(form, "task");
-  const facts = text(form, "facts")
+  const facts = form
+    .getAll("facts")
+    .map(String)
+    .join("\n")
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length >= 3)
@@ -39,22 +42,29 @@ export async function generate(_: BlogState, form: FormData): Promise<BlogState>
     refresh: form.get("refresh") === "yes",
   });
   if (!reply.ok) return { error: reply.problem.message };
-  redirect(`${PAGE}?topic=${task}&job=${reply.data.id}`);
+  redirect(`${PAGE}?topic=${task}&job=${reply.data.id}#create-card`);
 }
 
-/** Write my own: free; Kyro never rewrites the owner's text (FR-5.5). */
-export async function startOwn(_: BlogState, form: FormData): Promise<BlogState> {
-  const brand = id(form, "brand");
-  const task = text(form, "task");
-  const reply = await api<ArticleDraft>("POST", `/brands/${brand}/blog/drafts`, {
-    task_id: task || null,
-    topic: text(form, "topic"),
-    language: text(form, "language") || "en",
-    format: text(form, "format") || "guide",
-    prompt_ids: list(form, "prompt"),
-  });
+/** Write my own: free; Kyro never rewrites the owner's text (FR-5.5). Made at the first words, so
+ * opening the editor and leaving it stores nothing. */
+export async function startOwn(
+  brand: string,
+  topic: string,
+  language: "en" | "ur",
+): Promise<BlogState & { id?: string }> {
+  const reply = await api<ArticleDraft>(
+    "POST",
+    `/brands/${encodeURIComponent(brand)}/blog/drafts`,
+    {
+      task_id: null,
+      topic,
+      language,
+      format: "guide",
+      prompt_ids: [],
+    },
+  );
   if (!reply.ok) return { error: reply.problem.message };
-  redirect(`${PAGE}?draft=${reply.data.id}`);
+  return { id: reply.data.id, version: reply.data.version };
 }
 
 /** Autosave: a new version each time; a stale editor gets the API's 409 and reloads. */

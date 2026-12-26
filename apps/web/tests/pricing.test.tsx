@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { faqs } from "@/app/(public)/faq";
@@ -33,10 +33,6 @@ test.each([
         : `${money(priceOf(plan, currency, period)!.amount_minor, currency)} /${period}`;
     expect(card.textContent).toContain(expected);
   }
-  const topUp = money(priceOf(CATALOG.add_ons[0]!, currency, "once")!.amount_minor, currency);
-  const extra = money(priceOf(CATALOG.add_ons[1]!, currency, "month")!.amount_minor, currency);
-  expect(document.body.textContent).toContain(`10 credits: ${topUp}`);
-  expect(document.body.textContent).toContain(`25 extra questions: ${extra} a month`);
 });
 
 test("the toggles are links that keep the other choice", () => {
@@ -48,15 +44,12 @@ test("the toggles are links that keep the other choice", () => {
   ).toBe("true");
 });
 
-test("credit costs, trial line and test mode come from the configuration", () => {
-  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" />);
-  const credits = screen.getByRole("table", { name: "Credits per action" });
-  expect(within(credits).getByRole("row", { name: /Rewrite a section/ }).textContent).toContain(
-    "2",
-  );
-  expect(within(credits).getByRole("row", { name: /Off-Site draft/ }).textContent).toContain(
-    "No credits",
-  );
+test("the pricing page has the trial and test-mode lines, the landing page does not", () => {
+  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/" />);
+  expect(document.body.textContent).not.toMatch(/14-day|Test mode|credits and add-ons/);
+  cleanup();
+  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" notes />);
+  expect(screen.queryByText("Credits per action")).toBeNull();
   expect(document.body.textContent).toContain("14-day Starter trial with no card");
   expect(document.body.textContent).toContain("Test mode: no real payment is taken yet.");
 });
@@ -67,7 +60,8 @@ test("live mode drops the test-mode line", () => {
       catalog={{ ...CATALOG, test_mode: false }}
       currency="USD"
       period="month"
-      path="/"
+      path="/pricing"
+      notes
     />,
   );
   expect(document.body.textContent).not.toContain("Test mode");
@@ -85,9 +79,13 @@ test("the comparison table has a column per plan", () => {
   expect(
     within(table)
       .getAllByRole("columnheader")
-      .map((c) => c.textContent),
-  ).toEqual(["Feature", "Free", "Starter", "Pro", "Agency"]);
-  expect(within(table).getByRole("row", { name: /^Brands/ }).textContent).toBe("Brands1115");
+      .map((c) => c.getAttribute("aria-label")),
+  ).toEqual(["Free", "Starter", "Pro", "Agency"]);
+  expect(within(table).getByRole("row", { name: /^Brands/ }).textContent).toBe("Brands111Up to 5");
+  // The button opens the rest of the rows (D-130).
+  expect(within(table).queryByRole("row", { name: /^Page Builder/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Compare all plan features" }));
+  expect(within(table).getByRole("row", { name: /^Page Builder/ })).toBeTruthy();
 });
 
 test("the FAQ reads prices and Free's limits from the configuration", () => {

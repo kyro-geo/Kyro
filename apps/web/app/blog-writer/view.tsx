@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LockedButton, LockNote } from "@/components/locks";
 import { ListTable } from "@/components/list-table";
-import { PRIORITY_ORDER, PriorityTag, StatusTag } from "@/components/tags";
+import { PriorityTag, StatusTag } from "@/components/tags";
 import type {
   ArticleChecks,
   ArticleDraft,
@@ -10,28 +10,27 @@ import type {
   BlogBrief,
   BlogTopics,
   Brand,
+  Fact,
   GitHubStatus,
 } from "@/lib/api";
-import { FORMATS, LANGUAGES, OBSERVED, VERDICTS } from "@/lib/blog";
+import { OBSERVED, VERDICTS } from "@/lib/blog";
 import type { Lock } from "@/lib/locks";
 import { dateTime } from "@/lib/words";
 
-import styles from "./blog.module.css";
-import {
-  ConfirmPublished,
-  Copy,
-  Discard,
-  Editor,
-  Generate,
-  LiveUrl,
-  PullRequest,
-  Restore,
-  WriteOwn,
-} from "./forms";
+import { Heading } from "@/components/info";
 
+import styles from "./blog.module.css";
+import { CreateArticle } from "./create";
+import { CheckList, type Panel } from "./editor";
+import { ConfirmPublished, Discard, LiveUrl, Restore } from "./forms";
+
+/** The latest draft's fact-guard figures, when the API sends them. */
+type Guard = { kept: number; facts: number; unsupported: number; placeholders: number };
+type Topics = BlogTopics & { last_guard?: Guard };
 type Props = {
   brand: Brand;
-  topics: BlogTopics | "error";
+  topics: Topics | "error";
+  credits?: { left: number; article: number; metadata: number } | null;
   topicId: string | null;
   brief: BlogBrief | null;
   job: ArticleJob | null;
@@ -39,6 +38,10 @@ type Props = {
   checks: ArticleChecks | null;
   observed: ArticleObservation | null;
   github: GitHubStatus | null;
+  /** What the article may use. */
+  facts?: Fact[] | null;
+  /** What happened at GitHub, after "Connect GitHub". */
+  connection?: string | null;
   lock: Lock | null;
   exportLock: Lock | null;
   pullLock: Lock | null;
@@ -46,6 +49,7 @@ type Props = {
 };
 
 const NOTICES: Record<string, string> = {
+  opened: "Opened in Blog Writer (no credits spent).",
   refunded: "Draft discarded. Its credits came back.",
   discarded: "Draft discarded.",
 };
@@ -54,14 +58,18 @@ const percent = (value: number | null | undefined) =>
 
 /** S-9 Blog Writer: topics, brief, editor, output and what was observed after publishing. */
 export function BlogView(props: Props) {
-  const { brand, topics, lock, notice } = props;
+  const { brand, topics, lock, notice, credits } = props;
   return (
     <div className={styles.page}>
+      {credits && !lock && (
+        <p className="note info">
+          {credits.left} credits left this month · article {credits.article} · metadata{" "}
+          {credits.metadata}
+        </p>
+      )}
       <div>
         <h1>Blog Writer</h1>
-        <p className="muted">
-          Articles for the questions where AI assistants name others. Kyro drafts; you publish.
-        </p>
+        <p className="muted">Articles for topics where competitors appear and you don’t</p>
       </div>
       {notice && NOTICES[notice] && (
         <p className="note info" role="status">
@@ -74,72 +82,131 @@ export function BlogView(props: Props) {
         </LockNote>
       )}
       {props.job && <JobCard job={props.job} />}
-      {props.draft ? (
-        <DraftArea {...props} draft={props.draft} />
-      ) : props.brief ? (
-        <BriefCard brand={brand.id} brief={props.brief} />
-      ) : null}
-      {props.observed && props.draft && (
-        <Observed brand={brand.id} draft={props.draft} observed={props.observed} />
+      {props.connection && (
+        <p className="note info" role="status">
+          {props.connection}
+        </p>
       )}
-      {!props.draft && <TopicTable topics={topics} current={props.topicId} />}
-      {!lock && !props.draft && !props.brief && (
-        <section className="card" aria-labelledby="own-title">
-          <h2 id="own-title">Write my own</h2>
-          <p className="muted">
-            Your own article on any topic, with the same free checks. Kyro does not rewrite it.
-          </p>
-          <WriteOwn brand={brand.id} task="" topic="" prompts={[]} />
-        </section>
+      {props.draft && props.checks && props.checks.state !== "not_run" ? (
+        <FactGuard checks={props.checks} />
+      ) : (
+        <GuardCard last={topics === "error" ? undefined : topics.last_guard} />
+      )}
+      <TopicTable topics={topics} current={props.topicId ?? props.draft?.task_id ?? null} />
+      {!lock && (
+        <CreateArticle
+          brand={brand.id}
+          city={brand.city}
+          brief={props.brief}
+          topics={
+            topics === "error"
+              ? []
+              : topics.topics.map((t) => ({ id: t.task_id, topic: t.topic, source: t.source }))
+          }
+          github={props.github}
+          draft={props.draft}
+          facts={props.facts ?? null}
+          panels={panelsOf(props)}
+          canExport={!props.exportLock}
+          exportNote={
+            props.exportLock && (
+              <LockedButton lock={props.exportLock}>Copy and download</LockedButton>
+            )
+          }
+          pullNote={
+            props.pullLock && <LockedButton lock={props.pullLock}>Pull request</LockedButton>
+          }
+          costs={{ article: credits?.article ?? 0, metadata: credits?.metadata ?? 0 }}
+          after={props.draft && <After {...props} draft={props.draft} />}
+        />
       )}
     </div>
   );
 }
 
-function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current: string | null }) {
+/** What every draft goes through (BR-25), with the latest draft's own figures when there are any. */
+function GuardCard({ last }: { last?: Guard }) {
+  return (
+    <section className="card" aria-labelledby="guard-title">
+      <Heading id="guard-title" title="Fact-guard result on every draft">
+        The article opens with a two-sentence answer, then the detail. You review, copy and publish
+        it yourself. Kyro never publishes for you.
+      </Heading>
+      <p className="row">
+        {last ? (
+          <>
+            <span className="tag">
+              Facts kept: {last.kept} of {last.facts}
+            </span>
+            <span className="tag">Unsupported numbers: {last.unsupported}</span>
+            <span className="tag">
+              {last.placeholders} {last.placeholders === 1 ? "placeholder" : "placeholders"} left:
+              [ADD VERIFIED STAT]
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="tag">Facts are kept or the edit is rejected</span>
+            <span className="tag">Unsupported numbers are replaced</span>
+            <span className="tag">Gaps show as [ADD VERIFIED STAT]</span>
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
+const SOURCE: Record<string, string> = {
+  prompt: "Lost prompt",
+  topic: "Competitor page",
+  keyword: "Keyword (not ranking)",
+  fix_first: "Fix first",
+  user: "Your topic",
+};
+
+function TopicTable({ topics, current }: { topics: Topics | "error"; current: string | null }) {
+  const heading = (
+    <h2 id="topics-title">
+      Topics <span className="muted">From lost prompts, keywords and competitor pages</span>
+    </h2>
+  );
   return (
     <section className="card" aria-labelledby="topics-title">
-      <h2 id="topics-title">
-        Topics <span className="muted">From questions where competitors are named</span>
-      </h2>
       {topics === "error" ? (
-        <p className="note error" role="alert">
-          We could not load your topics. Reload the page to try again.
-        </p>
-      ) : topics.topics.length === 0 ? (
-        <p className="muted">
-          No topics yet. Topics come from the questions where competitors are named and you are not:
-          open <Link href="/competitors#gaps">topic gaps</Link> and choose Optimize.
-        </p>
-      ) : (
         <>
-          <ListTable
-            noun="topics"
-            sorts={[
-              { key: "title", label: "Topic, A to Z" },
-              { key: "priority", label: "Priority, high first" },
-              { key: "competitors", label: "Most competitors", descending: true },
-            ]}
-            rows={topics.topics.map((topic) => ({
+          {heading}
+          <p className="note error" role="alert">
+            We could not load your topics. Reload the page to try again.
+          </p>
+        </>
+      ) : topics.topics.length === 0 ? (
+        <>
+          {heading}
+          <p className="muted">
+            No topics yet. Topics come from the questions where competitors are named and you are
+            not: open <Link href="/competitors#gaps">topic gaps</Link> and choose Optimize.
+          </p>
+        </>
+      ) : (
+        <ListTable
+          noun="topics"
+          heading={heading}
+          rows={topics.topics.map((topic) => {
+            const action = topic.status === "open" ? "Generate" : "Open";
+            return {
               id: topic.task_id,
-              text: `${topic.topic} ${topic.competitors.join(" ")}`,
+              text: `${topic.topic} ${topic.competitors.join(" ")} ${SOURCE[topic.source] ?? ""}`,
               status: topic.status,
-              sort: {
-                title: topic.topic,
-                priority: PRIORITY_ORDER[topic.priority] ?? 3,
-                competitors: topic.competitors.length,
-              },
+              sort: {},
               row: (
-                <tr key={topic.task_id}>
-                  <td>
-                    <a
-                      href={`/blog-writer?topic=${topic.task_id}`}
-                      aria-current={topic.task_id === current ? "true" : undefined}
-                    >
-                      {topic.topic}
-                    </a>
-                    {topic.why[0] && <p className="muted">{topic.why[0]}</p>}
+                <tr
+                  key={topic.task_id}
+                  aria-current={topic.task_id === current ? "true" : undefined}
+                >
+                  <td title={topic.why[0]}>
+                    <strong>{topic.topic}</strong>
                   </td>
+                  <td>{SOURCE[topic.source] ?? topic.source}</td>
                   <td>{topic.competitors.join(", ") || "None"}</td>
                   <td>
                     <PriorityTag priority={topic.priority} />
@@ -150,105 +217,29 @@ function TopicTable({ topics, current }: { topics: BlogTopics | "error"; current
                   <td>
                     <a
                       className="button"
-                      href={`/blog-writer?topic=${topic.task_id}`}
-                      aria-label={`Open: ${topic.topic}`}
+                      href={`/blog-writer?topic=${topic.task_id}#create`}
+                      aria-label={`${action}: ${topic.topic}`}
                     >
-                      Open
+                      {action}
                     </a>
                   </td>
                 </tr>
               ),
-            }))}
-          >
-            <thead>
-              <tr>
-                <th scope="col">Topic</th>
-                <th scope="col">Competitors seen</th>
-                <th scope="col">Priority</th>
-                <th scope="col">Status</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-          </ListTable>
-          <p className="muted">
-            Source: your stored AI answers. Data as of{" "}
-            {topics.data_as_of ? dateTime(topics.data_as_of) : "not measured yet"}.
-          </p>
-        </>
+            };
+          })}
+        >
+          <thead>
+            <tr>
+              <th scope="col">Topic</th>
+              <th scope="col">Source</th>
+              <th scope="col">Competitors covering it</th>
+              <th scope="col">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+        </ListTable>
       )}
-    </section>
-  );
-}
-
-function BriefCard({ brand, brief }: { brand: string; brief: BlogBrief }) {
-  const chosen = brief.prompts.filter((p) => p.selected).map((p) => p.id);
-  return (
-    <section className="card" aria-labelledby="brief-title">
-      <h2 id="brief-title">{brief.topic}</h2>
-      <ul className={styles.list}>
-        {brief.why.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      {brief.existing_page && (
-        <p className="note info">
-          Your page <a href={brief.existing_page.url}>{brief.existing_page.title}</a> already covers
-          this ({brief.existing_page.coverage}). Refreshing it may beat a new article.
-        </p>
-      )}
-      <Generate brand={brand} task={brief.task_id} credits={brief.costs.article}>
-        <fieldset className={styles.prompts}>
-          <legend>Target questions (measured before and after you publish)</legend>
-          {brief.prompts.map((prompt) => (
-            <label key={prompt.id} className={styles.check}>
-              <input
-                type="checkbox"
-                name="prompt"
-                value={prompt.id}
-                defaultChecked={prompt.selected}
-              />
-              {prompt.text}
-              {prompt.lost && <span className="tag warning">Competitor named</span>}
-            </label>
-          ))}
-        </fieldset>
-        <label htmlFor="brief-format">Format</label>
-        <select id="brief-format" name="format" defaultValue={brief.formats[0]}>
-          {brief.formats.map((f) => (
-            <option key={f} value={f}>
-              {FORMATS[f] ?? f}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="brief-language">Language</label>
-        <select id="brief-language" name="language" defaultValue="en">
-          {brief.languages.map((l) => (
-            <option key={l} value={l}>
-              {LANGUAGES[l] ?? l}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="brief-city">City (optional)</label>
-        <input id="brief-city" name="city" defaultValue={brief.city ?? ""} maxLength={100} />
-        <label htmlFor="brief-facts">Facts first: one per line, up to 5 (saved as yours)</label>
-        <textarea id="brief-facts" name="facts" rows={4} maxLength={2000} />
-        <p className="muted">
-          {brief.facts} verified facts on file. Numbers, quotes and names without a source become
-          [ADD VERIFIED STAT] for you to fill.
-        </p>
-        <label className={styles.check}>
-          <input type="checkbox" name="external" /> Also use cited external sources (shown with
-          their links)
-        </label>
-        {brief.existing_page && (
-          <label className={styles.check}>
-            <input type="checkbox" name="refresh" value="yes" /> Refresh my existing page instead (
-            {brief.costs.article_refresh} credits)
-          </label>
-        )}
-        <p className="muted">Credits are charged only when the article is delivered.</p>
-      </Generate>
-      <WriteOwn brand={brand} task={brief.task_id} topic={brief.topic} prompts={chosen} />
     </section>
   );
 }
@@ -270,11 +261,12 @@ function JobCard({ job }: { job: ArticleJob }) {
   return null;
 }
 
-function DraftArea(props: Props & { draft: ArticleDraft }) {
-  const { brand, draft, checks, github, pullLock, exportLock } = props;
-  const side = [
-    { id: "evidence", label: "Evidence", node: <Evidence draft={draft} checks={checks} /> },
-    { id: "schema", label: "Schema", node: <SchemaPanel checks={checks} /> },
+/** The free results under the editor. They come back with the page after every save. */
+function panelsOf({ brand, draft, checks }: Props): Panel[] {
+  const waiting = <p className="muted">They run once the article has text.</p>;
+  const run = checks && checks.state !== "not_run" ? checks : null;
+  return [
+    { id: "schema", label: "Schema", node: run ? <SchemaPanel checks={run} /> : waiting },
     {
       id: "links",
       label: "Links",
@@ -285,36 +277,32 @@ function DraftArea(props: Props & { draft: ArticleDraft }) {
               <a href={page.url}>{page.title}</a>
             </li>
           ))}
-          {!checks?.related_pages.length && <li className="muted">No related pages found.</li>}
+          {!checks?.related_pages.length && <li className="muted">No related pages found yet.</li>}
         </ul>
       ),
     },
     {
       id: "checks",
       label: "Checks",
-      node: (
-        <ul className={styles.list}>
-          {checks?.state === "not_run" && <li className="muted">Write something to run them.</li>}
-          {(checks?.checks ?? []).map((check) => (
-            <li key={check.id}>
-              <span className={check.passed ? "tag success" : "tag warning"}>
-                {check.passed ? "Pass" : "To do"}
-              </span>{" "}
-              {check.label}
-            </li>
-          ))}
-        </ul>
+      node: run ? (
+        <>
+          <CheckList checks={run.checks} />
+          <Passages own={draft?.mode === "own"} checks={run} />
+          <p className="muted">These run again, free, after every edit.</p>
+        </>
+      ) : (
+        waiting
       ),
     },
     {
       id: "versions",
-      label: "Versions",
-      node: (
+      label: "Version history",
+      node: draft ? (
         <ul className={styles.list}>
           {draft.versions.map((v) => (
             <li key={v.version} className="row">
               <span>
-                {v.version}. {v.label} · {dateTime(v.created_at)}
+                <strong>v{v.version}</strong> {v.label} · {dateTime(v.created_at)}
               </span>
               {v.version !== draft.version && (
                 <Restore brand={brand.id} draft={draft.id} version={v.version} />
@@ -322,60 +310,24 @@ function DraftArea(props: Props & { draft: ArticleDraft }) {
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="muted">Versions appear once you start writing.</p>
       ),
     },
   ];
+}
+
+function After({ brand, draft, observed }: Props & { draft: ArticleDraft }) {
   return (
     <>
-      <p className="muted">
-        <a href="/blog-writer">All topics</a> · {draft.topic} · {LANGUAGES[draft.language]} ·{" "}
-        {draft.mode === "own" ? "Written by you" : "Written with AI"}
-      </p>
       {draft.evidence_changed && (
-        <p className="note">Some facts this draft used changed since. Check the Evidence tab.</p>
+        <p className="note">Some facts this draft used changed since. Read it again.</p>
       )}
-      {checks && checks.state !== "not_run" && <FactGuard checks={checks} />}
-      <Editor key={`${draft.id}-${draft.version}`} brand={brand.id} draft={draft} side={side} />
-      <section className="card" aria-labelledby="output-title">
-        <h2 id="output-title">Use it</h2>
-        <p className="muted">
-          Kyro never publishes. Copy or download it, then publish on your site. We look for it after
-          every crawl.
-        </p>
-        {exportLock ? (
-          <LockedButton lock={exportLock}>Copy and download</LockedButton>
-        ) : (
-          <>
-            <Copy brand={brand.id} draft={draft.id} />
-            <p className="row">
-              Download:
-              {(["md", "html", "txt", "docx"] as const).map((format) => (
-                <a
-                  key={format}
-                  className="button"
-                  href={`/blog-writer/export?brand=${brand.id}&draft=${draft.id}&format=${format}`}
-                >
-                  {format === "md" ? "Markdown" : format.toUpperCase()}
-                </a>
-              ))}
-            </p>
-          </>
-        )}
-        {pullLock ? (
-          <LockedButton lock={pullLock}>Pull request</LockedButton>
-        ) : github?.connected && github.repository ? (
-          <PullRequest brand={brand.id} draft={draft.id} />
-        ) : github?.available ? (
-          <p className="muted">
-            Site in GitHub? <Link href="/settings?tab=connections">Connect GitHub</Link> to get a
-            pull request with the article file.
-          </p>
-        ) : null}
-        {draft.exported_at && (
-          <p className="muted">First exported {dateTime(draft.exported_at)}.</p>
-        )}
+      {observed && <Observed brand={brand.id} draft={draft} observed={observed} />}
+      <details className={styles.panel}>
+        <summary>Discard this draft</summary>
         <Discard brand={brand.id} draft={draft.id} written={draft.mode !== "own"} />
-      </section>
+      </details>
     </>
   );
 }
@@ -398,14 +350,12 @@ function FactGuard({ checks }: { checks: ArticleChecks }) {
   );
 }
 
-function Evidence({ draft, checks }: { draft: ArticleDraft; checks: ArticleChecks | null }) {
-  if (!checks || checks.state === "not_run")
-    return <p className="muted">The checks run once the article has text.</p>;
+function Passages({ own, checks }: { own: boolean; checks: ArticleChecks }) {
   return (
     <>
       <p className="muted">
         {checks.words} words · {checks.placeholders} placeholders · {checks.unsupported} passages to
-        check. {draft.mode === "own" ? "Your text is never rewritten." : ""}
+        check. {own ? "Your text is never rewritten." : ""}
       </p>
       <ul className={styles.list}>
         {checks.passages.map((passage, i) => {
@@ -465,7 +415,11 @@ function Observed({
   return (
     <section className="card" aria-labelledby="observed-title">
       <div className="row">
-        <h2 id="observed-title">After you publish</h2>
+        <Heading id="observed-title" title="Verification">
+          Source: Kyro&apos;s weekly answers from the engines&apos; APIs for the target questions,
+          which can differ from the consumer apps. A pasted address counts from the day you paste
+          it.
+        </Heading>
         <span className={observed.state === "higher_after" ? "tag success push" : "tag push"}>
           {OBSERVED[observed.state] ?? observed.state}
         </span>
@@ -500,10 +454,6 @@ function Observed({
           </div>
         </dl>
       )}
-      <p className="muted">
-        Source: Kyro&apos;s weekly answers from the engines&apos; APIs for the target questions,
-        which can differ from the consumer apps. A pasted address counts from the day you paste it.
-      </p>
     </section>
   );
 }

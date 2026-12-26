@@ -14,12 +14,15 @@ import {
 } from "@/lib/api";
 import { lockFor } from "@/lib/locks";
 import { CloseMenus } from "./close-menus";
+import { ShowTarget } from "./show-target";
 import { SCREENS } from "@/lib/screens";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
 import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
+import { Icon } from "./icon";
+import { Logo } from "./logo";
 import { ThemeButton } from "./theme-button";
 
 type Screen = (typeof SCREENS)[number]["id"] | "settings" | "help";
@@ -67,13 +70,14 @@ export async function Shell({
       <Link
         key={screen.id}
         href={screen.href}
+        title={screen.name}
         aria-current={screen.id === current ? "page" : undefined}
       >
-        <span aria-hidden="true">{screen.sign}</span>
-        {screen.name}
+        <Icon name={screen.id} />
+        <span>{screen.name}</span>
         {lock && (
           <span className={styles.lock} title={lock.name ? `${lock.name} plan` : undefined}>
-            <span aria-hidden="true">🔒</span>
+            <Icon name="lock" size={15} />
             <span className="hidden-text">Needs {lock.name ?? "a bigger plan"}</span>
           </span>
         )}
@@ -82,23 +86,27 @@ export async function Shell({
   });
   const others = (
     <>
-      <Link href="/">
-        <span aria-hidden="true">⌂</span>Landing page
+      <Link href="/" title="Landing page">
+        <Icon name="home" />
+        <span>Landing page</span>
       </Link>
-      <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
-        <span aria-hidden="true">⚙</span>Settings
-      </Link>
-      <Link href="/help" aria-current={current === "help" ? "page" : undefined}>
-        <span aria-hidden="true">?</span>Help
+      <Link
+        href="/settings"
+        title="Settings"
+        aria-current={current === "settings" ? "page" : undefined}
+      >
+        <Icon name="settings" />
+        <span>Settings</span>
       </Link>
     </>
   );
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
-        <p className={styles.logo}>
-          <span aria-hidden="true">K</span> Kyro
-        </p>
+        <div className={styles.logo}>
+          <Logo size={30} />
+          <span>Kyro</span>
+        </div>
         <nav aria-label="Main">
           {screens}
           <p className={styles.group}>Public site</p>
@@ -108,8 +116,11 @@ export async function Shell({
       <div className={styles.body}>
         <header className={styles.top}>
           <CloseMenus />
+          <ShowTarget />
           <details className={styles.phoneNav} data-menu>
-            <summary aria-label="Menu">☰</summary>
+            <summary aria-label="Menu">
+              <Icon name="menu" />
+            </summary>
             <nav aria-label="Main, small screens">
               {screens}
               {others}
@@ -136,7 +147,11 @@ export async function Shell({
             <ThemeButton />
             <details className={styles.account} data-menu>
               <summary aria-label="Your account">
-                {profile.ok ? initials(profile.data.display_name, profile.data.email) : "☺"}
+                {profile.ok ? (
+                  initials(profile.data.display_name, profile.data.email)
+                ) : (
+                  <Icon name="person" size={18} />
+                )}
               </summary>
               <div className={styles.menu}>
                 <Link href="/settings">Settings</Link>
@@ -159,7 +174,16 @@ export async function Shell({
                 here when its first answers arrive.
               </p>
             )}
-          {children}
+          {children ?? (
+            // A page passes nothing when the API did not answer.
+            <section className="card">
+              <h1>Kyro could not load this page</h1>
+              <p>Your data is safe. The server did not answer, so try again in a moment.</p>
+              <a className="button" href={SCREENS.find((s) => s.id === current)?.href}>
+                Try again
+              </a>
+            </section>
+          )}
         </main>
       </div>
       {brand && assistant?.ok && assistant.data.enabled && (

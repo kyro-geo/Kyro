@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PageBuilderView } from "@/app/page-builder/view";
@@ -10,6 +10,7 @@ import type {
   PageTemplate,
   PatternObservation,
 } from "@/lib/api";
+import { fromCsv, toCsv } from "@/lib/page-rows";
 
 vi.mock("@/app/page-builder/actions", () => ({
   createTemplate: vi.fn(),
@@ -177,7 +178,7 @@ describe("Page Builder", () => {
     view();
     expect(screen.getByText(/near-identical pages can harm your whole site/)).toBeTruthy();
     expect(screen.getByText("plumber in {city}")).toBeTruthy();
-    expect(screen.getByText(/Source: your tracked questions/)).toBeTruthy();
+    expect(screen.getByText(/Patterns need three or more similar prompts/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create template" })).toBeTruthy();
   });
 
@@ -193,7 +194,7 @@ describe("Page Builder", () => {
     expect(screen.getByText(/1 valid rows × 2 credits = 2/)).toBeTruthy();
     expect(screen.getByText(/batch limit: 20 pages/)).toBeTruthy();
     expect(screen.getByText("Too similar to another page, Too few unique facts")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Generate pages" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm and generate" })).toBeTruthy();
   });
 
   it("previews metadata with counters, placeholders and the download", () => {
@@ -216,5 +217,22 @@ describe("Page Builder", () => {
     });
     expect(screen.getByText("Two pages would take one address.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Download ZIP" })).toBeNull();
+  });
+
+  it("sends the table as CSV and reads an uploaded file back", () => {
+    const columns = ["city", "facts"];
+    const rows = [{ city: 'Lahore, "old" city', facts: "One; Two" }];
+    expect(fromCsv(toCsv(columns, rows), columns)).toEqual(rows);
+    expect(fromCsv("name,phone\na,b", columns)).toBeNull();
+    const { container } = view({ template, batch });
+    fireEvent.change(screen.getByLabelText("City, row 2"), { target: { value: "Multan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add row" }));
+    const csv = container.querySelector<HTMLInputElement>('input[name="csv"]')!.value;
+    expect(csv.split("\n")).toEqual([
+      "city,facts,serves_place,address,phone",
+      "Lahore,Van based in Gulberg,yes,,",
+      "Multan,,yes,,",
+      "",
+    ]);
   });
 });

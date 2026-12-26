@@ -103,8 +103,8 @@ describe("AI Queries screen", () => {
 
   it("shows the rate, the band and the spot-check left", () => {
     render(<QueriesView {...base} results={[answer("a", "chatgpt", true)]} lock={null} />);
-    expect(screen.getByText(/Named in 100% of the questions asked/)).toBeDefined();
-    expect(screen.getByText(/95% band 21–100%/)).toBeDefined();
+    expect(screen.getByText(/AI answers named you for 100% of your questions/)).toBeDefined();
+    expect(screen.getByText(/95% band: 21%–100%/)).toBeDefined();
     expect(screen.getByRole("button", { name: /Spot-check pinned \(4 left\)/ })).toBeDefined();
     expect(screen.getByRole("button", { name: /Unpin: Question a\?/ })).toBeDefined();
   });
@@ -154,9 +154,9 @@ describe("AI Queries screen", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Accuracy Check" }));
     const card = screen.getByRole("region", { name: "Accuracy Check" });
     expect(within(card).getByText("1 contradicted")).toBeDefined();
-    expect(within(card).getByText("1 waiting")).toBeDefined();
+    expect(within(card).getByText(/1 of 2 claims checked/)).toBeDefined();
     expect(within(card).getByRole("link", { name: "/contact" })).toBeDefined();
-    expect(within(card).getByText(/Checker quality: not measured yet/)).toBeDefined();
+    expect(within(card).getByText(/Checker quality: not yet measured/)).toBeDefined();
   });
 
   it("tests a new query, and says what it uses and when it counts", async () => {

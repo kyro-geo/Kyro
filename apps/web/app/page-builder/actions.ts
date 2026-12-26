@@ -18,7 +18,7 @@ export async function createTemplate(_: BuilderState, form: FormData): Promise<B
     pattern_key: text(form, "pattern"),
   });
   if (!reply.ok) return { error: reply.problem.message };
-  redirect(`${PAGE}?template=${reply.data.id}`);
+  redirect(`${PAGE}?template=${reply.data.id}#template-title`);
 }
 
 /** Saves the owner's template. The API checks every placeholder and the address pattern. */
@@ -60,7 +60,7 @@ export async function createBatch(_: BuilderState, form: FormData): Promise<Buil
     { csv: text(form, "csv") },
   );
   if (!reply.ok) return { error: reply.problem.message };
-  redirect(`${PAGE}?template=${template}&batch=${reply.data.id}`);
+  redirect(`${PAGE}?template=${template}&batch=${reply.data.id}#estimate-title`);
 }
 
 /** Reserves the credits of every page to write; only delivered pages are charged (BR-12). */
@@ -72,7 +72,9 @@ export async function generate(_: BuilderState, form: FormData): Promise<Builder
     { idempotency_key: text(form, "key") },
   );
   if (!reply.ok) return { error: reply.problem.message };
-  redirect(`${PAGE}?template=${id(form, "template")}&batch=${batch}&job=${reply.data.id}`);
+  redirect(
+    `${PAGE}?template=${id(form, "template")}&batch=${batch}&job=${reply.data.id}#estimate-title`,
+  );
 }
 
 /** The owner confirms the pages are live: the pattern's task is Done, never Verified. */

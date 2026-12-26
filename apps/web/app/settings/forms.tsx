@@ -7,7 +7,6 @@ import type { AccountProfile } from "@/lib/api";
 import type { Country } from "@/lib/words";
 
 import {
-  changeEmail,
   changePassword,
   deleteAccount,
   saveAlert,
@@ -75,6 +74,24 @@ export function ProfileForm({
           />
         </div>
         <div>
+          <label htmlFor="email">Email</label>
+          <input type="hidden" name="email_now" value={profile.email} />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            defaultValue={profile.email}
+            maxLength={254}
+            autoComplete="email"
+            aria-describedby="email-hint"
+            required
+          />
+          <p id="email-hint" className="muted">
+            Changing it sends a verification link to the new address. The old one stays active until
+            you confirm.
+          </p>
+        </div>
+        <div>
           <label htmlFor="company">Company</label>
           <input
             id="company"
@@ -128,35 +145,6 @@ export function ProfileForm({
   );
 }
 
-export function EmailForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState(changeEmail, {});
-  return (
-    <form action={action} className={styles.email}>
-      <label htmlFor="email">Email</label>
-      <div className="row">
-        <input
-          id="email"
-          name="email"
-          type="email"
-          defaultValue={email}
-          maxLength={254}
-          autoComplete="email"
-          aria-describedby="email-hint"
-          required
-        />
-        <button type="submit" disabled={pending}>
-          {pending ? "Sending…" : "Change email"}
-        </button>
-      </div>
-      <p id="email-hint" className="muted">
-        Changing it sends a verification link to the new address. The old one stays active until you
-        confirm.
-      </p>
-      <Outcome state={state} />
-    </form>
-  );
-}
-
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, action, pending] = useActionState(changePassword, {});
   return (
@@ -204,7 +192,7 @@ export function DeleteAccountForm({ hint }: { hint: string }) {
       <input id="delete-confirm" name="confirm" autoComplete="off" required />
       <Outcome state={state} />
       <button className="button danger" type="submit" disabled={pending}>
-        {pending ? "Deleting…" : "Delete my account for good"}
+        {pending ? "Deleting…" : "Delete everything"}
       </button>
     </form>
   );
@@ -223,7 +211,7 @@ export function DeleteBrandForm({
   const [state, action, pending] = useActionState(deleteBrand, {});
   const id = `delete-${brand}`;
   return (
-    <details>
+    <details className={styles.remove}>
       <summary>Delete</summary>
       <form action={action} className="note error">
         <p>
@@ -245,7 +233,7 @@ export function DeleteBrandForm({
   );
 }
 
-/** One email as a switch in a row, with its own Save: nothing changes before the click. */
+/** One email as a switch in a row. It saves when it is switched, and goes back if that fails. */
 function EmailSwitch({
   action,
   name,
@@ -274,6 +262,9 @@ function EmailSwitch({
           {detail}
         </div>
       </div>
+      <span className="muted" role="status">
+        {pending ? "Saving…" : (state.done ?? "")}
+      </span>
       <input
         id={field}
         className="switch"
@@ -281,11 +272,9 @@ function EmailSwitch({
         name={name}
         defaultChecked={on}
         aria-describedby={`${field}-detail`}
+        onChange={(e) => e.currentTarget.form?.requestSubmit()}
       />
-      <button className="link" type="submit" disabled={pending} aria-label={`Save: ${title}`}>
-        {pending ? "Saving…" : "Save"}
-      </button>
-      <Outcome state={state} />
+      {state.error && <Outcome state={state} />}
     </form>
   );
 }
@@ -301,7 +290,7 @@ export function WeeklyEmailForm({ on }: { on: boolean }) {
       action={saveNotifications}
       name="weekly_email"
       on={on}
-      title="Send me the weekly email"
+      title="Weekly email"
       detail="Score, changes and top fixes every Monday. Says “No visible change yet” when nothing moved."
     />
   );

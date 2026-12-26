@@ -190,14 +190,15 @@ describe("Competitors screen", () => {
   it("shows the FT-102 numbers from the API, with their bands and source", () => {
     show();
     expect(screen.getAllByText("24%").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("+8 pts, within noise").length).toBeGreaterThan(0);
+    expect(screen.getByText(/▲ 8 pts in 2 weeks · within noise/)).toBeTruthy();
     expect(screen.getByText(/#2/)).toBeTruthy();
     expect(
       screen.getByLabelText(/Zafar & Co.: 24%, 12 of 50 answers, 95% band 14 to 37%/),
     ).toBeTruthy();
     expect(screen.getByText(/1 of 2 on Starter/)).toBeTruthy();
     expect(screen.getByText("best tax advisor in Lahore")).toBeTruthy();
-    expect(screen.getByText(/Source: answers from ChatGPT, Gemini/)).toBeTruthy();
+    expect(screen.getByText(/share of 50 tracked answers/)).toBeTruthy();
+    expect(screen.getByText(/data as of 14 Dec 2026/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Optimize: Payroll Services" })).toBeTruthy();
   });
 
@@ -244,7 +245,7 @@ describe("Competitors screen", () => {
     expect(screen.getByText(/Estimate from DataForSEO/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Optimize: tax consultant lahore" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "All (13)" })).toBeTruthy();
-    expect(screen.getByText(/1 of 13 shown/)).toBeTruthy();
+    expect(screen.getByText(/Showing 1 of 13/)).toBeTruthy();
   });
 
   it("locks keyword tables on Free", () => {
@@ -283,7 +284,9 @@ describe("Competitors screen", () => {
         data_as_of: "2026-12-20T06:00:00Z",
       },
     });
-    expect(screen.getByText("https://lta.example/new-service")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "New service" }).getAttribute("href")).toBe(
+      "https://lta.example/new-service",
+    );
     expect(screen.getByRole("button", { name: "Cover this topic: New service" })).toBeTruthy();
     expect(screen.getByText(/Tariq & Associates: No sitemap was found/)).toBeTruthy();
     expect(screen.getByText(/not proof that AI assistants will cite it/)).toBeTruthy();

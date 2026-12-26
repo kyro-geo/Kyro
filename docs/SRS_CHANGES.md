@@ -174,3 +174,19 @@ In FR-10.18, add: "The monthly report email is sent on the 1st of the month, for
 ## SC-57 (D-125): The Connections step
 
 In FR-2.14, replace the list of steps with "Website, Scan, Questions, Analysis, Competitors, Connections, Complete", and add: "In Connections the user may connect GitHub, Google Search Console and Google Analytics 4, in any combination, or skip the step. A user who signs in with GitHub is asked only for the repository. If GitHub gives access to one repository that the user can push to, it is chosen. After Google or GitHub, the user returns to this step. On Free the step shows the plan that is needed."
+
+## SC-58 (D-127): The pricing section shows plans only
+
+In FR-9.4, replace "a “How credits work” panel (credit costs and charging rules), an Add-ons panel (top-ups and extra questions, with the payment provider for the chosen currency)" with "a link to the Documentation page on credits and add-ons (credit costs, charging rules, top-ups and extra questions)".
+
+## SC-59 (D-129): The design and the order of the dashboard
+
+FR-9.3: the button of the address box reads "Check my business". FR-8.1: the dashboard starts with the Combined Visibility Index and the engines; the Google cards follow. The visual design is described in `docs/DESIGN.md` and replaces the prototype for look and layout.
+
+## SC-60 (D-130): The board and the plan table
+
+FR-9.1: the landing page opens with a board of sample answers, labelled as a sample. FR-9.4: the plans are one table with a button that shows every feature; on small screens they are a list of cards. FR-8.1: beside the Combined Visibility Index the dashboard shows "Where you are named": the tracked questions against the engines of the plan, from the latest measured week, where each tile opens the answer and its sources.
+
+## SC-61 (D-131): Explanations behind an "i", and Settings
+
+Add to S-3 to S-18: "An explanation of a heading may stand behind an "i" that opens on a press or with the keyboard. Errors, missing data and warnings before a permanent action are always shown." In FR-10.9, add: "The email address is part of the profile form. Saving a new address sends a link to the old and to the new address, and the address changes after both are opened." In FR-10.18, add: "A switch saves when it is pressed." In FR-7.1 and FR-7.8, add: "Opening a workspace makes its draft, which counts once in the month."

@@ -6,11 +6,13 @@ export const CONNECT_COOKIE = "kyro_connect_from";
 const PLACES = {
   settings: "/settings?tab=connections",
   setup: "/setup?step=connections",
+  blog: "/blog-writer?from=connections",
 } as const;
 export type Place = keyof typeof PLACES;
 
-/** Anything but "setup" means Settings, so the address never comes from the browser. */
-export const placeOf = (value: unknown): Place => (value === "setup" ? "setup" : "settings");
+/** Anything unknown means Settings, so the address never comes from the browser. */
+export const placeOf = (value: unknown): Place =>
+  value === "setup" || value === "blog" ? value : "settings";
 export const connectionsAt = (place: Place) => PLACES[place];
 
 export const CONNECTION_NOTICES: Record<string, string> = {

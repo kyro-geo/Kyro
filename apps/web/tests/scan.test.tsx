@@ -50,7 +50,7 @@ describe("Website Scan", () => {
     const eligibility = screen.getByRole("region", { name: /^Eligibility/ });
     expect(within(eligibility).getByText("Check bots")).toBeDefined();
     expect(within(eligibility).getByText(/Not checked yet: XML sitemap/)).toBeDefined();
-    expect(screen.getByText("52/100")).toBeDefined();
+    expect(screen.getByText("2/4")).toBeDefined();
     expect(screen.getByText("Pages the crawler could read")).toBeDefined();
   });
 

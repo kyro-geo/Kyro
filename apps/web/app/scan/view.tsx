@@ -1,7 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { Info } from "@/components/info";
 import type { Brand, SiteReadiness } from "@/lib/api";
 import { groups, NOT_CHECKED, passed, scored, type Verdict, verdict } from "@/lib/scan";
-import { dateTime } from "@/lib/words";
+import { date } from "@/lib/words";
 
 import { ScanAgain } from "./button";
 import styles from "./scan.module.css";
@@ -9,7 +12,7 @@ import styles from "./scan.module.css";
 const TAG: Record<Verdict, string> = {
   Pass: "tag success",
   Partly: "tag warning",
-  "Needs fixing": "tag error",
+  "Needs fixing": "tag warning",
   "Not scored": "tag",
 };
 
@@ -28,10 +31,8 @@ export function ScanView({
         <div>
           <h1>Website Scan</h1>
           <p className="muted">
-            Can AI assistants reach and read {brand.domain}?
-            {readiness &&
-              readiness !== "error" &&
-              ` Last checked ${dateTime(readiness.computed_at)}.`}
+            Readiness checks on the pages Kyro crawled
+            {readiness && readiness !== "error" && ` · last scan ${date(readiness.computed_at)}`}
           </p>
         </div>
         <div className="push">
@@ -52,73 +53,73 @@ export function ScanView({
           </p>
         </section>
       ) : (
-        <Checks readiness={readiness} />
+        <Checks readiness={readiness} excluded={brand.crawl?.excluded_paths.length ?? 0} />
       )}
     </div>
   );
 }
 
-function Checks({ readiness }: { readiness: SiteReadiness }) {
-  const { eligibility, content } = groups(readiness.checks);
+function Checks({ readiness, excluded }: { readiness: SiteReadiness; excluded: number }) {
+  const all = groups(readiness.checks);
+  // Checks that carry no points are information only: the closing note names them.
+  const eligibility = all.eligibility.filter((c) => c.max_points > 0);
+  const content = all.content.filter((c) => c.max_points > 0);
+  const unchecked = NOT_CHECKED.filter((c) => !eligibility.some((check) => check.id === c.id));
   return (
     <>
       <div className="cols-4">
         <section className="card">
           <p className="muted">Readiness</p>
-          <p className="big">{Math.round(readiness.score)}/100</p>
+          <p className="big">
+            {passed(eligibility) + passed(content)}/{scored(eligibility) + scored(content)}
+          </p>
         </section>
         <section className="card">
-          <p className="muted">Eligibility checks passed</p>
+          <p className="muted">Eligibility</p>
           <p className="big">
             {passed(eligibility)}/{scored(eligibility)}
           </p>
         </section>
         <section className="card">
-          <p className="muted">Content checks passed</p>
+          <p className="muted">Content</p>
           <p className="big">
             {passed(content)}/{scored(content)}
           </p>
         </section>
         <section className="card">
           <p className="muted">Pages the crawler could read</p>
-          <p className="big">{readiness.pages_read}</p>
+          <p className="big">
+            {readiness.pages_read}
+            {excluded > 0 && ` of ${readiness.pages_read + excluded}`}
+          </p>
         </section>
       </div>
-      <Group
-        title="Eligibility: can AI engines reach and read your pages?"
-        why="An assistant cannot cite a page it cannot reach or read, whatever the page says, so these come first."
-        checks={eligibility}
-        footer={`Not checked yet: ${NOT_CHECKED.join(", ")}.`}
-      />
-      <Group
-        title="Content: can an assistant quote you?"
-        why="What a reachable page says: whether it answers your customers' questions plainly."
-        checks={content}
-      />
-      <p className="muted">
-        This counts the pages Kyro could read, not pages any assistant has indexed: no engine
-        publishes that. llms.txt is shown for information only. Pass means at least 80% of a
-        check&apos;s points.
-      </p>
+      <Group title="Eligibility: can AI engines reach and read your pages?" checks={eligibility}>
+        {unchecked.length > 0 && (
+          <p className="muted">Not checked yet: {unchecked.map((c) => c.name).join(", ")}.</p>
+        )}
+      </Group>
+      <Group title="Content: can an assistant quote you?" checks={content} />
+      <Info label="About these checks" text>
+        llms.txt is informational only: no major AI platform has committed to using it. Eligibility
+        is listed first because an unreachable page cannot be cited, whatever its wording.
+      </Info>
     </>
   );
 }
 
 function Group({
   title,
-  why,
   checks,
-  footer,
+  children,
 }: {
   title: string;
-  why: string;
   checks: SiteReadiness["checks"];
-  footer?: string;
+  children?: ReactNode;
 }) {
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
-      <p className="muted">{why}</p>
       <div className="scroll compact">
         <table>
           <thead>
@@ -133,17 +134,9 @@ function Group({
               const result = verdict(check);
               return (
                 <tr key={check.id}>
-                  <td>
-                    {check.label}
-                    <div className="muted">{check.detail}</div>
-                  </td>
+                  <td title={check.detail}>{check.label}</td>
                   <td>
                     <span className={TAG[result]}>{result}</span>
-                    {check.max_points > 0 && (
-                      <div className="muted">
-                        {Math.round(check.points * 10) / 10} of {check.max_points} points
-                      </div>
-                    )}
                   </td>
                   <td>
                     {(result === "Partly" || result === "Needs fixing") && (
@@ -158,7 +151,7 @@ function Group({
           </tbody>
         </table>
       </div>
-      {footer && <p className="muted">{footer}</p>}
+      {children}
     </section>
   );
 }

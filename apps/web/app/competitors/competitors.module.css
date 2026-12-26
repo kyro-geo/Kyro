@@ -33,7 +33,7 @@
 .legend {
   gap: 4px 14px;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .body {
@@ -75,7 +75,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 4px 2px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-s);
 }
 
 .suggestions li {
@@ -97,9 +97,7 @@
 
 .headline dt {
   color: var(--color-muted);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 .headline dd {
@@ -128,9 +126,7 @@
 .label {
   margin: 0 0 8px;
   color: var(--color-muted);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 .swatch {
@@ -140,26 +136,41 @@
   border-radius: 3px;
 }
 
+/* The share as a bar, with a tick at each end of its 95% band. */
 .track {
   position: relative;
-  height: 10px;
-  margin-top: 4px;
-  border-radius: 5px;
-  background: var(--color-border);
+  height: 14px;
+  border-radius: 7px;
+  background: var(--color-accent-soft);
 }
 
 .track i {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 5px;
+  border-radius: 7px;
 }
 
 .track u {
   position: absolute;
-  top: -3px;
+  top: 1px;
   width: 2px;
-  height: 16px;
+  height: 12px;
+  margin-left: -1px;
   background: var(--color-text);
+}
+
+.you span {
+  font-weight: 600;
+}
+
+.up {
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.down {
+  color: var(--color-error);
+  font-weight: 600;
 }
 
 .chart {

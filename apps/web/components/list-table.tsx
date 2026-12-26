@@ -28,13 +28,16 @@ const STATUSES = [
 export function ListTable({
   noun,
   rows,
-  sorts,
+  sorts = [],
+  heading,
   children,
 }: {
   /** The plural name of the rows, for example "topics". */
   noun: string;
   rows: ListRow[];
-  sorts: SortChoice[];
+  sorts?: SortChoice[];
+  /** The section's heading. With it, the search sits at its right and nothing else shows. */
+  heading?: ReactNode;
   /** The table's head. */
   children: ReactNode;
 }) {
@@ -60,7 +63,22 @@ export function ListTable({
   const statuses = STATUSES.filter((s) => rows.some((row) => row.status === s.id));
   return (
     <>
-      {rows.length > 1 && (
+      {heading && (
+        <div className="row list-tools">
+          <div>{heading}</div>
+          {rows.length > 1 && (
+            <input
+              type="search"
+              className="push"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={`Search ${noun}…`}
+              aria-label={`Search ${noun}`}
+            />
+          )}
+        </div>
+      )}
+      {!heading && rows.length > 1 && (
         <div className="row list-tools">
           <input
             type="search"

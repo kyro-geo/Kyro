@@ -65,6 +65,7 @@ export async function saveFact(_: ImproveState, form: FormData): Promise<Improve
   });
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/improve");
+  revalidatePath("/blog-writer");
   return { done: fact ? "Saved." : "Added. The next rewrite can use it." };
 }
 
@@ -74,6 +75,7 @@ export async function deleteFact(_: ImproveState, form: FormData): Promise<Impro
     `/brands/${id(form, "brand")}/evidence/${id(form, "fact")}`,
   );
   if (!reply.ok) return { error: reply.problem.message };
+  revalidatePath("/blog-writer");
   revalidatePath("/improve");
   return {};
 }

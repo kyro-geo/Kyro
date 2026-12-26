@@ -1805,4 +1805,99 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Customer effect:** until the team adds the two sign-in apps (`TEAM_ACTIONS.md`, item 12), the buttons only give that message. Add the apps before the first real customer.
 - **Cost effect:** none.
 - **SRS replacement text:** none; it is what FR-10.1 asks for.
+
+## D-123: The redesign keeps the layout, and "What do your customers ask AI?" replaces the address band
+
+- **Date:** 25 December 2026
+- **Affects:** FR-9.1, FR-9.3, S-1
+- **Problem and evidence:** The owner of the project asked for a new look on the original layout: the same pages, the same order and the navigation in the centre. They also asked to remove the full-width "The next buyer is asking an AI right now" band and to put something better in its place.
+- **Decision:**
+  - The redesign changes colour, type, corners, motion and component states. It does not move or reorder parts of a page.
+  - The band is replaced, in the same place, by a section where a visitor chooses a trade and a city and reads the first five questions Kyro asks. They come from the templates that setup uses (`kyro_api/measure/questions.py`), and a test fails if the two differ. No answer, score or customer is shown, because none was measured for the visitor.
+  - The website address box of FR-9.3 stays in this section.
+  - The navigation links are now in the exact centre of the bar.
+- **Customer effect:** a visitor sees what Kyro does for their own trade before signing up.
+- **Cost effect:** none. The section makes no call.
+- **SRS replacement text:** None.
 - **Reversible:** yes.
+
+## D-127: The pricing section shows plans only
+
+- **Date:** 25 December 2026
+- **Affects:** FR-9.4, FT-105, S-1
+- **Problem and evidence:** The owner of the project asked to remove the "How credits work" and "Add-ons" panels, and to show visitors only what they need to choose a plan. The two panels took more height than the four plans.
+- **Decision:** The pricing section keeps the toggles, the plan cards, the trial line and "Compare all plan features". One link, "How credits and add-ons work", opens the Documentation page that already lists every credit cost, charging rule, top-up and add-on price from the same configuration. The app still shows the cost before each generation.
+- **Customer effect:** a shorter page. No price or rule is hidden: each is one link away.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-58.
+- **Reversible:** yes.
+
+## D-128: Three of the four candidate themes may have their own layout
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, S-1
+- **Problem and evidence:** After the first theme previews, the owner kept only Gauge and asked for three new themes with different layouts and design languages, so that they can compare whole versions and not only colours.
+- **Decision:** Gauge keeps the original layout. Atlas, Vitrine and Porcelain arrange the same sections, features and words in their own way. The rule in D-123 holds for the real pages until the owner chooses a theme; the choice also decides the layout. Only `/theme-preview` shows them.
+- **Customer effect:** none until a theme is chosen.
+- **Cost effect:** none.
+- **SRS replacement text:** None.
+- **Reversible:** yes.
+
+## D-129: Vitrine is the design of Kyro
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, D-128, FR-9.1, FR-9.3, S-1, S-3, UI prototype
+- **Problem and evidence:** The owner of the project compared the Vitrine theme on the original layout and on its own layout, side by side, and chose its own layout, with the moving walk-through instead of the four-step mosaic.
+- **Decision:**
+  - The real pages use Vitrine (`docs/DESIGN.md`). It replaces the look and the layout of the prototype. Pages, routes, features and the navigation in the centre stay. D-123 no longer fixes the layout, and D-128 is closed.
+  - The address box of FR-9.3 is on the first screen. Its button says "Check my business" in place of "Analyze my website".
+  - The dashboard shows the score first; the Google cards come below the score and the engines, not at the top (FR-8.1).
+  - One icon set replaces the emoji and text symbols.
+  - The font package `@fontsource-variable/inter` is replaced by `@fontsource-variable/mona-sans`. No other dependency changes.
+  - `/theme-preview` and the other themes are removed.
+- **Customer effect:** the number that matters comes first, and every page looks like one product.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-59.
+- **Reversible:** yes, by reverting the pull request.
+
+## D-130: The board is the design of Kyro; Vitrine was taken off `main`
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, D-127, D-129, FR-8.1, FR-9.1, FR-9.3, FR-9.4, S-1, S-3
+- **Problem and evidence:** Vitrine (D-129) reached `main` as pull request #157, commit `34af4d3`. The owner of the project then compared new layouts with it and chose another one: the layout with a board of questions and engines, in the colours of Vitrine.
+- **Decision:**
+  - **The undo.** On 26 December 2026 the owner asked to undo #157. Commit `aed68f3` on `main` reverts it, so `main` and the live site show the interface from before Vitrine. Nothing else was reverted, and #157 stays in the history.
+  - **The branch.** The new design is on `design/matrix` and is not on `main`. Its first commit, `c7bfc55`, brings the code of Vitrine back as the base; the later commits change it to the board. Merging the branch needs the owner's go-ahead.
+  - The landing page opens with a board: rows are questions, columns are the four engines, and a block means that the answer names the business. The board shows sample answers and says so. This changes D-123, which showed no answers. No scores are invented (D-082).
+  - Pointing at a sample question, or pressing it, fills in its row.
+  - The plans stand in one table with "Compare all plan features"; below 981 px they are a list of cards. This changes D-127. Every value comes from the plans configuration.
+  - The dashboard shows "Where you are named", the same board made from the real answers of the latest week: a tile opens the answer and its sources. It shows at most ten questions and links to AI Queries for the rest. A vertical scale with the confidence band replaces the ring.
+  - The side menu can be folded to its icons. The browser remembers the choice.
+  - Share of Voice bars are solid, the business in dark petrol and competitors in teal, with the band as a line below.
+  - The font package `@fontsource-variable/mona-sans` is replaced by `@fontsource-variable/archivo`. No other dependency changes.
+- **Customer effect:** the first picture on the site and the first one in the app are the same: which questions name you, and where.
+- **Cost effect:** none. The board uses answers that are already stored.
+- **SRS replacement text:** SC-60.
+- **Reversible:** yes. `main` does not have it until the branch is merged; after that, revert the merge.
+
+## D-131: The board design goes to `main`, with the working order of the prototype
+
+- **Date:** 26 December 2026
+- **Affects:** D-117, D-121, D-123, D-127, D-130, FR-4.1 to FR-4.13, FR-5.1 to FR-5.6, FR-6.1, FR-7.1 to FR-7.9, FR-8.1, FR-9.1, FR-10.9 to FR-10.19, S-1 to S-18
+- **Problem and evidence:** the branch `design/matrix` (D-130) had the approved look, but after sign-in several screens differed from the prototype: Improve Pages, Blog Writer, Page Builder, Off-Site and Settings. The team compared the running versions and asked for the look of the board with the layout of the prototype.
+- **Options:** keep `main` as it is; merge `design/matrix` unchanged; merge it with the screens rebuilt to the prototype's layout.
+- **Decision:** the third, merged with the team's go-ahead of 26 December 2026.
+  - Settings follows the prototype in all seven tabs. The email address is part of the profile form and still changes only after both links are opened. A switch in Notifications saves when it is pressed. Forms for the password, two-factor sign-in and deleting the account open from their row's button.
+  - Explanations stand behind an "i" that opens on a press. Errors, missing data and warnings before a permanent action never go there. Every band, source and "not proof of cause" note stays on its screen, or one press away.
+  - A press on "Get listed", "Draft reply" or "Request reviews" opens the workspace with its draft. The API returns the same draft uncounted when it is asked for again in the month, so a reload costs nothing.
+  - The landing page has one address box, and leaves the trial and test-mode lines to the pricing page. An "About" page is new.
+  - The Google cards show the last day of their data as text. It was only in a tooltip, which a phone cannot show (BR-42).
+  - AI Queries says "AI answers named you for N% of your questions", because the number counts questions, not answers.
+  - The side menu is always open, as in the prototype. The button of D-130 that folds it is gone.
+  - What the prototype shows and Kyro does not store stays out: the card number, the date of the last password change and the place of a sign-in.
+- **Fixed on the way:** the switch of the monthly report could not be saved, because the web app refused its name.
+- **Independent review (billing, account and Off-Site forms):** one blocking problem, fixed with a test. The new upgrade button in the current plan's card sent the period of the page's switch, so a yearly plan could have moved to monthly payments with a charge at once and no price beside the button. It now keeps the paid period, and shows the price and that the charge is prorated. Also fixed: the label of the competitors figure, "Measured weekly" on Free, marking a thread as posted without a draft, a message when Google's list of properties cannot be read, and a saved profile whose email change fails. Kept, because the screen says so before: "Draft again" and another language of a review request each use one draft.
+- **Customer effect:** one look on every page, and the layout that the prototype promised.
+- **Cost effect:** none. No new call to a provider, and no change to the API, limits or credits.
+- **SRS replacement text:** SC-61.
+- **Reversible:** yes. Revert the merge commit.

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 
+import { Info } from "@/components/info";
 import { type ActionState, pinQuestion, spotCheck, testNewQuery } from "./actions";
 import styles from "./queries.module.css";
 
@@ -28,7 +29,7 @@ export function PinButton({
         aria-pressed={pinned}
         aria-label={`${pinned ? "Unpin" : "Pin"}: ${question}`}
       >
-        {pinned ? "📌 Pinned" : "Pin"}
+        {pinned ? "Pinned" : "Pin"}
       </button>
       {state.error && (
         <p className="note error" role="alert">
@@ -54,16 +55,20 @@ export function SpotCheckButton({
   const [state, submit, pending] = useActionState<ActionState, FormData>(spotCheck, {});
   const none = prompts.length === 0;
   return (
-    <form action={submit} className="row">
+    <form action={submit} className="push row">
       <input type="hidden" name="brand" value={brand} />
       <input type="hidden" name="key" value={idempotencyKey} />
       {prompts.map((id) => (
         <input key={id} type="hidden" name="prompt" value={id} />
       ))}
-      <button className="button" disabled={pending || none || left === 0}>
+      <button
+        className="button"
+        disabled={pending || none || left === 0}
+        title={none ? "Pin up to 5 questions to check them now." : undefined}
+      >
         Spot-check pinned{left !== null && ` (${left} left)`}
       </button>
-      {none && <span className="muted">Pin up to 5 questions to check them now.</span>}
+      {none && <span className="hidden-text">Pin up to 5 questions to check them now.</span>}
       {state.error && (
         <p className="note error" role="alert">
           {state.error}
@@ -123,11 +128,11 @@ export function NewQuery({
         </button>
         {left !== null && <span className="muted">Uses 1 spot-check · {left} left this month</span>}
       </div>
-      <p className="muted">
+      <Info label="What happens next" text>
         Kyro sorts it by funnel stage, asks it now, and tracks it weekly if your plan has room.
         Questions that name your business are left out of comparisons. The score includes a new
         question only from the next full week.
-      </p>
+      </Info>
       {state.error && (
         <p className="note error" role="alert">
           {state.error}

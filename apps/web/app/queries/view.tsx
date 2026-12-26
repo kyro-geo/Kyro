@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { LockedButton, LockNote } from "@/components/locks";
 import { Tabs } from "@/components/tabs";
+import { Heading, Info } from "@/components/info";
 import type { AccuracyClaim, Brand, QuestionList, Result, SpotCheck } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 import { type Row, rows, summary } from "@/lib/queries";
@@ -42,18 +43,20 @@ export function QueriesView(props: Props) {
         <div>
           <h1>AI Queries</h1>
           <p className="muted">
-            How {list(engines.map(name)) || "AI assistants"}{" "}
-            {engines.length === 1 ? "answers" : "answer"} the questions your customers ask.
+            See how {list(engines.map(name)) || "AI assistants"}{" "}
+            {engines.length === 1 ? "answers" : "answer"} questions about{" "}
+            {brand.category?.toLowerCase() ?? "your business"}
+            {brand.city && ` in ${brand.city}`}
           </p>
         </div>
-        <div className="push">
-          {lock ? (
-            <div className="row">
-              <LockedButton lock={lock}>Spot-check pinned</LockedButton>
-              <LockedButton lock={lock}>+ Test new query</LockedButton>
-            </div>
-          ) : (
-            questions !== "error" && (
+        {lock ? (
+          <div className="push row">
+            <LockedButton lock={lock}>Spot-check pinned</LockedButton>
+            <LockedButton lock={lock}>+ Test new query</LockedButton>
+          </div>
+        ) : (
+          <>
+            {questions !== "error" && (
               <SpotCheckButton
                 brand={brand.id}
                 prompts={questions.questions
@@ -63,25 +66,23 @@ export function QueriesView(props: Props) {
                 left={props.left}
                 idempotencyKey={props.idempotencyKey}
               />
-            )
-          )}
-        </div>
+            )}
+            {results !== "error" && results.length > 0 && (
+              <NewQuery
+                brand={brand.id}
+                engines={engines.length}
+                left={props.left}
+                idempotencyKey={`${props.idempotencyKey}-new`}
+              />
+            )}
+          </>
+        )}
       </div>
       {lock && (
         <LockNote lock={lock}>
           This is your one-time snapshot. Weekly tracking, pins and spot-checks start on{" "}
           {lock.name ?? "a paid plan"}.
         </LockNote>
-      )}
-      {!lock && results !== "error" && results.length > 0 && (
-        <div>
-          <NewQuery
-            brand={brand.id}
-            engines={engines.length}
-            left={props.left}
-            idempotencyKey={`${props.idempotencyKey}-new`}
-          />
-        </div>
       )}
       {results !== "error" && questions !== "error" && results.length > 0 && (
         <Rate {...props} results={results} questions={questions} />
@@ -119,14 +120,35 @@ type Loaded = Props & { results: Result[]; questions: QuestionList };
 
 function Rate({ results, questions, engine }: Loaded) {
   const total = summary(rows(results, questions.questions, engine));
+  const counted = results.filter((r) => engine === null || r.engine === engine);
+  const asked = counted.length;
+  const questionsAsked = new Set(counted.map((r) => r.prompt_id)).size;
+  const enginesAsked = new Set(counted.map((r) => r.engine)).size;
   return (
     <section className="card" aria-labelledby="rate">
       {total ? (
         <>
           <div className="row">
-            <h2 id="rate">
-              Named in {Math.round((total.k / total.n) * 100)}% of the questions asked
-            </h2>
+            <Heading
+              id="rate"
+              about="how this is counted"
+              title={`AI answers named you for ${Math.round((total.k / total.n) * 100)}% of your questions`}
+            >
+              <p>
+                Based on {total.n} tracked questions in the past 7 days (
+                {engine ? name(engine) : "all engines"}); a question counts when an engine named you
+                in the first run of the week. Wilson 95% band: {Math.round(total.low)}%–
+                {Math.round(total.high)}%. Plan limit {questions.limit} questions.
+              </p>
+              <p>
+                <strong>{asked} probes this week:</strong> {questionsAsked} questions ×{" "}
+                {enginesAsked} {enginesAsked === 1 ? "engine" : "engines"}
+                {asked > questionsAsked * enginesAsked &&
+                  `, plus ${asked - questionsAsked * enginesAsked} re-runs for answers that flipped or sat between 20% and 80%`}
+                . Included, no credits. Asked through the engine makers’ official APIs: the apps can
+                answer differently.
+              </p>
+            </Heading>
             <strong className={`push ${styles.count}`}>
               {total.k} of {total.n} questions
             </strong>
@@ -134,20 +156,15 @@ function Rate({ results, questions, engine }: Loaded) {
           <div className={`bar ${styles.rate}`} aria-hidden="true">
             <span style={{ width: `${(total.k / total.n) * 100}%` }} />
           </div>
-          <p className="muted">
-            Weekly answers on {engine ? name(engine) : "all your engines"}; a question counts when
-            at least one engine named you. 95% band {Math.round(total.low)}–{Math.round(total.high)}
-            %: with {total.n} questions the real rate can be anywhere in it. Your plan includes{" "}
-            {questions.limit} questions. Re-runs are shown, not counted.
-          </p>
         </>
       ) : (
         <h2 id="rate">Waiting for the first answers</h2>
       )}
-      <p className="note info">
-        Answers come from each engine&apos;s official API. They can differ from what the consumer
-        apps show.
-      </p>
+      {total && (
+        <p className="muted">
+          95% band {Math.round(total.low)}%–{Math.round(total.high)}% · {asked} probes this week
+        </p>
+      )}
     </section>
   );
 }
@@ -237,7 +254,7 @@ function Cells({ row, brand, locked }: { row: Row; brand: string; locked: boolea
           <>
             <Named named={row.mentioned} />
             <div className="muted">
-              {row.namedBy} of {row.read} engine{row.read === 1 ? "" : "s"}
+              {row.namedBy} of {row.read} {row.read === 1 ? "engine" : "engines"}
               {row.rerun && " · re-run"}
             </div>
           </>
@@ -352,14 +369,6 @@ const VERDICT = {
 function Accuracy({ claims }: { claims: AccuracyClaim[] | "error" }) {
   return (
     <section aria-label="Accuracy Check">
-      <p className="muted">
-        Facts the answers state about you (price, services, place, hours, contact), checked against
-        the pages Kyro read on your site. Automated judgments, limited per plan.
-      </p>
-      <p className="note info">
-        Checker quality: not measured yet. How often a &quot;Contradicted&quot; is right appears
-        here once the labelled test set has been scored.
-      </p>
       {claims === "error" ? (
         <p className="note error" role="alert">
           The claims could not be loaded.
@@ -376,46 +385,62 @@ function Accuracy({ claims }: { claims: AccuracyClaim[] | "error" }) {
                 {claims.filter((c) => c.verdict === v).length} {VERDICT[v].label.toLowerCase()}
               </span>
             ))}
-            <span className="muted">{claims.filter((c) => c.verdict === null).length} waiting</span>
+            <span className="muted">
+              {claims.filter((c) => c.verdict !== null).length} of {claims.length} claims checked
+              against your crawled pages
+            </span>
           </p>
-          <ul className={styles.list}>
-            {claims.map((c) => (
-              <li key={c.id} className={styles.item}>
-                <div className={styles.main}>
-                  <strong>{c.claim}</strong>
-                  <p className="muted">
-                    {c.question} · {name(c.engine)}
-                  </p>
-                </div>
-                <div className={styles.cell}>
-                  {c.verdict ? (
-                    <span className={VERDICT[c.verdict].tag}>{VERDICT[c.verdict].label}</span>
-                  ) : (
-                    <span className="muted">Not checked yet: within the weekly limit</span>
-                  )}
-                </div>
-                <div className={styles.cell}>
-                  {c.evidence_quote ? (
-                    <span className="muted">
-                      &ldquo;{c.evidence_quote}&rdquo;
-                      {c.evidence_url && (
-                        <>
-                          {" "}
-                          <a href={c.evidence_url} target="_blank" rel="noopener noreferrer">
-                            {new URL(c.evidence_url).pathname}
-                          </a>
-                        </>
+          <Info label="How good the checker is" text>
+            Checker quality: not yet measured. Precision and recall appear here once the 50-claim
+            labelled test set is scored.
+          </Info>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Claim in AI answer</th>
+                  <th scope="col">Verdict</th>
+                  <th scope="col">Evidence</th>
+                  <th scope="col">
+                    <span className="hidden-text">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {claims.map((c) => (
+                  <tr key={c.id}>
+                    <td title={`${c.question} · ${name(c.engine)}`}>{c.claim}</td>
+                    <td>
+                      {c.verdict ? (
+                        <span className={VERDICT[c.verdict].tag}>{VERDICT[c.verdict].label}</span>
+                      ) : (
+                        <span className="muted">Not checked yet: within the weekly limit</span>
                       )}
-                    </span>
-                  ) : (
-                    c.verdict === "unverifiable" && (
-                      <span className="muted">Your pages do not say.</span>
-                    )
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                    </td>
+                    <td>
+                      {c.evidence_quote ? (
+                        <>
+                          “{c.evidence_quote}”{" "}
+                          {c.evidence_url && (
+                            <a href={c.evidence_url} target="_blank" rel="noopener noreferrer">
+                              {new URL(c.evidence_url).pathname}
+                            </a>
+                          )}
+                        </>
+                      ) : (
+                        c.verdict === "unverifiable" && "Your pages do not say."
+                      )}
+                    </td>
+                    <td>
+                      {c.verdict === "contradicted" && <Link href="/improve">Fix page</Link>}
+                      {c.verdict === "unverifiable" && <Link href="/improve">Add fact</Link>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted">Automated judgments, limited per plan.</p>
         </>
       )}
     </section>

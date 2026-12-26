@@ -1,10 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { save, startOwn } from "@/app/blog-writer/actions";
 import { Preview } from "@/app/blog-writer/forms";
 import { BlogView } from "@/app/blog-writer/view";
 import type { ArticleDraft, ArticleObservation, BlogBrief, BlogTopics, Brand } from "@/lib/api";
-import { apply, blocks, placeholders, words } from "@/lib/blog";
+import { apply, blocks, placeholders, seoChecks, words } from "@/lib/blog";
+import { safeLink, toMarkdown, toNodes } from "@/lib/rich";
 
 vi.mock("@/app/blog-writer/actions", () => ({
   generate: vi.fn(),
@@ -18,6 +20,8 @@ vi.mock("@/app/blog-writer/actions", () => ({
   liveUrl: vi.fn(),
   confirmPublished: vi.fn(),
 }));
+vi.mock("@/app/settings/actions", () => ({ startGitHub: vi.fn() }));
+vi.mock("@/app/improve/actions", () => ({ saveFact: vi.fn(), deleteFact: vi.fn() }));
 afterEach(cleanup);
 
 const B = "00000000-0000-0000-0000-00000000000b";
@@ -116,10 +120,15 @@ const base = {
   notice: null,
 };
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
 describe("Blog Writer", () => {
   it("shows Free the topics but no way to write", () => {
     render(<BlogView {...base} lock={{ id: "starter", name: "Starter" }} />);
-    expect(screen.getByRole("link", { name: "Dentist fees in Lahore" })).toBeTruthy();
+    expect(screen.getByText("Dentist fees in Lahore")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Generate Blog/ })).toBeNull();
     expect(screen.getByRole("link", { name: /See Starter/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Write my own/ })).toBeNull();
   });
@@ -130,9 +139,17 @@ describe("Blog Writer", () => {
   });
 
   it("offers the brief with the credit cost read from the API", () => {
-    render(<BlogView {...base} topicId={T} brief={brief} />);
-    expect(screen.getByRole("button", { name: "Generate with AI · 3 credits" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Write my own · free" })).toBeTruthy();
+    render(
+      <BlogView
+        {...base}
+        topicId={T}
+        brief={brief}
+        credits={{ left: 20, article: 3, metadata: 1 }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Generate Blog" })).toBeTruthy();
+    expect(screen.getByText(/20 credits left this month · article 3 · metadata 1/)).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Write my own" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: /dentist fees lahore/ })).toBeTruthy();
   });
 
@@ -146,15 +163,38 @@ describe("Blog Writer", () => {
       />,
     );
     expect(screen.getByRole("link", { name: /Needs Pro/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy article" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
     const discard = screen.getByRole("button", { name: "Discard draft" }) as HTMLButtonElement;
     expect(discard.disabled).toBe(true);
     expect(screen.getByText(/deletes this draft and all its versions/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Suggest metadata · 1 credit" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
+    // The topics stay in place, with the editor in the card below them.
+    expect(screen.getByRole("heading", { name: /^Topics/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Article text" }).textContent).toContain(
+      "[ADD VERIFIED STAT]",
+    );
     expect(screen.getAllByRole("button", { name: "Restore" })).toHaveLength(1);
     expect(screen.getByLabelText("Published at")).toBeTruthy();
     expect(screen.queryByText(/caused/i)).toBeNull();
+  });
+
+  it("opens a blank editor on Write my own and makes the draft at the first words", async () => {
+    vi.mocked(startOwn).mockResolvedValue({ id: D, version: 1 });
+    vi.mocked(save).mockResolvedValue({ done: "Saved.", version: 2 });
+    render(<BlogView {...base} credits={{ left: 20, article: 3, metadata: 1 }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Write my own" }));
+    const area = screen.getByRole("textbox", { name: "Article text" });
+    expect(screen.queryByRole("button", { name: "Generate Blog" })).toBeNull();
+    expect(startOwn).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Article title"), { target: { value: "My guide" } });
+    area.replaceChildren(...toNodes("Our own words."));
+    fireEvent.input(area);
+    await waitFor(() => expect(save).toHaveBeenCalled(), { timeout: 4000 });
+    expect(startOwn).toHaveBeenCalledWith(B, "My guide", "en");
+    expect(vi.mocked(save).mock.calls[0]![2]).toMatchObject({
+      title: "My guide",
+      body: "Our own words.",
+      base_version: 1,
+    });
   });
 });
 
@@ -164,6 +204,32 @@ describe("the editor's Markdown", () => {
     expect(document.querySelector("script")).toBeNull();
     expect(screen.getByText("[ADD VERIFIED STAT]").tagName).toBe("MARK");
     expect(screen.getByRole("heading", { name: "Fees" })).toBeTruthy();
+  });
+
+  it("keeps the same Markdown through the formatted view", () => {
+    const text =
+      "# One\n\nA **bold** and *soft* [link](https://a.example/x) with `code`.\n\n- one\n- two\n\n1. first\n2. second\n\n> said\n\n```\nline 1\nline 2\n```\n\n![Office](https://a.example/o.png)";
+    const root = document.createElement("div");
+    root.append(...toNodes(text));
+    expect(toMarkdown(root)).toBe(text);
+    expect(root.querySelectorAll("strong, em, code, a, img")).toHaveLength(5);
+  });
+
+  it("never turns text into HTML or an unsafe link", () => {
+    const root = document.createElement("div");
+    root.append(...toNodes("<img src=x onerror=alert(1)> [go](javascript:alert(1))"));
+    expect(root.querySelector("img, a, script")).toBeNull();
+    expect(safeLink("javascript:alert(1)")).toBeNull();
+    expect(safeLink("//evil.example")).toBeNull();
+    expect(safeLink("/services")).toBe("/services");
+  });
+
+  it("checks the focus keyword and the lengths", () => {
+    const passed = seoChecks(
+      { meta_title: "Dentist fees", focus_keyword: "dentist fees", slug: "dentist-fees" },
+      "## Start\n\nDentist fees depend on scope.",
+    ).map((check) => check.passed);
+    expect(passed).toEqual([true, true, false, true, true, false]);
   });
 
   it("reads lists, quotes and code", () => {

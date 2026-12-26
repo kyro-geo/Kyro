@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 
 import {
-  type ActionState,
   refreshOffsite,
+  type ActionState,
   setGapStatus,
   setReviewStatus,
   setThreadStatus,
@@ -69,6 +69,17 @@ export function CollapseAll() {
   );
 }
 
+/** Re-reads the stored answers; it costs nothing and runs no probe (BR-44). */
+export function Refresh() {
+  return (
+    <form action={refreshOffsite}>
+      <button className="button" aria-label="Refresh: re-read stored data, no cost">
+        Refresh
+      </button>
+    </form>
+  );
+}
+
 /** FR-7.8: the owner marks a thread as posted, with their comment link. Kyro never posts. */
 export function ThreadStatus(props: { brand: string; thread: string; status: string }) {
   const [state, submit, pending] = useActionState<ActionState, FormData>(setThreadStatus, {});
@@ -84,7 +95,7 @@ export function ThreadStatus(props: { brand: string; thread: string; status: str
         </label>
       )}
       {props.status === "open" ? (
-        <button className="button" name="status" value="in_progress" disabled={pending}>
+        <button className="button primary" name="status" value="done" disabled={pending}>
           Mark as posted
         </button>
       ) : (
@@ -93,6 +104,9 @@ export function ThreadStatus(props: { brand: string; thread: string; status: str
             <button className="button" name="status" value="done" disabled={pending}>
               Mark as done
             </button>
+          )}
+          {props.status === "done" && (
+            <span role="status">Marked as posted. The weekly comparison is scheduled.</span>
           )}
           <button className="button" name="status" value="open" disabled={pending}>
             Undo
@@ -118,39 +132,27 @@ export function ReviewStatus(props: { brand: string; platform: string; status: s
     ["done", "Done"],
   ];
   return (
-    <form action={submit} className="row">
+    <form action={submit}>
       <input type="hidden" name="brand" value={props.brand} />
       <input type="hidden" name="platform" value={props.platform} />
-      {moves
-        .filter(([status]) => status !== props.status)
-        .map(([status, label]) => (
-          <button
-            key={status}
-            className="button"
-            name="status"
-            value={status}
-            disabled={pending}
-            aria-label={`Mark as ${label}: ${props.platform}`}
-          >
+      <select
+        name="status"
+        aria-label={`Your status: ${props.platform}`}
+        defaultValue={props.status}
+        disabled={pending}
+        onChange={(event) => event.currentTarget.form?.requestSubmit()}
+      >
+        {moves.map(([status, label]) => (
+          <option key={status} value={status}>
             {label}
-          </button>
+          </option>
         ))}
+      </select>
       {state.error && (
         <p className="note error" role="alert">
           {state.error}
         </p>
       )}
-    </form>
-  );
-}
-
-/** Re-reads the stored answers; it costs nothing and runs no probe (BR-44). */
-export function Refresh() {
-  return (
-    <form action={refreshOffsite}>
-      <button className="button" aria-label="Refresh: re-read stored data, no cost">
-        Refresh
-      </button>
     </form>
   );
 }

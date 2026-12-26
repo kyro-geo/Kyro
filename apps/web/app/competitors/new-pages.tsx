@@ -5,6 +5,7 @@ import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
 import { CoverPage } from "./forms";
+import { Icon } from "@/components/icon";
 
 export type NewPagesData = NewPages | Lock | "error";
 
@@ -15,13 +16,14 @@ const day = (iso: string | null) =>
 
 /** FR-3.5 (S-7, Pro): pages added to competitors' sitemaps, found by the daily diff. */
 export function NewPagesSection({ brand, data }: { brand: string; data: NewPagesData }) {
-  const badge = data === "error" ? "–" : "name" in data ? "🔒" : data.pages.length;
+  const badge =
+    data === "error" ? "–" : "name" in data ? <Icon name="lock" size={14} /> : data.pages.length;
   return (
     <details className="card" open data-section id="new-pages">
       <SectionHead
         title="New competitor pages"
         badge={badge}
-        sub="Pages your competitors added, checked daily"
+        sub="From the daily sitemap check · Pro"
       />
       <div className={styles.body}>
         {data === "error" ? (
@@ -51,18 +53,22 @@ function Body({ brand, data }: { brand: string; data: NewPages }) {
           <table>
             <thead>
               <tr>
-                <th scope="col">Page</th>
+                <th scope="col">Date</th>
                 <th scope="col">Competitor</th>
-                <th scope="col">First seen</th>
+                <th scope="col">Page title</th>
                 <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody>
               {data.pages.map((p) => (
                 <tr key={p.url}>
-                  <td className={styles.url}>{p.url}</td>
-                  <td>{p.competitor}</td>
                   <td>{day(p.first_seen_at)}</td>
+                  <td>{p.competitor}</td>
+                  <td className={styles.url} title={p.url}>
+                    <a href={p.url} target="_blank" rel="noopener noreferrer">
+                      {p.topic ?? p.url}
+                    </a>
+                  </td>
                   <td>
                     {p.topic ? (
                       <CoverPage brand={brand} url={p.url} topic={p.topic} />
@@ -92,11 +98,7 @@ function Body({ brand, data }: { brand: string; data: NewPages }) {
           ))}
         </ul>
       )}
-      <p className="muted">
-        Source: your competitors’ sitemaps read by Kyro
-        {data.data_as_of ? `, data as of ${day(data.data_as_of)}` : ""}. A new page is not proof
-        that AI assistants will cite it.
-      </p>
+      <p className="muted">A new page is not proof that AI assistants will cite it.</p>
     </>
   );
 }

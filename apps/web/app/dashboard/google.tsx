@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Heading, Info } from "@/components/info";
 import { LockedCard } from "@/components/locks";
 import type { GoogleStatus, GoogleSummary } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -72,6 +73,7 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
         <div className={styles.kpis}>
           <Kpi
             title="AI visits"
+            info="Detected AI referrals are undercounted: some AI visits arrive with no referrer and appear as Direct."
             source="GA4"
             value={ga4 && number(ga4.ai_sessions)}
             detail={
@@ -105,12 +107,6 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
             connect={ga4Missing}
           />
         </div>
-        {ga4 && (
-          <p className={`note ${styles.flat}`}>
-            AI visits are undercounted: many assistants send no referrer, so some of their visitors
-            appear as Direct.
-          </p>
-        )}
       </>
     );
   if (part === "channels")
@@ -118,7 +114,6 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
       <BarsCard
         id="channels"
         title="Acquisition by channel"
-        caption="GA4 sessions"
         rows={ga4?.channels}
         period={ga4}
         connect={ga4Missing}
@@ -130,7 +125,7 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
       <GraphCard
         id="ai-traffic"
         title="AI traffic over time"
-        caption="Visits from AI assistants per day (GA4)"
+        caption="Detected AI referral visits per day (GA4)"
         days={ga4?.daily_ai_sessions}
         period={ga4}
         connect={ga4Missing}
@@ -139,7 +134,7 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
       />
       <GraphCard
         id="google-clicks"
-        title="Organic Google search traffic"
+        title="Organic Google Search Traffic"
         caption="Clicks per day (Search Console)"
         days={gsc?.daily_clicks}
         period={gsc}
@@ -152,7 +147,6 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
         <BarsCard
           id="ai-sources"
           title="AI traffic by source"
-          caption="Visits from AI assistants (GA4)"
           rows={ga4?.ai_sources}
           period={ga4}
           connect={ga4Missing}
@@ -189,10 +183,15 @@ function Reconnect({ show }: { show: boolean }) {
 
 type Period = { start: string; as_of: string } | null | undefined;
 
+/** The number of days a period covers, both ends included. */
+const span = (period: NonNullable<Period>) =>
+  Math.round((Date.parse(period.as_of) - Date.parse(period.start)) / 86_400_000) + 1;
+
 function Source({ name, period }: { name?: string; period: NonNullable<Period> }) {
   return (
-    <span className="muted">
-      {name && `${name} · `}Your accounts · {date(period.start)} to {date(period.as_of)}
+    <span className="muted" title={`Your accounts: ${date(period.start)} to ${date(period.as_of)}`}>
+      {name && `${name}, `}
+      {span(period)} days to {date(period.as_of)}
     </span>
   );
 }
@@ -212,15 +211,19 @@ function Kpi(props: {
   source: string;
   value: string | null | undefined;
   detail?: string | null;
+  info?: string;
   period: Period;
   connect: string;
 }) {
-  const { title, source, value, detail, period, connect } = props;
+  const { title, source, value, detail, info, period, connect } = props;
   return (
     <section className="card kpi" aria-label={title}>
-      <span className="muted">
-        {title} ({source})
-      </span>
+      <div className="titled">
+        <span className="muted">
+          {title} ({source})
+        </span>
+        {info && <Info label={title}>{info}</Info>}
+      </div>
       {value != null && period ? (
         <>
           <strong>{value}</strong>
@@ -234,11 +237,16 @@ function Kpi(props: {
   );
 }
 
-function Frame(props: { id: string; title: string; caption: string; children: ReactNode }) {
+function Frame(props: { id: string; title: string; caption?: string; children: ReactNode }) {
   return (
     <section className="card" aria-labelledby={props.id}>
-      <h2 id={props.id}>{props.title}</h2>
-      <p className="muted">{props.caption}</p>
+      {props.caption ? (
+        <Heading id={props.id} title={props.title}>
+          {props.caption}
+        </Heading>
+      ) : (
+        <h2 id={props.id}>{props.title}</h2>
+      )}
       {props.children}
     </section>
   );
@@ -260,32 +268,31 @@ function GraphCard(props: {
     <Frame id={props.id} title={props.title} caption={props.caption}>
       {days && period ? (
         <>
+          {props.tone === "ai" && days.length < 42 && (
+            <p className="note">
+              No forecast shown yet: it needs about 6 weekly points and you have{" "}
+              {Math.floor(days.length / 7)}.
+            </p>
+          )}
           <Line
             days={days}
             label={`${props.title}: ${unit} per day`}
             unit={unit}
             tone={props.tone}
           />
-          <Source name={props.caption.includes("GA4") ? "GA4" : "Search Console"} period={period} />
-          <details>
-            <summary>Show as table</summary>
+          <div className="hidden-text">
             <table>
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  <th scope="col">{unit}</th>
-                </tr>
-              </thead>
+              <caption>{props.title}</caption>
               <tbody>
                 {days.map((d) => (
                   <tr key={d.date}>
-                    <td>{date(d.date)}</td>
+                    <th scope="row">{date(d.date)}</th>
                     <td>{number(d.value)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </details>
+          </div>
         </>
       ) : (
         <Missing connect={props.connect} />
@@ -321,7 +328,7 @@ function Line({
   const y = (value: number) => 10 + (1 - value / top) * (height - bottom - 10);
   const every = Math.max(1, Math.ceil(days.length / 7));
   return (
-    <div className={`scroll ${styles[tone]}`}>
+    <div className={`scroll ${styles[tone]}`} role="group" aria-label={label} tabIndex={0}>
       <svg
         className={styles.line}
         viewBox={`0 0 ${width} ${height}`}
@@ -361,7 +368,7 @@ function Line({
 function BarsCard(props: {
   id: string;
   title: string;
-  caption: string;
+  caption?: string;
   rows: Named[] | undefined;
   period: Period;
   connect: string;
@@ -399,19 +406,18 @@ function BarsCard(props: {
 
 function Countries({ summary, connect }: { summary: GoogleSummary["gsc"]; connect: string }) {
   return (
-    <Frame id="countries" title="Clicks by country" caption="Google clicks (Search Console)">
+    <Frame id="countries" title="Clicks by country">
       {summary ? (
         <>
           {summary.countries.length === 0 ? (
             <p className="muted">No clicks in this period.</p>
           ) : (
             <table>
-              <thead>
+              <thead className="hidden-text">
                 <tr>
                   <th scope="col">#</th>
                   <th scope="col">Country</th>
                   <th scope="col">Clicks</th>
-                  <th scope="col">Impressions</th>
                 </tr>
               </thead>
               <tbody>
@@ -422,13 +428,11 @@ function Countries({ summary, connect }: { summary: GoogleSummary["gsc"]; connec
                     <td>
                       <strong>{number(c.clicks)}</strong>
                     </td>
-                    <td>{number(c.impressions)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <Source name="Search Console" period={summary} />
         </>
       ) : (
         <Missing connect={connect} />

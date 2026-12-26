@@ -21,6 +21,7 @@ import {
   startGitHub,
   startGoogle,
 } from "./actions";
+import { OpenLine } from "./open-line";
 import styles from "./settings.module.css";
 
 /** The connections of one brand, for Settings and for the Connections step of setup (D-125). */
@@ -141,12 +142,21 @@ export async function GitHubBrand({
       <Line
         title={title}
         detail={
-          repository ? `Pull requests go to ${repository}.` : "Choose the repository of your site."
+          repository
+            ? `Connected · repository ${repository} · pull requests only, never merges`
+            : "Choose the repository of your site."
         }
       >
+        {repository && <span className="tag success">Connected</span>}
+        <form action={startGitHub}>
+          {hidden}
+          <button className="button">Choose repositories</button>
+        </form>
         <form action={disconnectGitHub}>
           {hidden}
-          <button className="button">Disconnect GitHub</button>
+          <button className="button" aria-label="Disconnect GitHub">
+            Disconnect
+          </button>
         </form>
       </Line>
       {repositories &&
@@ -204,6 +214,22 @@ export async function GoogleBrand({
     ) : (
       <span className="tag">Not switched on yet</span>
     );
+  // One Google sign-in serves both, so it ends for both.
+  const disconnect = (
+    <form action={disconnectGoogle}>
+      <Hidden brand={brand} place={place} />
+      <p>
+        Search Console and Analytics share one Google sign-in, so this disconnects both. Kyro
+        deletes its access at once. Imported history stays unless you tick the box.
+      </p>
+      <label className={styles.tick}>
+        <input type="checkbox" name="delete_data" /> Also delete the imported Google data
+      </label>
+      <button type="submit">Disconnect Google</button>
+    </form>
+  );
+  // A connection that waits for a choice or a new sign-in has no row button to end it.
+  const loose = connections.some((c) => c.status !== "active");
   return (
     <>
       {PRODUCTS.map((product) => {
@@ -233,6 +259,18 @@ export async function GoogleBrand({
               </a>
             </>
           );
+          if (!choose)
+            return (
+              <OpenLine
+                key={product.id}
+                title={`${product.name}${label}`}
+                detail={detail}
+                before={action}
+                label="Disconnect"
+              >
+                {disconnect}
+              </OpenLine>
+            );
         }
         const showChoice = found && (found.status === "choose_property" || (choose && found));
         return (
@@ -267,20 +305,14 @@ export async function GoogleBrand({
           </Line>
         );
       })}
-      {connections.length > 0 && (
-        <form action={disconnectGoogle} className={styles.line}>
-          <Hidden brand={brand} place={place} />
-          <div>
-            <strong>Disconnect Google{label}</strong>
-            <div className="muted">
-              Kyro deletes its access at once. Imported history stays unless you tick the box.
-            </div>
-            <label className={styles.tick}>
-              <input type="checkbox" name="delete_data" /> Also delete the imported Google data
-            </label>
-          </div>
-          <button type="submit">Disconnect</button>
-        </form>
+      {loose && (
+        <OpenLine
+          title={`Disconnect Google${label}`}
+          detail="Ends Kyro’s access to both."
+          label="Disconnect"
+        >
+          {disconnect}
+        </OpenLine>
       )}
     </>
   );

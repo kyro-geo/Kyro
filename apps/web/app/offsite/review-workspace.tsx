@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Info } from "@/components/info";
 import type { OffsiteAllowance, OffsiteDraft, Reviews } from "@/lib/api";
 
 import { createDraft, editDraft } from "./actions";
@@ -44,15 +45,23 @@ export function ReviewWorkspace({
     return () => clearTimeout(timer);
   }, [brand, draft, text]);
 
-  const begin = () =>
+  const begin = (wanted = language) =>
     start(async () => {
       setSaid({});
-      const reply = await createDraft(brand, "review", platform.platform, language);
+      const reply = await createDraft(brand, "review", platform.platform, wanted);
       if (reply.draft) {
         setDraft(reply.draft);
         setText(reply.draft.body);
       } else setSaid({ error: reply.error, upgrade: reply.upgrade });
     });
+  // The button that opened this workspace asked for the draft. Asking again for the same one this
+  // month returns it, uncounted, so a reload costs nothing.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    begin();
+  });
   const left =
     allowance && allowance.drafts_limit !== null
       ? Math.max(allowance.drafts_limit - allowance.drafts_used, 0)
@@ -68,19 +77,22 @@ export function ReviewWorkspace({
         </a>
       </div>
       <div className="row">
-        <label>
-          Language
-          <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-            {LANGUAGES.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className="button primary" onClick={begin} disabled={pending}>
-          {pending && !draft ? "Drafting…" : draft ? "Draft again" : "Draft request"}
-        </button>
+        <div className="segmented" role="group" aria-label="Language">
+          {LANGUAGES.map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={language === id}
+              disabled={pending}
+              onClick={() => {
+                setLanguage(id);
+                begin(id);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         <span className="muted">
           {left === null
             ? "No credits used."
@@ -129,10 +141,12 @@ export function ReviewWorkspace({
             <Remaining draft={draft} />
             {said.copied && <span role="status">{said.copied}</span>}
           </div>
-          <p className="note info">
-            Kyro never sends this. Send it yourself, only to customers who really used your service,
-            and never offer a discount or gift for a review.
-          </p>
+          <div className="titled muted">
+            <span>Kyro never sends this. Never offer a gift or discount for a review.</span>
+            <Info label="what to do next">
+              Send it yourself, only to customers who really used your service.
+            </Info>
+          </div>
         </>
       )}
     </section>

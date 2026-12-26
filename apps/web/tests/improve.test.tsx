@@ -106,15 +106,12 @@ describe("Improve Pages", () => {
       ],
     } as OptJob;
     render(<ImproveView {...base} task={{ ...task, job_id: "j" }} job={job} />);
-    const [ok, rejected, stale] = screen.getAllByRole("article", { name: "Proposed edit" }) as [
-      HTMLElement,
-      HTMLElement,
-      HTMLElement,
-    ];
-    expect(within(ok).getByRole("button", { name: "Accept" })).toBeTruthy();
-    expect(within(rejected).queryByRole("button", { name: "Accept" })).toBeNull();
-    expect(within(stale).getByText(/Page changed/)).toBeTruthy();
-    expect(within(stale).queryByRole("button", { name: "Accept" })).toBeNull();
+    // One of the three edits can be accepted: not the rejected one, not the stale one.
+    expect(screen.getAllByRole("button", { name: "Accept" })).toHaveLength(1);
+    expect(screen.getByText("1 rejected")).toBeTruthy();
+    expect(screen.getByText(/The page changed: rewrite again/)).toBeTruthy();
+    expect(decidable(edit({ verdict: "rejected" }))).toBe(false);
+    expect(decidable(edit({ stale: true }))).toBe(false);
     expect(decidable(edit({ decision: "accepted" }))).toBe(false);
   });
 

@@ -5,7 +5,7 @@
 }
 
 .page h1 {
-  font-size: 17px;
+  font-size: 26px;
 }
 
 .title {
@@ -23,9 +23,9 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
-  background: #3a3fcf;
-  color: #fff;
+  border-radius: var(--radius-s);
+  background: var(--color-button);
+  color: var(--color-button-text);
 }
 
 .steps {
@@ -57,7 +57,7 @@
   width: 30px;
   height: 30px;
   border: 2px solid var(--color-border);
-  border-radius: 15px;
+  border-radius: var(--radius-m);
   font-weight: 600;
 }
 
@@ -120,7 +120,7 @@
   margin: 10px 0;
   padding: 10px 12px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-s);
 }
 
 .topic summary,

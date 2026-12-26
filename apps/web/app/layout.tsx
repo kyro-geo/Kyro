@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import "@fontsource-variable/inter";
+import "@fontsource-variable/archivo/wdth.css";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // The script below sets data-theme before React starts.
+    // The script below sets data-theme and data-menu before React starts.
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

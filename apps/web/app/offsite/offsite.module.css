@@ -36,3 +36,57 @@
   padding: 0;
   list-style: none;
 }
+
+.reddit {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.communities,
+.posts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.communities {
+  margin-top: 8px;
+}
+
+.communities button {
+  justify-content: space-between;
+}
+
+.communities [aria-pressed="true"],
+.posts [aria-pressed="true"] {
+  background: var(--color-accent-soft);
+}
+
+.search {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.title {
+  min-width: 170px;
+  overflow-wrap: anywhere;
+}
+
+.fix {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.fix_button {
+  border-color: var(--color-error);
+  background: var(--color-error);
+  color: var(--color-surface);
+}
+
+@media (max-width: 1000px) {
+  .reddit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

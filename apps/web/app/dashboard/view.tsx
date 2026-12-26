@@ -2,18 +2,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AskAgain } from "@/app/setup/ask-again";
-import { Snapshot } from "@/app/competitors/view";
+import { Heading } from "@/components/info";
+import { PRIORITY_ORDER, PriorityTag } from "@/components/tags";
 import type {
   Brand,
   EngineScore,
+  OptTask,
   Result,
   ShareOfVoice,
   SiteReadiness,
   Visibility,
 } from "@/lib/api";
-import { date, dateTime, questionError, scanError } from "@/lib/words";
+import { date, questionError, scanError } from "@/lib/words";
 
 import styles from "./dashboard.module.css";
+import { type Engine, NamedBoard } from "./named-board";
 
 type Props = {
   brand: Brand;
@@ -27,10 +30,16 @@ type Props = {
   contradicted?: number;
   results: Result[] | "error";
   readiness: SiteReadiness | "checking" | "error" | null;
-  /** The engine whose answers are listed. Null before any question. */
-  engine?: Engine | null;
+  /** The engines that were asked, in the plan's order: the columns of the board. */
+  engines?: Engine[];
   /** Whether the plan asks every week; null when the plan could not be read. */
   weekly?: boolean | null;
+  /** How many answers were asked for this week, re-runs included. */
+  probes?: { runs: number; questions: number; engines: number } | null;
+  /** The owner's tasks, for Fix first. */
+  tasks?: OptTask[];
+  /** The tracked competitors, for Top 5 Competitors. */
+  competitors?: Rival[];
   /** The Google cards (FR-8.1: at the top) and graphs (below the measurements). */
   googleCards?: ReactNode;
   googleChannels?: ReactNode;
@@ -43,8 +52,9 @@ type Props = {
   actions?: ReactNode;
 };
 
-type Engine = { name: string };
-const ANY_ENGINE: Engine = { name: "the AI engine" };
+/** What a search data provider estimates, when one is switched on. Never guessed (BR-42). */
+type Estimate = { keywords: string; common: number; traffic: string };
+export type Rival = { id: string; domain: string; share?: number; estimate?: Estimate };
 
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
 export function DashboardView({
@@ -55,8 +65,11 @@ export function DashboardView({
   contradicted = 0,
   results,
   readiness,
-  engine,
+  engines = [],
   weekly,
+  probes = null,
+  tasks = [],
+  competitors = [],
   googleCards,
   googleChannels,
   googleDetails,
@@ -64,7 +77,6 @@ export function DashboardView({
   title = "Dashboard",
   actions,
 }: Props) {
-  const { name } = engine ?? ANY_ENGINE;
   const asOf = visibility !== "error" && visibility.index ? visibility.computed_at : null;
   return (
     <>
@@ -72,32 +84,40 @@ export function DashboardView({
         <div>
           <h1>{title}</h1>
           <p className="muted">
-            How often AI assistants name you, and how ready your website is
-            {asOf && ` · data as of ${dateTime(asOf)}`}
+            Your AI visibility and where your visitors come from
+            {asOf && ` · data as of ${date(asOf)}`}
           </p>
         </div>
         {actions && <div className="push">{actions}</div>}
       </div>
       {googleCards}
-      <div className={styles.columns}>
-        <div className={styles.stack}>
+      <div className={`${styles.columns} ${styles.main}`}>
+        <section className="card" aria-label="Your score">
           <IndexCard visibility={visibility} />
+          <hr />
           <ReadinessCard brand={brand} readiness={readiness} />
-        </div>
-        <div className={styles.stack}>
-          <EnginesCard brand={brand} scores={scores}>
-            {weekly === true && "Each question is asked once a week on every engine of your plan. "}
-            {weekly === false && "Free plan: your questions are asked once. "}
-            {engine
-              ? "The answers come from the engine makers’ official APIs with web search on. The apps your customers use can answer differently, and each answer can change from day to day."
-              : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
-          </EnginesCard>
-          {googleChannels}
-        </div>
+        </section>
+        <Named results={results} engines={engines} />
       </div>
       <div className={styles.columns}>
-        {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} name={name} />}
-        {changes ?? <FixFirst readiness={readiness} />}
+        <EnginesCard brand={brand} scores={scores}>
+          {probes && probes.runs > 0 && (
+            <>
+              <strong>{probes.runs} probes this week</strong> ({probes.questions} questions ×{" "}
+              {probes.engines} {probes.engines === 1 ? "engine" : "engines"}
+              {probes.runs > probes.questions * probes.engines &&
+                ", plus re-runs for answers that flip"}
+              ). About 93 per group are needed to confirm a 30% to 50% change.{" "}
+            </>
+          )}
+          {weekly === false && "Free plan: your questions are asked once. "}
+          Asked through the engine makers’ official APIs: the apps can answer differently.
+        </EnginesCard>
+        {googleChannels}
+      </div>
+      <div className={styles.columns}>
+        {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} />}
+        {changes ?? <FixFirst readiness={readiness} tasks={tasks} />}
       </div>
       {contradicted > 0 && (
         <p className={`note info ${styles.flat}`}>
@@ -107,8 +127,12 @@ export function DashboardView({
         </p>
       )}
       {googleDetails}
-      {changes && <FixFirst readiness={readiness} />}
-      <Questions results={results} name={name} />
+      {changes && (
+        <div className={styles.columns}>
+          <TopCompetitors sov={sov} competitors={competitors} />
+          <FixFirst readiness={readiness} tasks={tasks} />
+        </div>
+      )}
     </>
   );
 }
@@ -129,7 +153,7 @@ const weight = (value: number) => value.toFixed(2);
 function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
   if (visibility === "error")
     return (
-      <section className="card" aria-labelledby="index">
+      <section aria-labelledby="index">
         <h2 id="index">Combined Visibility Index</h2>
         <Failed what="the index" />
       </section>
@@ -138,11 +162,44 @@ function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
   const part = (share: number, name: string, value: number | null) =>
     `${weight(share)} × ${name} (${value === null ? "not measured" : Math.round(value)})`;
   return (
-    <section className="card" aria-labelledby="index">
-      <h2 id="index">Combined Visibility Index</h2>
-      <Ring value={index?.value ?? null} />
-      {!index ? (
-        <p className={`muted ${styles.center}`}>
+    <section aria-labelledby="index">
+      <Heading id="index" title="Combined Visibility Index">
+        {index && (
+          <>
+            <IndexChange visibility={visibility} />
+            <p>
+              95% band {Math.round(index.low)}–{Math.round(index.high)}, the coloured part of the
+              scale · across {both(engines)}
+              {left_out.length > 0 &&
+                `. Not in it, because this week has no score yet: ${both(left_out)}`}
+            </p>
+          </>
+        )}
+        <p>
+          CVI = {part(weights.measured, "Measured", measured)} +{" "}
+          {part(weights.readiness, "Readiness", readiness)} +{" "}
+          {part(weights.google, "Google presence", google)}
+        </p>
+        {missing.length > 0 && (
+          <p>
+            <strong>
+              {missing
+                .map((name) => PART_NAMES[name].replace(/^./, (l) => l.toUpperCase()))
+                .join(" and ")}{" "}
+              unavailable.
+            </strong>{" "}
+            {missing.includes("google") && "Kyro does not measure your place in Google yet. "}
+            The weight of {both(missing.map((name) => PART_NAMES[name]))} is spread over the other{" "}
+            {missing.length === 1 ? "parts" : "part"}.
+          </p>
+        )}
+        <p>The weights are a starting point. They have not been tested against results.</p>
+      </Heading>
+      <Gauge index={index} />
+      {index ? (
+        <Moved visibility={visibility} />
+      ) : (
+        <p className="muted">
           The index starts with the first measured answers.
           {readiness !== null && (
             <>
@@ -151,68 +208,40 @@ function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
             </>
           )}
         </p>
-      ) : (
-        <>
-          <IndexChange visibility={visibility} />
-          <p className={`muted ${styles.center}`}>
-            95% band {Math.round(index.low)}–{Math.round(index.high)} · across {both(engines)}
-            {left_out.length > 0 &&
-              `. Not in it, because this week has no score yet: ${both(left_out)}`}
-          </p>
-          <p className={`muted ${styles.center}`}>
-            Index = {part(weights.measured, "Measured", measured)} +{" "}
-            {part(weights.readiness, "Readiness", readiness)} +{" "}
-            {part(weights.google, "Google presence", google)}
-          </p>
-          {missing.length > 0 && (
-            <p className="note">
-              <strong>
-                {missing
-                  .map((name) => PART_NAMES[name].replace(/^./, (l) => l.toUpperCase()))
-                  .join(" and ")}{" "}
-                unavailable.
-              </strong>{" "}
-              {missing.includes("google") && "Kyro does not measure your place in Google yet. "}
-              The weight of {both(missing.map((name) => PART_NAMES[name]))} is spread over the other{" "}
-              {missing.length === 1 ? "parts" : "part"}.
-            </p>
-          )}
-          <p className="muted">
-            The weights are a starting point. They have not been tested against results.
-          </p>
-        </>
       )}
     </section>
   );
 }
 
+const points = (visibility: Visibility) =>
+  Math.round(visibility.index!.value) - Math.round(visibility.previous!.value);
+
+/** The change in one line; what it means is behind the card's i. */
+function Moved({ visibility }: { visibility: Visibility }) {
+  const { previous, change } = visibility;
+  if (!previous || !change) return null;
+  const by = points(visibility);
+  const noise = change === "within_noise";
+  return (
+    <p>
+      <strong className={noise ? styles.noise : undefined}>
+        {(noise ? by > 0 : change === "up") ? "▲ " : (noise ? by < 0 : true) ? "▼ " : ""}
+        {by > 0 ? "+" : ""}
+        {by} vs last week{noise && " · within noise"}
+      </strong>
+    </p>
+  );
+}
+
 /** Algorithm 2: up or down only when the two bands do not overlap. */
 function IndexChange({ visibility }: { visibility: Visibility }) {
-  const { index, previous, change } = visibility;
-  if (!index || !previous || !change)
-    return (
-      <p className={`muted ${styles.center}`}>
-        No earlier week with the same engines and parts to compare with yet.
-      </p>
-    );
-  const points = Math.round(index.value) - Math.round(previous.value);
-  const moved = `${points > 0 ? "+" : ""}${points} vs the week of ${date(previous.week)}`;
+  const { previous, change } = visibility;
+  if (!previous || !change)
+    return <p>No earlier week with the same engines and parts to compare with yet.</p>;
   return change === "within_noise" ? (
-    <p className={styles.center}>
-      <strong>{moved} · within noise</strong>
-      <br />
-      <span className="muted">
-        The bands of the two weeks overlap, so this is not a confirmed change.
-      </span>
-    </p>
+    <p>The band overlaps last week’s, so this is not yet a confirmed change.</p>
   ) : (
-    <p className={styles.center}>
-      <strong>
-        {change === "up" ? "▲" : "▼"} {moved}
-      </strong>
-      <br />
-      <span className="muted">The bands of the two weeks do not overlap.</span>
-    </p>
+    <p>The bands of the two weeks do not overlap.</p>
   );
 }
 
@@ -231,7 +260,10 @@ function EnginesCard({
   );
   return (
     <section className="card" aria-labelledby="engines">
-      <h2 id="engines">Measured Score per engine</h2>
+      <Heading id="engines" title="Measured Score per engine">
+        <p>{children}</p>
+        <p>Alerts fire only when a new Wilson interval does not overlap the previous one.</p>
+      </Heading>
       {scores === "error" ? (
         <Failed what="your scores" />
       ) : !asked.length ? (
@@ -249,25 +281,14 @@ function EnginesCard({
             ))}
           </ul>
           {lost.length > 0 && <AskAgain brand={brand.id} label="Ask the missing questions again" />}
-          <details>
-            <summary>How this score is made</summary>
-            <p className="muted">
-              35% how often you are named, 25% how often your website is a source, 20% how early you
-              are named, 20% the tone. These weights are a starting point and have not been tested
-              against results. The band is the range the real value can be in with this number of
-              answers. Models:{" "}
-              {asked.map((s) => `${s.engine_name} ${s.model_id ?? "not known yet"}`).join(", ")}.
-            </p>
-          </details>
         </>
       )}
-      <p className="note info">{children}</p>
     </section>
   );
 }
 
 function EngineRow({ score }: { score: EngineScore }) {
-  const { progress, measured, low, high, answers, mentions } = score;
+  const { progress, measured, low, high, answers } = score;
   const name = score.engine_name;
   if (progress.waiting > progress.lost) {
     const done = progress.questions - progress.waiting;
@@ -293,8 +314,7 @@ function EngineRow({ score }: { score: EngineScore }) {
           <>
             <span className="muted">
               95% band {Math.round(low)}–{Math.round(high)} · {answers}{" "}
-              {answers === 1 ? "answer" : "answers"}, {mentions} {mentions === 1 ? "names" : "name"}{" "}
-              you
+              {answers === 1 ? "probe" : "probes"}
             </span>
             <strong className="push">{Math.round(measured)}</strong>
           </>
@@ -303,7 +323,15 @@ function EngineRow({ score }: { score: EngineScore }) {
         )}
       </p>
       {measured != null && <Bar share={measured / 100} />}
-      {measured != null && score.previous && <Change score={score} previous={score.previous} />}
+      {measured != null && score.previous && score.change !== "within_noise" && (
+        <Change score={score} previous={score.previous} />
+      )}
+      {score.previous_model_id && score.model_id && score.previous_model_id !== score.model_id && (
+        <p className="muted">
+          The model changed from {score.previous_model_id} to {score.model_id}, which can move the
+          score by itself.
+        </p>
+      )}
       {missing > 0 && (
         <p className="muted">
           {measured == null && progress.unread > 0
@@ -317,32 +345,113 @@ function EngineRow({ score }: { score: EngineScore }) {
 }
 
 function VoiceCard({ sov }: { sov: ShareOfVoice | "error" }) {
-  const latest = sov === "error" ? undefined : sov.weeks.at(-1);
-  const you = sov === "error" ? undefined : sov.businesses.find((b) => b.is_own);
+  const shown = sov === "error" ? [] : sov.businesses.filter((b) => b.current);
+  const you = shown.find((b) => b.is_own);
+  const rows = you ? [you, ...shown.filter((b) => !b.is_own)] : [];
+  const percent = (share: number) => Math.round(share * 100);
+  const overlap = rows.find(
+    (b) =>
+      !b.is_own && b.current!.share > you!.current!.share && b.current!.low <= you!.current!.high,
+  );
   return (
     <section className="card" aria-labelledby="voice">
-      <h2 id="voice">Share of voice vs competitors</h2>
+      <div className="row">
+        <h2 id="voice">Share of voice vs competitors</h2>
+        {you && <span className="muted push">{you.current!.n} answers · 95% bands</span>}
+      </div>
       {sov === "error" ? (
         <Failed what="your share of voice" />
-      ) : !latest || !you?.current ? (
+      ) : !you ? (
         <p className="muted">
           Not measured yet. It appears after the first full week of answers from every engine of
           your plan.
         </p>
       ) : (
         <>
-          <Snapshot sov={sov} latest={latest} />
-          {you.rank_within_noise && (
+          <ul className={styles.parts}>
+            {rows.map((b) => (
+              <li key={b.competitor_id ?? "you"} className={styles.voice}>
+                <span>{b.is_own ? "You" : b.name}</span>
+                <Bar share={b.current!.share} />
+                <strong>{percent(b.current!.share)}%</strong>
+                <span className="muted">
+                  ({percent(b.current!.low)}–{percent(b.current!.high)})
+                </span>
+              </li>
+            ))}
+          </ul>
+          {overlap && (
             <p className="muted">
-              Your band overlaps a competitor’s, so your place among them is not certain.
+              Your band overlaps {overlap.name}, so you are not clearly behind.
             </p>
           )}
-          {sov.businesses.length === 1 && (
-            <p className="muted">Add a competitor to compare your share with theirs.</p>
+          {rows.length === 1 && (
+            <p className="muted">
+              <Link href="/competitors">Add a competitor</Link> to compare your share with theirs.
+            </p>
           )}
         </>
       )}
-      <p>
+    </section>
+  );
+}
+
+/** Measured share of answers for each rival. Search estimates only when a provider gives them. */
+function TopCompetitors({ sov, competitors }: { sov: Props["sov"]; competitors: Rival[] }) {
+  const shares = new Map(
+    sov && sov !== "error"
+      ? sov.businesses.map((b) => [b.competitor_id, b.current?.share ?? null])
+      : [],
+  );
+  const rows = competitors
+    .map((c) => ({ ...c, share: c.share ?? shares.get(c.id) ?? null }))
+    .sort((a, b) => (b.share ?? -1) - (a.share ?? -1))
+    .slice(0, 5);
+  const estimated = rows.some((c) => c.estimate);
+  return (
+    <section className="card" aria-labelledby="top-competitors">
+      <div className="row">
+        <Heading id="top-competitors" title="Top 5 Competitors">
+          {estimated && "Keywords, common keywords and traffic are estimates from search data. "}
+          “of AI answers” is measured from your tracked questions.
+        </Heading>
+        {estimated && <span className="tag success push">Estimated from Google rankings</span>}
+      </div>
+      {rows.length === 0 ? (
+        <p className="muted">No competitors yet.</p>
+      ) : (
+        <ol className={styles.rivals}>
+          {rows.map((c, i) => (
+            <li key={c.id}>
+              <span className={styles.place} aria-hidden="true">
+                {i + 1}
+              </span>
+              <div>
+                <strong>{c.domain}</strong>
+                {c.estimate && (
+                  <div className="muted">
+                    {c.estimate.keywords} keywords · {c.estimate.common} common
+                  </div>
+                )}
+              </div>
+              <div className={styles.figures}>
+                {c.estimate && (
+                  <>
+                    <strong>{c.estimate.traffic}</strong>
+                    <div className="muted">est. traffic</div>
+                  </>
+                )}
+                <div className="muted">
+                  {c.share === null
+                    ? "Not measured yet"
+                    : `${Math.round(c.share * 100)}% of AI answers`}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="muted">
         <Link href="/competitors">Open Competitors</Link>
       </p>
     </section>
@@ -359,46 +468,41 @@ function Change({
 }) {
   const since = `week of ${date(previous.week)}`;
   const before = `${Math.round(previous.measured)} (band ${Math.round(previous.low)}–${Math.round(previous.high)})`;
-  const model =
-    score.previous_model_id && score.model_id && score.previous_model_id !== score.model_id
-      ? ` The model changed from ${score.previous_model_id} to ${score.model_id}, which can move the score by itself.`
-      : "";
   return (
     <p className="muted">
       {score.change === "within_noise"
         ? `Within noise: the bands overlap with the ${since}, ${before}.`
         : `${score.change === "up" ? "Up" : "Down"} beyond noise since the ${since}, ${before}: the bands do not overlap.`}
-      {model}
     </p>
   );
 }
 
-function Ring({ value }: { value: number | null }) {
-  const length = 2 * Math.PI * 60;
+/** The score and the range it probably lies in, on a scale that stands up like a level. */
+function Gauge({ index }: { index: Visibility["index"] }) {
+  if (!index)
+    return (
+      <div className={styles.gauge}>
+        <p>Not measured yet</p>
+        <div className={styles.level} aria-hidden="true" />
+      </div>
+    );
+  const [value, low, high] = [index.value, index.low, index.high].map(Math.round) as [
+    number,
+    number,
+    number,
+  ];
   return (
-    <div className={styles.ring}>
-      <svg viewBox="0 0 144 144" aria-hidden="true">
-        <circle cx="72" cy="72" r="60" stroke="var(--color-accent-soft)" />
-        {value !== null && value > 0 && (
-          <circle
-            cx="72"
-            cy="72"
-            r="60"
-            stroke="var(--color-button)"
-            strokeDasharray={`${(value / 100) * length} ${length}`}
-            transform="rotate(-90 72 72)"
-          />
-        )}
-      </svg>
+    <div className={styles.gauge}>
       <div>
-        {value === null ? (
-          <span>Not measured yet</span>
-        ) : (
-          <>
-            <strong>{Math.round(value)}</strong>
-            <span>/ 100</span>
-          </>
-        )}
+        <strong>{value}</strong>
+        <span>/ 100</span>
+      </div>
+      <div className={styles.level} aria-hidden="true">
+        <i style={{ bottom: `${low}%`, height: `${high - low}%` }} />
+        <b style={{ bottom: `${value}%` }} />
+        <span>100</span>
+        <span>50</span>
+        <span>0</span>
       </div>
     </div>
   );
@@ -417,23 +521,13 @@ const PARTS = [
   ["relevance", "Relevance"],
   ["entity", "Brand Clarity"],
   ["faq", "FAQ Coverage"],
-  ["access", "Structured Data and Access"],
+  ["access", "Structured Data"],
 ] as const;
-
-const BANDS = {
-  critical: "Critical",
-  foundation: "Foundation",
-  good: "Good",
-  excellent: "Excellent",
-};
 
 function ReadinessCard({ brand, readiness }: { brand: Brand; readiness: Props["readiness"] }) {
   return (
-    <section className="card" aria-labelledby="readiness">
-      <h2 id="readiness">Website readiness</h2>
-      <p className="muted">
-        A checklist of your own pages. It is an estimate, not a measured result.
-      </p>
+    <section aria-labelledby="readiness">
+      <h2 id="readiness">Readiness breakdown</h2>
       {readiness === "error" ? (
         <Failed what="the readiness check" />
       ) : readiness === "checking" ? (
@@ -457,10 +551,6 @@ function ReadinessCard({ brand, readiness }: { brand: Brand; readiness: Props["r
 function ReadinessBody({ report }: { report: SiteReadiness }) {
   return (
     <>
-      <p className="row">
-        <strong className={styles.points}>{Math.round(report.score)}</strong> / 100
-        <span className="tag">{BANDS[report.band]}</span>
-      </p>
       <ul className={styles.parts}>
         {PARTS.map(([id, name]) => {
           const checks = report.checks.filter((check) => check.category === id);
@@ -470,32 +560,15 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
             <li key={id}>
               <span>{name}</span>
               <Bar share={most ? points / most : 0} low={points < most / 2} />
-              <strong>
-                {round(points)}
-                <small> of {round(most)}</small>
+              <strong title={`${round(points)} of ${round(most)} points`}>
+                {most ? Math.round((points / most) * 100) : "–"}
               </strong>
             </li>
           );
         })}
       </ul>
-      <details>
-        <summary>All checks</summary>
-        <ul className={styles.checks}>
-          {report.checks.map((check) => (
-            <li key={check.id}>
-              <strong>{check.label}</strong>{" "}
-              {check.max_points
-                ? `${round(check.points)} of ${round(check.max_points)} points`
-                : "not scored"}
-              <br />
-              <span className="muted">{check.detail}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
-      <p className="muted">
-        Source: {report.pages_read} {report.pages_read === 1 ? "page" : "pages"} of your website ·
-        data as of {dateTime(report.computed_at)}
+      <p>
+        <Link href="/scan">View all checks</Link>
       </p>
     </>
   );
@@ -504,7 +577,7 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
 const round = (points: number) => Math.round(points * 10) / 10;
 
 /** Who appears in the answers, the customer included, counted once for each answer. */
-function NamedInstead({ results, name }: { results: Props["results"]; name: string }) {
+function NamedInstead({ results }: { results: Props["results"] }) {
   let body: ReactNode;
   const read = results === "error" ? [] : results.filter((result) => result.read);
   if (results === "error") body = <Failed what="the businesses" />;
@@ -533,9 +606,6 @@ function NamedInstead({ results, name }: { results: Props["results"]; name: stri
             </li>
           ))}
         </ul>
-        <p className="muted">
-          Number of answers that name each business. Source: {name}’s answers below.
-        </p>
       </>
     ) : (
       <p>The answers named no business.</p>
@@ -543,13 +613,44 @@ function NamedInstead({ results, name }: { results: Props["results"]; name: stri
   }
   return (
     <section className="card" aria-labelledby="named">
-      <h2 id="named">Who {name} names</h2>
+      <Heading id="named" title="Who the answers name">
+        Number of answers that name each business, over every engine that was asked.
+      </Heading>
       {body}
     </section>
   );
 }
 
-function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
+/** Where each kind of task is done. */
+const TASK_HREF = (task: OptTask) =>
+  task.module === "blog_writer"
+    ? `/blog-writer?topic=${task.id}`
+    : task.module === "off_site"
+      ? "/offsite#gaps"
+      : `/improve?task=${task.id}`;
+
+function FixFirst({ readiness, tasks }: { readiness: Props["readiness"]; tasks: OptTask[] }) {
+  const open = tasks
+    .filter((task) => task.status === "open" || task.status === "in_progress")
+    .sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3))
+    .slice(0, 3);
+  if (open.length)
+    return (
+      <section className="card" aria-labelledby="fix">
+        <h2 id="fix">Fix first</h2>
+        <ol className={styles.fixes}>
+          {open.map((task) => (
+            <li key={task.id}>
+              <PriorityTag priority={task.priority} />
+              <span className={styles.task}>{task.title}</span>
+              <Link href={TASK_HREF(task)} aria-label={`Open: ${task.title}`}>
+                Open
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
   const report = readiness && typeof readiness === "object" ? readiness : null;
   const fixes = (report?.checks ?? [])
     .map((check) => ({ ...check, lost: check.max_points - check.points }))
@@ -558,7 +659,10 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
     .slice(0, 4);
   return (
     <section className="card" aria-labelledby="fix">
-      <h2 id="fix">Fix first</h2>
+      <Heading id="fix" title="Fix first">
+        Ordered by the readiness points that are missing. A fix makes your pages easier to find and
+        quote. It does not promise that an assistant will name you.
+      </Heading>
       {!report ? (
         <p>Kyro lists the first fixes when your website has been checked.</p>
       ) : !fixes.length ? (
@@ -579,87 +683,40 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
               </li>
             ))}
           </ol>
-          <p className="muted">
-            Ordered by the readiness points that are missing. A fix makes your pages easier to find
-            and quote. It does not promise that an assistant will name you.
-          </p>
         </>
       )}
     </section>
   );
 }
 
-function Questions({ results, name }: { results: Props["results"]; name: string }) {
+const SHOWN = 10;
+
+/** The main board: where the answers name the business, question by question. */
+function Named({ results, engines }: { results: Props["results"]; engines: Engine[] }) {
+  const questions = results === "error" ? [] : [...new Set(results.map((r) => r.prompt_id))];
+  const shown = new Set(questions.slice(0, SHOWN));
   return (
     <section className="card" aria-labelledby="questions">
-      <h2 id="questions">Questions and answers</h2>
+      <Heading id="questions" title="Where you are named">
+        A dark tile is an answer that names your business. A light tile does not. An empty tile has
+        no answer yet. Press a tile to read the answer and its sources.
+      </Heading>
       {results === "error" ? (
         <Failed what="the answers" />
       ) : !results.length ? (
         <p>No question has been asked yet.</p>
       ) : (
-        <ul className={styles.questions}>
-          {results.map((result) => (
-            <li key={`${result.question}-${result.engine}-${result.run_no}`}>
-              <QuestionRow result={result} name={name} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <NamedBoard results={results.filter((r) => shown.has(r.prompt_id))} engines={engines} />
+          <p>
+            <Link href="/queries">
+              {questions.length > SHOWN
+                ? `See all ${questions.length} questions`
+                : "Open AI Queries"}
+            </Link>
+          </p>
+        </>
       )}
     </section>
   );
-}
-
-function QuestionRow({ result, name }: { result: Result; name: string }) {
-  return (
-    <details>
-      <summary>
-        <span>
-          {result.question} {result.is_branded && <span className="tag">Contains your name</span>}
-        </span>
-        <Outcome result={result} />
-      </summary>
-      {result.answer ? (
-        <>
-          <p className="muted">
-            {name}’s answer{result.answered_at && `, ${dateTime(result.answered_at)}`}, written by
-            AI
-          </p>
-          {/* Plain text: nothing in an answer is drawn as HTML or run. */}
-          <div className={styles.answer} dir="auto">
-            {result.answer}
-          </div>
-          <h3>Sources</h3>
-          {result.sources.length ? (
-            <ol className={styles.sources}>
-              {result.sources.map((source) => (
-                <li key={source.url}>
-                  <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">
-                    {source.title || source.domain}
-                  </a>{" "}
-                  <span className="muted">{source.domain}</span>{" "}
-                  {source.is_own && <span className="tag success">Your website</span>}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="muted">{name} gave no sources for this answer.</p>
-          )}
-        </>
-      ) : (
-        <p className="muted">
-          {result.status === "failed" ? questionError(result.error_code) : "Not answered yet."}
-        </p>
-      )}
-    </details>
-  );
-}
-
-function Outcome({ result }: { result: Result }) {
-  if (result.status === "failed") return <span className="tag error">No answer</span>;
-  if (result.status !== "succeeded") return <span className="tag">Waiting</span>;
-  if (!result.read)
-    return <span className="tag warning">{result.error_code ? "Not read" : "Reading"}</span>;
-  if (!result.mentioned) return <span className="tag warning">Not named</span>;
-  return <span className="tag success">Named, position {result.rank}</span>;
 }

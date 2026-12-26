@@ -4,8 +4,8 @@ import { noSidewaysScroll } from "./helpers";
 
 /** The public site (S-1, S-2, FR-9.1): every page works logged out, in both themes and at 360 px. */
 const PAGES = [
-  { path: "/", heading: "Get your brand into AI answers", draft: false },
-  { path: "/pricing", heading: "Plans you can read in one minute", draft: false },
+  { path: "/", heading: "Know if AI recommends you", draft: false },
+  { path: "/pricing", heading: "Start free. Pay when it earns its place.", draft: false },
   { path: "/docs", heading: "How Kyro works, and how to get the most from it", draft: false },
   { path: "/docs/cvi", heading: "Visibility score (CVI)", draft: false },
   { path: "/blog", heading: "Learn how AI search picks its answers", draft: false },
@@ -94,7 +94,7 @@ test("the menu works at 360 px with the keyboard", async ({ browser, baseURL }) 
   const context = await browser.newContext({ baseURL, viewport: { width: 360, height: 800 } });
   const page = await context.newPage();
   await page.goto("/terms");
-  const menu = page.getByText("Menu", { exact: true });
+  const menu = page.locator("summary", { hasText: "Menu" });
   await menu.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Pricing" }).first()).toBeVisible();
@@ -103,21 +103,21 @@ test("the menu works at 360 px with the keyboard", async ({ browser, baseURL }) 
 
 test("the pricing toggles change every price to the configured one (FT-105)", async ({ page }) => {
   await page.goto("/pricing");
-  const plans = page.getByRole("list", { name: "Plans" });
-  await expect(plans).toContainText("Rs 3,999 /month");
+  const plans = page.locator("table", { hasText: "Starter" });
+  await expect(plans).toContainText(/Rs 3,999\s*\/month/);
   await page.getByRole("link", { name: "USD" }).click();
-  await expect(plans).toContainText("$19 /month");
-  await expect(plans).toContainText("$49 /month");
+  await expect(plans).toContainText(/\$19\s*\/month/);
+  await expect(plans).toContainText(/\$49\s*\/month/);
   await page.getByRole("link", { name: /Yearly/ }).click();
-  await expect(plans).toContainText("$190 /year");
-  await expect(plans).toContainText("$990 /year");
+  await expect(plans).toContainText(/\$190\s*\/year/);
+  await expect(plans).toContainText(/\$990\s*\/year/);
   await expect(page.getByText("Test mode: no real payment is taken yet.")).toBeVisible();
 });
 
-test("Analyze my website carries the address into sign-up (FR-9.3)", async ({ page }) => {
+test("the address box carries the address into sign-up (FR-9.3)", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Your website").first().fill("https://www.example.com/about");
-  await page.getByRole("button", { name: "Analyze my website" }).first().click();
+  await page.getByRole("button", { name: "Check my business" }).first().click();
   await expect(page).toHaveURL(/\/signup\?site=/);
   await expect(page.getByText("setup starts with")).toContainText("example.com");
 });

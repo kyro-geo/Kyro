@@ -4,6 +4,7 @@ import type { Brand, BrandOverview } from "@/lib/api";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
+import { Icon } from "./icon";
 
 /** The header's brand menu (S-17, FR-10.13): brands, "+ Add brand" while slots remain, otherwise
  * locked with the plan that has more, and "Manage brands". Everything comes from the server. */
@@ -58,7 +59,7 @@ export function BrandSwitcher({
         ) : (
           <Link href="/settings?tab=billing">
             <b>
-              <span aria-hidden="true">🔒</span> Add brand
+              <Icon name="lock" size={15} /> Add brand
             </b>
             <small>
               {limit === 1

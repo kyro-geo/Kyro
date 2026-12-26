@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Info } from "@/components/info";
 import type { OffsiteAllowance, OffsiteDraft, RedditPanel } from "@/lib/api";
 
 import { createDraft, editDraft } from "./actions";
@@ -55,6 +56,14 @@ export function ReplyWorkspace({
         setText(reply.draft.body);
       } else setSaid({ error: reply.error, upgrade: reply.upgrade });
     });
+  // The button that opened this workspace asked for the draft. Asking again for the same one this
+  // month returns it, uncounted, so a reload costs nothing.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    begin();
+  });
   const left =
     allowance && allowance.drafts_limit !== null
       ? Math.max(allowance.drafts_limit - allowance.drafts_used, 0)
@@ -150,13 +159,16 @@ export function ReplyWorkspace({
             <Remaining draft={draft} />
             {said.copied && <span role="status">{said.copied}</span>}
           </div>
-          <ThreadStatus brand={brand} thread={thread.key} status={thread.status} />
-          <p className="note info">
-            Kyro never posts for you. Read the thread and the community rules, post it yourself,
-            then mark it as posted. Do not post the same text in several communities.
-          </p>
+          <div className="titled muted">
+            <span>Kyro never posts for you.</span>
+            <Info label="what to do next">
+              Read the thread and the community rules, post it yourself, then mark it as posted. Do
+              not post the same text in several communities.
+            </Info>
+          </div>
         </>
       )}
+      <ThreadStatus brand={brand} thread={thread.key} status={thread.status} />
     </section>
   );
 }

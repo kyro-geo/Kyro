@@ -1,4 +1,5 @@
 import { LockedButton } from "@/components/locks";
+import { Info } from "@/components/info";
 import type { OffsiteAllowance, Reviews } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
 
@@ -32,11 +33,11 @@ export function ReviewsSection(props: {
   const rows = reviews.rows;
   return (
     <Section {...head} badge={rows.filter((r) => r.current).length}>
-      <p className="muted">
-        AI engines often cite review pages when they recommend a business. Kyro shows the ones AI
-        cites for your questions and drafts a message you send yourself to real customers, asking
-        for an honest review. Never offer anything in return.
-      </p>
+      <Info label="How review requests work" text>
+        AI engines often cite review pages when they recommend a business. Kyro shows which ones
+        apply to you and drafts a message you can send to real customers asking for an honest
+        review. Never offer anything in return.
+      </Info>
       {rows.length === 0 ? (
         <p className="muted">
           {reviews.week === null
@@ -64,8 +65,16 @@ export function ReviewsSection(props: {
                     {r.current ? `Cited in ${r.why.replace(/^cited in /, "")}` : "Not cited now"}
                   </td>
                   <td className={styles.status}>
-                    <span className="tag">{REVIEW_STATUS[r.status]}</span>
-                    <ReviewStatus brand={props.brand} platform={r.platform} status={r.status} />
+                    {r.status === "verified" ? (
+                      <span className="tag success">{REVIEW_STATUS[r.status]}</span>
+                    ) : (
+                      <ReviewStatus
+                        key={r.status}
+                        brand={props.brand}
+                        platform={r.platform}
+                        status={r.status}
+                      />
+                    )}
                   </td>
                   <td className={styles.actions}>
                     {!r.current ? null : props.draftLock ? (

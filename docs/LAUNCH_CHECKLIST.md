@@ -13,7 +13,7 @@ Last updated: 23 December 2026 (Phase 14). Everything the team must supply, in o
 | Item | Status | Evidence or blocker |
 |---|---|---|
 | Legal pages live | Built, not verified | Terms, Privacy, Refund and Cookie pages are on the site, marked "Draft: to be reviewed by the team". They need the team's legal review and the company's legal name (Q-010, Q-004). |
-| Payment providers approved | Blocked | Stripe runs in test mode only and live mode needs a company in a supported country (Q-004). Stripe test mode is set up (Q-016). Safepay opens its sandbox checkout, but no sandbox payment has been completed yet (Q-017, D-109). |
+| Payment providers approved | Blocked | Stripe runs in test mode only and live mode needs a company in a supported country (Q-004). Stripe test mode is set up (Q-016). Safepay opens its sandbox checkout, but no sandbox payment has been completed yet (Q-017, D-109). When live mode starts, write `public-config.json` again, so the public pages stop saying "test mode" during an outage (D-132). |
 | Backups tested | Not started | Supabase backups and point-in-time recovery need the hosted project (Q-006). No restore has been tested. |
 | Alerts tested | Built, not verified | Alerts are raised into `ops_alerts` and shown in the admin console (Phase 2), including `weekly_email_failed`. They are not yet emailed to the team: that needs the sending domain (Q-019) and is in the backlog. |
 | Spend caps set | Built, not verified | Daily global and per-user caps exist (`SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD`, BR-30) with development values ($1 and $0.50). Production values need the team's budget (Q-006). |

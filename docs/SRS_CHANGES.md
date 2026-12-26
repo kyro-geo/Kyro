@@ -190,3 +190,7 @@ FR-9.1: the landing page opens with a board of sample answers, labelled as a sam
 ## SC-61 (D-131): Explanations behind an "i", and Settings
 
 Add to S-3 to S-18: "An explanation of a heading may stand behind an "i" that opens on a press or with the keyboard. Errors, missing data and warnings before a permanent action are always shown." In FR-10.9, add: "The email address is part of the profile form. Saving a new address sends a link to the old and to the new address, and the address changes after both are opened." In FR-10.18, add: "A switch saves when it is pressed." In FR-7.1 and FR-7.8, add: "Opening a workspace makes its draft, which counts once in the month."
+
+## SC-62 (D-132): Prices without the API, and the Documentation
+
+In FR-9.4 and FR-9.5, add: "When the API cannot be reached, the public pages show a copy of the plans configuration and the scoring method. An automated test compares the copy with the database." In FR-9.5, add: "Each page starts with a one-line summary. Procedures are numbered steps."

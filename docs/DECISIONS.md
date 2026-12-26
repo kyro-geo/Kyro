@@ -1901,3 +1901,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none. No new call to a provider, and no change to the API, limits or credits.
 - **SRS replacement text:** SC-61.
 - **Reversible:** yes. Revert the merge commit.
+
+## D-132: The public site keeps a checked copy of the plans, and the Documentation says what exists
+
+- **Date:** 27 December 2026
+- **Affects:** D-082, D-131, FR-9.1, FR-9.4, FR-9.5, BR-27, BR-42
+- **Problem and evidence:** the live site has no hosted API yet, so its pricing page showed "Prices could not be loaded" and the Documentation showed no plan, credit cost or weight. The same would happen to a customer during any outage of the API. The Documentation also said that Blog Writer and Off-Site are "not built", which has been wrong since 23 December.
+- **Options:** A) wait for the hosted API; B) write the prices into the web app; C) keep a copy of what `GET /api/plans` and `GET /api/method` answer, written from the migrations and compared with them in CI, and use it only when the API cannot be reached.
+- **Decision:** C. The copy is `apps/web/lib/public-config.json`. `supabase/tests/test_public_config.py` writes it and fails when a migration changes a price, a limit or a weight and the copy does not. The API always comes first. Checkout, limits and credits never read the copy. After billing goes live, the copy still says "test mode", so it must be written again then.
+- **Also:** the team's wording for the first lines of the landing page and of "Watch the four moves". The footer keeps one line: the project, no guarantee, no affiliation. The pricing page and the Documentation still say that payments are in test mode, and every Documentation page still has the full no-guarantee statement (BR-27).
+- **Documentation:** every page is shorter, starts with one line that says what it is for, and shows procedures as numbered steps. New pages: Key terms, Security and your data. "Results" moved to Improve.
+- **Customer effect:** prices are always shown, and the Documentation matches the product.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-62.
+- **Reversible:** yes.

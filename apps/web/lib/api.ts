@@ -4,6 +4,7 @@ import type { components, paths } from "@kyro/shared";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import saved from "@/lib/public-config.json";
 import { accessToken } from "@/lib/session";
 
 type Schemas = components["schemas"];
@@ -149,11 +150,17 @@ async function publicGet<T>(path: string): Promise<T | null> {
   }
 }
 
-/** The plans configuration for the public site (FR-9.4). Null when the API cannot be reached. */
-export const publicCatalog = () => publicGet<Catalog>("/plans");
+/**
+ * The plans configuration for the public site (FR-9.4). When the API cannot be reached, the copy in
+ * public-config.json is shown: supabase/tests/test_public_config.py writes it from the migrations
+ * and fails when it differs from them, so it is never typed by hand (D-132).
+ */
+export const publicCatalog = async (): Promise<Catalog> =>
+  (await publicGet<Catalog>("/plans")) ?? (saved.catalog as Catalog);
 
-/** The scoring method's weights and limits, for Documentation (FR-9.5). */
-export const publicMethod = () => publicGet<Method>("/method");
+/** The scoring method's weights and limits, for Documentation (FR-9.5), with the same copy. */
+export const publicMethod = async (): Promise<Method> =>
+  (await publicGet<Method>("/method")) ?? saved.method;
 
 export type UnsubscribeResult = "weekly_email" | "all" | "invalid" | "failed";
 

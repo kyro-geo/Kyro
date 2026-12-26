@@ -185,4 +185,8 @@ FR-9.3: the button of the address box reads "Check my business". FR-8.1: the das
 
 ## SC-60 (D-130): The board, the plan table and the foldable menu
 
-Applies when `design/matrix` is merged. FR-9.1: the landing page opens with a board of sample answers, labelled as a sample. FR-9.4: the plans are one table with a button that shows every feature; on small screens they are a list of cards. FR-8.1: beside the Combined Visibility Index the dashboard shows "Where you are named": the tracked questions against the engines of the plan, from the latest measured week, where each tile opens the answer and its sources. The side menu can be folded to its icons.
+FR-9.1: the landing page opens with a board of sample answers, labelled as a sample. FR-9.4: the plans are one table with a button that shows every feature; on small screens they are a list of cards. FR-8.1: beside the Combined Visibility Index the dashboard shows "Where you are named": the tracked questions against the engines of the plan, from the latest measured week, where each tile opens the answer and its sources. The side menu can be folded to its icons.
+
+## SC-61 (D-131): Explanations behind an "i", and Settings
+
+Add to S-3 to S-18: "An explanation of a heading may stand behind an "i" that opens on a press or with the keyboard. Errors, missing data and warnings before a permanent action are always shown." In FR-10.9, add: "The email address is part of the profile form. Saving a new address sends a link to the old and to the new address, and the address changes after both are opened." In FR-10.18, add: "A switch saves when it is pressed." In FR-7.1 and FR-7.8, add: "Opening a workspace makes its draft, which counts once in the month."

@@ -71,7 +71,7 @@ Some of these are part of the layout that stays. The theme can restyle them but 
 
 The owner compared four themes in two rounds and chose Vitrine with its own layout, with the moving walk-through of the original page in "From a web address to a clear next step" (D-129). The previews and the other themes were removed. `docs/DESIGN.md` describes the design as built.
 
-Later the same day the owner had Vitrine taken off `main` and chose the board, in the colours of Vitrine, as the final design (D-130). It is on the branch `design/matrix`.
+Later the same day the owner had Vitrine taken off `main` and chose the board, in the colours of Vitrine, as the final design (D-130). It went to `main` with the layout of the prototype (D-131).
 
 What happened to the ten problems:
 

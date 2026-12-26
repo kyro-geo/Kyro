@@ -1879,3 +1879,23 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none. The board uses answers that are already stored.
 - **SRS replacement text:** SC-60.
 - **Reversible:** yes. `main` does not have it until the branch is merged; after that, revert the merge.
+
+## D-131: The board design goes to `main`, with the working order of the prototype
+
+- **Date:** 26 December 2026
+- **Affects:** D-117, D-121, D-123, D-127, D-130, FR-4.1 to FR-4.13, FR-5.1 to FR-5.6, FR-6.1, FR-7.1 to FR-7.9, FR-8.1, FR-9.1, FR-10.9 to FR-10.19, S-1 to S-18
+- **Problem and evidence:** the branch `design/matrix` (D-130) had the approved look, but after sign-in several screens differed from the prototype: Improve Pages, Blog Writer, Page Builder, Off-Site and Settings. The team compared the running versions and asked for the look of the board with the layout of the prototype.
+- **Options:** keep `main` as it is; merge `design/matrix` unchanged; merge it with the screens rebuilt to the prototype's layout.
+- **Decision:** the third, merged with the team's go-ahead of 26 December 2026.
+  - Settings follows the prototype in all seven tabs. The email address is part of the profile form and still changes only after both links are opened. A switch in Notifications saves when it is pressed. Forms for the password, two-factor sign-in and deleting the account open from their row's button.
+  - Explanations stand behind an "i" that opens on a press. Errors, missing data and warnings before a permanent action never go there. Every band, source and "not proof of cause" note stays on its screen, or one press away.
+  - A press on "Get listed", "Draft reply" or "Request reviews" opens the workspace with its draft. The API returns the same draft uncounted when it is asked for again in the month, so a reload costs nothing.
+  - The landing page has one address box, and leaves the trial and test-mode lines to the pricing page. An "About" page is new.
+  - The Google cards show the last day of their data as text. It was only in a tooltip, which a phone cannot show (BR-42).
+  - AI Queries says "AI answers named you for N% of your questions", because the number counts questions, not answers.
+  - What the prototype shows and Kyro does not store stays out: the card number, the date of the last password change and the place of a sign-in.
+- **Fixed on the way:** the switch of the monthly report could not be saved, because the web app refused its name.
+- **Customer effect:** one look on every page, and the layout that the prototype promised.
+- **Cost effect:** none. No new call to a provider, and no change to the API, limits or credits.
+- **SRS replacement text:** SC-61.
+- **Reversible:** yes. Revert the merge commit.

@@ -5,6 +5,7 @@ import { CloseMenus } from "@/components/close-menus";
 import { Icon } from "@/components/icon";
 import { Logo } from "@/components/logo";
 import { ThemeButton } from "@/components/theme-button";
+import { hasLogin } from "@/lib/session";
 
 import styles from "./public.module.css";
 
@@ -62,7 +63,8 @@ const FOOTER = [
 ];
 
 /** The public site's frame (S-1, FR-9.1): navigation, theme toggle and footer. */
-export default function PublicLayout({ children }: { children: ReactNode }) {
+export default async function PublicLayout({ children }: { children: ReactNode }) {
+  const signedIn = await hasLogin();
   return (
     <div className={styles.site}>
       <a href="#content" className={styles.skip}>
@@ -103,12 +105,14 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
             </li>
           </ul>
           <div className={styles.actions}>
-            <Link href="/login" className={styles.signin}>
-              Sign in
-            </Link>
+            {!signedIn && (
+              <Link href="/login" className={styles.signin}>
+                Sign in
+              </Link>
+            )}
             <ThemeButton />
-            <Link href="/signup" className={styles.start}>
-              Get started
+            <Link href={signedIn ? "/dashboard" : "/signup"} className={styles.start}>
+              {signedIn ? "Dashboard" : "Get started"}
             </Link>
             <details className={styles.menu} data-menu>
               <summary>
@@ -122,7 +126,9 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                   </li>
                 ))}
                 <li>
-                  <Link href="/login">Sign in</Link>
+                  <Link href={signedIn ? "/dashboard" : "/login"}>
+                    {signedIn ? "Dashboard" : "Sign in"}
+                  </Link>
                 </li>
               </ul>
             </details>

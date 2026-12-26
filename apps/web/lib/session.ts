@@ -53,3 +53,12 @@ export const accessToken = cache(async (): Promise<string | null> => {
   const { data } = await client.auth.getSession();
   return data.session?.access_token ?? null;
 });
+
+/**
+ * Whether this browser holds a login, for the links on public pages only: it proves nothing. It reads
+ * the cookie's name and never the session, because reading an old session renews it, and a page
+ * cannot store the renewed one: that would end the login.
+ */
+export async function hasLogin(): Promise<boolean> {
+  return (await cookies()).getAll().some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name));
+}

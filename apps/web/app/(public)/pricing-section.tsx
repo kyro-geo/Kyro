@@ -74,7 +74,7 @@ export function PricingSection({
           </Toggle>
         </div>
       </div>
-      <p className={styles.center}>
+      <p className={styles.aside}>
         Pay in {currency} with {PROVIDER[currency]}.
         {catalog.test_mode && " Test mode: no real payment is taken yet."}
       </p>
@@ -110,12 +110,12 @@ export function PricingSection({
         })}
       </ul>
       {trial && (
-        <p className={styles.center}>
+        <p className={styles.aside}>
           Every account starts with a {trial.trial_days}-day {trial.name} trial with no card. After
           that you choose a plan, or stay on {catalog.plans[0]?.name ?? "Free"} and keep your data.
         </p>
       )}
-      <p className={styles.center}>
+      <p className={styles.aside}>
         <Link href="/docs/credits-and-limits">How credits and add-ons work</Link>
       </p>
 

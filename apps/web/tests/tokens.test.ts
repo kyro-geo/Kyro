@@ -49,7 +49,9 @@ test.each([
     ["warning", "warning-soft"],
     ["error", "error-soft"],
     ["generate-text", "generate"],
-    ["ink-text", "ink"],
+    ["accent", "background"],
+    ["accent", "accent-soft"],
+    ["text", "subtle"],
     ["muted", "subtle"],
   ]) {
     const ratio = contrast(theme[`--color-${text}`], theme[`--color-${surface}`]);

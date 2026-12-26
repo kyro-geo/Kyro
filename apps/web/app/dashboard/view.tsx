@@ -31,9 +31,8 @@ type Props = {
   engine?: Engine | null;
   /** Whether the plan asks every week; null when the plan could not be read. */
   weekly?: boolean | null;
-  /** The Google cards (FR-8.1: at the top) and graphs (below the measurements). */
+  /** The Google cards, under the score, and the graphs, below the measurements (FR-8.1, D-129). */
   googleCards?: ReactNode;
-  googleChannels?: ReactNode;
   googleDetails?: ReactNode;
   /** "Did the changes work?" (FR-8.1, FR-8.8); null on plans without Results. */
   changes?: ReactNode;
@@ -58,7 +57,6 @@ export function DashboardView({
   engine,
   weekly,
   googleCards,
-  googleChannels,
   googleDetails,
   changes,
   title = "Dashboard",
@@ -67,7 +65,7 @@ export function DashboardView({
   const { name } = engine ?? ANY_ENGINE;
   const asOf = visibility !== "error" && visibility.index ? visibility.computed_at : null;
   return (
-    <>
+    <div className={styles.grid}>
       <div className="row">
         <div>
           <h1>{title}</h1>
@@ -78,27 +76,16 @@ export function DashboardView({
         </div>
         {actions && <div className="push">{actions}</div>}
       </div>
+      <IndexCard visibility={visibility} />
+      <EnginesCard brand={brand} scores={scores}>
+        {weekly === true && "Each question is asked once a week on every engine of your plan. "}
+        {weekly === false && "Free plan: your questions are asked once. "}
+        {engine
+          ? "The answers come from the engine makers’ official APIs with web search on. The apps your customers use can answer differently, and each answer can change from day to day."
+          : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
+      </EnginesCard>
+      {changes ?? <FixFirst readiness={readiness} />}
       {googleCards}
-      <div className={styles.columns}>
-        <div className={styles.stack}>
-          <IndexCard visibility={visibility} />
-          <ReadinessCard brand={brand} readiness={readiness} />
-        </div>
-        <div className={styles.stack}>
-          <EnginesCard brand={brand} scores={scores}>
-            {weekly === true && "Each question is asked once a week on every engine of your plan. "}
-            {weekly === false && "Free plan: your questions are asked once. "}
-            {engine
-              ? "The answers come from the engine makers’ official APIs with web search on. The apps your customers use can answer differently, and each answer can change from day to day."
-              : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
-          </EnginesCard>
-          {googleChannels}
-        </div>
-      </div>
-      <div className={styles.columns}>
-        {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} name={name} />}
-        {changes ?? <FixFirst readiness={readiness} />}
-      </div>
       {contradicted > 0 && (
         <p className={`note info ${styles.flat}`}>
           Accuracy: {contradicted} {contradicted === 1 ? "claim" : "claims"} AI makes about you{" "}
@@ -106,10 +93,12 @@ export function DashboardView({
           <Link href="/queries?tab=accuracy">Review in AI Queries</Link>
         </p>
       )}
+      <ReadinessCard brand={brand} readiness={readiness} />
+      {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} name={name} />}
       {googleDetails}
       {changes && <FixFirst readiness={readiness} />}
       <Questions results={results} name={name} />
-    </>
+    </div>
   );
 }
 
@@ -384,7 +373,7 @@ function Ring({ value }: { value: number | null }) {
             cx="72"
             cy="72"
             r="60"
-            stroke="var(--color-button)"
+            stroke="var(--color-bar)"
             strokeDasharray={`${(value / 100) * length} ${length}`}
             transform="rotate(-90 72 72)"
           />

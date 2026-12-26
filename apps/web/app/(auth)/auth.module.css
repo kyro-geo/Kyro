@@ -8,10 +8,11 @@
 .card {
   width: min(440px, 100%);
   padding: 28px;
-  border: 1px solid var(--color-border);
-  border-radius: 20px;
-  background: var(--color-surface);
-  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 35%);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-l);
+  background: var(--pane);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: var(--blur);
 }
 
 /* Room for the human check, which is 300 px wide. */
@@ -109,7 +110,7 @@
   width: 100%;
   min-height: 46px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-s);
   background: var(--color-surface);
   color: var(--color-text);
   font-weight: 600;

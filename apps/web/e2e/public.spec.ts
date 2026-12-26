@@ -114,10 +114,10 @@ test("the pricing toggles change every price to the configured one (FT-105)", as
   await expect(page.getByText("Test mode: no real payment is taken yet.")).toBeVisible();
 });
 
-test("Analyze my website carries the address into sign-up (FR-9.3)", async ({ page }) => {
+test("the address box carries the address into sign-up (FR-9.3)", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Your website").first().fill("https://www.example.com/about");
-  await page.getByRole("button", { name: "Analyze my website" }).first().click();
+  await page.getByRole("button", { name: "Check my business" }).first().click();
   await expect(page).toHaveURL(/\/signup\?site=/);
   await expect(page.getByText("setup starts with")).toContainText("example.com");
 });

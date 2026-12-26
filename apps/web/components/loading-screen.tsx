@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { SCREENS } from "@/lib/screens";
 
 import styles from "./shell.module.css";
+import { Icon, type IconName } from "./icon";
 
 /**
  * Shown at once after a click, while the server reads the page's data (D-124). It has the menu and
@@ -13,9 +14,9 @@ import styles from "./shell.module.css";
  */
 export default function LoadingScreen() {
   const path = usePathname();
-  const link = (href: string, sign: string, name: string) => (
+  const link = (href: string, sign: IconName, name: string) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
-      <span aria-hidden="true">{sign}</span>
+      <Icon name={sign} />
       {name}
     </Link>
   );
@@ -26,11 +27,11 @@ export default function LoadingScreen() {
           <span aria-hidden="true">K</span> Kyro
         </p>
         <nav aria-label="Main">
-          {SCREENS.map((screen) => link(screen.href, screen.sign, screen.name))}
+          {SCREENS.map((screen) => link(screen.href, screen.id, screen.name))}
           <p className={styles.group}>Public site</p>
-          {link("/", "⌂", "Landing page")}
-          {link("/settings", "⚙", "Settings")}
-          {link("/help", "?", "Help")}
+          {link("/", "home", "Landing page")}
+          {link("/settings", "settings", "Settings")}
+          {link("/help", "help", "Help")}
         </nav>
       </aside>
       <div className={styles.body}>

@@ -17,11 +17,10 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
   const catalog = await publicCatalog();
   return (
     <section id="pricing" className={styles.section} aria-labelledby="pricing-title">
-      <p className={styles.eyebrow}>Pricing</p>
-      <h1 id="pricing-title" className={styles.title}>
-        Start free. Pay when it earns its place.
-      </h1>
-      <p className={styles.lead}>Billed monthly or yearly. Cancel any time.</p>
+      <div className={styles.head}>
+        <h1 id="pricing-title">Start free. Pay when it earns its place.</h1>
+        <p>Billed monthly or yearly. Cancel any time.</p>
+      </div>
       <PricingSection
         catalog={catalog}
         currency={currencyOf(params.currency)}

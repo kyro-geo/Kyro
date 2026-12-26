@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import styles from "./landing.module.css";
 
@@ -24,7 +24,7 @@ const TRADES = [
 const CITIES = ["Lahore", "Karachi", "Islamabad", "Dubai"];
 
 /** A visitor picks a trade and a city, and sees the questions. Nothing is asked or measured here. */
-export function FirstQuestions({ children }: { children: ReactNode }) {
+export function FirstQuestions() {
   const [trade, setTrade] = useState("dentists");
   const [city, setCity] = useState("Lahore");
   return (
@@ -32,7 +32,6 @@ export function FirstQuestions({ children }: { children: ReactNode }) {
       <div className={styles.askChoose}>
         <Choice legend="Customers look for" options={TRADES} value={trade} onChange={setTrade} />
         <Choice legend="In" options={CITIES} value={city} onChange={setCity} />
-        {children}
       </div>
       <ol className={styles.askList} key={`${trade}-${city}`} aria-label="First questions">
         {TEMPLATES.map((template) => (

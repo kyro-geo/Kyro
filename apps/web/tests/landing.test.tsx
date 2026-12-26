@@ -31,7 +31,7 @@ test("the hero, trial line and engines come from the configuration (FR-9.1)", as
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Know if AI recommends you");
   expect(document.body.textContent).toContain("14-day Starter trial, no card needed");
   expect(document.body.textContent).toContain("Measured on Gemini · ChatGPT · Perplexity · Claude");
-  expect(screen.getAllByRole("button", { name: "Analyze my website" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "Check my business" })).toHaveLength(1);
 });
 
 test("the URL box sends the address to sign-up (FR-9.3)", async () => {

@@ -41,4 +41,11 @@ export function weekLabel(iso: string): string {
 }
 
 /** Line colours of the trend chart: the owner first. Distinct in both themes. */
-export const LINE_COLOURS = ["#4F7FE0", "#D97A3F", "#4FA982", "#D9A126", "#9A6FD1", "#C9577A"];
+export const LINE_COLOURS = [
+  "var(--color-bar)",
+  "#D97A3F",
+  "#4F7FE0",
+  "#D9A126",
+  "#9A6FD1",
+  "#C9577A",
+];

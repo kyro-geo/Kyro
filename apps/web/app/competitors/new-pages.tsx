@@ -5,6 +5,7 @@ import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
 import { CoverPage } from "./forms";
+import { Icon } from "@/components/icon";
 
 export type NewPagesData = NewPages | Lock | "error";
 
@@ -15,7 +16,8 @@ const day = (iso: string | null) =>
 
 /** FR-3.5 (S-7, Pro): pages added to competitors' sitemaps, found by the daily diff. */
 export function NewPagesSection({ brand, data }: { brand: string; data: NewPagesData }) {
-  const badge = data === "error" ? "–" : "name" in data ? "🔒" : data.pages.length;
+  const badge =
+    data === "error" ? "–" : "name" in data ? <Icon name="lock" size={14} /> : data.pages.length;
   return (
     <details className="card" open data-section id="new-pages">
       <SectionHead

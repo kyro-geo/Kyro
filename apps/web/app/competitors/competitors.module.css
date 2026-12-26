@@ -75,7 +75,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 4px 2px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-s);
 }
 
 .suggestions li {
@@ -98,8 +98,6 @@
 .headline dt {
   color: var(--color-muted);
   font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .headline dd {
@@ -129,8 +127,6 @@
   margin: 0 0 8px;
   color: var(--color-muted);
   font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .swatch {

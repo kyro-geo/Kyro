@@ -21,7 +21,7 @@ for (const { name, colorScheme, width } of [
       /Job queue\s*Connected/,
     ]);
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(background).toBe(colorScheme === "dark" ? "rgb(11, 12, 22)" : "rgb(251, 250, 246)");
+    expect(background).toBe(colorScheme === "dark" ? "rgb(7, 34, 42)" : "rgb(220, 239, 236)");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 

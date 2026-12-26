@@ -20,7 +20,7 @@ const Line = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 /** The shape of each result. No score, count or percentage: nothing here was measured (D-082). */
-export const STEPS: Step[] = [
+const STEPS: Step[] = [
   {
     tab: "Crawl",
     title: "Crawl your site",
@@ -69,9 +69,9 @@ export const STEPS: Step[] = [
     ],
     sample: (
       <>
-        <p className={styles.eyebrowSmall}>Before</p>
+        <p className={styles.when}>Before</p>
         <p className={styles.before}>We offer flexible pricing and great support.</p>
-        <p className={styles.eyebrowSmall}>After, checked by the fact guard</p>
+        <p className={styles.when}>After, checked by the fact guard</p>
         <p className={styles.after}>
           Plans start at <mark>[ADD VERIFIED PRICE]</mark> a month and include email support.
         </p>

@@ -15,7 +15,7 @@ test("the questions are the ones that the API asks first", () => {
 });
 
 test("the questions follow the trade and the city", () => {
-  render(<FirstQuestions>{null}</FirstQuestions>);
+  render(<FirstQuestions />);
   expect(screen.getByText("What are the best dentists in Lahore?")).toBeDefined();
   fireEvent.click(screen.getByLabelText("accountants"));
   fireEvent.click(screen.getByLabelText("Karachi"));

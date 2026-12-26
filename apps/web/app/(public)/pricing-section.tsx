@@ -27,7 +27,7 @@ const FEATURED = "pro";
 
 /**
  * Pricing (FR-9.4, FT-105, D-127, D-130): USD/PKR and Monthly/Yearly toggles, one table of the plans
- * and their features (cards on a small screen), and the trial line. Credit costs and add-ons are one link away, in the Documentation. The
+ * and their features (cards on a small screen), and the trial line. Credit costs and add-ons are in the Documentation. The
  * toggles are links, so they work without JavaScript, and every number comes from the plans
  * configuration.
  */
@@ -36,11 +36,14 @@ export function PricingSection({
   currency,
   period,
   path,
+  notes = false,
 }: {
   catalog: Catalog | null;
   currency: Currency;
   period: Period;
   path: string;
+  /** The test-mode and trial lines. The landing page leaves them to the pricing page. */
+  notes?: boolean;
 }) {
   if (!catalog)
     return (
@@ -101,7 +104,7 @@ export function PricingSection({
       </div>
       <p className={styles.aside}>
         Pay in {currency} with {PROVIDER[currency]}.
-        {catalog.test_mode && " Test mode: no real payment is taken yet."}
+        {notes && catalog.test_mode && " Test mode: no real payment is taken yet."}
       </p>
 
       <PlanTable plans={plans} />
@@ -120,15 +123,12 @@ export function PricingSection({
           </li>
         ))}
       </ul>
-      {trial && (
+      {notes && trial && (
         <p className={styles.aside}>
           Every account starts with a {trial.trial_days}-day {trial.name} trial with no card. After
           that you choose a plan, or stay on {catalog.plans[0]?.name ?? "Free"} and keep your data.
         </p>
       )}
-      <p className={styles.aside}>
-        <Link href="/docs/credits-and-limits">How credits and add-ons work</Link>
-      </p>
     </>
   );
 }

@@ -22,6 +22,19 @@
   margin-bottom: 48px;
 }
 
+.head .over {
+  grid-column: 1 / -1;
+  margin-bottom: -8px;
+  color: var(--color-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.all {
+  margin: 36px 0 0;
+  text-align: center;
+}
+
 .head h1,
 .head h2,
 .faq h2 {
@@ -37,7 +50,6 @@
   font-size: 19px;
 }
 
-.small,
 .aside {
   margin: 14px 0 0;
   color: var(--color-muted);
@@ -77,20 +89,6 @@
   margin: 26px 0 30px;
   color: var(--color-muted);
   font-size: 19px;
-}
-
-.engines {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-  margin-top: 18px;
-  color: var(--color-muted);
-  font-size: 15px;
-}
-
-.engines b {
-  color: var(--color-text);
-  font-weight: 600;
 }
 
 .address label {
@@ -828,52 +826,6 @@
   color: var(--color-muted);
 }
 
-.about {
-  margin-top: 136px;
-  padding: 110px max(clamp(20px, 3.2vw, 56px), calc((100% - 1680px) / 2 + 56px)) 20px;
-  background: var(--color-deep);
-  color: var(--color-deep-text);
-}
-
-.about h2 {
-  font-size: clamp(44px, 8.3vw, 122px);
-  letter-spacing: -0.045em;
-  line-height: 0.95;
-}
-
-.about > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 26px 60px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 44px;
-}
-
-.about p {
-  flex: 1 1 320px;
-  max-width: 56ch;
-  margin: 0;
-  color: var(--color-deep-muted);
-  font-size: 19px;
-}
-
-.about a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 52px;
-  padding: 0 24px;
-  border-radius: var(--radius-s);
-  background: #a6efe8;
-  color: #04252a;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.about a:focus-visible {
-  outline-color: var(--color-deep-text);
-}
-
 @media (max-width: 1180px) {
   .hero {
     min-height: 0;
@@ -1011,10 +963,5 @@
 
   .faq {
     gap: 34px;
-  }
-
-  .about {
-    margin-top: 92px;
-    padding-top: 76px;
   }
 }

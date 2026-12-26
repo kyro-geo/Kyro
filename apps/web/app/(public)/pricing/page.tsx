@@ -26,6 +26,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         currency={currencyOf(params.currency)}
         period={periodOf(params.period)}
         path="/pricing"
+        notes
       />
     </section>
   );

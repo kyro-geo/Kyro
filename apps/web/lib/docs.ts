@@ -74,6 +74,7 @@ function credits({ catalog, method }: Context): string[] {
     "l:Credits are reserved when generation starts and charged only when the result is delivered. A retry never charges twice.",
     "l:Credits are returned if the AI provider fails, or if you reject every edit Kyro proposed for a page.",
     "l:The monthly allowance resets on your billing date and does not roll over.",
+    ...(topUp || extra ? ["h:Add-ons"] : []),
     ...(topUp
       ? [
           `l:Top-ups: ${topUp.name} for ${both(topUp, "once")}${topUp.valid_months ? `, valid for ${topUp.valid_months} months` : ""}, used after the monthly credits.`,
@@ -306,7 +307,12 @@ export const DOCS: Doc[] = [
     },
   },
   { slug: "plans-and-credits", group: "Account", title: "Plans and credits", body: plans },
-  { slug: "credits-and-limits", group: "Account", title: "Credits and limits", body: credits },
+  {
+    slug: "credits-and-limits",
+    group: "Account",
+    title: "How credits and add-ons work",
+    body: credits,
+  },
   {
     slug: "best-results",
     group: "Guides",

@@ -268,11 +268,6 @@
   color: var(--color-deep-muted);
 }
 
-/* The closing statement of the landing page and the footer are one ground. */
-.main:has(:global(#about)) + .footer {
-  margin-top: 0;
-}
-
 .columns {
   display: grid;
   grid-template-columns: 2fr repeat(4, 1fr);

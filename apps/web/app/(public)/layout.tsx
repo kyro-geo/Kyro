@@ -40,8 +40,9 @@ const FOOTER = [
     ],
   },
   {
-    title: "Account",
+    title: "Kyro",
     links: [
+      { href: "/about", label: "About us" },
       { href: "/pricing", label: "Pricing" },
       { href: "/docs/weekly-email", label: "Weekly email" },
       { href: "/blog", label: "Blog" },
@@ -98,7 +99,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
               </details>
             </li>
             <li>
-              <Link href="/#about">About us</Link>
+              <Link href="/about">About us</Link>
             </li>
           </ul>
           <div className={styles.actions}>
@@ -115,7 +116,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                 <span className="hidden-text">Menu</span>
               </summary>
               <ul>
-                {[...NAV, ...RESOURCES, { href: "/#about", label: "About us" }].map((item) => (
+                {[...NAV, ...RESOURCES, { href: "/about", label: "About us" }].map((item) => (
                   <li key={item.href}>
                     <Link href={item.href}>{item.label}</Link>
                   </li>

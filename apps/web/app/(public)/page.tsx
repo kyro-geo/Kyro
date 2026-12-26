@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { publicCatalog } from "@/lib/api";
 import { ARTICLES } from "@/lib/articles";
 import { ENGINE_NAMES } from "@/lib/competitors";
-import { currencyOf, periodOf, trialPlan } from "@/lib/pricing";
+import { currencyOf, periodOf } from "@/lib/pricing";
 
 import { ArticleCards } from "./blog/cards";
 import { Board } from "./board";
@@ -30,7 +30,6 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
   const catalog = await publicCatalog();
   const currency = currencyOf(params.currency);
   const period = periodOf(params.period);
-  const trial = catalog && trialPlan(catalog);
   const engines = catalog
     ? [...new Set(catalog.plans.flatMap((p) => p.engines))].map((e) => ENGINE_NAMES[e] ?? e)
     : [];
@@ -41,64 +40,53 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
         <div className={styles.say}>
           <h1>Know if AI recommends you</h1>
           <p className={styles.lead}>
-            Kyro asks {engines.length > 0 ? listed(engines) : "AI assistants"} what your customers
-            ask. You see who gets named, why, and which page to fix first.
+            Your customers now ask {engines.length > 0 ? listed(engines) : "AI assistants"} who to
+            choose. Kyro shows whether they name you, who they name instead, and which page to fix
+            first.
           </p>
           <Address />
-          <p className={styles.small}>
-            Free for as long as you like.
-            {trial && ` ${trial.trial_days}-day ${trial.name} trial, no card needed.`} Pay in PKR or
-            USD. The board shows sample answers.
-          </p>
-          <div className={styles.engines}>
-            {engines.length > 0 && (
-              <span>
-                <b>Measured on</b> {engines.join(" · ")}
-              </span>
-            )}
-            <span>
-              <b>Connected to</b> Google Analytics · Search Console
-            </span>
-          </div>
         </div>
       </section>
 
       <section id="features" className={styles.section} aria-labelledby="features-title">
-        <Head id="features-title" title="From a web address to a clear next step">
-          Four steps, repeated every week. Your own numbers appear once your site is measured.
+        <Head id="features-title" title="Watch the four moves Kyro runs on a site">
+          Kyro reads your site, measures how often AI names you, drafts the fix and checks whether
+          it worked. Add your website to see your own numbers.
         </Head>
         <Demo />
       </section>
 
       <section className={styles.section} aria-labelledby="start-title">
-        <Head id="start-title" title="The questions behind your score">
-          Your board starts empty. Kyro asks each engine, reads the answer for your name and fills
-          in the tile.
+        <Head id="start-title" title="The next buyer is asking an AI right now">
+          Find out whether it names you, and fix it if it doesn’t.
         </Head>
         <FirstQuestions />
       </section>
 
       <section id="pricing" className={styles.section} aria-labelledby="pricing-title">
-        <Head id="pricing-title" title="Start free. Pay when it earns its place.">
-          Billed monthly or yearly. Cancel any time.
+        <Head id="pricing-title" over="Pricing" title="Plans you can read in one minute">
+          Month to month, or yearly. Cancel any time.
         </Head>
         <PricingSection catalog={catalog} currency={currency} period={period} path="/" />
       </section>
 
       <section className={styles.section} aria-labelledby="learn-title">
-        <Head id="learn-title" title="How AI search chooses its answers">
-          Short, practical reading on AI visibility. <Link href="/blog">Read all guides</Link>
+        <Head id="learn-title" over="Learn GEO" title="Learn how AI search picks its answers">
+          Plain-language guides on generative engine optimization, structured data and measuring AI
+          visibility.
         </Head>
         <ArticleCards articles={ARTICLES.slice(0, 3)} lead />
+        <p className={styles.all}>
+          <Link href="/blog" className="button">
+            View all articles →
+          </Link>
+        </p>
       </section>
 
       <section id="faq" className={styles.section} aria-labelledby="faq-title">
         <div className={styles.faq}>
           <div>
-            <h2 id="faq-title">Before you start</h2>
-            <p>
-              More in the <Link href="/docs">Documentation</Link>.
-            </p>
+            <h2 id="faq-title">Questions people ask first</h2>
           </div>
           {faqs(catalog).map(({ q, a }) => (
             <div key={q}>
@@ -108,18 +96,6 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           ))}
         </div>
       </section>
-
-      <section id="about" className={styles.about} aria-labelledby="about-title">
-        <h2 id="about-title">Built to be believed</h2>
-        <div>
-          <p>
-            Kyro measures what AI assistants say and shows how sure each number is. It never
-            promises rankings, traffic or customers. It is a BSSE Final Year Project, made for small
-            and medium businesses in Pakistan and abroad.
-          </p>
-          <Link href="/signup">Check my business</Link>
-        </div>
-      </section>
     </>
   );
 }
@@ -127,9 +103,21 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
 const listed = (names: string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
 
-function Head({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Head({
+  id,
+  over,
+  title,
+  children,
+}: {
+  id: string;
+  /** A short line above the heading. */
+  over?: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.head}>
+      {over && <p className={styles.over}>{over}</p>}
       <h2 id={id}>{title}</h2>
       <p>{children}</p>
     </div>

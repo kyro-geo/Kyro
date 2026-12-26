@@ -148,8 +148,8 @@ export function FirstQuestions() {
         </tbody>
       </table>
       <p className={styles.aside}>
-        Point at a question, or press it, to ask all four. A block means the answer names the
-        business. Sample results.
+        Point at a question, or press it, to see an example. A block means the answer names the
+        business.
       </p>
     </>
   );

@@ -38,8 +38,11 @@ export function RedditBoard({
   answers,
   brand,
   draftLock,
+  open,
   note,
 }: {
+  /** The thread whose reply workspace is open. */
+  open?: string;
   brand: string;
   threads: Thread[];
   subreddits: RedditPanel["subreddits"];
@@ -180,8 +183,8 @@ export function RedditBoard({
                           Draft reply
                         </a>
                       )}
-                      {/* Marking a thread needs no draft, so it never needs the workspace. */}
-                      {(draftLock || t.status === "in_progress") && (
+                      {/* Marking a thread needs no draft. The open workspace has the same form. */}
+                      {(draftLock !== null || t.key !== open) && (
                         <ThreadStatus brand={brand} thread={t.key} status={t.status} />
                       )}
                     </td>

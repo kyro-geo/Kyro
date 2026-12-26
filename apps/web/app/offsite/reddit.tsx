@@ -54,6 +54,7 @@ export function RedditSection(props: {
         brand={props.brand}
         answers={reddit.tracked_answers}
         draftLock={props.draftLock}
+        open={props.open}
         note={
           <Info label="How the score works" text>
             Score rule (hover a score): 1 point each for {RULES.join(", ")}. Votes, comments and

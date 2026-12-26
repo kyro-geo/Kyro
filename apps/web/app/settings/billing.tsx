@@ -254,7 +254,10 @@ export function BillingTab({
               {upgrade(next, `Upgrade to ${next.name}`, kept)}
               <small className="muted">
                 {money(nextPrice.amount_minor, currency)} a {kept}
-                {paid && !prepaid && ". Applies at once with a prorated charge."}
+                {paid &&
+                  (prepaid
+                    ? ". You pay only the difference for the time left."
+                    : ". Applies at once with a prorated charge.")}
               </small>
             </div>
           )}

@@ -20,6 +20,7 @@ import { place } from "@/lib/words";
 import styles from "./shell.module.css";
 import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
+import { Icon } from "./icon";
 import { ThemeButton } from "./theme-button";
 
 type Screen = (typeof SCREENS)[number]["id"] | "settings" | "help";
@@ -69,11 +70,11 @@ export async function Shell({
         href={screen.href}
         aria-current={screen.id === current ? "page" : undefined}
       >
-        <span aria-hidden="true">{screen.sign}</span>
+        <Icon name={screen.id} />
         {screen.name}
         {lock && (
           <span className={styles.lock} title={lock.name ? `${lock.name} plan` : undefined}>
-            <span aria-hidden="true">🔒</span>
+            <Icon name="lock" size={15} />
             <span className="hidden-text">Needs {lock.name ?? "a bigger plan"}</span>
           </span>
         )}
@@ -83,13 +84,16 @@ export async function Shell({
   const others = (
     <>
       <Link href="/">
-        <span aria-hidden="true">⌂</span>Landing page
+        <Icon name="home" />
+        Landing page
       </Link>
       <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
-        <span aria-hidden="true">⚙</span>Settings
+        <Icon name="settings" />
+        Settings
       </Link>
       <Link href="/help" aria-current={current === "help" ? "page" : undefined}>
-        <span aria-hidden="true">?</span>Help
+        <Icon name="help" />
+        Help
       </Link>
     </>
   );
@@ -109,7 +113,9 @@ export async function Shell({
         <header className={styles.top}>
           <CloseMenus />
           <details className={styles.phoneNav} data-menu>
-            <summary aria-label="Menu">☰</summary>
+            <summary aria-label="Menu">
+              <Icon name="menu" />
+            </summary>
             <nav aria-label="Main, small screens">
               {screens}
               {others}
@@ -136,7 +142,11 @@ export async function Shell({
             <ThemeButton />
             <details className={styles.account} data-menu>
               <summary aria-label="Your account">
-                {profile.ok ? initials(profile.data.display_name, profile.data.email) : "☺"}
+                {profile.ok ? (
+                  initials(profile.data.display_name, profile.data.email)
+                ) : (
+                  <Icon name="person" size={18} />
+                )}
               </summary>
               <div className={styles.menu}>
                 <Link href="/settings">Settings</Link>
@@ -159,7 +169,16 @@ export async function Shell({
                 here when its first answers arrive.
               </p>
             )}
-          {children}
+          {children ?? (
+            // A page passes nothing when the API did not answer.
+            <section className="card">
+              <h1>Kyro could not load this page</h1>
+              <p>Your data is safe. The server did not answer, so try again in a moment.</p>
+              <a className="button" href={SCREENS.find((s) => s.id === current)?.href}>
+                Try again
+              </a>
+            </section>
+          )}
         </main>
       </div>
       {brand && assistant?.ok && assistant.data.enabled && (

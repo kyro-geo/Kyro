@@ -2,16 +2,51 @@
   margin: 0;
 }
 
-.columns {
+/* The score first and large, then what to do, then the details: twelve columns, one below 901 px. */
+.grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
-.columns hr {
-  margin: 14px 0;
-  border: 0;
-  border-top: 1px solid var(--color-border);
+@media (min-width: 901px) {
+  .grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .grid > * {
+    grid-column: 1 / -1;
+  }
+
+  .grid > [aria-labelledby="index"] {
+    grid-row: span 2;
+  }
+
+  .grid > :is([aria-labelledby="index"], [aria-labelledby="readiness"]) {
+    grid-column: span 5;
+  }
+
+  .grid
+    > :is(
+      [aria-labelledby="engines"],
+      [aria-labelledby="engines"] + section,
+      [aria-labelledby="voice"],
+      [aria-labelledby="named"]
+    ) {
+    grid-column: span 7;
+  }
+
+  .grid > [aria-labelledby="ai-traffic"] {
+    grid-column: span 8;
+  }
+
+  .grid > [aria-labelledby="channels"] {
+    grid-column: span 4;
+  }
+
+  .grid > :is([aria-labelledby="countries"], [aria-labelledby="ai-sources"]) {
+    grid-column: span 6;
+  }
 }
 
 .center {
@@ -20,8 +55,8 @@
 
 .ring {
   position: relative;
-  width: 144px;
-  margin: 14px auto;
+  width: min(230px, 100%);
+  margin: 24px auto;
 }
 
 .ring circle {
@@ -41,18 +76,16 @@
 
 .ring strong {
   color: var(--color-text);
-  font-size: 42px;
+  font-size: 78px;
   line-height: 1;
+  font-weight: var(--weight-head);
+  letter-spacing: -0.06em;
 }
 
 .points {
   font-size: 30px;
-}
-
-.stack {
-  display: grid;
-  align-content: start;
-  gap: 14px;
+  font-weight: var(--weight-head);
+  letter-spacing: var(--track-head);
 }
 
 .parts,
@@ -95,12 +128,11 @@
   gap: 12px;
 }
 
-.columns summary,
-.questions summary {
+.grid summary {
   cursor: pointer;
 }
 
-.columns summary {
+.grid :not(li) > details > summary {
   color: var(--color-accent);
 }
 
@@ -137,7 +169,7 @@
   margin-bottom: 12px;
   padding: 12px;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   background: var(--color-background);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -150,12 +182,6 @@
 
 .sources a {
   font-weight: 600;
-}
-
-@media (max-width: 900px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 480px) {
@@ -213,11 +239,11 @@
 }
 
 .ai {
-  --line: #6366f1;
+  --line: var(--color-bar);
 }
 
 .google {
-  --line: #0f9d8a;
+  --line: var(--color-second);
 }
 
 .line .hit {
@@ -289,7 +315,7 @@
   margin: 6px 0 0;
   padding: 8px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-s);
   background: var(--color-surface);
   list-style: none;
 }

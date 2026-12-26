@@ -4,8 +4,8 @@ import { noSidewaysScroll } from "./helpers";
 
 /** The public site (S-1, S-2, FR-9.1): every page works logged out, in both themes and at 360 px. */
 const PAGES = [
-  { path: "/", heading: "Get your brand into AI answers", draft: false },
-  { path: "/pricing", heading: "Plans you can read in one minute", draft: false },
+  { path: "/", heading: "Know if AI recommends you", draft: false },
+  { path: "/pricing", heading: "Start free. Pay when it earns its place.", draft: false },
   { path: "/docs", heading: "How Kyro works, and how to get the most from it", draft: false },
   { path: "/docs/cvi", heading: "Visibility score (CVI)", draft: false },
   { path: "/blog", heading: "Learn how AI search picks its answers", draft: false },
@@ -114,10 +114,10 @@ test("the pricing toggles change every price to the configured one (FT-105)", as
   await expect(page.getByText("Test mode: no real payment is taken yet.")).toBeVisible();
 });
 
-test("Analyze my website carries the address into sign-up (FR-9.3)", async ({ page }) => {
+test("the address box carries the address into sign-up (FR-9.3)", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Your website").first().fill("https://www.example.com/about");
-  await page.getByRole("button", { name: "Analyze my website" }).first().click();
+  await page.getByRole("button", { name: "Check my business" }).first().click();
   await expect(page).toHaveURL(/\/signup\?site=/);
   await expect(page.getByText("setup starts with")).toContainText("example.com");
 });

@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { publicCatalog } from "@/lib/api";
 import { ARTICLES } from "@/lib/articles";
 import { ENGINE_NAMES } from "@/lib/competitors";
-import { currencyOf, periodOf, type Plan, trialPlan } from "@/lib/pricing";
+import { currencyOf, periodOf, trialPlan } from "@/lib/pricing";
 
 import { ArticleCards } from "./blog/cards";
 import { Demo } from "./demo";
 import { faqs } from "./faq";
+import { FirstQuestions } from "./first-questions";
 import styles from "./landing.module.css";
 import { PricingSection } from "./pricing-section";
+import { Tilt } from "./tilt";
 
 // FR-9.2: the regional discovery terms are in the title and description.
 export const metadata: Metadata = {
@@ -34,76 +37,69 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
   return (
     <>
       <section className={styles.hero}>
-        <h1>
-          Get your brand into <EngineSigns />
-          <span className={styles.hatch}>AI answers</span>
-        </h1>
-        <p>
-          When buyers ask {engines.length > 0 ? listed(engines) : "an AI assistant"} for a
-          recommendation, are you named? Kyro measures it, explains why, and drafts better pages for
-          you to publish.
-        </p>
-        <div className={styles.cta}>
-          <Link href="/signup" className={styles.ink}>
-            Start free
-          </Link>
-          <a href="#features">See how it works</a>
-        </div>
-        <TrialLine trial={trial} currencies />
-        <div className={styles.engines}>
-          {engines.length > 0 && (
+        <div>
+          <h1>Know if AI recommends you</h1>
+          <p className={styles.lead}>
+            Kyro asks {engines.length > 0 ? listed(engines) : "AI assistants"} what your customers
+            ask. You see who gets named, why, and which page to fix first.
+          </p>
+          <Address />
+          <p className={styles.small}>
+            Free for as long as you like.
+            {trial && ` ${trial.trial_days}-day ${trial.name} trial, no card needed.`} Pay in PKR or
+            USD.
+          </p>
+          <div className={styles.engines}>
+            {engines.length > 0 && (
+              <span>
+                <b>Measured on</b> {engines.join(" · ")}
+              </span>
+            )}
             <span>
-              <b>Measured on</b> {engines.join(" · ")}
+              <b>Connected to</b> Google Analytics · Search Console
             </span>
-          )}
-          <span>
-            <b>Connected to</b> Google Analytics · Search Console
-          </span>
+          </div>
         </div>
+        <Scene />
       </section>
 
-      <section id="features" className={styles.dark} aria-labelledby="features-title">
-        <span className={styles.chip}>Walk-through · sample data</span>
-        <h2 id="features-title">Watch the four moves Kyro runs on a site</h2>
-        <p>Crawl, score, rewrite, track. Your own numbers appear once your site is measured.</p>
+      <section
+        id="features"
+        className={`${styles.section} ${styles.walk}`}
+        aria-labelledby="features-title"
+      >
+        <Head id="features-title" title="From a web address to a clear next step">
+          Four steps, repeated every week. Your own numbers appear once your site is measured.
+        </Head>
         <Demo />
       </section>
 
+      <section className={styles.section} aria-labelledby="start-title">
+        <Head id="start-title" title="The questions behind your score">
+          Choose a trade and a city to see the first questions Kyro asks. It reads every answer for
+          your name.
+        </Head>
+        <FirstQuestions />
+      </section>
+
       <section id="pricing" className={styles.section} aria-labelledby="pricing-title">
-        <p className={styles.eyebrow}>Pricing</p>
-        <h2 id="pricing-title">Plans you can read in one minute</h2>
-        <p className={styles.lead}>Month to month, or yearly. Cancel any time.</p>
+        <Head id="pricing-title" title="Start free. Pay when it earns its place.">
+          Billed monthly or yearly. Cancel any time.
+        </Head>
         <PricingSection catalog={catalog} currency={currency} period={period} path="/" />
       </section>
 
-      <section className={styles.section} aria-labelledby="start-title">
-        <div className={styles.band}>
-          <h2 id="start-title">The next buyer is asking an AI right now</h2>
-          <p>Find out whether it names you, and fix it if it doesn’t.</p>
-          <Analyze id="start-url" />
-          <TrialLine trial={trial} />
-        </div>
-      </section>
-
       <section className={styles.section} aria-labelledby="learn-title">
-        <p className={styles.center}>
-          <span className={styles.badge}>Learn GEO</span>
-        </p>
-        <h2 id="learn-title">Learn how AI search picks its answers</h2>
-        <p className={styles.lead}>
-          Plain-language guides on generative engine optimization, structured data and measuring AI
-          visibility.
-        </p>
-        <ArticleCards articles={ARTICLES.slice(0, 3)} />
-        <p className={styles.center}>
-          <Link href="/blog" className={styles.plain}>
-            View all articles →
-          </Link>
-        </p>
+        <Head id="learn-title" title="How AI search chooses its answers">
+          Short, practical reading on AI visibility. <Link href="/blog">Read all guides</Link>
+        </Head>
+        <ArticleCards articles={ARTICLES.slice(0, 3)} lead />
       </section>
 
       <section id="faq" className={styles.section} aria-labelledby="faq-title">
-        <h2 id="faq-title">Questions people ask first</h2>
+        <Head id="faq-title" title="Before you start">
+          More in the <Link href="/docs">Documentation</Link>.
+        </Head>
         <div className={styles.faq}>
           {faqs(catalog).map(({ q, a }) => (
             <details key={q}>
@@ -112,96 +108,87 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             </details>
           ))}
         </div>
-        <p className={styles.center}>
-          More in the <Link href="/docs">Documentation</Link>.
-        </p>
       </section>
 
-      <section id="about" className={styles.section} aria-labelledby="about-title">
-        <div className={styles.about}>
-          <h2 id="about-title">About us</h2>
-          <p className={styles.lead}>
-            Kyro is built as a BSSE Final Year Project for small and medium businesses in Pakistan
-            and abroad. It measures what AI assistants say, shows how sure each number is, and never
-            promises rankings, traffic or customers.
-          </p>
-        </div>
+      <section
+        id="about"
+        className={`${styles.section} ${styles.about}`}
+        aria-labelledby="about-title"
+      >
+        <h2 id="about-title">Built to be believed</h2>
+        <p>
+          Kyro measures what AI assistants say and shows how sure each number is. It never promises
+          rankings, traffic or customers. It is a BSSE Final Year Project, made for small and medium
+          businesses in Pakistan and abroad.
+        </p>
       </section>
     </>
   );
 }
 
 const listed = (names: string[]) =>
-  names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0];
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
 
-function TrialLine({ trial, currencies }: { trial?: Plan | null; currencies?: boolean }) {
+function Head({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <p className={styles.small}>
-      Free plan for as long as you like.
-      {trial && ` ${trial.trial_days}-day ${trial.name} trial, no card needed.`}
-      {currencies && " Pay in USD or PKR."}
-    </p>
+    <div className={styles.head}>
+      <h2 id={id}>{title}</h2>
+      <p>{children}</p>
+    </div>
   );
 }
 
-/** Plain signs for "engines and search data". The names are in the text below them. */
-function EngineSigns() {
+/** What a measurement gives: an answer, a score with its range, and who was named. All samples. */
+function Scene() {
   return (
-    <span className={styles.signs} aria-hidden="true">
-      <i>
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="8.5" fill="none" stroke="#121214" strokeWidth="2.4" />
-          <circle cx="12" cy="12" r="2.6" fill="#121214" />
-        </svg>
-      </i>
-      <i>
-        <svg viewBox="0 0 24 24">
-          <path
-            d="M12 2 C13 8 16 11 22 12 C16 13 13 16 12 22 C11 16 8 13 2 12 C8 11 11 8 12 2Z"
-            fill="#4C7BF4"
-          />
-        </svg>
-      </i>
-      <i>
-        <svg viewBox="0 0 24 24" stroke="#0E8F8A" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" />
-        </svg>
-      </i>
-      <i>
-        <svg viewBox="0 0 24 24" fill="none" stroke="#D9573F" strokeWidth="2.4">
-          <circle cx="10" cy="10" r="6.2" />
-          <path d="M14.8 14.8 21 21" strokeLinecap="round" />
-        </svg>
-      </i>
-      <i>
-        <svg viewBox="0 0 24 24" fill="#E8A21B">
-          <rect x="3" y="12" width="4.6" height="9" rx="1.2" />
-          <rect x="9.7" y="7" width="4.6" height="14" rx="1.2" />
-          <rect x="16.4" y="3" width="4.6" height="18" rx="1.2" />
-        </svg>
-      </i>
-    </span>
+    <Tilt className={styles.scene}>
+      <div className={`${styles.pane} ${styles.answer}`}>
+        <small>Sample answer</small>
+        <b>Which dentists in Lahore have good reviews?</b>
+        <i />
+        <i />
+        <p>
+          <mark>Your business</mark>
+          <span>named second</span>
+        </p>
+        <i />
+      </div>
+      <div className={`${styles.pane} ${styles.range}`}>
+        <small>Sample score</small>
+        <strong>52</strong>
+        <span />
+        <p>Likely between 38 and 66</p>
+      </div>
+      <div className={`${styles.pane} ${styles.named}`}>
+        <small>Sample: named instead</small>
+        <p>Business A</p>
+        <p>Business B</p>
+        <p>Business C</p>
+      </div>
+    </Tilt>
   );
 }
 
-/** "Analyze my website" (FR-9.3): the address goes to sign-up and on to setup, pre-filled. */
-function Analyze({ id }: { id: string }) {
+/** The address box (FR-9.3): the address goes to sign-up and on to setup, pre-filled. */
+function Address() {
   return (
-    <form action="/signup" method="get" className={styles.analyze}>
-      <label htmlFor={id} className="hidden-text">
-        Your website
-      </label>
-      <input
-        id={id}
-        name="site"
-        placeholder="yourbusiness.com"
-        autoComplete="url"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={253}
-        required
-      />
-      <button type="submit">Analyze my website</button>
+    <form action="/signup" method="get" className={styles.address}>
+      <label htmlFor="hero-url">Your website</label>
+      <div>
+        <input
+          id="hero-url"
+          name="site"
+          placeholder="yourbusiness.com"
+          autoComplete="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={253}
+          required
+        />
+        <button type="submit" className="primary">
+          Check my business
+        </button>
+      </div>
     </form>
   );
 }

@@ -6,6 +6,7 @@ import type { Lock } from "@/lib/locks";
 
 import styles from "./competitors.module.css";
 import { MarkDone, OptimizeKeyword } from "./forms";
+import { Icon } from "@/components/icon";
 
 export type KeywordTable = Keywords | Lock | "error";
 
@@ -83,7 +84,15 @@ export function KeywordSection({
 }) {
   const head = HEAD[kind];
   const badge =
-    table === "error" ? "–" : "name" in table ? "🔒" : table.state === "ready" ? table.total : "–";
+    table === "error" ? (
+      "–"
+    ) : "name" in table ? (
+      <Icon name="lock" size={14} />
+    ) : table.state === "ready" ? (
+      table.total
+    ) : (
+      "–"
+    );
   return (
     <details className="card" open data-section id={head.id}>
       <SectionHead title={head.title} badge={badge} sub={head.sub} />
@@ -240,8 +249,9 @@ function Rows({
       </div>
       {table.locked > 0 && (
         <p className="note">
-          🔒 {table.locked} more {table.locked === 1 ? "keyword" : "keywords"}: your plan shows{" "}
-          {table.plan_limit}. <Link href="/settings?tab=billing">See plans</Link>
+          <Icon name="lock" size={15} /> {table.locked} more{" "}
+          {table.locked === 1 ? "keyword" : "keywords"}: your plan shows {table.plan_limit}.{" "}
+          <Link href="/settings?tab=billing">See plans</Link>
         </p>
       )}
       <p className="muted">

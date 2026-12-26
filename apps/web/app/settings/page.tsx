@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { LockedCard } from "@/components/locks";
+import { Icon } from "@/components/icon";
 import { Pending } from "@/components/pending";
 import { preloadShell, Shell } from "@/components/shell";
 import {
@@ -17,6 +17,7 @@ import {
   type GitHubStatus,
   type GoogleStatus,
   type Notifications,
+  type SiteReadiness,
   type Usage,
 } from "@/lib/api";
 import { switchBrand } from "@/app/brands/actions";
@@ -33,15 +34,14 @@ import { BILLING_FAILURES, BILLING_NOTICES, BillingTab, UsageTab } from "./billi
 import {
   DeleteAccountForm,
   DeleteBrandForm,
-  EmailForm,
   PasswordForm,
   ProfileForm,
   AlertForm,
   WeeklyEmailForm,
 } from "./forms";
+import { OpenLine } from "./open-line";
 import styles from "./settings.module.css";
 import { TwoFactor } from "./two-factor";
-import { Icon } from "@/components/icon";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
 
@@ -125,7 +125,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           cancelling={cancel === "1"}
         />
       )}
-      {tab === "usage" && <UsageSection costs={catalog.ok ? catalog.data.credit_costs : {}} />}
+      {tab === "usage" && <UsageSection rights={rights} catalog={catalog} current={current} />}
       {tab === "connections" && (
         <ConnectionsTab
           lock={lock}
@@ -160,14 +160,9 @@ async function ProfileTab() {
   const profile = await api<AccountProfile>("GET", "/account/profile");
   if (!profile.ok) return <Failed message={profile.problem.message} />;
   return (
-    <>
-      <Card title="Profile">
-        <ProfileForm profile={profile.data} countries={countries} />
-      </Card>
-      <Card title="Email">
-        <EmailForm email={profile.data.email} />
-      </Card>
-    </>
+    <Card title="Profile">
+      <ProfileForm profile={profile.data} countries={countries} />
+    </Card>
   );
 }
 
@@ -193,13 +188,16 @@ async function BrandsTab({
     : undefined;
   const room = limit === null || slots.used < limit;
   return (
-    <Card title="Brands">
+    <section className="card" aria-label="Brands">
       <div className={styles.limit}>
-        <p className="muted">
-          {limit === 1
-            ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
-            : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}
-        </p>
+        <div>
+          <h2>Brands</h2>
+          <p className="muted">
+            {limit === 1
+              ? `Your plan covers one brand.${most && (most.limits.brands ?? 0) > 1 ? ` ${most.name} covers up to ${most.limits.brands} brands in one account.` : ""}`
+              : `Your brands share ${questions.limit ?? "unlimited"} tracked questions and one credit balance; each brand has its own questions, competitors, scores and connections.`}
+          </p>
+        </div>
         {limit !== null && (
           <span className="tag push">
             {slots.used} of {limit}
@@ -241,7 +239,7 @@ async function BrandsTab({
                   <td>
                     <span className={b.measured ? "tag success" : "tag warning"}>
                       {b.measured
-                        ? "Measured"
+                        ? "Measured weekly"
                         : b.status === "setup"
                           ? "Setting up"
                           : "First measurement"}
@@ -267,7 +265,7 @@ async function BrandsTab({
           </table>
         </div>
       )}
-      <div className="row">
+      <div className={`row ${styles.add}`}>
         {room ? (
           <>
             <Link className="button primary" href="/setup?step=website&add=1">
@@ -305,7 +303,7 @@ async function BrandsTab({
           plan with more brands.
         </p>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -338,10 +336,31 @@ async function BillingSection({
   );
 }
 
-async function UsageSection({ costs }: { costs: Record<string, number> }) {
-  const usage = await api<Usage>("GET", "/account/usage");
+async function UsageSection({
+  rights,
+  catalog,
+  current,
+}: {
+  rights: Reply<AccountRights>;
+  catalog: Reply<Catalog>;
+  current: Brand | undefined;
+}) {
+  const [usage, billing, readiness] = await Promise.all([
+    api<Usage>("GET", "/account/usage"),
+    api<Billing>("GET", "/billing"),
+    current ? api<SiteReadiness>("GET", `/brands/${current.id}/readiness`) : null,
+  ]);
   if (!usage.ok) return <Failed message={usage.problem.message} />;
-  return <UsageTab usage={usage.data} costs={costs} />;
+  return (
+    <UsageTab
+      usage={usage.data}
+      catalog={catalog.ok ? catalog.data : null}
+      billing={billing.ok ? billing.data : null}
+      plan={rights.ok ? rights.data.plan.name : ""}
+      brand={current ? (current.name ?? current.domain) : null}
+      pagesRead={readiness?.ok ? readiness.data.pages_read : null}
+    />
+  );
 }
 
 type Reply<T> = Awaited<ReturnType<typeof api<T>>>;
@@ -398,12 +417,12 @@ async function ConnectionsTab({
 }
 
 const ALERT_NAMES: Record<string, string> = {
-  pdf_report: "Monthly report",
-  alert_real_change: "A real change in a score",
-  alert_fix_verified: "A fix verified",
-  alert_new_competitor_page: "A new competitor page",
-  alert_broken_connection: "A broken connection",
-  alert_usage_limit: "Usage near a limit (80%)",
+  pdf_report: "PDF report",
+  alert_real_change: "A real change was detected",
+  alert_fix_verified: "A fix was verified",
+  alert_new_competitor_page: "New competitor page",
+  alert_broken_connection: "A connection broke",
+  alert_usage_limit: "Usage is near a limit",
 };
 
 const ALERT_DETAILS: Record<string, string> = {
@@ -414,6 +433,16 @@ const ALERT_DETAILS: Record<string, string> = {
   alert_broken_connection: "Google or GitHub needs reconnecting.",
   alert_usage_limit: "At 80% of your credits, questions or drafts.",
 };
+
+const WEEKLY =
+  "Score, changes and top fixes every Monday. Says “No visible change yet” when nothing moved.";
+
+/** The plan a switch needs, as a link to it. */
+const PlanTag = ({ name }: { name: string }) => (
+  <a className="tag" href="/settings?tab=billing">
+    <Icon name="lock" size={14} /> {name}
+  </a>
+);
 
 /** FR-10.18, API-52: only built emails get a switch (D-080); billing emails are always on. */
 async function NotificationsTab({
@@ -432,6 +461,17 @@ async function NotificationsTab({
     (weekly?.required_plan
       ? { id: weekly.required_plan, name: planName(weekly.required_plan) }
       : null);
+  const row = (p: (typeof preferences)[number]) => {
+    const title = ALERT_NAMES[p.id] ?? p.id;
+    const detail = ALERT_DETAILS[p.id] ?? "Sent when it happens.";
+    if (p.available && !p.required_plan)
+      return <AlertForm key={p.id} id={p.id} on={p.on} title={title} detail={detail} />;
+    return (
+      <Line key={p.id} title={title} detail={p.available ? detail : `Not available yet. ${detail}`}>
+        {p.required_plan && <PlanTag name={planName(p.required_plan)} />}
+      </Line>
+    );
+  };
   return (
     <>
       {undeliverable && (
@@ -441,54 +481,23 @@ async function NotificationsTab({
             : "Your address marked a Kyro email as spam, so Kyro stopped sending them (billing emails excepted). Change your email address in Profile to start again."}
         </p>
       )}
-      {weeklyLock ? (
-        <LockedCard title="Weekly email" lock={weeklyLock}>
-          Score change, top fixes, competitors, cited sources and new verdicts, every week. Says “No
-          visible change yet” when nothing moved.
-        </LockedCard>
-      ) : !weekly?.available ? (
-        <Card title="Weekly email">
-          <p className="muted">
-            Not available yet. When it starts, it is on by default and every email has a one-click
-            unsubscribe link.
-          </p>
-        </Card>
-      ) : (
-        <Card title="Weekly email">
-          <p className="muted">
-            Every Monday: the score change per engine (or “within noise”), the top three fixes,
-            competitor changes, new and lost cited sources, and new verdicts. Each email has a
-            one-click unsubscribe link.
-          </p>
+      <Card title="Reports">
+        {weeklyLock ? (
+          <Line title="Weekly email" detail={WEEKLY}>
+            <PlanTag name={weeklyLock.name ?? "Upgrade"} />
+          </Line>
+        ) : weekly?.available ? (
           <WeeklyEmailForm on={weekly.on} />
-        </Card>
-      )}
-      <Card title="Alerts and reports">
-        {preferences
-          .filter((p) => p.id !== "weekly_email")
-          .map((p) =>
-            p.available && !p.required_plan ? (
-              <AlertForm
-                key={p.id}
-                id={p.id}
-                on={p.on}
-                title={ALERT_NAMES[p.id] ?? p.id}
-                detail={ALERT_DETAILS[p.id] ?? "Sent when it happens."}
-              />
-            ) : (
-              <Line
-                key={p.id}
-                title={ALERT_NAMES[p.id] ?? p.id}
-                detail={
-                  !p.required_plan
-                    ? "Not available yet."
-                    : p.available
-                      ? `Starts on the ${planName(p.required_plan)} plan.`
-                      : `Not available yet. It will need the ${planName(p.required_plan)} plan.`
-                }
-              />
-            ),
-          )}
+        ) : (
+          <Line
+            title="Weekly email"
+            detail="Not available yet. When it starts, it is on by default."
+          />
+        )}
+        {preferences.filter((p) => p.id === "pdf_report").map(row)}
+      </Card>
+      <Card title="Alerts">
+        {preferences.filter((p) => p.id !== "weekly_email" && p.id !== "pdf_report").map(row)}
       </Card>
       <Card title="Billing emails">
         <Line
@@ -499,8 +508,11 @@ async function NotificationsTab({
               : "Sent when you are on a paid plan."
           }
         >
-          <span className="tag">Cannot be turned off</span>
+          <span className="tag">Always on</span>
         </Line>
+        <p className="muted">
+          Every other email has a one-click unsubscribe link. Billing emails are always sent.
+        </p>
       </Card>
     </>
   );
@@ -519,15 +531,17 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
   return (
     <>
       <Card title="Sign-in">
-        <Line
+        <OpenLine
           title="Password"
           detail={
             has_password
               ? "Set. Reset links are sent by email."
               : "Not set. You sign in with Google or GitHub. Set one to also sign in with your email."
           }
-        />
-        <PasswordForm hasPassword={has_password} />
+          label={has_password ? "Change password" : "Set a password"}
+        >
+          <PasswordForm hasPassword={has_password} />
+        </OpenLine>
         {PROVIDERS.map((provider) => {
           const method = sign_in_methods.find((m) => m.provider === provider);
           const name = PROVIDER_NAMES[provider];
@@ -547,25 +561,17 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
             </Line>
           );
         })}
-        <Line
-          title="Two-factor sign-in"
-          detail={
-            two_factor
-              ? "Kyro asks for a code from your authenticator app each time you sign in."
-              : "Optional. A code from an authenticator app, each time you sign in."
-          }
-        >
-          {two_factor ? <span className="tag success">On</span> : <span className="tag">Off</span>}
-        </Line>
         <TwoFactor on={two_factor} />
       </Card>
       <Card title="Sessions">
         {sessions.map((session) => (
           <Line
             key={session.id}
-            title={session.current ? `This device · ${session.device}` : session.device}
+            title={session.current ? "This device" : session.device}
             detail={
-              session.current ? "Active now" : `Last active ${dateTime(session.last_active_at)}`
+              session.current
+                ? `${session.device} · active now`
+                : `Last active ${dateTime(session.last_active_at)}`
             }
           >
             <form action={endSession}>
@@ -620,15 +626,17 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
           detail="Your brands, questions, answers, scores, drafts and invoices in one JSON file."
         >
           <a className="button" href="/settings/export" download>
-            Export my data
+            Export
           </a>
         </Line>
-        <Line
+        <OpenLine
           title="Delete account"
           detail="Removes everything for good and stops any paid plan at once. This cannot be undone."
+          label="Delete account"
+          danger
         >
           <DeleteAccountForm hint={deleteHint} />
-        </Line>
+        </OpenLine>
       </Card>
     </>
   );

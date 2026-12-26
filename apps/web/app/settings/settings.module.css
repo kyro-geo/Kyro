@@ -129,8 +129,44 @@
   padding: 8px 0;
 }
 
-.email {
-  max-width: 480px;
+/* What a row's button opens, below the row. */
+.panel {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-s);
+  background: var(--color-accent-soft);
+}
+
+.panel p {
+  margin: 0 0 8px;
+}
+
+.remove {
+  display: inline-block;
+}
+
+.remove > summary {
+  padding: 4px 8px;
+  color: var(--color-error);
+  cursor: pointer;
+  list-style: none;
+}
+
+.remove > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The plan's own buttons, on the right of its card; what they ask is below, full width. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.current > :global(.note) {
+  flex: 1 0 100%;
 }
 
 .tick {
@@ -198,8 +234,8 @@
   gap: 12px;
 }
 
-.limit > p {
-  margin-top: 0;
+.limit > div {
+  flex: 1;
 }
 
 .limit > :global(.tag) {
@@ -217,4 +253,12 @@
 
 .key {
   overflow-wrap: anywhere;
+}
+
+.answers {
+  margin-top: 10px;
+}
+
+.add {
+  margin-top: 14px;
 }

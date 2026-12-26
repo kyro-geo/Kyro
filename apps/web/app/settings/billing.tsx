@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Icon } from "@/components/icon";
 import type { AccountRights, Billing, Brand, Catalog, Usage } from "@/lib/api";
 import { date, dateTime } from "@/lib/words";
 
@@ -109,6 +110,8 @@ function Pill({ href, on, children }: { href: string; on: boolean; children: Rea
   );
 }
 
+const credits = (plan: Plan) => (plan.limits as Record<string, number | null>).credits_month ?? 0;
+
 function limitText(plan: Plan): string {
   const limits = plan.limits as Record<string, number | null>;
   const brands = limits.brands ?? 1;
@@ -162,6 +165,7 @@ export function BillingTab({
   const extraOn = billing.extra_questions[0];
   const topUpPrice = topUp ? priceOf(topUp, currency, "once") : undefined;
   const extraPrice = extra ? priceOf(extra, currency, "month") : undefined;
+  const paidPrice = sub?.period ? priceOf(current, "USD", sub.period) : undefined;
   const status =
     rights.source === "trial" && rights.trial_ends_at
       ? `Trial until ${dateTime(rights.trial_ends_at)}. Then Free, unless you choose a plan. Your data is kept.`
@@ -175,8 +179,29 @@ export function BillingTab({
             : prepaid
               ? `Paid until ${dateTime(sub.current_period_end)}. It does not renew by itself.`
               : sub
-                ? `${sub.period === "year" ? "Yearly" : "Monthly"} · renews ${dateTime(sub.current_period_end)}`
+                ? `${paidPrice ? `${money(paidPrice.amount_minor, "USD")} per ` : "Billed each "}${sub.period === "year" ? "year" : "month"} · renews ${date(sub.current_period_end)}`
                 : `Current period ends ${dateTime(rights.cycle_end)}.`;
+  const next = plans.find((p) => p.rank === current.rank + 1);
+  const upgrade = (plan: Plan, label: string) =>
+    !paid || prepaid ? (
+      // An upgrade of a prepaid plan keeps the period it was paid for.
+      <form action={startCheckout}>
+        <input type="hidden" name="plan" value={plan.id} />
+        <input type="hidden" name="period" value={prepaid ? (sub.period ?? period) : period} />
+        <input type="hidden" name="currency" value={currency} />
+        <button className="button primary" type="submit" disabled={!open}>
+          {label}
+        </button>
+      </form>
+    ) : (
+      <form action={changePlan}>
+        <input type="hidden" name="plan" value={plan.id} />
+        <input type="hidden" name="period" value={period} />
+        <button className="button primary" type="submit" disabled={!open}>
+          {label}
+        </button>
+      </form>
+    );
   return (
     <>
       {billing.test_mode && (
@@ -219,6 +244,32 @@ export function BillingTab({
           <p className={styles.name}>{current.name}</p>
           <p className="muted">{status}</p>
         </div>
+        <div className={styles.actions}>
+          {next && upgrade(next, `Upgrade to ${next.name}`)}
+          {prepaid && (
+            <form action={startCheckout}>
+              <input type="hidden" name="plan" value={sub.plan_id} />
+              <input type="hidden" name="period" value={sub.period ?? "month"} />
+              <input type="hidden" name="currency" value="PKR" />
+              <button className="button" type="submit" disabled={!billing.pkr_open}>
+                Pay the next {sub.period ?? "month"}
+              </button>
+            </form>
+          )}
+          {paid && !prepaid && !sub.cancel_at_period_end && !cancelling && (
+            <a className="button" href={href({ cancel: "1" })}>
+              Cancel plan
+            </a>
+          )}
+          {paid && !prepaid && sub.cancel_at_period_end && (
+            <form action={cancelPlan}>
+              <input type="hidden" name="keep" value="yes" />
+              <button className="button primary" type="submit">
+                Keep my plan
+              </button>
+            </form>
+          )}
+        </div>
         {scheduled && sub && (
           <div className="note" role="status">
             Your plan moves to {scheduled.name} on {dateTime(sub.current_period_end)}. Until then
@@ -229,29 +280,6 @@ export function BillingTab({
               </button>
             </form>
           </div>
-        )}
-        {prepaid && (
-          <form action={startCheckout}>
-            <input type="hidden" name="plan" value={sub.plan_id} />
-            <input type="hidden" name="period" value={sub.period ?? "month"} />
-            <input type="hidden" name="currency" value="PKR" />
-            <button className="button" type="submit" disabled={!billing.pkr_open}>
-              Pay the next {sub.period ?? "month"}
-            </button>
-          </form>
-        )}
-        {paid && !prepaid && !sub.cancel_at_period_end && !cancelling && (
-          <a className="button" href={href({ cancel: "1" })}>
-            Cancel plan
-          </a>
-        )}
-        {paid && !prepaid && sub.cancel_at_period_end && (
-          <form action={cancelPlan}>
-            <input type="hidden" name="keep" value="yes" />
-            <button className="button primary" type="submit">
-              Keep my plan
-            </button>
-          </form>
         )}
         {paid && !prepaid && cancelling && !sub.cancel_at_period_end && (
           <div className="note" role="alert">
@@ -295,30 +323,10 @@ export function BillingTab({
                 <button className="button" type="button" disabled>
                   Your plan
                 </button>
-              ) : plan.rank === 0 ? null : up && (!paid || prepaid) ? (
-                // An upgrade of a prepaid plan keeps the period it was paid for.
-                <form action={startCheckout}>
-                  <input type="hidden" name="plan" value={plan.id} />
-                  <input
-                    type="hidden"
-                    name="period"
-                    value={prepaid ? (sub.period ?? period) : period}
-                  />
-                  <input type="hidden" name="currency" value={currency} />
-                  <button className="button primary" type="submit" disabled={!open}>
-                    Choose {plan.name}
-                  </button>
-                </form>
-              ) : up ? (
-                <form action={changePlan}>
-                  <input type="hidden" name="plan" value={plan.id} />
-                  <input type="hidden" name="period" value={period} />
-                  <button className="button primary" type="submit" disabled={!open}>
-                    Upgrade
-                  </button>
-                </form>
+              ) : plan.rank === 0 ? null : up ? (
+                upgrade(plan, paid && !prepaid ? "Upgrade" : `Choose ${plan.name}`)
               ) : paid && !prepaid ? (
-                <a className="button" href={href({ downgrade: plan.id })}>
+                <a className="button" href={`${href({ downgrade: plan.id })}#downgrade`}>
                   Downgrade
                 </a>
               ) : null}
@@ -326,15 +334,8 @@ export function BillingTab({
           );
         })}
       </div>
-      {plans.some((p) => p.rank > current.rank) && (
-        <p className="muted">
-          Upgrades apply at once with a prorated charge. Downgrades apply{" "}
-          {prepaid ? "when your paid period ends." : "on the next billing date."}
-        </p>
-      )}
-
       {target && sub && !prepaid && (
-        <section className="card" aria-label={`Downgrade to ${target.name}`}>
+        <section className="card" id="downgrade" aria-label={`Downgrade to ${target.name}`}>
           <h2>Downgrade to {target.name}</h2>
           <ul className="muted">
             <li>
@@ -350,6 +351,9 @@ export function BillingTab({
                 One brand stays active; the other {live.length - targetBrands} are archived with
                 their history.
               </li>
+            )}
+            {credits(target) < credits(current) && (
+              <li>Your monthly credits become {credits(target)}.</li>
             )}
           </ul>
           <form action={changePlan}>
@@ -422,95 +426,132 @@ export function BillingTab({
 
       <Card title="Payment">
         <Line
-          title="Payment method and billing email"
+          title="Payment method"
           detail={
             billing.has_customer
-              ? "Manage cards, the billing email and receipts in Stripe's customer portal."
-              : "No payment method yet. Stripe asks for one when you choose a plan."
+              ? "Manage your card in Stripe’s customer portal."
+              : prepaid
+                ? "Each PKR period is paid through Safepay: card, JazzCash, Easypaisa or Raast."
+                : "No payment method yet. Stripe asks for one when you choose a plan."
           }
         >
           <form action={openPortal}>
             <button className="button" type="submit" disabled={!billing.has_customer}>
-              Open Stripe portal
+              Change card
+            </button>
+          </form>
+        </Line>
+        <Line
+          title="Billing email"
+          detail="Receipts go to the address set in Stripe’s customer portal."
+        >
+          <form action={openPortal}>
+            <button
+              className="button"
+              type="submit"
+              aria-label="Change billing email"
+              disabled={!billing.has_customer}
+            >
+              Change
             </button>
           </form>
         </Line>
       </Card>
 
-      <Card title="Invoices">
-        {billing.invoices.length === 0 ? (
-          <p className="muted">No invoices yet.</p>
-        ) : (
-          <div className="scroll">
-            <table>
-              <caption className="muted">Source: payments confirmed by Stripe or Safepay.</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Number</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Status</th>
-                  <th scope="col" aria-label="Download" />
-                </tr>
-              </thead>
-              <tbody>
-                {billing.invoices.map((invoice, index) => (
-                  <tr key={`${invoice.number ?? ""}${invoice.issued_at}${index}`}>
-                    <td>{dateTime(invoice.issued_at)}</td>
-                    <td>{invoice.number ?? (invoice.description === "top_up" ? "Top-up" : "—")}</td>
-                    <td>{money(invoice.amount_minor, invoice.currency)}</td>
-                    <td>
-                      <span
-                        className={`tag${invoice.status === "paid" ? " success" : invoice.status === "failed" ? " error" : ""}`}
-                      >
-                        {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
-                      </span>
-                    </td>
-                    <td>
-                      {invoice.pdf_url || invoice.hosted_url ? (
-                        <a
-                          className="button"
-                          href={invoice.pdf_url || invoice.hosted_url || undefined}
-                          rel="noreferrer"
-                          target="_blank"
-                        >
-                          Download
-                        </a>
-                      ) : null}
-                    </td>
+      {(paid || billing.invoices.length > 0) && (
+        <Card title="Invoices">
+          {billing.invoices.length === 0 ? (
+            <p className="muted">No invoices yet.</p>
+          ) : (
+            <div className="scroll">
+              <table>
+                <caption className="muted">
+                  Source: payments confirmed by Stripe or Safepay.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Number</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" aria-label="Download" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="muted">
-          If a USD payment fails, Stripe retries for 7 days and your plan stays until then.
-        </p>
-      </Card>
+                </thead>
+                <tbody>
+                  {billing.invoices.map((invoice, index) => (
+                    <tr key={`${invoice.number ?? ""}${invoice.issued_at}${index}`}>
+                      <td>{dateTime(invoice.issued_at)}</td>
+                      <td>
+                        {invoice.number ?? (invoice.description === "top_up" ? "Top-up" : "—")}
+                      </td>
+                      <td>{money(invoice.amount_minor, invoice.currency)}</td>
+                      <td>
+                        <span
+                          className={`tag${invoice.status === "paid" ? " success" : invoice.status === "failed" ? " error" : ""}`}
+                        >
+                          {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
+                        </span>
+                      </td>
+                      <td>
+                        {invoice.pdf_url || invoice.hosted_url ? (
+                          <a
+                            className="button"
+                            href={invoice.pdf_url || invoice.hosted_url || undefined}
+                            rel="noreferrer"
+                            target="_blank"
+                          >
+                            Download
+                          </a>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="muted">
+            Upgrades apply at once with a prorated charge. If a USD payment fails, Stripe retries
+            for 7 days and your plan stays until then.
+          </p>
+        </Card>
+      )}
     </>
   );
 }
 
 function Meter({
   label,
+  about,
   used,
   limit,
   note,
+  plan,
 }: {
   label: string;
+  about?: string;
   used: number;
   limit: number | null;
   note?: string;
+  plan: string;
 }) {
   if (limit === 0) {
-    return <Line title={label} detail="Not on your plan." />;
+    return (
+      <div className={`row ${styles.use}`}>
+        <strong>{label}</strong>
+        {about && <span className="muted">{about}</span>}
+        <span className="tag push">
+          <Icon name="lock" size={14} /> Not on {plan}
+        </span>
+      </div>
+    );
   }
   const share = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <div className={styles.use}>
       <div className="row">
         <strong>{label}</strong>
+        {about && <span className="muted">{about}</span>}
         {limit !== null && <span className="muted push">{share}% used</span>}
       </div>
       {limit !== null && (
@@ -523,7 +564,7 @@ function Meter({
       )}
       <div className="muted">
         {used} of {limit ?? "unlimited"}
-        {note ? ` · ${note}` : ""}
+        {note && ` ${note}`}
       </div>
     </div>
   );
@@ -542,24 +583,52 @@ const ACTIONS: Record<string, string> = {
 };
 const STATES: Record<string, string> = {
   reserved: "Held",
-  charged: "Charged",
   released: "Refunded",
 };
 
-export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string, number> }) {
+const daysTo = (at: string) => Math.max(0, Math.ceil((Date.parse(at) - Date.now()) / 86_400_000));
+
+export function UsageTab({
+  usage,
+  catalog,
+  billing,
+  plan,
+  brand,
+  pagesRead,
+}: {
+  usage: Usage;
+  catalog: Catalog | null;
+  billing: Billing | null;
+  plan: string;
+  /** The brand on screen, and the pages its last crawl could read. */
+  brand: string | null;
+  pagesRead: number | null;
+}) {
   const { credits } = usage;
+  const costs = catalog?.credit_costs ?? {};
+  const shared = usage.brands.used > 1;
+  const days = daysTo(usage.cycle_end);
+  const answers = usage.engine_answers.reduce((sum, row) => sum + row.answers, 0);
+  const provider = billing?.subscription?.provider;
+  const currency: Currency = provider === "safepay" ? "PKR" : "USD";
+  const topUp = catalog?.add_ons.find((a) => a.id === "credits_10");
+  const price = topUp && priceOf(topUp, currency, "once");
+  const canBuy = Boolean(provider && (currency === "PKR" ? billing?.pkr_open : billing?.usd_open));
   return (
     <>
-      <Card title="This cycle">
+      <Card title="Plan usage">
         <p className="muted">
-          {dateTime(usage.cycle_start)} to {dateTime(usage.cycle_end)}. Source: Kyro&apos;s usage
-          ledger.
+          {plan && `${plan} · `}
+          {date(usage.cycle_start)} to {date(usage.cycle_end)} · resets in {days}{" "}
+          {days === 1 ? "day" : "days"}
         </p>
         <Meter
-          label="Monthly credits"
+          plan={plan}
+          label="Credits"
+          about="Rewrites, articles, Page Builder, metadata"
           used={credits.monthly - credits.monthly_left}
           limit={credits.monthly}
-          note={credits.held ? `${credits.held} held for drafts in progress` : undefined}
+          note={`used · ${credits.monthly_left} left${credits.held ? ` · ${credits.held} held for drafts in progress` : ""}${shared ? " · shared across brands" : ""}`}
         />
         {credits.extra.map((grant) => (
           <Line
@@ -569,55 +638,76 @@ export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string,
           />
         ))}
         <Meter
+          plan={plan}
           label="Tracked questions"
+          about={shared ? "Shared pool across brands" : "AI Queries"}
           used={usage.questions.used}
           limit={usage.questions.limit}
-        />
-        <Meter label="Brands" used={usage.brands.used} limit={usage.brands.limit} />
-        <Meter
-          label="Spot-checks this month"
-          used={usage.spot_checks.used}
-          limit={usage.spot_checks.limit}
+          note="active questions. Pausing a question frees its slot."
         />
         <Meter
-          label="Off-Site drafts this month"
-          used={usage.offsite_drafts.used}
-          limit={usage.offsite_drafts.limit}
-        />
-        <Meter
-          label="Website scans today"
-          used={usage.scans_today.used}
-          limit={usage.scans_today.limit}
-        />
-        <Meter
-          label="Competitors tracked"
+          plan={plan}
+          label="Competitors"
+          about="Per brand"
           used={usage.competitors.used}
           limit={usage.competitors.limit}
+          note={!shared && brand ? `for ${brand}` : undefined}
         />
-        {usage.pages_per_scan !== null && (
-          <Line title="Pages per scan" detail={`Up to ${usage.pages_per_scan} for each website`} />
+        <Meter
+          plan={plan}
+          label="Spot-checks"
+          about="Re-run up to 5 pinned questions now"
+          used={usage.spot_checks.used}
+          limit={usage.spot_checks.limit}
+          note="this month"
+        />
+        <Meter
+          plan={plan}
+          label="Off-Site drafts"
+          about="Replies, listings, reviews · no credits"
+          used={usage.offsite_drafts.used}
+          limit={usage.offsite_drafts.limit}
+          note="this month"
+        />
+        <Meter plan={plan} label="Brands" used={usage.brands.used} limit={usage.brands.limit} />
+        {pagesRead !== null ? (
+          <Meter
+            plan={plan}
+            label="Pages per scan"
+            about="Website crawl"
+            used={pagesRead}
+            limit={usage.pages_per_scan}
+            note={`pages on your last scan · ${usage.scans_today.used} of ${usage.scans_today.limit ?? "unlimited"} scans today`}
+          />
+        ) : (
+          usage.pages_per_scan !== null && (
+            <Line title="Pages per scan" detail={`Up to ${usage.pages_per_scan} on each scan`} />
+          )
         )}
+        <div className="note info">
+          <strong>Measurement</strong>
+          <br />
+          {answers} {answers === 1 ? "answer" : "answers"} since {date(usage.week)}, for all your
+          brands: weekly runs, re-runs and spot-checks. Included, no credits.
+        </div>
         <p className="muted">
-          Measuring never uses credits. Unused monthly credits do not roll over. Kyro stops at a
-          limit and never charges overages.
+          Kyro stops at a limit and never charges overages. Unused monthly credits do not roll over.
+          Readiness checks use no AI calls and are not counted.
         </p>
       </Card>
-      <Card title="Answers this week">
+      <Card title="AI answers by engine this week">
         {usage.engine_answers.length === 0 ? (
           <p className="muted">No answers yet this week.</p>
         ) : (
-          usage.engine_answers.map((row) => (
-            <Line
-              key={row.engine}
-              title={row.name}
-              detail={`${row.answers} ${row.answers === 1 ? "answer" : "answers"}`}
-            />
-          ))
+          <div className={`cols-4 ${styles.answers}`}>
+            {usage.engine_answers.map((row) => (
+              <section key={row.engine} className="card kpi" aria-label={row.name}>
+                <span className="muted">{row.name}</span>
+                <strong>{row.answers}</strong>
+              </section>
+            ))}
+          </div>
         )}
-        <p className="muted">
-          Stored since {date(usage.week)} for all your brands: weekly runs, re-runs and spot-checks.
-          They are included in your plan.
-        </p>
       </Card>
       {Object.keys(costs).length > 0 && (
         <Card title="What uses credits">
@@ -643,7 +733,7 @@ export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string,
           </p>
         </Card>
       )}
-      <Card title="Recent credit use">
+      <Card title="Recent activity">
         {usage.recent.length === 0 ? (
           <p className="muted">No credits used yet.</p>
         ) : (
@@ -653,20 +743,21 @@ export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string,
                 <tr>
                   <th scope="col">When</th>
                   <th scope="col">What</th>
-                  <th scope="col">Credits</th>
-                  <th scope="col">State</th>
+                  <th scope="col">Used</th>
+                  <th scope="col">Cost</th>
                 </tr>
               </thead>
               <tbody>
                 {usage.recent.map((item, index) => (
                   <tr key={`${item.at}${index}`}>
                     <td>{dateTime(item.at)}</td>
+                    <td>{ACTIONS[item.action] ?? item.action}</td>
+                    <td>{item.quantity}</td>
                     <td>
-                      {ACTIONS[item.action] ?? item.action}
-                      {item.quantity > 1 ? ` × ${item.quantity}` : ""}
+                      {item.credits} {item.credits === 1 ? "credit" : "credits"}
+                      {item.state !== "charged" &&
+                        ` · ${(STATES[item.state] ?? item.state).toLowerCase()}`}
                     </td>
-                    <td>{item.credits}</td>
-                    <td>{STATES[item.state] ?? item.state}</td>
                   </tr>
                 ))}
               </tbody>
@@ -677,8 +768,16 @@ export function UsageTab({ usage, costs }: { usage: Usage; costs: Record<string,
       <section className="card" aria-label="Need more this month?">
         <Line
           title="Need more this month?"
-          detail="Buy extra credits, or move up a plan for a larger allowance."
+          detail={`Buy 10 credits, or move up a plan for a larger allowance.${provider ? "" : " Add-ons start on a paid plan."}`}
         >
+          {price && (
+            <form action={buyTopUp}>
+              <input type="hidden" name="currency" value={currency} />
+              <button className="button" type="submit" disabled={!canBuy}>
+                Buy 10 credits · {money(price.amount_minor, currency)}
+              </button>
+            </form>
+          )}
           <a className="button primary" href="/settings?tab=billing">
             See plans
           </a>

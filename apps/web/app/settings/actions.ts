@@ -25,7 +25,11 @@ export async function saveProfile(_: SettingsState, form: FormData): Promise<Set
   });
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/settings");
-  return { done: "Profile saved." };
+  // The address is in the same form, but changes only once the new one is confirmed.
+  const email = text(form, "email");
+  if (!email || email === text(form, "email_now")) return { done: "Profile saved." };
+  const sent = await changeEmail({}, form);
+  return sent.error ? sent : { done: `Profile saved. ${sent.done}` };
 }
 
 /**
@@ -311,7 +315,7 @@ export async function saveNotifications(_: SettingsState, form: FormData): Promi
 /** API-52: one alert switch (FR-10.18). Only switches the server lists as available are shown. */
 export async function saveAlert(_: SettingsState, form: FormData): Promise<SettingsState> {
   const id = String(form.get("id") ?? "");
-  if (!/^alert_[a-z_]+$/.test(id)) return { error: "This setting cannot be changed." };
+  if (!/^(alert_[a-z_]+|pdf_report)$/.test(id)) return { error: "This setting cannot be changed." };
   const reply = await api<Notifications>("PUT", "/account/notifications", {
     [id]: form.get("on") === "on",
   });

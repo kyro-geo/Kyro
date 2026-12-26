@@ -116,10 +116,10 @@ test.each([
   answers.map[`${BRAND}/google`] = google(...products);
   answers.map[`${BRAND}/github`] = github(repo);
   const step = await show({ step: "connections" });
-  expect(count(step, ">Connected</span>")).toBe(products.length);
+  expect(count(step, ">Connected</span>")).toBe(products.length + (repo ? 1 : 0));
   expect(count(step, ">Connect Google</button>")).toBe(2 - products.length);
   expect(count(step, ">Connect GitHub</button>")).toBe(repo ? 0 : 1);
-  expect(count(step, "Pull requests go to me/site.")).toBe(repo ? 1 : 0);
+  expect(count(step, "repository me/site")).toBe(repo ? 1 : 0);
   expect(step).toContain(named ? ">Continue</a>" : ">Skip for now</a>");
   expect(step).toContain('href="/setup?step=complete"');
   // Every form comes back to setup, not to Settings.

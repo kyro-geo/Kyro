@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import AboutPage from "@/app/(public)/about/page";
 import Landing from "@/app/(public)/page";
 
 import { CATALOG } from "./catalog";
@@ -25,12 +26,13 @@ test("the demo is labelled sample and shows no invented score or count (D-082)",
   }
 });
 
-test("the hero, trial line and engines come from the configuration (FR-9.1)", async () => {
+test("the hero and engines come from the configuration (FR-9.1)", async () => {
   catalog.value = CATALOG;
   await draw();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Know if AI recommends you");
-  expect(document.body.textContent).toContain("14-day Starter trial, no card needed");
-  expect(document.body.textContent).toContain("Measured on Gemini · ChatGPT · Perplexity · Claude");
+  expect(document.body.textContent).toContain(
+    "Your customers now ask Gemini, ChatGPT, Perplexity and Claude who to choose.",
+  );
   expect(screen.getAllByRole("button", { name: "Check my business" })).toHaveLength(1);
 });
 
@@ -62,7 +64,7 @@ test("no promise of rankings, traffic or customers (BR-27)", async () => {
   await draw();
   const text = document.body.textContent!.toLowerCase();
   expect(text).not.toMatch(/guarantee(d)? (more|top)|will rank|boost your traffic|\+\d+ ?(pts|%)/);
-  expect(text).toContain("never promises rankings, traffic or customers");
+  expect(text).toContain("no, and no honest tool can");
 });
 
 test("the walk-through shows one step at a time and can be paused", async () => {
@@ -75,4 +77,20 @@ test("the walk-through shows one step at a time and can be paused", async () => 
   // Choosing a step stops the walk-through, so the text does not change while it is read.
   fireEvent.click(screen.getByRole("button", { name: "Play demo" }));
   expect(screen.getByRole("button", { name: "Pause demo" })).toBeTruthy();
+});
+
+test("every guide is one press away, and About us has its own page", async () => {
+  catalog.value = CATALOG;
+  await draw();
+  const all = screen.getByRole("link", { name: /View all articles/ });
+  expect(all.getAttribute("href")).toBe("/blog");
+  // One address box, and About us is only in the menu and the footer.
+  expect(screen.getAllByLabelText("Your website")).toHaveLength(1);
+  expect(screen.queryByRole("heading", { name: "About us" })).toBeNull();
+  cleanup();
+  render(<AboutPage />);
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("About us");
+  expect(document.body.textContent).toContain("never promises rankings, traffic or customers");
+  // Nothing measured is claimed here except the band itself, and no unfilled placeholder shows.
+  expect(document.body.textContent!.replace("95%", "")).not.toMatch(/\d|\[/);
 });

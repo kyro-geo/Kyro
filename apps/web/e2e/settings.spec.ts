@@ -39,9 +39,9 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Connect GitHub\. Needs Starter/ })).toBeVisible();
   await page.goto("/settings?tab=notifications");
-  await expect(page.getByRole("region", { name: "Weekly email, locked" })).toContainText(
-    "Starter plan",
-  );
+  await expect(
+    page.getByRole("region", { name: "Reports" }).getByRole("link", { name: "Starter" }).first(),
+  ).toBeVisible();
 
   // Plan & billing and Usage (FR-10.5, FR-10.10, FR-10.11, D-074): test mode is labelled, the
   // plans come from the plans configuration, and nothing can be bought here (CI has no Stripe).
@@ -68,7 +68,7 @@ test("settings: profile, locks, and sign out everywhere", async ({ page, browser
   const moved = email.replace("e2e-settings-", "e2e-moved-");
   await page.goto("/settings");
   await page.getByRole("textbox", { name: "Email" }).fill(moved);
-  await page.getByRole("button", { name: "Change email" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Open both")).toBeVisible();
   await page.goto(await mailLink(email, "email_change"));
   await expect(page.getByText("Now open the link sent to your other address")).toBeVisible();
@@ -135,11 +135,12 @@ test("security & data: export my data, then delete the account", async ({ page }
 
   // Delete (FR-10.19): a wrong confirmation deletes nothing; the right one signs out.
   await page.goto("/settings?tab=security");
+  await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel(/Type your email address to confirm/).fill("someone@else.example");
-  await page.getByRole("button", { name: "Delete my account for good" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page.getByText("That does not match. Type it exactly as shown.")).toBeVisible();
   await page.getByLabel(/Type your email address to confirm/).fill(email);
-  await page.getByRole("button", { name: "Delete my account for good" }).click();
+  await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page).toHaveURL(/\/login\?notice=deleted$/);
   await expect(page.getByText("Your account and its data are deleted.")).toBeVisible();
 });
@@ -275,8 +276,9 @@ test("two-factor sign-in: on, asked at sign-in and at a reset, and off", async (
   await expect(phone.getByRole("heading", { name: "Add your website" })).toBeVisible();
 
   await phone.goto("/settings?tab=security");
-  await phone.getByLabel(/To turn it off/).fill(appCode(key));
   await phone.getByRole("button", { name: "Turn off two-factor sign-in" }).click();
+  await phone.getByLabel(/To turn it off/).fill(appCode(key));
+  await phone.getByRole("button", { name: "Turn off", exact: true }).click();
   await expect(phone.getByText("Two-factor sign-in is off.")).toBeVisible();
   await phone.context().clearCookies();
   await signIn(phone, fresh);

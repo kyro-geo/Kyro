@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardView } from "@/app/dashboard/view";
-import type { Brand, EngineScore, Result, ShareOfVoice, Visibility } from "@/lib/api";
+import type { Brand, EngineScore, ShareOfVoice, Visibility } from "@/lib/api";
 
 vi.mock("@/app/setup/actions", () => ({ askAgain: vi.fn() }));
 
@@ -96,7 +96,7 @@ describe("dashboard", () => {
   it("shows a true zero as zero, with its band and its number of answers", () => {
     show(score({ measured: 0, low: 0, high: 28, answers: 10 }));
     expect(screen.getByText("0")).toBeDefined();
-    expect(screen.getByText("95% band 0–28 · 10 answers, 0 name you")).toBeDefined();
+    expect(screen.getByText("95% band 0–28 · 10 probes")).toBeDefined();
   });
 
   it("shows every engine, also the ones without a score", () => {
@@ -113,7 +113,7 @@ describe("dashboard", () => {
     expect(screen.getByText("44")).toBeDefined();
     expect(screen.getByText("Gemini")).toBeDefined();
     expect(screen.getAllByText("Not measured yet")).toBeDefined();
-    expect(screen.getByText(/asked once a week on every engine of your plan/)).toBeDefined();
+    expect(screen.getByText(/10 of 10 questions have no result/)).toBeDefined();
     expect(screen.queryByText(/Free plan/)).toBeNull();
   });
 
@@ -126,14 +126,14 @@ describe("dashboard", () => {
 
   it("shows how the index is made and names the part that is missing", () => {
     const { container } = render(view({ visibility: measured }));
-    expect(container.textContent).toContain("95% band 46–70 · across ChatGPT and Gemini");
+    expect(container.textContent).toContain("95% band 46–70, the coloured part of the scale");
     expect(container.textContent).toContain(
       "0.50 × Measured (50) + 0.35 × Readiness (70) + 0.15 × Google presence (not measured)",
     );
     expect(screen.getByText("Google presence unavailable.")).toBeDefined();
-    expect(container.textContent).toContain("They have not been tested against results.");
-    expect(container.textContent).toContain("No earlier week with the same engines and parts");
-    expect(container.textContent).toContain("data as of 17 Dec 2026, 10:00");
+    expect(screen.getByText(/They have not been tested against results/)).toBeDefined();
+    expect(container.textContent).not.toMatch(/vs last week/);
+    expect(container.textContent).toContain("data as of 17 Dec 2026");
   });
 
   it("calls the index up or down only beyond noise, and names an engine it leaves out", () => {
@@ -141,15 +141,15 @@ describe("dashboard", () => {
     const { container, rerender } = render(
       view({ visibility: { ...measured, previous, change: "within_noise", left_out: ["Claude"] } }),
     );
-    expect(screen.getByText("+3 vs the week of 7 Dec 2026 · within noise")).toBeDefined();
+    expect(screen.getByText("▲ +3 vs last week · within noise")).toBeDefined();
+    expect(container.textContent).toContain("not yet a confirmed change");
     expect(container.textContent).toContain(
       "Not in it, because this week has no score yet: Claude",
     );
-    expect(container.textContent).not.toMatch(/[▲▼]/);
     rerender(
       view({ visibility: { ...measured, previous: { ...previous, value: 20 }, change: "up" } }),
     );
-    expect(screen.getByText("▲ +38 vs the week of 7 Dec 2026")).toBeDefined();
+    expect(screen.getByText("▲ +38 vs last week")).toBeDefined();
   });
 
   it("compares the share of voice, and says when the order is not certain", () => {
@@ -179,45 +179,8 @@ describe("dashboard", () => {
     } as unknown as ShareOfVoice;
     render(view({ sov }));
     expect(screen.getByText("30%")).toBeDefined();
-    expect(screen.getByText(/Bar = share of 20 tracked answers/)).toBeDefined();
-    expect(screen.getByText(/Your band overlaps a competitor’s/)).toBeDefined();
-  });
-
-  it("shows every question by every engine, and the answer behind a tile", () => {
-    const result = (changes: Partial<Result>) =>
-      ({
-        prompt_id: "q1",
-        question: "Who is good?",
-        engine: "gemini",
-        run_no: 1,
-        status: "succeeded",
-        read: true,
-        mentioned: false,
-        rank: null,
-        answer: "Try Other Clinic.",
-        businesses: [],
-        sources: [],
-        ...changes,
-      }) as unknown as Result;
-    render(
-      view({
-        engines: [
-          { id: "gemini", name: "Gemini" },
-          { id: "chatgpt", name: "ChatGPT" },
-        ],
-        results: [
-          result({}),
-          result({ engine: "chatgpt", mentioned: true, rank: 2, answer: "Example Dental." }),
-          result({ prompt_id: "q2", question: "Who is near?", status: "failed", read: false }),
-        ],
-      }),
-    );
-    // The first answer that names the business is open; a question without a result is not a "no".
-    expect(screen.getByText("Example Dental.")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Gemini: No answer" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "ChatGPT: Not asked" })).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Gemini: Not named" }));
-    expect(screen.getByText("Try Other Clinic.")).toBeDefined();
+    expect(screen.getByText("20 answers · 95% bands")).toBeDefined();
+    expect(screen.getByText(/Your band overlaps Other Clinic/)).toBeDefined();
   });
 
   it("links to the claims that the website contradicts, only when there are some", () => {
@@ -238,7 +201,7 @@ describe("dashboard", () => {
         scores: [score({ ...base, previous, change: "within_noise", previous_model_id: "m-2" })],
       }),
     );
-    expect(screen.getByText(/Within noise: the bands overlap/)).toBeDefined();
+    expect(screen.queryByText(/beyond noise/)).toBeNull();
     expect(screen.queryByText(/model changed/)).toBeNull();
   });
 
@@ -253,5 +216,16 @@ describe("dashboard", () => {
       }),
     );
     expect(screen.getAllByRole("alert")).toHaveLength(5);
+  });
+
+  it("keeps the explanation behind a closed i, and the score itself in view", () => {
+    render(view({ visibility: measured }));
+    const about = screen.getByLabelText("About Combined Visibility Index");
+    const info = about.closest("details")!;
+    expect(info.open).toBe(false);
+    expect(info.textContent).toContain("Google presence unavailable.");
+    fireEvent.click(about);
+    expect(info.open).toBe(true);
+    expect(screen.getByText("58").closest("details")).toBeNull();
   });
 });

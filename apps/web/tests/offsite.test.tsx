@@ -116,7 +116,7 @@ describe("Off-Site citation gaps", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText(/data as of 15 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("ICAP firm directory")).toBeTruthy();
-    expect(screen.getByText("6 of 50 answers")).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "6" })).toBeTruthy();
     expect(screen.getByText("ChatGPT, Perplexity")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Get listed: icap/ }).getAttribute("href")).toBe(
       "/offsite?gap=icap-directory.example#workspace",
@@ -155,12 +155,10 @@ describe("Off-Site citation gaps", () => {
   it("opens the listing workspace with its checks, and Copy waits for them", async () => {
     actions.createDraft.mockResolvedValue({ draft });
     render(<OffsiteView {...base} open="icap-directory.example" />);
-    // Nothing is drafted or counted before the owner asks.
-    expect(actions.createDraft).not.toHaveBeenCalled();
-    expect(screen.getByText(/Uses 1 of your 30 drafts left this month/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Draft listing text" }));
     const box = await screen.findByLabelText(/Draft \(built only from facts on your site\)/);
     expect((box as HTMLTextAreaElement).value).toContain("[ADD PHONE]");
+    // The button that opened the workspace asked for it, once.
+    expect(actions.createDraft).toHaveBeenCalledTimes(1);
     expect(actions.createDraft).toHaveBeenCalledWith("b", "gap", "icap-directory.example");
     expect(screen.getByText(/Failed:/).parentElement?.textContent).toContain("1 left");
     expect(screen.getByText("29 of 30 drafts left this month · no credits used")).toBeTruthy();
@@ -183,7 +181,6 @@ describe("Off-Site citation gaps", () => {
       upgrade: true,
     });
     render(<OffsiteView {...base} open="icap-directory.example" />);
-    fireEvent.click(screen.getByRole("button", { name: "Draft listing text" }));
     expect(await screen.findByText(/Your plan includes 30 Off-Site drafts a month/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "See plans" })).toBeTruthy();
   });
@@ -215,9 +212,9 @@ describe("Reddit panel", () => {
     };
     render(<OffsiteView {...base} reddit={reddit} />);
     expect(screen.getByRole("link", { name: "Best accountant in Lahore?" })).toBeTruthy();
-    expect(screen.getByText("cited in 7 of 50 answers across 2 engines")).toBeTruthy();
-    expect(screen.getByText(/Communities AI cites: r\/lahore \(7\)/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Mark as posted" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "7 of 50" })).toBeTruthy();
+    expect(screen.getAllByRole("cell", { name: "ChatGPT, Perplexity" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /^r\/lahore/ })).toBeTruthy();
     expect(screen.getByText(/Votes, comments and thread age are not/)).toBeTruthy();
     expect(screen.queryByText(/upvote/i)).toBeNull();
   });
@@ -227,7 +224,7 @@ describe("Reddit panel", () => {
     expect(screen.getByText(/No Reddit threads cited for your prompts yet/)).toBeTruthy();
   });
 
-  it("drafts a reply only on click, with the note and the checks, and never a post button", async () => {
+  it("drafts a reply when the workspace opens, with the note and the checks, and never a post button", async () => {
     const reddit = { ...noReddit, threads: [thread] };
     actions.createDraft.mockResolvedValue({
       draft: {
@@ -241,9 +238,11 @@ describe("Reddit panel", () => {
         checks: [{ id: "link", label: "No link included", passed: true, detail: null }],
       },
     });
-    render(<OffsiteView {...base} reddit={reddit} thread={thread.key} />);
+    const { unmount } = render(<OffsiteView {...base} reddit={reddit} />);
+    // Nothing is drafted or counted before the owner opens a workspace.
     expect(actions.createDraft).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Draft reply" }));
+    unmount();
+    render(<OffsiteView {...base} reddit={reddit} thread={thread.key} />);
     await waitFor(() =>
       expect(actions.createDraft).toHaveBeenCalledWith("b", "thread", thread.key, "en", ""),
     );
@@ -298,10 +297,11 @@ describe("Reviews", () => {
     );
     expect(screen.getByText("Cited in 5 of 50 answers")).toBeTruthy();
     expect(screen.getByText("Not started")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), {
-      target: { value: "ur" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Draft request" }));
+    await screen.findByText(/Kyro never sends this/);
+    expect(actions.createDraft).toHaveBeenCalledWith("b", "review", platform.platform, "en");
+    const urdu = screen.getByRole("button", { name: "Urdu" }) as HTMLButtonElement;
+    await waitFor(() => expect(urdu.disabled).toBe(false));
+    fireEvent.click(urdu);
     await waitFor(() =>
       expect(actions.createDraft).toHaveBeenCalledWith("b", "review", platform.platform, "ur"),
     );
@@ -319,7 +319,7 @@ describe("Progress", () => {
   it("shows the summary strip from the API and waits for the second week", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText("25%")).toBeTruthy();
-    expect(screen.getByText("actions done or verified (1 of 4)")).toBeTruthy();
+    expect(screen.getByText("actions done or verified")).toBeTruthy();
     expect(screen.getByText("Changes appear after the second week of AI answers.")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Refresh: re-read stored data, no cost/ }),

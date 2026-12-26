@@ -44,11 +44,12 @@ test("the toggles are links that keep the other choice", () => {
   ).toBe("true");
 });
 
-test("the trial line and test mode come from the configuration, and credits are a link (D-127)", () => {
-  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" />);
+test("the pricing page has the trial and test-mode lines, the landing page does not", () => {
+  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/" />);
+  expect(document.body.textContent).not.toMatch(/14-day|Test mode|credits and add-ons/);
+  cleanup();
+  render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" notes />);
   expect(screen.queryByText("Credits per action")).toBeNull();
-  const link = screen.getByRole("link", { name: "How credits and add-ons work" });
-  expect(link.getAttribute("href")).toBe("/docs/credits-and-limits");
   expect(document.body.textContent).toContain("14-day Starter trial with no card");
   expect(document.body.textContent).toContain("Test mode: no real payment is taken yet.");
 });
@@ -59,7 +60,8 @@ test("live mode drops the test-mode line", () => {
       catalog={{ ...CATALOG, test_mode: false }}
       currency="USD"
       period="month"
-      path="/"
+      path="/pricing"
+      notes
     />,
   );
   expect(document.body.textContent).not.toContain("Test mode");

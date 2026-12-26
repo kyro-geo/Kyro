@@ -155,14 +155,20 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     });
     const view = await context.newPage();
     await view.goto("/dashboard");
-    await expect(view.getByText("95% band 6–41 · 9 answers, 3 name you")).toBeVisible();
+    await expect(view.getByText("95% band 6–41 · 9 probes")).toBeVisible();
     // (0.50 x 19 + 0.35 x 52) / 0.85: Google presence is missing, and named (FR-2.3, D-115).
-    await expect(view.getByText("95% band 25–46 · across ChatGPT")).toBeVisible();
+    await view.getByLabel("About Combined Visibility Index").click();
+    await expect(view.getByText(/95% band 25–46.*across ChatGPT/)).toBeVisible();
     await expect(view.getByText("Google presence unavailable.")).toBeVisible();
     await expect(view.getByText("1 of 10 questions has no result")).toBeVisible();
     // Google data starts on Starter: Free sees the lock, not a number (FR-10.17, FT-73).
     await expect(view.getByRole("region", { name: "Your Google data, locked" })).toBeVisible();
-    await view.getByText("What are the best dentists in Lahore?").click();
+    await view.keyboard.press("Escape");
+    await expect(view.getByText("Google presence unavailable.")).toBeHidden();
+    // The board: a press on a tile opens that answer.
+    const asked = view.getByRole("row", { name: /What are the best dentists in Lahore\?/ });
+    await asked.getByRole("button", { name: /^ChatGPT:/ }).click();
+    await expect(view.getByRole("group", { name: "Answer" })).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({
       path: testInfo.outputPath(`dashboard-${name}.png`),
@@ -170,8 +176,8 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     });
     // AI Queries: the same stored answers, on Free as a locked snapshot (FR-2.12).
     await view.goto("/queries");
-    await expect(view.getByText("Named in 33% of the questions asked")).toBeVisible();
-    await expect(view.getByText(/95% band 12–65%/)).toBeVisible();
+    await expect(view.getByText("AI answers named you for 33% of your questions")).toBeVisible();
+    await expect(view.getByText(/^95% band 12%–65%/)).toBeVisible();
     await expect(view.getByText(/one-time snapshot/)).toBeVisible();
     await expect(view.getByRole("button", { name: /^Pin/ })).toHaveCount(0);
     await noSidewaysScroll(view);
@@ -179,7 +185,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // Website Scan: the same stored checks, eligibility first (FR-2.15).
     await view.goto("/scan");
     await expect(view.getByRole("heading", { name: "Eligibility" })).toBeVisible();
-    await expect(view.getByText("52/100")).toBeVisible();
+    await expect(view.getByText("Pages the crawler could read")).toBeVisible();
     await expect(view.getByText(/Not checked yet: XML sitemap/)).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`scan-${name}.png`), fullPage: true });
@@ -189,12 +195,17 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
       view.getByRole("heading", { name: "Competitors starts on the Starter plan" }),
     ).toBeVisible();
     await view.goto("/dashboard");
-    await view.getByText("What are the best dentists in Lahore?").click();
     if (name === "light") {
       // An answer is text. The tag in it is shown, not run.
-      const opened = view.locator("details[open]").filter({ hasText: "Sources" });
-      await expect(opened).toContainText("<script>alert(1)</script>");
-      await expect(opened.getByRole("link", { name: "Best clinics" })).toHaveAttribute(
+      await view
+        .getByRole("row", { name: /What are the best dentists in Lahore\?/ })
+        .getByRole("button", { name: /^ChatGPT:/ })
+        .click();
+      await expect(view.getByRole("group", { name: "Answer" })).toContainText(
+        "<script>alert(1)</script>",
+      );
+      await view.getByText(/^Sources \(/).click();
+      await expect(view.getByRole("link", { name: "Best clinics" })).toHaveAttribute(
         "href",
         "https://list.example/best-clinics",
       );
@@ -269,8 +280,9 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await view.goto("/dashboard");
     const ai = view.getByRole("region", { name: "AI visits" });
     await expect(ai.getByText("10", { exact: true })).toBeVisible();
-    await expect(ai.getByText(/Your accounts/)).toBeVisible();
-    await expect(view.getByText(/AI visits are undercounted/)).toBeVisible();
+    await expect(ai.getByText(/^\d+ days to \d+ \w+ \d{4}/)).toBeVisible();
+    await ai.getByLabel("About AI visits").click();
+    await expect(ai.getByText(/referrals are undercounted/)).toBeVisible();
     await expect(view.getByRole("img", { name: /AI traffic over time/ })).toBeVisible();
     await expect(view.getByRole("cell", { name: "Pakistan" })).toBeVisible();
     await noSidewaysScroll(view);
@@ -278,7 +290,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // Settings > Connections: the account, the property and "data as of" (FR-10.17, FT-117).
     await view.goto("/settings?tab=connections");
     await expect(view.getByText(/Connected as owner@example.test/)).toHaveCount(2);
-    await expect(view.getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Disconnect" })).toHaveCount(2);
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`connections-${name}.png`), fullPage: true });
     // Competitors: Share of Voice and a topic gap from stored rows (FR-3.2, FR-3.3, FT-102).
@@ -303,9 +315,11 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await view.screenshot({ path: testInfo.outputPath(`new-query-${name}.png`), fullPage: true });
     // Improve Pages: the task, the fact guard's verdicts, export and Measure (FR-4.1 to FR-4.13).
     await view.goto("/improve");
-    await expect(view.getByRole("heading", { name: "Improve Pages", level: 1 })).toBeVisible();
+    await expect(view.getByText("Diagnose, rewrite, check, export, measure")).toBeVisible();
     await expect(view.getByText(/Why this task/)).toBeVisible();
-    await expect(view.getByText("Flagged", { exact: true })).toBeVisible();
+    await expect(
+      view.getByRole("article", { name: "Proposed edit" }).getByText("Flagged"),
+    ).toBeVisible();
     await expect(view.getByRole("button", { name: "Accept anyway" })).toBeVisible();
     await expect(view.getByRole("link", { name: "Download HTML" })).toBeVisible();
     await expect(
@@ -330,6 +344,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(
       measure.getByText("Waiting for enough weekly snapshots", { exact: true }),
     ).toBeVisible();
+    await measure.getByText("What this shows").click();
     await expect(measure.getByText(/not proof of cause/)).toBeVisible();
     await expect(measure.getByRole("button", { name: "Yes, it is live" })).toBeVisible();
     await noSidewaysScroll(view);
@@ -337,14 +352,15 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     // Blog Writer: the topic, the draft in the editor with its checks, output and observation.
     await view.goto("/blog-writer");
     await expect(view.getByRole("heading", { name: "Blog Writer", level: 1 })).toBeVisible();
-    await view.getByRole("link", { name: "Dentist fees in Lahore", exact: true }).click();
-    await expect(view.getByRole("textbox", { name: "Article text, Markdown" })).toBeVisible();
-    await expect(view.getByRole("button", { name: "Suggest metadata · 1 credit" })).toBeVisible();
-    await expect(view.getByRole("button", { name: "Copy article" })).toBeVisible();
+    await view.getByRole("link", { name: /: Dentist fees in Lahore$/ }).click();
+    await expect(view.getByRole("textbox", { name: "Article text" })).toBeVisible();
+    await expect(view.getByRole("button", { name: "Copy", exact: true })).toBeVisible();
     await expect(view.getByText("Not found on your site yet", { exact: true })).toBeVisible();
     await view.getByRole("button", { name: "Preview" }).click();
-    await expect(view.getByText("[ADD VERIFIED STAT]")).toBeVisible();
-    await view.getByRole("tab", { name: "Checks" }).click();
+    await expect(
+      view.getByText("[ADD VERIFIED STAT]").locator("visible=true").first(),
+    ).toBeVisible();
+    await expect(view.getByRole("button", { name: "Suggest metadata (1 credit)" })).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`blog-${name}.png`), fullPage: true });
     // Off-Site: from stored citations only, with drafts the owner copies (FR-7.1 to FR-7.9).
@@ -355,9 +371,10 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
       view.getByRole("link", { name: "Best dentist in Lahore?", exact: true }),
     ).toBeVisible();
     await expect(view.getByText("Google Business Profile")).toBeVisible();
-    await expect(view.getByText("lahore-business-directory.example").first()).toBeVisible();
+    await expect(
+      view.getByRole("link", { name: "Get listed: lahore-business-directory.example" }),
+    ).toBeVisible();
     await view.getByRole("link", { name: "Draft reply: Best dentist in Lahore?" }).click();
-    await view.getByRole("button", { name: "Draft reply" }).click();
     await expect(view.getByRole("textbox", { name: /^Reply/ })).toHaveValue(/^Disclosure:/);
     await expect(view.getByRole("list", { name: "Live checks" })).toBeVisible();
     await expect(view.getByRole("button", { name: /^(post|send|submit)/i })).toHaveCount(0);
@@ -369,7 +386,8 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(view.getByText("1 of 12 → 8 of 9")).toBeVisible();
     await expect(view.getByText("+83 pts")).toBeVisible();
     await expect(view.getByRole("img", { name: /band \+44 to \+121, Helped/ })).toBeVisible();
-    await expect(view.getByText(/It is not proof of cause/)).toBeVisible();
+    await view.getByLabel("About How a verdict is decided").click();
+    await expect(view.getByText(/observed after you published, not proof of cause/)).toBeVisible();
     await noSidewaysScroll(view);
     await view.screenshot({ path: testInfo.outputPath(`results-${name}.png`), fullPage: true });
     // Page Builder on Starter: the warning and the patterns, with the template locked (FR-6.1).
@@ -377,6 +395,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
     await expect(
       view.getByRole("heading", { name: "Page Builder: service and area pages", level: 1 }),
     ).toBeVisible();
+    await view.getByLabel("About Check before you publish").click();
     await expect(view.getByText(/near-identical pages can harm your whole site/)).toBeVisible();
     await expect(view.getByRole("cell", { name: "dentist in {city}" })).toBeVisible();
     await expect(view.getByRole("link", { name: /Create template\. Needs Pro\./ })).toBeVisible();

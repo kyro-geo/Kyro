@@ -59,7 +59,7 @@ describe("Results", () => {
     expect(screen.getByText("+83 pts")).toBeTruthy();
     expect(screen.getByText(/95% band \+44 to \+121/)).toBeTruthy();
     expect(screen.getByText("2 of 3 weekly snapshots after the change so far.")).toBeTruthy();
-    expect(screen.getByText(/It is not proof of cause/)).toBeTruthy();
+    expect(screen.getByText(/not proof of cause/)).toBeTruthy();
     expect(screen.getByText(/is a normal result/)).toBeTruthy();
     expect(
       screen.getByRole("img", { name: /net change \+83 points, band \+44 to \+121, Helped/ }),

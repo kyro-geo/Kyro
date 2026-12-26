@@ -103,14 +103,14 @@ test("the menu works at 360 px with the keyboard", async ({ browser, baseURL }) 
 
 test("the pricing toggles change every price to the configured one (FT-105)", async ({ page }) => {
   await page.goto("/pricing");
-  const plans = page.getByRole("list", { name: "Plans" });
-  await expect(plans).toContainText("Rs 3,999 /month");
+  const plans = page.locator("table", { hasText: "Starter" });
+  await expect(plans).toContainText(/Rs 3,999\s*\/month/);
   await page.getByRole("link", { name: "USD" }).click();
-  await expect(plans).toContainText("$19 /month");
-  await expect(plans).toContainText("$49 /month");
+  await expect(plans).toContainText(/\$19\s*\/month/);
+  await expect(plans).toContainText(/\$49\s*\/month/);
   await page.getByRole("link", { name: /Yearly/ }).click();
-  await expect(plans).toContainText("$190 /year");
-  await expect(plans).toContainText("$990 /year");
+  await expect(plans).toContainText(/\$190\s*\/year/);
+  await expect(plans).toContainText(/\$990\s*\/year/);
   await expect(page.getByText("Test mode: no real payment is taken yet.")).toBeVisible();
 });
 

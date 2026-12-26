@@ -1859,3 +1859,23 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** SC-59.
 - **Reversible:** yes, by reverting the pull request.
+
+## D-130: The board is the design of Kyro; Vitrine was taken off `main`
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, D-127, D-129, FR-8.1, FR-9.1, FR-9.3, FR-9.4, S-1, S-3
+- **Problem and evidence:** Vitrine (D-129) reached `main` as pull request #157, commit `34af4d3`. The owner of the project then compared new layouts with it and chose another one: the layout with a board of questions and engines, in the colours of Vitrine.
+- **Decision:**
+  - **The undo.** On 26 December 2026 the owner asked to undo #157. Commit `aed68f3` on `main` reverts it, so `main` and the live site show the interface from before Vitrine. Nothing else was reverted, and #157 stays in the history.
+  - **The branch.** The new design is on `design/matrix` and is not on `main`. Its first commit, `c7bfc55`, brings the code of Vitrine back as the base; the later commits change it to the board. Merging the branch needs the owner's go-ahead.
+  - The landing page opens with a board: rows are questions, columns are the four engines, and a block means that the answer names the business. The board shows sample answers and says so. This changes D-123, which showed no answers. No scores are invented (D-082).
+  - Pointing at a sample question, or pressing it, fills in its row.
+  - The plans stand in one table with "Compare all plan features"; below 981 px they are a list of cards. This changes D-127. Every value comes from the plans configuration.
+  - The dashboard shows "Where you are named", the same board made from the real answers of the latest week: a tile opens the answer and its sources. It shows at most ten questions and links to AI Queries for the rest. A vertical scale with the confidence band replaces the ring.
+  - The side menu can be folded to its icons. The browser remembers the choice.
+  - Share of Voice bars are solid, the business in dark petrol and competitors in teal, with the band as a line below.
+  - The font package `@fontsource-variable/mona-sans` is replaced by `@fontsource-variable/archivo`. No other dependency changes.
+- **Customer effect:** the first picture on the site and the first one in the app are the same: which questions name you, and where.
+- **Cost effect:** none. The board uses answers that are already stored.
+- **SRS replacement text:** SC-60.
+- **Reversible:** yes. `main` does not have it until the branch is merged; after that, revert the merge.

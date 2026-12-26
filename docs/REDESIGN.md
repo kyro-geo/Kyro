@@ -71,13 +71,15 @@ Some of these are part of the layout that stays. The theme can restyle them but 
 
 The owner compared four themes in two rounds and chose Vitrine with its own layout, with the moving walk-through of the original page in "From a web address to a clear next step" (D-129). The previews and the other themes were removed. `docs/DESIGN.md` describes the design as built.
 
+Later the same day the owner had Vitrine taken off `main` and chose the board, in the colours of Vitrine, as the final design (D-130). It is on the branch `design/matrix`.
+
 What happened to the ten problems:
 
 | Problem | Now |
 | --- | --- |
-| 1. The look belongs to no product | Petrol, daylight and glass; Mona Sans |
+| 1. The look belongs to no product | Petrol, daylight and the board; Archivo |
 | 2. Every dashboard card has the same weight | Twelve columns; the score is first and largest |
-| 3. The band is small grey text | Still below the score, and shown as a bar in the landing sample |
+| 3. The band is small grey text | Drawn on the scale beside the score |
 | 4. Mixed icons | One set in `components/icon.tsx` |
 | 5. Text is too small | Not changed on dense tables |
 | 6. Values outside the tokens | Colours, corners and shadows come from the tokens; font sizes are still set per screen |

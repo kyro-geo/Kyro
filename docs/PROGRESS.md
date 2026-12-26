@@ -28,7 +28,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the hosted site: its API is not hosted yet. NF-01 stays open until it is.
 
-**New design, 26 December 2026** (D-123, D-127 to D-129): every page uses the Vitrine design in `docs/DESIGN.md`. It replaces the prototype for look and layout; routes, calls, limits and features did not change. Known gaps: some dense tables still use text of 13 px or less, and wide tables scroll sideways inside their pane on phones.
+**New design, 26 December 2026** (D-123, D-127 to D-130): Vitrine went to `main` as #157 (`34af4d3`) and was undone the same day at the owner's request (`aed68f3`), so `main` and the live site show the interface from before it. The final design, the board in the colours of Vitrine, is on the branch `design/matrix` and is **not merged**. It is described in `docs/DESIGN.md`. Routes, calls, limits and features did not change. Checked with made-up data in light and dark at 360, 768 and 1440 px: no sideways scroll and no WCAG A or AA finding from axe on the pages opened. Not checked: the browser tests in `apps/web/e2e`, which need the local stack, and the screens with real accounts. Known gap: wide tables scroll sideways inside their pane on phones.
 
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 

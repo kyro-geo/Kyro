@@ -1915,3 +1915,15 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** SC-62.
 - **Reversible:** yes.
+
+## D-133: The human check is off on the hosted site until the team turns it on
+
+- **Date:** 27 December 2026
+- **Affects:** D-113, FR-10.1, BR-51
+- **Problem and evidence:** without Turnstile keys the hosted site took no new accounts and no free scans. The team chose to open both without Cloudflare for now.
+- **Options:** add the Turnstile keys (recommended); a switch that turns the check off.
+- **Decision:** the switch, `HUMAN_CHECK_ENABLED`, read by the web app and the API. Off by default outside a development computer. When it is `true`, D-113 applies in full: missing keys close sign-up and free scans.
+- **Known risk:** programs can create accounts and use free scans. The limits of the sign-in service, one free scan for each website and the daily spend caps still apply.
+- **Customer effect:** anyone can sign up.
+- **Cost effect:** possible paid calls from fake accounts, up to the daily caps.
+- **Reversible:** yes. Add the keys and set the variable to `true` before real customers.

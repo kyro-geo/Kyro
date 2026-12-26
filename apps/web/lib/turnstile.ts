@@ -6,8 +6,8 @@ import "server-only";
  * (kyro_api/human_check.py).
  *
  * On a development computer without keys, Cloudflare's published test keys are used: they accept
- * everybody. A server that is not local never uses them. Without real keys it closes sign-up and
- * logs an error, so the check cannot be off without anyone noticing.
+ * everybody. A server that is not local never uses them. There the check is off unless
+ * HUMAN_CHECK_ENABLED is "true" (D-133); once on, missing keys close sign-up and log an error.
  */
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 /** https://developers.cloudflare.com/turnstile/troubleshooting/testing/ (read 25 December 2026) */
@@ -30,6 +30,10 @@ export function isLocal(env: Env = process.env): boolean {
   }
 }
 
+/** The team's choice for hosted servers (D-133). The API reads the same variable for free scans. */
+export const humanCheckOff = (env: Env = process.env) =>
+  !isLocal(env) && env.HUMAN_CHECK_ENABLED?.trim().toLowerCase() !== "true";
+
 export function turnstileKeys(env: Env = process.env): { site: string; secret: string } | null {
   const site = (env.TURNSTILE_SITE_KEY ?? "").trim();
   const secret = (env.TURNSTILE_SECRET_KEY ?? "").trim();
@@ -44,12 +48,13 @@ export function turnstileKeys(env: Env = process.env): { site: string; secret: s
   return { site, secret };
 }
 
-/** The key for the widget. Null when this server may not take sign-ups. */
-export const turnstileSiteKey = () => turnstileKeys()?.site ?? null;
+/** The key for the widget. Null when the check is off, or cannot be done (humanCheckOff tells). */
+export const turnstileSiteKey = () => (humanCheckOff() ? null : (turnstileKeys()?.site ?? null));
 
 export type HumanCheck = "ok" | "failed" | "unavailable";
 
 export async function checkHuman(token: string): Promise<HumanCheck> {
+  if (humanCheckOff()) return "ok";
   const keys = turnstileKeys();
   if (!keys) return "unavailable";
   if (!token || token.length > 2048) return "failed";

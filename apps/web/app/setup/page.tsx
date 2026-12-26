@@ -25,7 +25,7 @@ import { chooseBrand } from "@/lib/brand";
 import { CONNECTION_FAILURES, CONNECTION_NOTICES } from "@/lib/connections";
 import { lockFor } from "@/lib/locks";
 import { siteHint } from "@/lib/site-hint";
-import { turnstileSiteKey } from "@/lib/turnstile";
+import { humanCheckOff, turnstileSiteKey } from "@/lib/turnstile";
 import { countries, scanError } from "@/lib/words";
 
 import { AskAgain } from "./ask-again";
@@ -408,7 +408,7 @@ function Buttons({ back, next }: { back?: string; next: { href: string; label: s
 async function websiteChecks() {
   const profile = await api<AccountProfile>("GET", "/account/profile");
   // A profile that could not be read: ask for both, because the server may need them.
-  const human = !profile.ok || profile.data.needs_human_check;
+  const human = !humanCheckOff() && (!profile.ok || profile.data.needs_human_check);
   const siteKey = human ? turnstileSiteKey() : null;
   return {
     siteKey,

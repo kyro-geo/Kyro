@@ -43,12 +43,15 @@ export function AuthForm({
   notice,
   site,
   siteKey,
+  unchecked = false,
 }: {
   mode: "signup" | "login";
   notice?: string;
   site?: string;
-  /** For the human check on sign-up. Null: this server may not take new accounts. */
+  /** For the human check on sign-up. Null without `unchecked`: no new accounts here. */
   siteKey?: string | null;
+  /** The human check is switched off (D-133). */
+  unchecked?: boolean;
 }) {
   const up = mode === "signup";
   const [state, action, pending] = useActionState<AuthState, FormData>(up ? signUp : logIn, {});
@@ -78,7 +81,7 @@ export function AuthForm({
           After you confirm your email, setup starts with <strong>{site}</strong>.
         </p>
       )}
-      {up && !siteKey && (
+      {up && !siteKey && !unchecked && (
         <p className="note" role="status">
           New accounts are not open right now. Try again later. If you have an account, you can sign
           in.
@@ -152,7 +155,7 @@ export function AuthForm({
         <button
           className={`primary ${styles.submit}`}
           type="submit"
-          disabled={pending || (up && !human)}
+          disabled={pending || (up && !unchecked && !human)}
         >
           {pending ? "One moment…" : up ? "Create account" : "Sign in"}
         </button>

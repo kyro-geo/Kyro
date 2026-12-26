@@ -15,6 +15,7 @@ from kyro_api.terms import TERMS_VERSION
 from pydantic import SecretStr
 
 HOSTED = {
+    "human_check_enabled": True,
     "environment": "production",
     "database_url": SecretStr("postgresql://user:pass@db.example.test:5432/kyro"),
     "redis_url": SecretStr("rediss://redis.example.test:6379/0"),
@@ -59,6 +60,12 @@ def test_a_hosted_server_never_runs_without_a_real_key(key: str) -> None:
         503,
         "human_check_unavailable",
     )
+    assert seen == []
+
+
+def test_the_check_is_off_on_a_hosted_server_until_it_is_turned_on() -> None:
+    transport, seen = answers({"success": False})
+    verify(None, settings(**HOSTED | {"human_check_enabled": False}), transport=transport)
     assert seen == []
 
 

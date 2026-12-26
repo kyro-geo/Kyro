@@ -102,7 +102,9 @@ class Settings(BaseSettings):
     # D-083: Resend's webhook signing secret ("whsec_..."), for bounces and complaints.
     resend_webhook_secret: SecretStr = SecretStr("")
     # D-113: Cloudflare Turnstile before a free scan. Empty: the published test key when local, and
-    # refused everywhere else (human_check.py).
+    # refused everywhere else (human_check.py). D-133: outside local the check itself is off until
+    # human_check_enabled is true. The web app reads the same variable for sign-up.
+    human_check_enabled: bool = False
     turnstile_secret_key: SecretStr = SecretStr("")
     # The API's public address, which the payment providers return to and call.
     api_url: str = "http://localhost:8000"

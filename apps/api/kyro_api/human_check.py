@@ -4,8 +4,8 @@ The browser gets a token from Cloudflare's widget; this server asks Cloudflare w
 Each token works once and for five minutes.
 
 Without a key, a local server uses Cloudflare's published test key, which accepts every token. A
-server that is not local never does: without a real key it refuses the free scan and logs an error,
-so the check cannot be off without anyone noticing.
+server that is not local never does. There the check is off unless HUMAN_CHECK_ENABLED is true
+(D-133); once on, a missing key refuses the free scan and logs an error.
 """
 
 from collections.abc import Callable
@@ -42,7 +42,9 @@ def secret_of(settings: Settings) -> str | None:
 def verify(
     token: str | None, settings: Settings, *, transport: httpx2.BaseTransport | None = None
 ) -> None:
-    """Returns when Cloudflare says a person sent the token. Refuses in every other case."""
+    """Returns when Cloudflare says a person sent the token, or when the check is off."""
+    if settings.environment != "local" and not settings.human_check_enabled:
+        return
     secret = secret_of(settings)
     if secret is None:
         log.error("turnstile_not_configured")

@@ -21,7 +21,7 @@ import { AuthForm } from "@/app/(auth)/auth-form";
 import { ForgotForm } from "@/app/(auth)/password-forms";
 import { WebsiteForm } from "@/app/setup/forms";
 import { TERMS_VERSION } from "@/lib/terms";
-import { checkHuman, isLocal, turnstileKeys } from "@/lib/turnstile";
+import { checkHuman, humanCheckOff, isLocal, turnstileKeys } from "@/lib/turnstile";
 
 const cloudflare = vi.fn();
 const answer = (body: unknown) => ({ json: async () => body });
@@ -33,6 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", cloudflare);
   vi.stubEnv("SITE_URL", "http://localhost:3000");
   vi.stubEnv("VERCEL", "");
+  vi.stubEnv("HUMAN_CHECK_ENABLED", "true");
   vi.stubEnv("TURNSTILE_SITE_KEY", "");
   vi.stubEnv("TURNSTILE_SECRET_KEY", "");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -134,6 +135,20 @@ test("a hosted server without keys takes no new account", async () => {
   expect((await signUp({}, form(GOOD))).error).toMatch(/not open/);
   expect(cloudflare).not.toHaveBeenCalled();
   expect(auth.signUp).not.toHaveBeenCalled();
+});
+
+test("the check is off on a hosted server until the team turns it on (D-133)", async () => {
+  const hosted = { SITE_URL: "https://kyro.example" };
+  expect(humanCheckOff(hosted)).toBe(true);
+  expect(humanCheckOff({ ...hosted, HUMAN_CHECK_ENABLED: "true" })).toBe(false);
+  expect(humanCheckOff({ SITE_URL: "http://localhost:3000" })).toBe(false);
+  vi.stubEnv("SITE_URL", hosted.SITE_URL);
+  vi.stubEnv("HUMAN_CHECK_ENABLED", "");
+  expect(await signUp({}, form({ ...GOOD, human_proof: "" }))).toEqual({ sentTo: GOOD.email });
+  expect(cloudflare).not.toHaveBeenCalled();
+  render(<AuthForm mode="signup" siteKey={null} unchecked />);
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("button", { name: "Create account" })).toHaveProperty("disabled", false);
 });
 
 test("a known address gets the same answer", async () => {

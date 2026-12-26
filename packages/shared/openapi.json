@@ -13378,6 +13378,113 @@
         ]
       }
     },
+    "/api/billing/stripe/confirm": {
+      "post": {
+        "tags": [
+          "billing"
+        ],
+        "summary": "Confirm Stripe",
+        "description": "D-134: the customer is back from Stripe's page. The session ID only says where to look: Kyro\nreads the payment from Stripe and applies it with the webhook's own handlers, so the plan is\nright at once, and also when the webhook is late or lost. Applying it twice changes nothing.",
+        "operationId": "confirmStripe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StripeReturn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripeOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/billing/safepay/confirm": {
       "post": {
         "tags": [
@@ -23702,6 +23809,46 @@
           "idempotency_key"
         ],
         "title": "SpotCheckRequest"
+      },
+      "StripeOutcome": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "paid"
+            ],
+            "title": "Status"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "top_up"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "kind"
+        ],
+        "title": "StripeOutcome"
+      },
+      "StripeReturn": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^cs_[A-Za-z0-9_]{1,200}$",
+            "title": "Session"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session"
+        ],
+        "title": "StripeReturn"
       },
       "StructureOut": {
         "properties": {

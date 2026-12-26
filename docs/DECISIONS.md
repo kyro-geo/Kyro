@@ -1927,3 +1927,16 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Customer effect:** anyone can sign up.
 - **Cost effect:** possible paid calls from fake accounts, up to the daily caps.
 - **Reversible:** yes. Add the keys and set the variable to `true` before real customers.
+
+## D-134: A chosen plan is carried to its payment, and Stripe is asked when the customer returns
+
+- **Date:** 27 December 2026
+- **Affects:** D-074, D-109, FR-9.4, FR-10.1, FR-10.5, API-42, API-44
+- **Problem and evidence:** a customer paid for Pro in test mode and stayed on the Starter trial, because the webhook pointed to an old address. Also, every plan button on the public site led to the same sign-up, so the chosen plan was forgotten.
+- **Decision:**
+  - When the customer comes back from Stripe, the API reads the checkout session and its subscription from Stripe and applies them with the webhook's own handlers (`POST /api/billing/stripe/confirm`), as D-109 does for Safepay. Only the owner can confirm, and twice changes nothing. The webhook is still needed for renewals, plan changes, cancellations and refunds.
+  - "Get started" opens the plans. Pro and Agency go through sign-up to their payment page, then to setup. Free and Starter go to setup, because every account starts with the Starter trial without a card.
+  - The choice travels in the address (plan, period, currency; known values only) through the emailed link and sign-in.
+- **Customer effect:** the plan that was paid is the plan that is shown.
+- **Cost effect:** none.
+- **Reversible:** yes.

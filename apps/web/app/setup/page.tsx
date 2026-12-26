@@ -90,6 +90,11 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     return (
       <Frame current={0}>
         <h1>Add your website</h1>
+        {notice === "plan-paid" && (
+          <p className="note info" role="status">
+            Your payment is confirmed and your plan is active. Now add your website.
+          </p>
+        )}
         <p className="muted">
           The address is all we need to start. Kyro reads up to 10 public pages and respects your
           robots.txt.

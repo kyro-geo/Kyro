@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { Catalog } from "@/lib/api";
@@ -12,6 +11,7 @@ import {
   trialPlan,
   yearlySaving,
 } from "@/lib/pricing";
+import { planQuery } from "@/lib/plan-choice";
 
 import styles from "./landing.module.css";
 import { Mark, PlanTable } from "./plan-table";
@@ -76,9 +76,13 @@ export function PricingSection({
         </>
       ),
       action: (
-        <Link href="/signup" className={styles.choose}>
+        // Not a Link: it would open the payment page's address before the click.
+        <a
+          href={`/start?${planQuery({ plan: plan.id, period, currency })}`}
+          className={styles.choose}
+        >
           {plan.rank === 0 ? "Start free" : `Choose ${plan.name}`}
-        </Link>
+        </a>
       ),
     };
   });

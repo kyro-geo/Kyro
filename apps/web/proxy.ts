@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authClient } from "@/lib/session";
 
 /** Pages for people who are not, or not fully, signed in. */
-const OPEN = ["/reset-password", "/login/code"];
+const OPEN = ["/reset-password", "/login/code", "/start"];
 
 /**
  * Renews the login before a page is drawn: pages themselves cannot store a new token. Without any
@@ -54,5 +54,6 @@ export const config = {
     "/scan/:path*",
     "/settings/:path*",
     "/setup/:path*",
+    "/start",
   ],
 };

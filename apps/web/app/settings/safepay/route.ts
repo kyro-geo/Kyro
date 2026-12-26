@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
+import { afterPayment } from "@/lib/after-payment";
 import { api } from "@/lib/api";
 
 const NOTICES: Record<string, string> = {
@@ -19,5 +19,5 @@ export async function GET(request: NextRequest): Promise<never> {
   const notice = reply.ok
     ? (NOTICES[reply.data.status] ?? "safepay_review")
     : "safepay_unconfirmed";
-  redirect(`/settings?tab=billing&currency=PKR&notice=${notice}`);
+  return afterPayment(notice, "PKR", notice === "safepay_paid");
 }

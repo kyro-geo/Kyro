@@ -33,9 +33,11 @@ export const BILLING_NOTICES: Record<string, string> = {
   payment_declined_schedule_cancelled:
     "Your payment did not go through. Your plan is unchanged, but the scheduled downgrade was cancelled: schedule it again if you still want it.",
   pkr_not_open: "PKR payments are not open yet. Choose USD for now.",
-  checkout_done:
-    "Payment received by Stripe. Your plan changes as soon as Stripe confirms it, usually within a minute.",
-  already_subscribed: "You already have a plan paid in the other currency. Change it there.",
+  checkout_done: "Stripe confirmed your payment. Your plan is updated.",
+  stripe_open: "Stripe has not received this payment. Your plan is unchanged.",
+  stripe_unconfirmed:
+    "We could not confirm this payment with Stripe yet. Reload this page in a minute.",
+  already_subscribed: "You already have a paid plan. Change it here, in the currency you pay in.",
   change_at_renewal: "Choose this when your paid period ends.",
   safepay_paid: "Safepay confirmed your payment. Your account is updated.",
   safepay_open: "Safepay has not received this payment. Nothing was charged.",
@@ -44,7 +46,7 @@ export const BILLING_NOTICES: Record<string, string> = {
     "We could not confirm this payment with Safepay yet. Reload this page in a minute.",
   safepay_review:
     "This payment did not change your plan, because your account changed meanwhile. Contact us for a refund.",
-  top_up_done: "Payment received by Stripe. The credits appear as soon as Stripe confirms it.",
+  top_up_done: "Stripe confirmed your payment. The credits are added.",
 };
 export const BILLING_FAILURES = new Set([
   "billing-failed",
@@ -56,6 +58,7 @@ export const BILLING_FAILURES = new Set([
   "already_subscribed",
   "change_at_renewal",
   "safepay_failed",
+  "stripe_unconfirmed",
   "safepay_unconfirmed",
   "safepay_review",
 ]);

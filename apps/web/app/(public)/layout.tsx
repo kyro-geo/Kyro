@@ -111,7 +111,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
               </Link>
             )}
             <ThemeButton />
-            <Link href={signedIn ? "/dashboard" : "/signup"} className={styles.start}>
+            <Link href={signedIn ? "/dashboard" : "/pricing"} className={styles.start}>
               {signedIn ? "Dashboard" : "Get started"}
             </Link>
             <details className={styles.menu} data-menu>

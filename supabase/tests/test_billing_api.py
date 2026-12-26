@@ -31,6 +31,7 @@ class FakeStripe:
         self.items = [{"id": "si_plan", "price": {"id": "price_starter_m"}}]
         self.pending = False
         self.decline = False
+        self.objects: dict[str, dict[str, Any]] = {}  # Read by path, before the answers below.
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         form = parse_qs(request.content.decode()) if request.content else {}
@@ -38,6 +39,8 @@ class FakeStripe:
         self.calls.append((request.method, path, form, request.headers.get("idempotency-key")))
         if self.decline:
             return httpx2.Response(402, json={"error": {"type": "card_error"}})
+        if request.method == "GET" and path in self.objects:
+            return httpx2.Response(200, json=self.objects[path])
         if path == "/v1/checkout/sessions":
             url = "https://checkout.stripe.com/c/cs_1"
             return httpx2.Response(200, json={"id": "cs_1", "livemode": False, "url": url})
@@ -112,6 +115,7 @@ def test_checkout_opens_stripe_and_changes_nothing_yet(
     form = fake.posts("/v1/checkout/sessions")[0]
     user = str(user_of(headers))
     assert form["mode"] == ["subscription"]
+    assert form["success_url"][0].endswith("/settings/stripe?session={CHECKOUT_SESSION_ID}")
     assert form["line_items[0][price]"] == ["price_pro_y"]  # The amount is Stripe's price.
     assert form["metadata[user_id]"] == [user]
     assert form["subscription_data[metadata][user_id]"] == [user]
@@ -119,6 +123,61 @@ def test_checkout_opens_stripe_and_changes_nothing_yet(
     assert form["customer_email"] == [f"{user}@example.test"]
     state = billing_api.get("/api/billing", headers=headers).json()
     assert state["subscription"] is None and state["test_mode"] is True
+
+
+def paid_session(fake: FakeStripe, user: UUID, **values: Any) -> None:
+    """A finished Pro checkout, as Stripe answers when it is read."""
+    start = int(NOW.timestamp())
+    item = {"id": "si_pro", "price": {"id": "price_pro_m"}, "quantity": 1,
+            "current_period_start": start, "current_period_end": start + 31 * 86400}  # fmt: skip
+    meta = {"user_id": str(user)}
+    fake.objects["/v1/checkout/sessions/cs_test_1"] = {
+        "id": "cs_test_1", "livemode": False, "mode": "subscription", "status": "complete",
+        "payment_status": "paid", "client_reference_id": str(user), "metadata": meta,
+        "customer": f"cus_{user.hex[:10]}", "subscription": "sub_1",
+    } | values  # fmt: skip
+    fake.objects["/v1/subscriptions/sub_1"] = {
+        "id": f"sub_{user.hex[:12]}", "livemode": False, "status": "active", "metadata": meta,
+        "customer": f"cus_{user.hex[:10]}", "items": {"data": [item]},
+        "latest_invoice": {"id": f"in_{user.hex[:12]}", "status": "paid", "currency": "usd",
+                           "amount_paid": 4900, "created": start,
+                           "customer": f"cus_{user.hex[:10]}"},
+    }  # fmt: skip
+
+
+def confirm(api: TestClient, headers: dict[str, str]) -> Any:
+    body = {"session": "cs_test_1"}
+    return api.post("/api/billing/stripe/confirm", json=body, headers=headers)
+
+
+def test_the_plan_that_was_paid_is_set_on_return_without_a_webhook(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    insert(db, "subscriptions", user_id=user, plan_id="starter", status="trialing",
+           current_period_start=NOW, current_period_end=NOW + timedelta(days=14),
+           trial_end=NOW + timedelta(days=14))  # fmt: skip
+    paid_session(fake, user)
+    for _ in range(2):  # Reloading the page changes nothing.
+        assert confirm(billing_api, headers).json() == {"status": "paid", "kind": "plan"}
+        state = billing_api.get("/api/billing", headers=headers).json()
+        assert state["subscription"]["plan_id"] == "pro"
+        assert state["subscription"]["status"] == "active"
+        assert [i["amount_minor"] for i in state["invoices"]] == [4900]
+
+
+def test_a_return_without_a_payment_or_by_someone_else_changes_nothing(
+    billing_api: TestClient, db: Connection, fake: FakeStripe
+) -> None:
+    headers = login(db)
+    user = user_of(headers)
+    assert confirm(billing_api, headers).status_code == 404  # Stripe does not know it.
+    paid_session(fake, user, status="open", payment_status="unpaid")
+    assert confirm(billing_api, headers).json()["status"] == "open"
+    paid_session(fake, user)
+    assert confirm(billing_api, login(db)).status_code == 404
+    assert db.execute("select 1 from subscriptions where user_id = %s", (user,)).fetchone() is None
 
 
 def test_pkr_checkout_is_not_open_yet(billing_api: TestClient, db: Connection,

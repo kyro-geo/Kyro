@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { planChoice, planQuery, startPath } from "@/lib/plan-choice";
 import { isProvider } from "@/lib/providers";
 import { secondFactor, wrongCode } from "@/lib/second-factor";
 import { enabledProviders } from "@/lib/sign-in-options";
@@ -15,6 +16,20 @@ export type AuthState = { error?: string; sentTo?: string; resent?: boolean };
 
 const siteUrl = () => process.env.SITE_URL || "http://localhost:3000";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+
+const choiceOf = (form: FormData) => planChoice((name) => form.get(name));
+
+/** The page that the emailed link opens, with what the visitor chose before sign-up. */
+function confirmUrl(form: FormData): string {
+  const query = new URLSearchParams(planQueryOf(form));
+  const site = siteHint(form.get("site"));
+  if (site) query.set("site", site);
+  return `${siteUrl()}/auth/confirm${query.size ? `?${query.toString()}` : ""}`;
+}
+function planQueryOf(form: FormData): string {
+  const choice = choiceOf(form);
+  return choice ? planQuery(choice) : "";
+}
 
 /** The sign-in service reads 72 bytes at most. In Urdu script a letter takes two. */
 function passwordProblem(password: string): string | null {
@@ -42,14 +57,12 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     return { error: "New accounts are not open right now. Try again in a few minutes." };
   if (human === "failed")
     return { error: "We could not check that you are a person. Please try again." };
-  const site = siteHint(form.get("site"));
-  const next = site ? `?site=${encodeURIComponent(site)}` : "";
   const client = await sessionClient();
   const { error } = await client.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${siteUrl()}/auth/confirm${next}`,
+      emailRedirectTo: confirmUrl(form),
       // The database stores both with the new account (migration 20261227100000).
       data: { full_name: name, terms_version: TERMS_VERSION },
     },
@@ -71,7 +84,7 @@ export async function resendConfirmation(_: AuthState, form: FormData): Promise<
   const { error } = await client.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${siteUrl()}/auth/confirm` },
+    options: { emailRedirectTo: confirmUrl(form) },
   });
   if (error?.status === 429) return { sentTo: email, error: TOO_MANY };
   return { sentTo: email, resent: true };
@@ -89,7 +102,7 @@ export async function logIn(_: AuthState, form: FormData): Promise<AuthState> {
   if (error && error.status && error.status < 500)
     return { error: "The email or the password is not right." };
   if (error) return { error: UNAVAILABLE };
-  redirect("/dashboard");
+  redirect(startPath(choiceOf(form), "/dashboard"));
 }
 
 /**
@@ -167,9 +180,13 @@ export async function continueWith(form: FormData): Promise<void> {
   // Asked first: a provider that is off would show the customer an error page in raw text.
   if (!(await enabledProviders()).includes(provider)) redirect(`/login?notice=${provider}-off`);
   const client = await sessionClient();
+  const chosen = planQueryOf(form);
   const { data, error } = await client.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: `${siteUrl()}/auth/confirm?via=oauth`, skipBrowserRedirect: true },
+    options: {
+      redirectTo: `${siteUrl()}/auth/confirm?via=oauth${chosen && `&${chosen}`}`,
+      skipBrowserRedirect: true,
+    },
   });
   if (error || !data.url) redirect("/login?notice=oauth");
   redirect(data.url);

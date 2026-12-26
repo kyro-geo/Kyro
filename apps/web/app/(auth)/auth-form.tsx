@@ -5,6 +5,7 @@ import { startTransition, useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { HumanCheck } from "@/components/human-check";
+import { type PlanChoice, planQuery } from "@/lib/plan-choice";
 import { PROVIDER_NAMES, PROVIDERS, type Provider } from "@/lib/providers";
 
 import { continueWith, logIn, resendConfirmation, signUp, type AuthState } from "./actions";
@@ -44,6 +45,7 @@ export function AuthForm({
   site,
   siteKey,
   unchecked = false,
+  choice,
 }: {
   mode: "signup" | "login";
   notice?: string;
@@ -52,20 +54,23 @@ export function AuthForm({
   siteKey?: string | null;
   /** The human check is switched off (D-133). */
   unchecked?: boolean;
+  /** The paid plan chosen on the public site: payment is next (D-134). */
+  choice?: PlanChoice;
 }) {
   const up = mode === "signup";
   const [state, action, pending] = useActionState<AuthState, FormData>(up ? signUp : logIn, {});
   const [strength, setStrength] = useState(0);
   const [human, setHuman] = useState(false);
-  if (state.sentTo) return <CheckEmail email={state.sentTo} />;
+  if (state.sentTo) return <CheckEmail email={state.sentTo} site={site} choice={choice} />;
+  const query = choice ? `?${planQuery(choice)}` : "";
   const message = notice && NOTICES[notice];
   return (
     <>
       <nav className={styles.tabs} aria-label="Account">
-        <Link href="/login" aria-current={up ? undefined : "page"}>
+        <Link href={`/login${query}`} aria-current={up ? undefined : "page"}>
           Sign in
         </Link>
-        <Link href="/signup" aria-current={up ? "page" : undefined}>
+        <Link href={`/signup${query}`} aria-current={up ? "page" : undefined}>
           Create account
         </Link>
       </nav>
@@ -76,7 +81,14 @@ export function AuthForm({
           {message}
         </p>
       )}
-      {up && site && (
+      {choice && (
+        <p className="note info">
+          You chose <strong>{choice.plan === "pro" ? "Pro" : "Agency"}</strong>, paid{" "}
+          {choice.period === "year" ? "yearly" : "monthly"} in {choice.currency}. Payment is the
+          next step after {up ? "you confirm your email" : "you sign in"}.
+        </p>
+      )}
+      {up && site && !choice && (
         <p className="muted">
           After you confirm your email, setup starts with <strong>{site}</strong>.
         </p>
@@ -88,7 +100,7 @@ export function AuthForm({
         </p>
       )}
       <form action={action} onSubmit={keepFields(action)}>
-        {up && site && <input type="hidden" name="site" value={site} />}
+        <Carried site={up ? site : undefined} choice={choice} />
         {up && (
           <>
             <label htmlFor="full_name">Full name</label>
@@ -162,6 +174,7 @@ export function AuthForm({
       </form>
       <p className={`muted ${styles.or}`}>or</p>
       <form action={continueWith} className={styles.providers}>
+        <Carried choice={choice} />
         {PROVIDERS.map((provider) => (
           <ProviderButton key={provider} provider={provider} />
         ))}
@@ -170,7 +183,22 @@ export function AuthForm({
   );
 }
 
-function CheckEmail({ email }: { email: string }) {
+/** What the visitor chose before this form, sent on with it. */
+function Carried({ site, choice }: { site?: string; choice?: PlanChoice }) {
+  return Object.entries({ site, ...choice }).map(
+    ([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />,
+  );
+}
+
+function CheckEmail({
+  email,
+  site,
+  choice,
+}: {
+  email: string;
+  site?: string;
+  choice?: PlanChoice;
+}) {
   const [state, action, pending] = useActionState<AuthState, FormData>(resendConfirmation, {});
   return (
     <>
@@ -182,6 +210,7 @@ function CheckEmail({ email }: { email: string }) {
       </p>
       <form action={action}>
         <input type="hidden" name="email" value={email} />
+        <Carried site={site} choice={choice} />
         <button type="submit" className={styles.submit} disabled={pending}>
           {pending ? "Sending…" : "Resend email"}
         </button>
@@ -193,7 +222,7 @@ function CheckEmail({ email }: { email: string }) {
       )}
       {/* A full load, so the form starts empty. */}
       <p>
-        <a href="/signup">Use a different email</a>
+        <a href={choice ? `/signup?${planQuery(choice)}` : "/signup"}>Use a different email</a>
       </p>
     </>
   );

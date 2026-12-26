@@ -20,10 +20,11 @@ async function header(...names: string[]) {
   );
 }
 
-test("a visitor is offered sign-in and sign-up", async () => {
+test("a visitor is offered sign-in, and the plans to get started", async () => {
   const links = await header("sb-abc-auth-token-code-verifier", "kyro_brand");
   expect(links).toContain("/login");
-  expect(links).toContain("/signup");
+  expect(links.at(-1)).toBe("/login");
+  expect(screen.getByRole("link", { name: "Get started" }).getAttribute("href")).toBe("/pricing");
   expect(links).not.toContain("/dashboard");
 });
 
@@ -33,6 +34,6 @@ test.each(["sb-abc-auth-token", "sb-abc-auth-token.0"])(
     const links = await header(name);
     expect(links).toContain("/dashboard");
     expect(links).not.toContain("/login");
-    expect(links).not.toContain("/signup");
+    expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
   },
 );

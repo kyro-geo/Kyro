@@ -2606,6 +2606,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/stripe/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Stripe
+         * @description D-134: the customer is back from Stripe's page. The session ID only says where to look: Kyro
+         *     reads the payment from Stripe and applies it with the webhook's own handlers, so the plan is
+         *     right at once, and also when the webhook is late or lost. Applying it twice changes nothing.
+         */
+        post: operations["confirmStripe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/billing/safepay/confirm": {
         parameters: {
             query?: never;
@@ -5957,6 +5979,24 @@ export interface components {
             prompt_ids: string[];
             /** Idempotency Key */
             idempotency_key: string;
+        };
+        /** StripeOutcome */
+        StripeOutcome: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "paid";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plan" | "top_up";
+        };
+        /** StripeReturn */
+        StripeReturn: {
+            /** Session */
+            session: string;
         };
         /** StructureOut */
         StructureOut: {
@@ -16351,6 +16391,93 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    confirmStripe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StripeReturn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripeOutcome"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

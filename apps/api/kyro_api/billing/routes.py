@@ -1,9 +1,10 @@
 """Plan & billing actions (API-20, API-42 to API-45, FR-10.5, FR-10.6, FR-10.10, FR-10.16, D-074).
 
 These routes only ask the payment provider for a change. The account's plan, credits and add-ons
-change when the provider's signed event arrives (billing.stripe_handlers), never here. The one
-exception is a scheduled downgrade, which Kyro records first so that the event that follows is not
-taken for a "switch now".
+change when the provider's signed event arrives (billing.stripe_handlers), or when the customer
+comes back and Kyro reads the payment from the provider itself (D-109, D-134). The one exception is
+a scheduled downgrade, which Kyro records first so that the event that follows is not taken for a
+"switch now".
 
 Stripe runs in test mode only; the screen says so (`test_mode` below).
 """
@@ -13,12 +14,15 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
+import psycopg
 import structlog
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from kyro_api.auth import CurrentUser
-from kyro_api.billing import catalog, pkr
+from kyro_api.billing import catalog, pkr, stripe_handlers  # noqa: F401 - registers the handlers
+from kyro_api.billing.events import Incoming
+from kyro_api.billing.handlers import STRIPE
 from kyro_api.billing.safepay import SafepayClient, SafepayError
 from kyro_api.billing.stripe import BillingNotReadyError, StripeClient, StripeError
 from kyro_api.billing.webhooks import get_safepay
@@ -223,6 +227,11 @@ def _on_sale(connection: Database, settings: Settings, plan: str) -> None:
         raise problem(409, "not_on_sale", "This plan is not on sale yet.")
 
 
+def _stripe_return(settings: Settings) -> str:
+    """Stripe puts the session's ID in the braces when it sends the customer back."""
+    return f"{settings.site_url}/settings/stripe?session={{CHECKOUT_SESSION_ID}}"
+
+
 @router.post("/checkout", operation_id="startCheckout",
              responses=responses(400, 401, 403, 409, 502, 503))  # fmt: skip
 def start_checkout(
@@ -246,7 +255,7 @@ def start_checkout(
     values: dict[str, Any] = {
         "mode": "subscription",
         "line_items": [{"price": price, "quantity": 1}],
-        "success_url": f"{back}&notice=checkout_done",
+        "success_url": _stripe_return(settings),
         "cancel_url": back,
         "client_reference_id": str(user),
         "metadata": {"user_id": str(user)},
@@ -261,6 +270,65 @@ def start_checkout(
     except StripeError as error:
         raise _failed(error) from None
     return Redirect(url=str(session.get("url")))
+
+
+class StripeReturn(BaseModel):
+    session: Annotated[str, Field(pattern=r"^cs_[A-Za-z0-9_]{1,200}$")]
+
+
+class StripeOutcome(BaseModel):
+    status: Literal["open", "paid"]
+    kind: Literal["plan", "top_up"]
+
+
+@router.post("/stripe/confirm", operation_id="confirmStripe",
+             responses=responses(400, 401, 403, 404, 502, 503))  # fmt: skip
+def confirm_stripe(
+    body: StripeReturn, user: CurrentUser, connection: Database, settings: SettingsDep,
+    stripe: StripeDep,
+) -> StripeOutcome:  # fmt: skip
+    """D-134: the customer is back from Stripe's page. The session ID only says where to look: Kyro
+    reads the payment from Stripe and applies it with the webhook's own handlers, so the plan is
+    right at once, and also when the webhook is late or lost. Applying it twice changes nothing."""
+    client = _require(stripe)
+    missing = problem(404, "order_not_found", "We can't find this payment.")
+    try:
+        session = client.get(f"/v1/checkout/sessions/{body.session}")
+        if session.get("client_reference_id") != str(user):
+            raise missing
+        kind: Literal["plan", "top_up"] = (
+            "plan" if session.get("mode") == "subscription" else "top_up"
+        )
+        if session.get("status") != "complete" or session.get("payment_status") == "unpaid":
+            return StripeOutcome(status="open", kind=kind)
+        found: list[tuple[str, dict[str, Any]]] = [("checkout.session.completed", session)]
+        read_at = int(time.time())  # Before the read: an event made after it is newer.
+        if kind == "plan":
+            subscription = client.get(
+                f"/v1/subscriptions/{session.get('subscription')}", {"expand": ["latest_invoice"]}
+            )
+            found.append(("customer.subscription.updated", subscription))
+            invoice = subscription.get("latest_invoice")
+            if isinstance(invoice, dict) and invoice.get("status") == "paid":
+                found.append(("invoice.paid", invoice))
+    except StripeError as error:
+        if error.code == "stripe_refused_request":
+            raise missing from None  # Stripe does not know this session.
+        raise problem(502, "stripe_unconfirmed",
+                      "We could not confirm this payment with Stripe yet.") from None  # fmt: skip
+    try:
+        with connection.transaction():
+            for name, payload in found:
+                event = Incoming("stripe", body.session, name, client.livemode, payload, read_at)
+                STRIPE[name](connection, event, settings)
+    except psycopg.errors.UniqueViolation:
+        # The webhook stored the same payment at this moment.
+        log.info("stripe_confirm_met_webhook")
+    except ValueError:
+        log.error("stripe_confirm_failed")
+        raise problem(502, "stripe_unconfirmed",
+                      "We could not confirm this payment with Stripe yet.") from None  # fmt: skip
+    return StripeOutcome(status="paid", kind=kind)
 
 
 class SafepayReturn(BaseModel):
@@ -562,7 +630,7 @@ def buy_top_up(
     try:
         session = client.post("/v1/checkout/sessions", {
             "mode": "payment", "line_items": [{"price": price, "quantity": 1}],
-            "success_url": f"{back}&notice=top_up_done", "cancel_url": back,
+            "success_url": _stripe_return(settings), "cancel_url": back,
             "client_reference_id": str(user), "metadata": metadata,
             "payment_intent_data": {"metadata": metadata},
             "automatic_tax": {"enabled": settings.stripe_tax_enabled},

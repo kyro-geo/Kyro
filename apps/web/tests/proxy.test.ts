@@ -22,7 +22,7 @@ test("a form without a login reaches its action, which knows how to answer", asy
 });
 
 test("the pages for a half-finished sign-in stay open, and a login passes", async () => {
-  for (const path of ["/login/code", "/reset-password"])
+  for (const path of ["/login/code", "/reset-password", "/start?plan=pro"])
     expect((await ask(path)).headers.get("location")).toBeNull();
   getSession.mockResolvedValue({ data: { session: {} } });
   expect((await ask("/dashboard")).headers.get("location")).toBeNull();

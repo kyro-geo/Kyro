@@ -151,3 +151,30 @@ export const LANGUAGES: Record<string, string> = {
   "ur-Latn": "Roman Urdu",
   ur: "Urdu",
 };
+
+const SMALL = new Set(["for", "the", "in", "of", "a", "an", "and", "to"]);
+
+/** The focus keyword and length checks under the search fields. They run as the owner types. */
+export function seoChecks(seo: Record<string, string>, body: string) {
+  const title = seo.meta_title ?? "";
+  const description = seo.meta_description ?? "";
+  const first = blocks(body).find((block) => block.kind === "paragraph");
+  const opening = first?.kind === "paragraph" ? first.text.map((part) => part.text).join("") : "";
+  const wanted = (seo.focus_keyword ?? "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word && !SMALL.has(word));
+  const has = (text: string) =>
+    wanted.length > 0 && wanted.every((word) => text.toLowerCase().includes(word));
+  return [
+    { label: "Focus keyword in title", passed: has(title) },
+    { label: "Focus keyword in slug", passed: has((seo.slug ?? "").replace(/-/g, " ")) },
+    { label: "Focus keyword in meta description", passed: has(description) },
+    { label: "Focus keyword in first paragraph", passed: has(opening) },
+    { label: "Title within 60 characters", passed: title.length > 0 && title.length <= 60 },
+    {
+      label: "Description within 160 characters",
+      passed: description.length > 0 && description.length <= 160,
+    },
+  ];
+}

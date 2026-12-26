@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ChangeResults, TrackedChange } from "@/lib/api";
+import type { ChangeResults, GoogleSummary, TrackedChange } from "@/lib/api";
 import {
   counted,
   points,
@@ -10,6 +10,8 @@ import {
   type Verdict,
 } from "@/lib/results";
 
+import { Icon } from "@/components/icon";
+import { Heading } from "@/components/info";
 import styles from "./results.module.css";
 
 const day = (iso: string | null | undefined) =>
@@ -18,7 +20,15 @@ const day = (iso: string | null | undefined) =>
     : null;
 
 /** S-16 Results (FR-8.8, BR-27, BR-36). Every number comes from the API; nothing is projected. */
-export function ResultsView({ results }: { results: ChangeResults | "error" }) {
+export function ResultsView({
+  results,
+  google = null,
+}: {
+  results: ChangeResults | "error";
+  google?: GoogleSummary | null;
+}) {
+  const visits =
+    google?.ga4?.channels.find((c) => /^AI/.test(c.name))?.value ?? google?.ga4?.ai_sessions;
   if (results === "error")
     return (
       <div className={styles.page}>
@@ -60,17 +70,22 @@ export function ResultsView({ results }: { results: ChangeResults | "error" }) {
       )}
       <div className="cols-2">
         <section className="card" aria-labelledby="niche">
-          <h2 id="niche">Advice ranked for your niche</h2>
+          <Heading id="niche" title="Advice ranked for your niche">
+            Only measured results are used. Nothing is ranked from guesses.
+          </Heading>
           <p className="note info">
-            Appears when at least 5 similar businesses have tested edits. Not available yet.
+            <Icon name="lock" size={15} /> Locked: appears when at least 5 similar businesses have
+            tested edits. Today: 1 (you).
           </p>
-          <p className="muted">Only measured results are used. Nothing is ranked from guesses.</p>
         </section>
         <section className="card" aria-labelledby="outcome">
-          <h2 id="outcome">Outcome check with GA4</h2>
+          <Heading id="outcome" title="Outcome check with GA4">
+            Comparing AI-referral visits with your measured score needs about 6 weekly points, so
+            nothing is shown here yet. It will be shown as correlation, never as proof of revenue.
+          </Heading>
           <p className="muted">
-            Comparing AI-referral visits from Google Analytics with your measured score needs about
-            6 weekly points. Not available yet, so nothing is shown here.
+            {visits !== undefined && `${visits} AI-referral visits in 30 days. `}
+            Starts after about 6 weekly points.
           </p>
         </section>
       </div>
@@ -84,7 +99,7 @@ function Header({ asOf }: { asOf: string | null }) {
       <h1>Results</h1>
       <p className="muted">
         Did each change work? Pages you changed compared with similar pages you left alone · 95%
-        bands · {asOf ? `weeks counted up to the week of ${day(asOf)}` : "not measured yet"}
+        bands{asOf ? "" : " · not measured yet"}
       </p>
     </div>
   );
@@ -102,31 +117,24 @@ function Card({ label, value, tone }: { label: string; value: number; tone?: str
 function Method({ weeks }: { weeks: number }) {
   return (
     <section className="card" aria-labelledby="how">
-      <h2 id="how">How a verdict is decided</h2>
+      <Heading id="how" title="How a verdict is decided">
+        When many changes are tested at once, Kyro corrects for it so one lucky result is not called
+        a win. “Unclear” is a normal result. A verdict is what was observed after you published, not
+        proof of cause.
+      </Heading>
       <ol className={`cols-3 ${styles.steps}`}>
         <li>
-          <b>1. Held-out pages</b> When you make a change, Kyro sets aside up to 3 similar pages you
-          left unchanged. Their questions are measured the same way, in the same weeks, on the same
-          engines.
+          <b>1. Held-out pages</b> A few similar pages stay unchanged and are measured the same way.
         </li>
         <li>
-          <b>2. Enough time</b> At least 3 weekly snapshots after the change is live before any
-          verdict. Kyro keeps updating it for {weeks} weeks.
+          <b>2. Enough time</b> At least 3 weekly snapshots before any verdict. Kyro keeps updating
+          it for {weeks} weeks.
         </li>
         <li>
-          <b>3. Net change with a band</b> Your page&rsquo;s change in mentions minus the unchanged
-          pages&rsquo; change. Each question counts once, so one question that moved on its own
-          widens the band. &ldquo;Helped&rdquo; only if the whole band is above zero and your own
-          page&rsquo;s rate rose.
+          <b>3. Net change with a band</b> Your change minus the unchanged pages’ change. “Helped”
+          only if the whole band is above zero.
         </li>
       </ol>
-      <p className="muted">
-        When several changes are tested at once, each band is widened so one lucky result is not
-        called a win. &ldquo;Unclear&rdquo; is a normal result: most small changes need more weeks
-        or more questions. A verdict is what was observed after you published, compared with pages
-        you left unchanged. It is not proof of cause, and Kyro cannot promise rankings, mentions or
-        customers.
-      </p>
     </section>
   );
 }
@@ -146,7 +154,7 @@ function Table({ changes }: { changes: TrackedChange[] }) {
             <tr>
               <th scope="col">Change</th>
               <th scope="col">Applied</th>
-              <th scope="col">Your page</th>
+              <th scope="col">Changed pages</th>
               <th scope="col">Unchanged pages</th>
               <th scope="col">Net change</th>
               <th scope="col">Verdict</th>
@@ -159,13 +167,15 @@ function Table({ changes }: { changes: TrackedChange[] }) {
           </tbody>
         </table>
       </div>
-      <p className="muted">
-        Each cell counts first weekly answers that name you, before → after, over every engine of
-        your plan. Re-runs and spot-checks are not counted.
-      </p>
+      <p className="muted">Each cell counts first weekly answers that name you, before → after.</p>
     </section>
   );
 }
+
+/** "3 of 30 → 14 of 30"; only the first part while no week after the change is counted. */
+const beforeAfter = (g: NonNullable<TrackedChange["changed"]>) =>
+  counted(g.before_named, g.before_total) +
+  (g.after_total ? ` → ${counted(g.after_named, g.after_total)}` : "");
 
 function Row({ change: c }: { change: TrackedChange }) {
   const heldOut = c.evidence === "held_out";
@@ -174,12 +184,10 @@ function Row({ change: c }: { change: TrackedChange }) {
     <tr>
       <td>
         <b>{c.title || c.url}</b>
-        <div className="muted">
+        <div className="muted" title={c.held_out_pages.join(", ") || undefined}>
           {!heldOut
             ? "Before and after only: weaker evidence"
-            : c.held_out_pages.length
-              ? `Compared with ${c.held_out_pages.join(", ")}`
-              : "Compared with similar pages you left unchanged"}
+            : "Compared with similar unchanged pages"}
         </div>
       </td>
       <td>
@@ -187,21 +195,13 @@ function Row({ change: c }: { change: TrackedChange }) {
         <div className="muted">
           {c.weeks_since_live === null || c.weeks_since_live === undefined
             ? `Exported ${day(c.exported_at)}`
-            : `${c.weeks_since_live} weeks ago`}
+            : c.weeks_since_live === 0
+              ? "first snapshot pending"
+              : `${c.weeks_since_live} ${c.weeks_since_live === 1 ? "week" : "weeks"}`}
         </div>
       </td>
-      <td>
-        {c.changed
-          ? `${counted(c.changed.before_named, c.changed.before_total)} → ${counted(c.changed.after_named, c.changed.after_total)}`
-          : "—"}
-      </td>
-      <td>
-        {c.held
-          ? `${counted(c.held.before_named, c.held.before_total)} → ${counted(c.held.after_named, c.held.after_total)}`
-          : heldOut
-            ? "—"
-            : "None"}
-      </td>
+      <td>{c.changed ? beforeAfter(c.changed) : "—"}</td>
+      <td>{c.held ? beforeAfter(c.held) : heldOut ? "—" : "None"}</td>
       <td>
         {c.net !== null && c.net !== undefined && c.low != null && c.high != null ? (
           <>
@@ -248,11 +248,10 @@ function Bands({ changes }: { changes: TrackedChange[] }) {
     ).toFixed(1);
   return (
     <section className="card" aria-labelledby="bands">
-      <h2 id="bands">Net change and its band</h2>
-      <p className="muted">
+      <Heading id="bands" title="Net change and its band">
         Percentage points against unchanged pages, from −{scale} to +{scale}. A band that crosses
         the dashed zero line means the result could be noise.
-      </p>
+      </Heading>
       <ul className={styles.bands}>
         {changes.map((c) => {
           const name = c.title || c.url;

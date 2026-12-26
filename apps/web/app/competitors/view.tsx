@@ -21,7 +21,10 @@ import { type KeywordTable, KeywordSection } from "./keywords";
 import { NewPagesSection, type NewPagesData } from "./new-pages";
 import { CompetitorPicker } from "./picker";
 import { Icon } from "@/components/icon";
+import { Info } from "@/components/info";
 
+/** `named`: how many answers name the competitor, when the API counts it itself. */
+type Tracked = CompetitorList["competitors"][number] & { named?: { k: number; n: number } };
 type Loaded<T> = T | "error";
 type Props = {
   brand: Brand;
@@ -68,12 +71,13 @@ export function CompetitorsView(props: Props) {
       </div>
       <p className="note info">
         Analyzing competitors for {brand.domain}
-        {place(brand.city, brand.country) && ` · ${place(brand.city, brand.country)}`} ·{" "}
+        {place(brand.city, brand.country) && ` · ${place(brand.city, brand.country)}`} · English ·{" "}
         {asOf ? `data as of ${asOf}` : "not measured yet"}
       </p>
       <YourCompetitors {...props} />
       <VoiceSection {...props} />
       <GapsSection {...props} />
+      <NewPagesSection brand={props.brand.id} data={props.newPages} />
       <KeywordSection
         brand={brand.id}
         kind="opportunity"
@@ -90,7 +94,6 @@ export function CompetitorsView(props: Props) {
         top={props.keywords.filters.i_top}
         q={props.keywords.filters.i_q}
       />
-      <NewPagesSection brand={props.brand.id} data={props.newPages} />
     </div>
   );
 }
@@ -112,7 +115,7 @@ function Section(props: {
   );
 }
 
-function YourCompetitors({ brand, competitors, planName, keys }: Props) {
+function YourCompetitors({ brand, competitors, planName, keys, sov, engine }: Props) {
   if (competitors === "error")
     return (
       <Section id="yours" title="Your competitors" badge="–" sub="Brands that compete with you">
@@ -132,7 +135,21 @@ function YourCompetitors({ brand, competitors, planName, keys }: Props) {
         )
       }
     >
-      <CompetitorPicker brand={brand.id} competitors={competitors} planName={planName} />
+      <CompetitorPicker
+        brand={brand.id}
+        competitors={competitors}
+        planName={planName}
+        named={Object.fromEntries([
+          ...(sov === "error" || engine !== "all"
+            ? []
+            : sov.businesses.flatMap((b) =>
+                b.competitor_id && b.current ? [[b.competitor_id, b.current] as const] : [],
+              )),
+          ...competitors.competitors.flatMap((c: Tracked) =>
+            c.named ? [[c.id, c.named] as const] : [],
+          ),
+        ])}
+      />
     </Section>
   );
 }
@@ -184,14 +201,14 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
               <dt>Your share of AI answers</dt>
               <dd>
                 <strong className="big">{percent(you.current.share)}%</strong>{" "}
-                <Change points={you.change_points} change={you.change} />
+                <Change points={you.change_points} change={you.change} weeks={sov.weeks.length} />
               </dd>
             </div>
             <div>
               <dt>Rank</dt>
               <dd>
                 <strong className={styles.rank}>#{you.rank}</strong> of{" "}
-                {businesses.filter((b) => b.rank).length}
+                {businesses.filter((b) => b.rank).length} brands
                 {you.rank_within_noise && <span className="muted"> · within noise</span>}
               </dd>
             </div>
@@ -211,11 +228,14 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
           <div className={styles.grid}>
             <Snapshot sov={sov} latest={latest} />
             <div>
-              <p className={styles.label}>Trend · weekly snapshots</p>
               {sov.weeks.length < 2 ? (
-                <p className="muted">Trend appears after the second weekly snapshot.</p>
+                <>
+                  <p className={styles.label}>Trend · weekly snapshots</p>
+                  <p className="muted">Trend appears after the second weekly snapshot.</p>
+                </>
               ) : (
                 <TrendToggle
+                  title={<p className={styles.label}>Trend · weekly snapshots</p>}
                   chart={
                     <>
                       <div className="scroll" role="group" aria-label="Trend chart" tabIndex={0}>
@@ -237,7 +257,7 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
         </>
       )}
       <h3>Where they win</h3>
-      <p className="muted">Questions where a competitor appears and you don’t:</p>
+      <p className="muted">Prompts where a competitor appears and you don’t:</p>
       {wins === "error" ? (
         failed
       ) : wins.wins.length === 0 ? (
@@ -247,30 +267,45 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
           {wins.wins.map((w) => (
             <li key={w.prompt_id}>
               {w.question}{" "}
-              <span className="muted">
-                → {w.competitors.join(", ")} (
-                {w.engines.map((e) => ENGINE_NAMES[e] ?? e).join(", ")})
+              <span className="muted" title={w.engines.map((e) => ENGINE_NAMES[e] ?? e).join(", ")}>
+                → {w.competitors.join(", ")}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <p className="muted">
+      <Info label="What Share of Voice means" text>
         Share of Voice = share of your tracked AI answers that name each brand. It is not website
         traffic: Kyro can’t see a competitor’s real AI traffic. Branded questions are excluded.
-        Source: answers from{" "}
-        {sov.counted.map((e) => ENGINE_NAMES[e] ?? e).join(", ") || "no engine yet"}, counted by
-        Kyro{sov.data_as_of ? `, data as of ${dateTime(sov.data_as_of)}` : ""}.
-      </p>
+      </Info>
     </Section>
   );
 }
 
-function Change({ points, change }: { points: number | null; change: string | null }) {
-  const words = changeText(points, change as "up" | "down" | "within_noise" | null);
-  if (!words) return <span className="muted">change after the second week</span>;
-  const tone = change === "up" ? "success" : change === "down" ? "error" : "";
-  return <span className={`tag ${tone}`}>{words}</span>;
+/** The arrow says the direction; the colour only comes when the bands stop overlapping. */
+function Change({
+  points,
+  change,
+  weeks,
+}: {
+  points: number | null;
+  change: string | null;
+  weeks?: number;
+}) {
+  if (points === null || change === null)
+    return <span className="muted">change after the second week</span>;
+  const tone = change === "up" ? styles.up : change === "down" ? styles.down : "muted";
+  return (
+    <span
+      className={tone}
+      title={changeText(points, change as "up" | "down" | "within_noise") ?? undefined}
+    >
+      {points > 0 ? "▲ " : points < 0 ? "▼ " : ""}
+      {points === 0 ? "no change" : `${Math.abs(points)} ${Math.abs(points) === 1 ? "pt" : "pts"}`}
+      {weeks && ` in ${weeks} weeks`}
+      {weeks && change === "within_noise" && points !== 0 && " · within noise"}
+    </span>
+  );
 }
 
 /** One colour per brand on the lines and their legend. Yours is always the first one. */
@@ -298,6 +333,7 @@ export function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string })
               className={`${styles.bar_row} ${b.is_own ? styles.you : ""}`}
             >
               <div className="row">
+                <i className={styles.swatch} style={{ background: colourOf(sov, b) }} />
                 <span>{b.is_own ? `You (${b.name})` : b.name}</span>
                 <strong className="push">{percent(c.share)}%</strong>
                 <Change points={b.change_points} change={b.change} />
@@ -307,17 +343,18 @@ export function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string })
                 role="img"
                 aria-label={`${b.name}: ${percent(c.share)}%, ${c.k} of ${c.n} answers, 95% band ${percent(c.low)} to ${percent(c.high)}%`}
               >
-                <i style={{ width: at(c.share) }} />
-                <u style={{ left: at(c.low), width: `calc(${at(c.high)} - ${at(c.low)})` }} />
+                <i style={{ width: at(c.share), background: colourOf(sov, b) }} />
+                <u style={{ left: at(c.low) }} />
+                <u style={{ left: at(c.high) }} />
               </div>
             </li>
           );
         })}
       </ul>
-      <p className="muted">
-        Bar = share of {n} tracked answers that name the brand. Line below it = 95% confidence band.
-        A change counts only when the lines stop overlapping.
-      </p>
+      <Info label="How to read this chart" text>
+        Bar = share of {n} tracked answers that name the brand. Bracket = 95% confidence band. A
+        change counts only when the brackets stop overlapping.
+      </Info>
     </div>
   );
 }
@@ -330,7 +367,8 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
   const top = scaleTop(sov.businesses.flatMap((b) => b.series.map((p) => p?.share ?? 0)));
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, weeks.length - 1);
   const y = (share: number) => T + (1 - share / top) * (H - T - B);
-  const ticks = [0, 0.5, 1].map((f) => f * top);
+  const steps = Math.round(top * 10);
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => i / 10);
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
@@ -346,11 +384,13 @@ function TrendChart({ sov }: { sov: ShareOfVoice }) {
           </text>
         </g>
       ))}
-      {weeks.map((w, i) => (
-        <text key={w} x={x(i)} y={H - 10} textAnchor="middle" className={styles.axis}>
-          {weekLabel(w)}
-        </text>
-      ))}
+      {weeks.map((w, i) =>
+        (weeks.length - 1 - i) % (weeks.length > 5 ? 2 : 1) ? null : (
+          <text key={w} x={x(i)} y={H - 10} textAnchor="middle" className={styles.axis}>
+            {weekLabel(w)}
+          </text>
+        ),
+      )}
       {sov.markers.map((m) => {
         const i = weeks.findIndex((w) => w > m.changed_on);
         const at = i < 0 ? weeks.length - 1 : Math.max(0, i - 0.5);
@@ -492,12 +532,13 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
               <tbody>
                 {shown.map((g) => (
                   <tr key={g.id}>
-                    <td>
-                      {g.topic}
-                      <div className="muted">{g.pages[0]}</div>
+                    <td title={g.pages[0]}>
+                      <strong>{g.topic}</strong>
                     </td>
                     <td>{g.competitors.join(", ")}</td>
-                    <td>{g.coverage === "partial" ? `Partial: ${g.nearest_page}` : "None"}</td>
+                    <td title={g.nearest_page ?? undefined}>
+                      {g.coverage === "partial" ? "Partial" : "None"}
+                    </td>
                     <td>
                       {g.task_id && g.status && g.status !== "open" ? (
                         <div className="row">
@@ -527,8 +568,6 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
         <a href={showCompleted ? "/competitors#gaps" : "/competitors?completed=1#gaps"}>
           {showCompleted ? "Hide completed" : `Show completed${hidden ? ` (${hidden})` : ""}`}
         </a>{" "}
-        · Source: your pages and your competitors’ pages read by Kyro
-        {gaps.data_as_of ? `, data as of ${dateTime(gaps.data_as_of)}` : ""}.
       </p>
     </Section>
   );

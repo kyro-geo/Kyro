@@ -28,9 +28,7 @@ export function SummaryStrip({ summary }: { summary: OffsiteSummary | "error" })
       <div className="card kpi">
         <strong>{summary.percent_done === null ? "–" : `${summary.percent_done}%`}</strong>
         <span className="muted">
-          {summary.percent_done === null
-            ? "no actions yet"
-            : `actions done or verified (${summary.done_or_verified} of ${summary.actions})`}
+          {summary.percent_done === null ? "no actions yet" : "actions done or verified"}
         </span>
       </div>
     </section>

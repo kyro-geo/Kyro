@@ -2,62 +2,29 @@
   margin: 0;
 }
 
-/* The score and the board first, then what to do, then the details: twelve columns, one below
-   1181 px. */
-.grid {
+.columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
-.grid h1 {
-  font-size: clamp(32px, 3vw, 42px);
+.columns hr {
+  margin: 14px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
 }
 
-@media (min-width: 1181px) {
-  .grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-
-  .grid > * {
-    grid-column: 1 / -1;
-  }
-
-  .grid > .first {
-    grid-column: span 4;
-  }
-
-  .grid > [aria-labelledby="questions"] {
-    grid-column: span 8;
-  }
-
-  .grid
-    > :is(
-      [aria-labelledby="engines"],
-      [aria-labelledby="engines"] + section,
-      [aria-labelledby="readiness"],
-      [aria-labelledby="voice"],
-      [aria-labelledby="named"],
-      [aria-labelledby="countries"],
-      [aria-labelledby="ai-sources"]
-    ) {
-    grid-column: span 6;
-  }
-
-  .grid > [aria-labelledby="ai-traffic"] {
-    grid-column: span 7;
-  }
-
-  .grid > [aria-labelledby="channels"] {
-    grid-column: span 5;
-  }
+/* The score on the left, the board beside it. */
+.columns > :only-child {
+  grid-column: 1 / -1;
 }
 
-.first {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 14px;
+.main {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+}
+
+.said summary {
+  cursor: pointer;
 }
 
 .gauge {
@@ -230,7 +197,8 @@
 
 .parts,
 .checks,
-.fixes {
+.fixes,
+.rivals {
   margin: 8px 0;
   padding: 0;
   list-style: none;
@@ -267,12 +235,24 @@
   gap: 12px;
 }
 
-.grid summary {
+.columns summary {
   cursor: pointer;
 }
 
-.grid :not(li) > details > summary {
+.columns summary {
   color: var(--color-accent);
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .parts li {
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 60px;
+  }
 }
 
 .answer {
@@ -289,12 +269,6 @@
 
 .sources a {
   font-weight: 600;
-}
-
-@media (max-width: 480px) {
-  .parts li {
-    grid-template-columns: minmax(0, 110px) minmax(0, 1fr) 60px;
-  }
 }
 
 .kpis {
@@ -433,4 +407,51 @@
 
 .period [aria-current] {
   font-weight: 700;
+}
+
+.noise {
+  color: var(--color-warning);
+}
+
+.task {
+  flex: 1;
+  min-width: 0;
+}
+
+.parts li.voice {
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 48px 64px;
+}
+
+.rivals li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.rivals :global(.muted) {
+  margin: 0;
+}
+
+.place {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.figures {
+  text-align: right;
+}
+
+/* An engine name stays on one line, also when it is the only column. */
+.board thead th > span {
+  white-space: nowrap;
 }

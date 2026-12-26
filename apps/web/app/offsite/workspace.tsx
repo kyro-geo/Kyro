@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Info } from "@/components/info";
 import type { CitationGaps, OffsiteAllowance, OffsiteDraft } from "@/lib/api";
 
 import { createDraft, editDraft } from "./actions";
@@ -77,8 +78,6 @@ export function ListingWorkspace({
     return () => clearTimeout(timer);
   }, [brand, draft, text]);
 
-  // Drafting counts against the month's drafts, so it waits for the owner's click. Asking again
-  // for the same draft this month returns it, uncounted.
   const begin = () =>
     start(async () => {
       const reply = await createDraft(brand, "gap", gap.source);
@@ -87,6 +86,14 @@ export function ListingWorkspace({
         setText(reply.draft.body);
       } else setSaid({ error: reply.error, upgrade: reply.upgrade });
     });
+  // The button that opened this workspace asked for the draft. Asking again for the same one this
+  // month returns it, uncounted, so a reload costs nothing.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    begin();
+  });
   const left =
     allowance && allowance.drafts_limit !== null
       ? Math.max(allowance.drafts_limit - allowance.drafts_used, 0)
@@ -162,10 +169,13 @@ export function ListingWorkspace({
             {said.copied && <span role="status">{said.copied}</span>}
           </div>
           <GapStatus brand={brand} source={gap.source} status={gap.status} />
-          <p className="note info">
-            Kyro never submits for you. After you list, later probes show whether AI now cites this
-            source for your business; then the status becomes Verified.
-          </p>
+          <div className="titled muted">
+            <span>Kyro never submits for you.</span>
+            <Info label="what to do next">
+              After you list, later probes show whether AI now cites this source for your business;
+              then the status becomes Verified.
+            </Info>
+          </div>
         </>
       ) : (
         !said.error && (

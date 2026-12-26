@@ -22,9 +22,9 @@ export function questionError(code: string | null | undefined): string {
 
 const UTC = { timeZone: "UTC" } as const;
 
-/** A calendar date such as a week's Monday ("2026-12-14"), shown as "14 Dec 2026". */
+/** A calendar date such as a week's Monday ("2026-12-14") or the day of a timestamp, as "14 Dec 2026". */
 export function date(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+  return new Date(`${day.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
     ...UTC,
     day: "numeric",
     month: "short",

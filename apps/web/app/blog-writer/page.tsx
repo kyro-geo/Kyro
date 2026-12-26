@@ -14,9 +14,12 @@ import {
   type BlogTopics,
   type Brand,
   type Catalog,
+  type Fact,
   type GitHubStatus,
+  type Usage,
 } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
+import { CONNECTION_NOTICES } from "@/lib/connections";
 import { lockFor } from "@/lib/locks";
 
 import { BlogView } from "./view";
@@ -41,10 +44,11 @@ export default async function BlogWriterPage({
   const path = `/brands/${brand.id}`;
   const asked = await searchParams;
   const pick = (raw?: string) => (raw && UUID.test(raw) ? raw : undefined);
-  const [rights, catalog, topics] = await Promise.all([
+  const [rights, catalog, topics, usage] = await Promise.all([
     api<AccountRights>("GET", "/account/entitlements"),
     api<Catalog>("GET", "/plans"),
     api<BlogTopics>("GET", `${path}/blog/topics`),
+    api<Usage>("GET", "/account/usage"),
   ]);
   const features = rights.ok ? rights.data.features : {};
   const plans = catalog.ok ? catalog.data.plans : [];
@@ -54,7 +58,7 @@ export default async function BlogWriterPage({
   const draftId =
     pick(asked.draft) ?? topicList.find((t) => t.task_id === topicId)?.draft_id ?? undefined;
   const jobId = pick(asked.job);
-  const [brief, job, draft, checks, observed, github] = await Promise.all([
+  const [brief, job, draft, checks, observed, github, facts] = await Promise.all([
     topicId && !draftId && !lock
       ? api<BlogBrief>("GET", `${path}/blog/topics/${topicId}/brief`)
       : null,
@@ -62,11 +66,12 @@ export default async function BlogWriterPage({
     draftId && !lock ? api<ArticleDraft>("GET", `${path}/blog/drafts/${draftId}`) : null,
     draftId && !lock ? api<ArticleChecks>("GET", `${path}/blog/drafts/${draftId}/checks`) : null,
     draftId ? api<ArticleObservation>("GET", `${path}/blog/drafts/${draftId}/measure`) : null,
-    draftId ? api<GitHubStatus>("GET", `${path}/github`) : null,
+    lock ? null : api<GitHubStatus>("GET", `${path}/github`),
+    lock ? null : api<Fact[]>("GET", `${path}/evidence`),
   ]);
   const running = value(job);
   if (running?.status === "succeeded" && running.draft_id && !draftId)
-    redirect(`/blog-writer?draft=${running.draft_id}`);
+    redirect(`/blog-writer?draft=${running.draft_id}#create-card`);
   const working = running && (running.status === "queued" || running.status === "running");
   return (
     <Shell brand={brand} current="blog">
@@ -81,7 +86,18 @@ export default async function BlogWriterPage({
         checks={value(checks)}
         observed={value(observed)}
         github={value(github)}
+        facts={value(facts)}
+        connection={(asked.notice && CONNECTION_NOTICES[asked.notice]) || null}
         lock={lock}
+        credits={
+          usage.ok && catalog.ok
+            ? {
+                left: usage.data.credits.left,
+                article: catalog.data.credit_costs.article ?? 0,
+                metadata: catalog.data.credit_costs.suggest_metadata ?? 0,
+              }
+            : null
+        }
         exportLock={rights.ok ? lockFor(plans, features, "export") : null}
         pullLock={rights.ok ? lockFor(plans, features, "article_pull_request") : null}
         notice={asked.notice ?? null}

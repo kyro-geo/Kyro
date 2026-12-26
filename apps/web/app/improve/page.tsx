@@ -33,7 +33,7 @@ const value = <T,>(reply: { ok: true; data: T } | { ok: false }) => (reply.ok ? 
 export default async function ImprovePage({
   searchParams,
 }: {
-  searchParams: Promise<{ task?: string }>;
+  searchParams: Promise<{ task?: string; notice?: string }>;
 }) {
   preloadShell();
   const brands = await api<Brand[]>("GET", "/brands");
@@ -51,9 +51,12 @@ export default async function ImprovePage({
   const features = rights.ok ? rights.data.features : {};
   const plans = catalog.ok ? catalog.data.plans : [];
   const asked = (await searchParams).task;
-  const list = value(tasks) ?? [];
+  const list = (value(tasks) ?? []).filter((t) => t.module === "improve_pages");
   const task =
-    list.find((t) => t.id === asked) ?? (asked && UUID.test(asked) ? undefined : list[0]);
+    list.find((t) => t.id === asked) ??
+    (asked && UUID.test(asked)
+      ? undefined
+      : (list.find((t) => t.status === "in_progress") ?? list[0]));
   const [job, change, measure, github, structure, evidence, usage] = await Promise.all([
     task?.job_id ? api<OptJob>("GET", `${path}/opt-jobs/${task.job_id}`) : null,
     task?.change_set_id ? api<ChangeSet>("GET", `${path}/change-sets/${task.change_set_id}`) : null,
@@ -70,9 +73,10 @@ export default async function ImprovePage({
     <Shell brand={brand} current="improve">
       {working && <Refresh seconds={5} />}
       <ImproveView
+        opened={(await searchParams).notice === "opened"}
         brand={brand}
         diagnostics={diagnostics.ok ? diagnostics.data : "error"}
-        tasks={tasks.ok ? tasks.data : "error"}
+        tasks={tasks.ok ? list : "error"}
         task={task ?? null}
         job={job ? value(job) : null}
         change={change ? value(change) : null}

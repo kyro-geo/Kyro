@@ -9,6 +9,8 @@ import {
   type Catalog,
   type ChangeResults,
   type EngineScore,
+  type CompetitorList,
+  type OptTask,
   type GoogleStatus,
   type GoogleSummary,
   type Result,
@@ -19,7 +21,7 @@ import {
 import { lockFor } from "@/lib/locks";
 
 import { GoogleSection } from "./google";
-import type { DashboardView } from "./view";
+import type { DashboardView, Rival } from "./view";
 
 /** The periods of the Google cards and graphs. The server refuses any other. */
 export const PERIODS = [7, 30, 90] as const;
@@ -32,6 +34,19 @@ export type Dashboard = {
   /** Something is still being measured or checked: the page reloads itself. */
   busy: boolean;
 };
+
+/** Businesses that share your searches when a search data provider names them; else your own list. */
+const rivalsOf = (list: CompetitorList & { search_rivals?: Rival[] }): Rival[] =>
+  list.search_rivals ?? list.competitors;
+
+/** This week's probes: the questions, the engines, and every run including re-runs. */
+function probesOf(results: Result[]) {
+  return {
+    runs: results.length,
+    questions: new Set(results.map((r) => r.prompt_id)).size,
+    engines: new Set(results.map((r) => r.engine)).size,
+  };
+}
 
 /** The dashboard's data, shared by the dashboard and its print report (FR-8.1, FR-8.3). */
 export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Dashboard> {
@@ -48,6 +63,8 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
     visibility,
     sov,
     claims,
+    tasks,
+    competitors,
   ] = await Promise.all([
     api<EngineScore[]>("GET", `${path}/scores`),
     api<Result[]>("GET", `${path}/results`),
@@ -60,6 +77,8 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
     api<Visibility>("GET", `${path}/visibility`),
     api<ShareOfVoice>("GET", `${path}/sov`),
     api<AccuracyClaim[]>("GET", `${path}/claims`),
+    api<OptTask[]>("GET", `${path}/opt-tasks`),
+    api<CompetitorList>("GET", `${path}/competitors`),
   ]);
   // The server decides (402); the page mirrors it with the plan that unlocks Google data.
   const googleLock =
@@ -94,6 +113,9 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
         : 0,
       results: results.ok ? results.data.filter((r) => r.run_no === 1) : "error",
       engines: asked.map((score) => ({ id: score.engine, name: score.engine_name })),
+      probes: results.ok ? probesOf(results.data) : null,
+      tasks: tasks.ok ? tasks.data : [],
+      competitors: competitors.ok ? rivalsOf(competitors.data) : [],
       weekly: rights.ok ? rights.data.features.weekly_probing === true : null,
       readiness: readiness.ok
         ? readiness.data
@@ -103,6 +125,7 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
             ? "checking"
             : null,
       googleCards: <GoogleSection part="cards" {...googleProps} />,
+      googleChannels: <GoogleSection part="channels" {...googleProps} />,
       googleDetails: <GoogleSection part="details" {...googleProps} />,
       changes: (
         <ChangesSummary

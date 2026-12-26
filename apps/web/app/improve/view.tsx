@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { LockedButton } from "@/components/locks";
 import { Tabs } from "@/components/tabs";
-import { PriorityTag, StatusTag } from "@/components/tags";
+import { PriorityTag } from "@/components/tags";
+import { Info } from "@/components/info";
 import type {
   Brand,
   ChangeMeasure,
@@ -14,7 +15,7 @@ import type {
   OptTask,
   PageStructure,
 } from "@/lib/api";
-import { decidable, FIX_ORDER, MEASURE, rate, VERDICT } from "@/lib/improve";
+import { changedWords, decidable, FIX_ORDER, MEASURE, rate, VERDICT } from "@/lib/improve";
 import type { Lock } from "@/lib/locks";
 import { VERDICT_LABELS, type Verdict } from "@/lib/results";
 import { dateTime } from "@/lib/words";
@@ -23,6 +24,8 @@ import { ConfirmApplied, Decide, MakeChangeSet, PullRequest, Rewrite } from "./f
 import styles from "./improve.module.css";
 import { CopyHtml, EvidencePanel, JsonLdPanel } from "./tabs";
 
+/** FR-4.2: each key fact of the original, and what the edit did with it. */
+type KeyPoints = { kept: string[]; dropped: string[]; contradicted: string[]; blocked: number };
 type Page = Diagnostics["pages"][number];
 type Props = {
   brand: Brand;
@@ -38,27 +41,48 @@ type Props = {
   structure?: PageStructure | null;
   evidence?: Fact[] | null;
   creditsLeft?: number | null;
+  /** They came from an Optimize button. */
+  opened?: boolean;
 };
 
 export function ImproveView(props: Props) {
   const { diagnostics, tasks, task, change, fixLock, creditsLeft } = props;
   const pages = diagnostics === "error" ? [] : diagnostics.pages;
   const page = task ? pages.find((p) => p.id === task.page_id) : undefined;
+  const name = page?.title || task?.title;
   return (
     <div className={styles.page}>
-      <div className={styles.head}>
+      <div className="row">
         <div>
-          <h1>Improve Pages</h1>
-          <p className="muted">
-            Diagnose, rewrite, check, export, measure. Kyro never publishes for you.
-          </p>
+          <h1>
+            {name ?? "Improve Pages"}{" "}
+            {name && task?.target_url && (
+              <span className={styles.address}>{pathOf(task.target_url)}</span>
+            )}
+          </h1>
+          <p className="muted">Diagnose, rewrite, check, export, measure</p>
         </div>
-        {!fixLock && typeof creditsLeft === "number" && (
-          <Link className="push" href="/settings?tab=usage">
-            {creditsLeft} {creditsLeft === 1 ? "credit" : "credits"} left
-          </Link>
-        )}
+        <div className="push row">
+          {!fixLock && typeof creditsLeft === "number" && (
+            <Link className="muted" href="/settings?tab=usage">
+              {creditsLeft} {creditsLeft === 1 ? "credit" : "credits"} left
+            </Link>
+          )}
+          {change && (
+            <>
+              {props.github?.available && <a href="#fixed-page">Open GitHub pull request</a>}
+              <a className="button primary" href="#fixed-page">
+                Export
+              </a>
+            </>
+          )}
+        </div>
       </div>
+      {props.opened && (
+        <p className="note info" role="status">
+          Opened in Improve Pages (no credits spent).
+        </p>
+      )}
       <FixOrder page={page} />
       {diagnostics === "error" && (
         <p className="note error" role="alert">
@@ -81,16 +105,14 @@ export function ImproveView(props: Props) {
       ) : (
         <section className={`card ${styles.columns}`} aria-label="Pages to improve">
           <div className={styles.side}>
-            <h2>
-              Tasks <span className="tag">{tasks.length}</span>
-            </h2>
-            <TaskList tasks={tasks} current={task?.id ?? null} />
+            <h2 className={styles.small}>Pages to improve · {byPage(tasks).length}</h2>
+            <TaskList tasks={tasks} pages={pages} current={task} />
             {diagnostics !== "error" && <Readable diagnostics={diagnostics} />}
           </div>
           {task ? (
-            <Detail {...props} task={task} />
+            <Detail {...props} task={task} page={page} />
           ) : (
-            <p className="muted">Choose a task to see its fix.</p>
+            <p className="muted">Choose a page to see its fix.</p>
           )}
         </section>
       )}
@@ -114,9 +136,9 @@ function FixOrder({ page }: { page: Page | undefined }) {
           const open = checks.filter((c) => !c.passed).length;
           return (
             <li key={name}>
-              {checks.length > 0 && (
-                <span className={`tag ${open ? "warning" : "success"}`}>
-                  {open ? `${open} open` : "Passed"}
+              {page && (
+                <span className={`tag ${i === 3 ? "" : open ? "warning" : "success"}`}>
+                  {i === 3 ? "Last" : open ? `${open} open` : checks.length ? "Done" : "No check"}
                 </span>
               )}
               <strong>
@@ -127,10 +149,10 @@ function FixOrder({ page }: { page: Page | undefined }) {
           );
         })}
       </ol>
-      <p className="muted">
-        Every suggestion is a hypothesis until it is compared with pages you left unchanged. See{" "}
-        <Link href="/results">Results</Link>.
-      </p>
+      <Info label="How sure these are" text>
+        Every suggestion is a hypothesis until it has been tested against pages you left unchanged.
+        See <Link href="/results">Results</Link>.
+      </Info>
     </section>
   );
 }
@@ -143,78 +165,259 @@ function Readable({ diagnostics }: { diagnostics: Diagnostics }) {
         {diagnostics.pages.length === 0
           ? "Not diagnosed yet. Pages appear after your site is scanned."
           : `${diagnostics.pages_read} of ${diagnostics.pages.length} pages`}
-        {diagnostics.data_as_of && ` · data as of ${dateTime(diagnostics.data_as_of)}`}
       </span>
     </div>
   );
 }
 
-function TaskList({ tasks, current }: { tasks: OptTask[]; current: string | null }) {
+const pathOf = (url: string) => {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+};
+
+const finished = (t: OptTask) => t.status === "done" || t.status === "verified";
+
+/** One group for each page, in the order of the checked pages. A task without a page is last. */
+function byPage(tasks: OptTask[], pages: Page[] = []): OptTask[][] {
+  const groups = new Map<string, OptTask[]>();
+  for (const task of tasks) {
+    const key = task.page_id ?? task.id;
+    groups.set(key, [...(groups.get(key) ?? []), task]);
+  }
+  const place = (group: OptTask[]) => {
+    const at = pages.findIndex((page) => page.id === group[0]!.page_id);
+    return at < 0 ? pages.length : at;
+  };
+  return [...groups.values()].sort((a, b) => place(a) - place(b));
+}
+
+function TaskList({
+  tasks,
+  pages,
+  current,
+}: {
+  tasks: OptTask[];
+  pages: Page[];
+  current: OptTask | null;
+}) {
   return (
-    <ul className={styles.tasks} aria-label="Tasks">
-      {tasks.map((t) => (
-        <li key={t.id}>
-          <a
-            className={styles.box}
-            href={`/improve?task=${t.id}`}
-            aria-current={t.id === current ? "true" : undefined}
-          >
-            <strong>{t.title}</strong>
-            {t.target_url && <span className="muted">{t.target_url}</span>}
-            <span className={styles.tags}>
-              <PriorityTag priority={t.priority} />
-              <StatusTag status={t.status} />
-            </span>
-          </a>
-        </li>
-      ))}
+    <ul className={styles.tasks} aria-label="Pages to improve">
+      {byPage(tasks, pages).map((group) => {
+        const next = group.find((t) => !finished(t)) ?? group[0]!;
+        const count = (status: string) => group.filter((t) => t.status === status).length;
+        const states = [
+          [count("open") + count("in_progress"), "open"],
+          [count("done"), "done"],
+          [count("verified"), "verified"],
+        ]
+          .filter(([n]) => n)
+          .map(([n, word]) => `${n} ${word}`);
+        return (
+          <li key={next.id}>
+            <a
+              className={styles.box}
+              href={`/improve?task=${next.id}`}
+              aria-current={group.some((t) => t.id === current?.id) ? "true" : undefined}
+            >
+              <strong>{pages.find((p) => p.id === next.page_id)?.title ?? next.title}</strong>
+              <span className={styles.tags}>
+                <PriorityTag priority={next.priority} />
+                <span className="muted">{states.join(", ")}</span>
+              </span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function Detail({ brand, task, job, change, fixLock, exportLock }: Props & { task: OptTask }) {
+function Detail(props: Props & { task: OptTask; page: Page | undefined }) {
+  const { brand, tasks, task, page, job, change, fixLock, exportLock, evidence } = props;
   const edits = job?.edits ?? [];
+  const main =
+    edits.find((e) => e.kind !== "faq" && e.decision === "accepted") ??
+    edits.find((e) => e.kind !== "faq" && e.verdict !== "rejected") ??
+    edits.find((e) => e.kind !== "faq");
   const accepted = edits.filter((e) => e.decision === "accepted").length;
+  const waiting = edits.filter((e) => decidable(e) && e.id !== main?.id);
+  const siblings =
+    tasks === "error"
+      ? []
+      : tasks.filter((t) => t.page_id && t.page_id === task.page_id && t.id !== task.id);
+  const problems = (page?.checks ?? []).filter((c) => !c.passed).slice(0, 2);
+  const lost = new Set([task, ...siblings].map((t) => t.prompt_id).filter(Boolean)).size;
+  const after = main && (main.final_text ?? main.proposed);
   return (
-    <section className={styles.main} aria-label="Task detail">
-      <h2>{task.title}</h2>
-      {task.why.length > 0 && (
-        <p>
-          <strong>Why this task: </strong>
-          {task.why.join(" ")}
-        </p>
-      )}
-      {fixLock ? (
-        <LockedButton lock={fixLock}>Rewrite this section · 2 credits</LockedButton>
-      ) : !task.passage_id ? (
-        <p className="muted">
-          This task is a technical fix: no rewrite is needed and no credits are spent.
-        </p>
-      ) : !job || job.status === "succeeded" || job.status === "failed" ? (
-        <Rewrite brand={brand.id} task={task.id} after={job?.id} />
-      ) : null}
-      {job && (job.status === "queued" || job.status === "running") && (
-        <p role="status">
-          Writing and checking the rewrite… 2 credits are held, charged only if it is delivered.
-        </p>
-      )}
-      {job?.status === "failed" && (
-        <p className="note error" role="alert">
-          The rewrite failed ({job.error_code ?? "error"}). Your credits were released.
-        </p>
-      )}
-      {edits.map((e) => (
-        <Edit key={e.id} brand={brand.id} edit={e} />
-      ))}
-      {job?.status === "succeeded" &&
-        accepted > 0 &&
-        !change &&
-        (exportLock ? (
-          <LockedButton lock={exportLock}>Export</LockedButton>
-        ) : (
-          <MakeChangeSet brand={brand.id} job={job.id} />
+    <section className={styles.compare} aria-label="Task detail">
+      <div className={styles.panel}>
+        <div className="row">
+          <h3>Before</h3>
+          {lost > 0 && (
+            <span className="tag error push">
+              {lost} lost {lost === 1 ? "prompt" : "prompts"}
+            </span>
+          )}
+        </div>
+        {main && after && (
+          <p className={styles.text}>
+            {main.original ? (
+              <>
+                “<Words text={main.original} other={after} className={styles.gone} />”
+              </>
+            ) : (
+              "(new text)"
+            )}
+          </p>
+        )}
+        {problems.map((c) => (
+          <div key={c.id} className={`note error ${styles.problem}`}>
+            <strong>{c.label}</strong>
+            <span>{c.detail}</span>
+          </div>
         ))}
+        {task.why.length > 0 && (
+          <p className="muted">
+            <strong>Why this task: </strong>
+            {task.why.join(" ")}
+          </p>
+        )}
+        {siblings.length > 0 && (
+          <p className="muted">
+            <strong>Also on this page: </strong>
+            {siblings.map((t, i) => (
+              <span key={t.id}>
+                {i > 0 && ", "}
+                <a href={`/improve?task=${t.id}`}>{t.title}</a>
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <div className={styles.panel}>
+        <div className="row">
+          <h3>After</h3>
+          <span className={styles.priority}>
+            Priority: {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+          </span>
+        </div>
+        {main && after && (
+          <p className={styles.text}>
+            “<Words text={after} other={main.original ?? ""} className={styles.added} />”
+          </p>
+        )}
+        {main && decidable(main) && (
+          <Decide brand={brand.id} edit={main.id} flagged={main.verdict === "flagged"} />
+        )}
+        {edits.length > 0 && <Guard edits={edits} evidence={evidence ?? []} editable={!fixLock} />}
+        {waiting.map((e) => (
+          <Edit key={e.id} brand={brand.id} edit={e} />
+        ))}
+        {job && (job.status === "queued" || job.status === "running") && (
+          <p role="status">
+            Writing and checking the rewrite… 2 credits are held, charged only if it is delivered.
+          </p>
+        )}
+        {job?.status === "failed" && (
+          <p className="note error" role="alert">
+            The rewrite failed ({job.error_code ?? "error"}). Your credits were released.
+          </p>
+        )}
+        {job?.status === "succeeded" &&
+          accepted > 0 &&
+          !change &&
+          (exportLock ? (
+            <LockedButton lock={exportLock}>Export</LockedButton>
+          ) : (
+            <MakeChangeSet brand={brand.id} job={job.id} />
+          ))}
+        {fixLock ? (
+          <LockedButton lock={fixLock}>Rewrite this section · 2 credits</LockedButton>
+        ) : !task.passage_id ? (
+          <p className="muted">
+            This task is a technical fix: no rewrite is needed and no credits are spent.
+          </p>
+        ) : !job || (!change && (job.status === "succeeded" || job.status === "failed")) ? (
+          <Rewrite brand={brand.id} task={task.id} after={job?.id} />
+        ) : null}
+      </div>
     </section>
+  );
+}
+
+/** Text with its changed words marked. Never drawn as HTML. */
+function Words({ text, other, className }: { text: string; other: string; className?: string }) {
+  if (!other) return <Marked text={text} />;
+  return changedWords(text, other).map((piece, i) =>
+    piece.changed ? (
+      <mark key={i} className={className}>
+        {piece.text}
+      </mark>
+    ) : (
+      piece.text
+    ),
+  );
+}
+
+/** What the fact guard did with this rewrite: counts, key points and the evidence it used. */
+function Guard({
+  edits,
+  evidence,
+  editable,
+}: {
+  edits: OptEdit[];
+  evidence: Fact[];
+  editable: boolean;
+}) {
+  const count = (verdict: OptEdit["verdict"]) => edits.filter((e) => e.verdict === verdict).length;
+  const points = edits.map((e) => (e.key_points ?? {}) as Partial<KeyPoints>);
+  const total = (key: "kept" | "dropped" | "contradicted") =>
+    points.reduce((sum, p) => sum + (p[key]?.length ?? 0), 0);
+  const blocked = points.reduce((sum, p) => sum + (p.blocked ?? 0), 0);
+  const kept = total("kept");
+  const all = kept + total("dropped") + total("contradicted");
+  const used = new Set(edits.flatMap((e) => e.evidence_refs));
+  const sources = [...new Set(evidence.filter((f) => used.has(f.id) && f.url).map((f) => f.url!))];
+  const notes = edits.filter((e) => e.reason || e.stale);
+  return (
+    <>
+      <p className={styles.tags}>
+        <span className="tag success">{count("accepted")} accepted</span>
+        {count("placeholder") > 0 && (
+          <span className="tag warning">{count("placeholder")} need a fact</span>
+        )}
+        <span className="tag warning">{count("flagged")} flagged</span>
+        <span className="tag error">{count("rejected")} rejected</span>
+      </p>
+      {all > 0 && (
+        <p className={styles.points}>
+          Key points kept: {kept} of {all} · contradictions: {total("contradicted")} · unsupported
+          numbers blocked: {blocked}
+        </p>
+      )}
+      <p className="muted">
+        {blocked > 0 &&
+          `Fact guard replaced ${blocked === 1 ? "an unsupported number" : `${blocked} unsupported numbers`}. `}
+        {sources.length > 0 && `Evidence: ${sources.map(pathOf).join(", ")}. `}
+        {editable && <a href="#about-page">Add fact</a>}
+      </p>
+      {notes.length > 0 && (
+        <details>
+          <summary>Why some edits were held back</summary>
+          <ul className={styles.list}>
+            {notes.map((e) => (
+              <li key={e.id} className="muted">
+                <span className={VERDICT[e.verdict].tag}>{VERDICT[e.verdict].label}</span>{" "}
+                {e.stale ? "The page changed: rewrite again." : e.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -307,7 +510,7 @@ function Tabbed({
   ].filter((t) => !!t);
   if (!tabs.length) return null;
   return (
-    <div className="card">
+    <div className="card" id="about-page">
       <Tabs label="About this page" tabs={tabs} />
     </div>
   );
@@ -353,7 +556,7 @@ function Checks({ page }: { page: Page }) {
         <span className="muted">Diagnostics cost no credits.</span>
       </p>
       <table>
-        <thead>
+        <thead className="hidden-text">
           <tr>
             <th scope="col">Check</th>
             <th scope="col">Result</th>
@@ -362,9 +565,8 @@ function Checks({ page }: { page: Page }) {
         <tbody>
           {page.checks.map((c) => (
             <tr key={c.id}>
-              <td>
-                {c.label} <span className="tag">Tier {c.tier}</span>
-                <div className="muted">{c.detail}</div>
+              <td title={c.detail}>
+                {c.label} {c.tier > 1 && <span className="tag">Tier {c.tier}</span>}
               </td>
               <td>
                 <span className={`tag ${c.passed ? "success" : c.blocking ? "error" : "warning"}`}>
@@ -391,28 +593,32 @@ function Export({
   const href = (format: string) =>
     `/improve/export?brand=${brand}&change=${change.id}&format=${format}`;
   return (
-    <section aria-label="Fixed page" className={`card ${styles.fixed}`}>
+    <section id="fixed-page" aria-label="Fixed page" className={`card ${styles.fixed}`}>
       <div className={styles.head}>
         <h2>Fixed page</h2>
         <span className="muted">Ready to place on your site. Kyro never publishes it for you.</span>
       </div>
       <div className={styles.compare}>
         <div className={styles.panel} role="region" aria-label="Preview of the fixed section">
-          <h3>Preview of the fixed section</h3>
-          <div className={styles.text}>
+          <span className="muted">Preview of the fixed section</span>
+          <div>
             {change.blocks
               .flatMap((block) => block.after.split("\n\n"))
               .map((paragraph, i) => (
                 <p key={i} style={{ whiteSpace: "pre-line" }}>
-                  <Marked text={paragraph} />
+                  {/^#+ /.test(paragraph) ? (
+                    <strong>{paragraph.replace(/^#+ /, "")}</strong>
+                  ) : (
+                    <Marked text={paragraph} />
+                  )}
                 </p>
               ))}
           </div>
         </div>
-        <div className={styles.panel}>
+        <div className={styles.placing}>
           <h3>Where to place it</h3>
-          <p>On {change.url || "your page"}:</p>
-          <ul>
+          <p className="muted">On {change.url ? pathOf(change.url) : "your page"}:</p>
+          <ul className="muted">
             {change.blocks.map((block, i) => (
               <li key={i}>
                 {block.before
@@ -426,31 +632,33 @@ function Export({
               Fill the marked places first. Kyro has no evidence for them, so it left them open.
             </p>
           )}
+          <div className="row">
+            <CopyHtml brand={brand} change={change.id} html={change.html} />
+            <a className="button" href={href("html")}>
+              Download HTML
+            </a>
+            <a className="button" href={href("txt")}>
+              Text
+            </a>
+            <a className="button" href={href("docx")}>
+              Word
+            </a>
+          </div>
+          {github?.connected && github.repository && (
+            <PullRequest brand={brand} change={change.id} />
+          )}
+          {github && github.available && !github.connected && (
+            <p className="muted">
+              Site in GitHub? <Link href="/settings?tab=connections">Connect GitHub</Link> to get a
+              pull request instead.
+            </p>
+          )}
         </div>
-      </div>
-      <CopyHtml brand={brand} change={change.id} html={change.html} />
-      <div className="row">
-        <a className="button" href={href("html")}>
-          Download HTML
-        </a>
-        <a className="button" href={href("txt")}>
-          Download text
-        </a>
-        <a className="button" href={href("docx")}>
-          Download Word
-        </a>
       </div>
       {change.exported_at && (
         <p className="muted">
           Exported {dateTime(change.exported_at)}
           {change.export_kind === "pull_request" ? " as a pull request" : ""}.
-        </p>
-      )}
-      {github?.connected && github.repository && <PullRequest brand={brand} change={change.id} />}
-      {github && github.available && !github.connected && (
-        <p className="muted">
-          Site in GitHub? <Link href="/settings?tab=connections">Connect GitHub</Link> to get a pull
-          request instead.
         </p>
       )}
     </section>
@@ -516,10 +724,10 @@ function Measure({
           <strong>{VERDICT_LABELS[measure.verdict as Verdict] ?? measure.verdict}</strong>
         </p>
       )}
-      <p className="muted">
+      <Info label="What this shows" text>
         This is an observation after you published, not proof of cause.{" "}
         <Link href="/results">Results</Link> compares it with pages you left unchanged.
-      </p>
+      </Info>
     </section>
   );
 }

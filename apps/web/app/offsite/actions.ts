@@ -43,11 +43,6 @@ export async function setReviewStatus(_: ActionState, form: FormData): Promise<A
   return {};
 }
 
-/** FR-7.9, BR-44: re-reads stored data. No probe runs and nothing is counted. */
-export async function refreshOffsite(): Promise<void> {
-  revalidatePath("/offsite");
-}
-
 export type DraftState = { draft?: OffsiteDraft; error?: string; upgrade?: boolean };
 
 /** FR-7.4, API-37: one draft, counted against the plan's monthly drafts; no credit. */
@@ -81,4 +76,9 @@ export async function editDraft(brand: string, id: string, body: string): Promis
   );
   if (!reply.ok) return { error: reply.problem.message };
   return { draft: reply.data };
+}
+
+/** FR-7.9, BR-44: re-reads stored data. No probe runs and nothing is counted. */
+export async function refreshOffsite(): Promise<void> {
+  revalidatePath("/offsite");
 }

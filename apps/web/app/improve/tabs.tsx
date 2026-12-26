@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
+import { Info } from "@/components/info";
 import type { Fact, OptEdit } from "@/lib/api";
 import { dateTime } from "@/lib/words";
 
@@ -83,10 +84,10 @@ export function JsonLdPanel({
   const { block } = state;
   return (
     <section aria-label="JSON-LD">
-      <p className="muted">
+      <Info label="What JSON-LD is" text>
         Machine-readable facts about this page. Built from your stored page, profile and accepted
         FAQs. No credits used.
-      </p>
+      </Info>
       <form action={submit} className="row" onSubmit={() => setCopied("")}>
         <input type="hidden" name="brand" value={brand} />
         <input type="hidden" name="page" value={page} />

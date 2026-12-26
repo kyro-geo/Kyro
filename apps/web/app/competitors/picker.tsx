@@ -1,3 +1,4 @@
+import { Info } from "@/components/info";
 import type { CompetitorList } from "@/lib/api";
 
 import styles from "./competitors.module.css";
@@ -12,15 +13,20 @@ export function CompetitorPicker({
   competitors,
   planName,
   known = [],
+  named = {},
 }: {
   brand: string;
   competitors: CompetitorList;
   planName: string;
   /** Names the owner typed in setup: offered here, never tracked by themselves. */
   known?: string[];
+  /** How many answers name each tracked competitor, by its id. */
+  named?: Record<string, { k: number; n: number }>;
 }) {
   const { limit } = competitors;
   const used = competitors.competitors.length;
+  const count =
+    limit === null ? `${used} tracked` : `${Math.min(used, limit)} of ${limit} on ${planName}`;
   const room = limit === null || used < limit;
   const untracked = known.filter(
     (name) =>
@@ -35,25 +41,27 @@ export function CompetitorPicker({
         <ul className={styles.chips}>
           {competitors.competitors.map((c) => (
             <li key={c.id} className="tag">
-              <strong title={c.domain}>{c.name ?? c.domain}</strong>
-              <span>
-                ·{" "}
-                {c.crawl?.status === "failed"
-                  ? "Site not read"
-                  : c.crawl?.status === "succeeded" || c.crawl?.status === "partial"
-                    ? `${c.crawl.pages_read} pages read`
-                    : "Reading site…"}
+              <span title={c.domain}>
+                {c.name ?? c.domain} ·{" "}
+                {named[c.id]
+                  ? `named in ${named[c.id]!.k} of ${named[c.id]!.n} answers`
+                  : c.crawl?.status === "failed"
+                    ? "Site not read"
+                    : c.crawl?.status === "succeeded" || c.crawl?.status === "partial"
+                      ? `${c.crawl.pages_read} pages read`
+                      : "Reading site…"}
               </span>
               <RemoveCompetitor brand={brand} id={c.id} name={c.name ?? c.domain} />
             </li>
           ))}
         </ul>
       )}
-      {limit !== 0 && <AddCompetitor brand={brand} full={!room} />}
-      <p className="muted">
-        {limit === null ? `${used} tracked` : `${Math.min(used, limit)} of ${limit} on ${planName}`}
-        . Directories and media are not competitors: they appear in Off-Site.
-      </p>
+      {limit !== 0 ? (
+        <AddCompetitor brand={brand} full={!room} count={count} />
+      ) : (
+        <p className="muted">{count}</p>
+      )}
+      <p className="muted">Directories and media are not competitors: they appear in Off-Site.</p>
       {untracked.length > 0 && (
         <>
           <h3>You told us about</h3>
@@ -73,11 +81,13 @@ export function CompetitorPicker({
       )}
       {competitors.suggestions.length > 0 && (
         <>
-          <h3>Suggested from AI answers</h3>
-          <p className="muted">
-            Businesses named in your last {competitors.answers} answers. Accept the ones that really
-            compete with you.
-          </p>
+          <div className="titled">
+            <h3>Suggested from AI answers</h3>
+            <Info label="these suggestions">
+              Businesses named in your last {competitors.answers} answers. Accept the ones that
+              really compete with you.
+            </Info>
+          </div>
           <ul className={styles.suggestions}>
             {competitors.suggestions.map((s) => (
               <li key={s.name}>

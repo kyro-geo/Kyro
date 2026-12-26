@@ -37,6 +37,9 @@ function PeriodMenu({ days }: { days: Period }) {
           </li>
         ))}
         <li className="muted">For your Google data. Scores are weekly.</li>
+        <li>
+          <Link href="/report">Export PDF</Link>
+        </li>
       </ul>
     </details>
   );
@@ -62,12 +65,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <DashboardView
         {...props}
         actions={
-          <div className="row">
-            {hasPeriod && <PeriodMenu days={days} />}
+          hasPeriod ? (
+            <PeriodMenu days={days} />
+          ) : (
             <Link className="button" href="/report">
               Export PDF
             </Link>
-          </div>
+          )
         }
       />
     </Shell>

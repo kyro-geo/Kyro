@@ -43,7 +43,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.7fr);
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -190,4 +190,62 @@ a.box:hover {
 .fixed p,
 .fixed ul {
   margin: 6px 0;
+}
+
+.address {
+  color: var(--color-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.small {
+  font-size: 16px;
+}
+
+.panel > p,
+.placing > p {
+  margin: 0;
+}
+
+.problem {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.priority {
+  color: var(--color-accent);
+}
+
+.points {
+  padding: 2px 12px;
+}
+
+.gone,
+.added {
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.gone {
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+.added {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.placing {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+@media (max-width: 1080px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

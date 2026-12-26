@@ -15,6 +15,7 @@ const PATHS = {
   help: (
     <path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.5M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0z" />
   ),
+  info: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8v.5" />,
   lock: <path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   fold: <path d="M4 5h16v14H4zM10 5v14" />,

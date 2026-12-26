@@ -89,7 +89,7 @@ export function KeywordSection({
     ) : "name" in table ? (
       <Icon name="lock" size={14} />
     ) : table.state === "ready" ? (
-      table.total
+      `${table.total} ${table.total === 1 ? "keyword" : "keywords"}`
     ) : (
       "–"
     );
@@ -156,7 +156,7 @@ function Filters(props: {
           {n ? `Top ${n}` : `All (${props.total})`}
         </a>
       ))}
-      <form method="get" action={`/competitors#${props.id}`} role="search">
+      <form className="push" method="get" action={`/competitors#${props.id}`} role="search">
         <label className="hidden-text" htmlFor={`${props.id}-q`}>
           Search keywords or competitors
         </label>
@@ -200,7 +200,6 @@ function Rows({
               ) : (
                 <>
                   <th scope="col">Current position</th>
-                  <th scope="col">Your page</th>
                 </>
               )}
               <th scope="col">Action</th>
@@ -209,7 +208,9 @@ function Rows({
           <tbody>
             {table.rows.map((r) => (
               <tr key={r.keyword}>
-                <td>{r.keyword}</td>
+                <td>
+                  <strong>{r.keyword}</strong>
+                </td>
                 <td>{r.volume === null ? "Not available" : r.volume.toLocaleString("en-US")}</td>
                 {opportunity ? (
                   <>
@@ -220,9 +221,10 @@ function Rows({
                 ) : (
                   <>
                     <td>
-                      <span className="tag warning">#{Math.round(r.our_position ?? 0)}</span>
+                      <span className="tag warning" title={r.url ?? undefined}>
+                        {r.our_position === null ? "Not ranking" : `#${Math.round(r.our_position)}`}
+                      </span>
                     </td>
-                    <td className={styles.url}>{r.url}</td>
                   </>
                 )}
                 <td>
@@ -255,7 +257,7 @@ function Rows({
         </p>
       )}
       <p className="muted">
-        {table.rows.length} of {table.total} shown · Source: {table.source}
+        Showing {table.rows.length} of {table.total} · {table.source}
         {table.data_as_of ? ` Data as of ${day(table.data_as_of)}.` : ""}
       </p>
     </>

@@ -14,13 +14,13 @@ import {
 } from "@/lib/api";
 import { lockFor } from "@/lib/locks";
 import { CloseMenus } from "./close-menus";
+import { ShowTarget } from "./show-target";
 import { SCREENS } from "@/lib/screens";
 import { place } from "@/lib/words";
 
 import styles from "./shell.module.css";
 import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
-import { FoldButton } from "./fold-button";
 import { Icon } from "./icon";
 import { Logo } from "./logo";
 import { ThemeButton } from "./theme-button";
@@ -74,7 +74,7 @@ export async function Shell({
         aria-current={screen.id === current ? "page" : undefined}
       >
         <Icon name={screen.id} />
-        <span className={styles.name}>{screen.name}</span>
+        <span>{screen.name}</span>
         {lock && (
           <span className={styles.lock} title={lock.name ? `${lock.name} plan` : undefined}>
             <Icon name="lock" size={15} />
@@ -88,7 +88,7 @@ export async function Shell({
     <>
       <Link href="/" title="Landing page">
         <Icon name="home" />
-        <span className={styles.name}>Landing page</span>
+        <span>Landing page</span>
       </Link>
       <Link
         href="/settings"
@@ -96,11 +96,7 @@ export async function Shell({
         aria-current={current === "settings" ? "page" : undefined}
       >
         <Icon name="settings" />
-        <span className={styles.name}>Settings</span>
-      </Link>
-      <Link href="/help" title="Help" aria-current={current === "help" ? "page" : undefined}>
-        <Icon name="help" />
-        <span className={styles.name}>Help</span>
+        <span>Settings</span>
       </Link>
     </>
   );
@@ -109,17 +105,18 @@ export async function Shell({
       <aside className={styles.sidebar}>
         <div className={styles.logo}>
           <Logo size={30} />
-          <span className={styles.name}>Kyro</span>
-          <FoldButton className={styles.fold} />
+          <span>Kyro</span>
         </div>
         <nav aria-label="Main">
           {screens}
-          <div className={styles.others}>{others}</div>
+          <p className={styles.group}>Public site</p>
+          {others}
         </nav>
       </aside>
       <div className={styles.body}>
         <header className={styles.top}>
           <CloseMenus />
+          <ShowTarget />
           <details className={styles.phoneNav} data-menu>
             <summary aria-label="Menu">
               <Icon name="menu" />

@@ -8,14 +8,25 @@ type Check = SiteReadiness["checks"][number];
 export type Verdict = "Pass" | "Partly" | "Needs fixing" | "Not scored";
 
 /** The readiness checks that decide whether an assistant can reach and read the site. */
-export const ELIGIBILITY = ["bots", "readable", "structured_data", "llms_txt"];
+export const ELIGIBILITY = [
+  "bots",
+  "sitemap",
+  "https",
+  "readable",
+  "canonical",
+  "organization",
+  "local_business",
+  "indexed",
+  "structured_data",
+  "llms_txt",
+];
 
 /** FR-2.15 eligibility checks Kyro does not run yet. Named, so their absence is not a pass. */
 export const NOT_CHECKED = [
-  "XML sitemap",
-  "HTTPS on every page",
-  "Canonical tags",
-  "Pages indexed in Google (needs Search Console)",
+  { id: "sitemap", name: "XML sitemap" },
+  { id: "https", name: "HTTPS on every page" },
+  { id: "canonical", name: "Canonical tags" },
+  { id: "indexed", name: "Pages indexed in Google (needs Search Console)" },
 ];
 
 /**

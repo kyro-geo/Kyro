@@ -5,6 +5,12 @@ import { redirect } from "next/navigation";
 
 import { api } from "@/lib/api";
 
+/** The chosen topic opens on its page, which says that nothing was spent. */
+function open(target: string): never {
+  const [path = "/", hash] = target.split("#");
+  redirect(`${path}${path.includes("?") ? "&" : "?"}notice=opened${hash ? `#${hash}` : ""}`);
+}
+
 export type ActionState = { error?: string; done?: string; upgrade?: boolean };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
@@ -65,7 +71,7 @@ export async function optimizeGap(_: ActionState, form: FormData): Promise<Actio
   );
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/competitors");
-  redirect(reply.data.target);
+  open(reply.data.target);
 }
 
 /** BR-34: Open, In progress, Done. Only a later measurement sets Verified. */
@@ -88,7 +94,7 @@ export async function coverPage(_: ActionState, form: FormData): Promise<ActionS
   );
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/competitors");
-  redirect(reply.data.target);
+  open(reply.data.target);
 }
 
 /** FR-3.8: a keyword row goes to Blog Writer or Improve Pages, pre-filled. */
@@ -99,5 +105,5 @@ export async function optimizeKeyword(_: ActionState, form: FormData): Promise<A
   });
   if (!reply.ok) return { error: reply.problem.message };
   revalidatePath("/competitors");
-  redirect(reply.data.target);
+  open(reply.data.target);
 }

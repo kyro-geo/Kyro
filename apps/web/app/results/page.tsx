@@ -9,6 +9,7 @@ import {
   type Brand,
   type Catalog,
   type ChangeResults,
+  type GoogleSummary,
   preload,
 } from "@/lib/api";
 import { chooseBrand } from "@/lib/brand";
@@ -50,10 +51,16 @@ export default async function ResultsPage() {
         </LockedPage>
       </Shell>
     );
-  const results = await api<ChangeResults>("GET", `/brands/${brand.id}/change-results`);
+  const [results, google] = await Promise.all([
+    api<ChangeResults>("GET", `/brands/${brand.id}/change-results`),
+    api<GoogleSummary>("GET", `/brands/${brand.id}/google/summary?days=30`),
+  ]);
   return (
     <Shell brand={brand} current="results">
-      <ResultsView results={results.ok ? results.data : "error"} />
+      <ResultsView
+        results={results.ok ? results.data : "error"}
+        google={google.ok ? google.data : null}
+      />
     </Shell>
   );
 }

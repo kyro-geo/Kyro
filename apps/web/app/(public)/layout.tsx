@@ -24,7 +24,7 @@ const FOOTER = [
   {
     title: "Measure",
     links: [
-      { href: "/docs/setup-and-crawl", label: "Website crawl" },
+      { href: "/docs/setup-and-crawl", label: "Website Scan" },
       { href: "/docs/cvi", label: "Visibility scoring" },
       { href: "/docs/ai-queries", label: "AI Queries" },
       { href: "/docs/competitors", label: "Competitors" },
@@ -155,10 +155,8 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
           ))}
         </div>
         <p className={styles.fine}>
-          © 2026 Kyro. A BSSE Final Year Project. Payments by Stripe (USD) and Safepay (PKR); both
-          run in test mode, and no real payment is taken yet. Kyro is not affiliated with OpenAI,
-          Google, Perplexity or Anthropic. Kyro cannot guarantee rankings, mentions in AI answers,
-          traffic or customers.
+          © 2026 Kyro, a BSSE Final Year Project. Results are never guaranteed. Not affiliated with
+          OpenAI, Google, Perplexity or Anthropic.
         </p>
       </footer>
     </div>

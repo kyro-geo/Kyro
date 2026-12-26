@@ -1,0 +1,340 @@
+{
+  "catalog": {
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "rank": 0,
+        "on_sale": false,
+        "trial_days": 0,
+        "engines": ["gemini"],
+        "limits": {
+          "brands": 1,
+          "questions": 10,
+          "history_days": 30,
+          "keyword_rows": 0,
+          "credits_month": 0,
+          "history_months": null,
+          "pages_per_scan": 10,
+          "first_runs_month": 10,
+          "spot_checks_month": 0,
+          "offsite_gaps_shown": 3,
+          "page_builder_batch": 0,
+          "scans_per_brand_day": 5,
+          "offsite_drafts_month": 0,
+          "competitors_per_brand": 0,
+          "assistant_messages_day": 5,
+          "refreshes_per_section_day": 2,
+          "reddit_drafts_per_brand_day": 0,
+          "accuracy_judgments_per_brand_week": 50
+        },
+        "features": {
+          "export": false,
+          "results": false,
+          "ai_queries": "snapshot",
+          "pdf_report": false,
+          "topic_gaps": false,
+          "blog_writer": false,
+          "google_data": false,
+          "white_label": false,
+          "page_builder": false,
+          "weekly_email": false,
+          "improve_fixes": false,
+          "accuracy_check": "snapshot",
+          "share_of_voice": false,
+          "weekly_probing": false,
+          "question_review": false,
+          "improve_diagnosis": "view",
+          "article_pull_request": false,
+          "new_competitor_pages": false
+        },
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "month",
+            "amount_minor": 0
+          },
+          {
+            "currency": "USD",
+            "period": "month",
+            "amount_minor": 0
+          }
+        ]
+      },
+      {
+        "id": "starter",
+        "name": "Starter",
+        "rank": 1,
+        "on_sale": false,
+        "trial_days": 14,
+        "engines": ["chatgpt", "gemini", "perplexity"],
+        "limits": {
+          "brands": 1,
+          "questions": 15,
+          "history_days": null,
+          "keyword_rows": 10,
+          "credits_month": 20,
+          "history_months": 6,
+          "pages_per_scan": 50,
+          "first_runs_month": 15,
+          "spot_checks_month": 4,
+          "offsite_gaps_shown": null,
+          "page_builder_batch": 0,
+          "scans_per_brand_day": 5,
+          "offsite_drafts_month": 30,
+          "competitors_per_brand": 2,
+          "assistant_messages_day": 20,
+          "refreshes_per_section_day": 2,
+          "reddit_drafts_per_brand_day": 5,
+          "accuracy_judgments_per_brand_week": 50
+        },
+        "features": {
+          "export": true,
+          "results": true,
+          "ai_queries": "full",
+          "pdf_report": true,
+          "topic_gaps": true,
+          "blog_writer": true,
+          "google_data": true,
+          "white_label": false,
+          "page_builder": false,
+          "weekly_email": true,
+          "improve_fixes": true,
+          "accuracy_check": "full",
+          "share_of_voice": true,
+          "weekly_probing": true,
+          "question_review": true,
+          "improve_diagnosis": "full",
+          "article_pull_request": false,
+          "new_competitor_pages": false
+        },
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "month",
+            "amount_minor": 399900
+          },
+          {
+            "currency": "PKR",
+            "period": "year",
+            "amount_minor": 3999000
+          },
+          {
+            "currency": "USD",
+            "period": "month",
+            "amount_minor": 1900
+          },
+          {
+            "currency": "USD",
+            "period": "year",
+            "amount_minor": 19000
+          }
+        ]
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "rank": 2,
+        "on_sale": false,
+        "trial_days": 0,
+        "engines": ["chatgpt", "gemini", "perplexity", "claude"],
+        "limits": {
+          "brands": 1,
+          "questions": 40,
+          "history_days": null,
+          "keyword_rows": null,
+          "credits_month": 60,
+          "history_months": null,
+          "pages_per_scan": 100,
+          "first_runs_month": 40,
+          "spot_checks_month": 8,
+          "offsite_gaps_shown": null,
+          "page_builder_batch": 20,
+          "scans_per_brand_day": 5,
+          "offsite_drafts_month": 150,
+          "competitors_per_brand": 5,
+          "assistant_messages_day": 50,
+          "refreshes_per_section_day": 2,
+          "reddit_drafts_per_brand_day": 5,
+          "accuracy_judgments_per_brand_week": 50
+        },
+        "features": {
+          "export": true,
+          "results": true,
+          "ai_queries": "full",
+          "pdf_report": true,
+          "topic_gaps": true,
+          "blog_writer": true,
+          "google_data": true,
+          "white_label": false,
+          "page_builder": true,
+          "weekly_email": true,
+          "improve_fixes": true,
+          "accuracy_check": "full",
+          "share_of_voice": true,
+          "weekly_probing": true,
+          "question_review": true,
+          "improve_diagnosis": "full",
+          "article_pull_request": true,
+          "new_competitor_pages": true
+        },
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "month",
+            "amount_minor": 999900
+          },
+          {
+            "currency": "PKR",
+            "period": "year",
+            "amount_minor": 9999000
+          },
+          {
+            "currency": "USD",
+            "period": "month",
+            "amount_minor": 4900
+          },
+          {
+            "currency": "USD",
+            "period": "year",
+            "amount_minor": 49000
+          }
+        ]
+      },
+      {
+        "id": "agency",
+        "name": "Agency",
+        "rank": 3,
+        "on_sale": false,
+        "trial_days": 0,
+        "engines": ["chatgpt", "gemini", "perplexity", "claude"],
+        "limits": {
+          "brands": 5,
+          "questions": 75,
+          "history_days": null,
+          "keyword_rows": null,
+          "credits_month": 200,
+          "history_months": null,
+          "pages_per_scan": 100,
+          "first_runs_month": 75,
+          "spot_checks_month": 10,
+          "offsite_gaps_shown": null,
+          "page_builder_batch": 50,
+          "scans_per_brand_day": 5,
+          "offsite_drafts_month": 500,
+          "competitors_per_brand": 5,
+          "assistant_messages_day": 100,
+          "refreshes_per_section_day": 2,
+          "reddit_drafts_per_brand_day": 5,
+          "accuracy_judgments_per_brand_week": 50
+        },
+        "features": {
+          "export": true,
+          "results": true,
+          "ai_queries": "full",
+          "pdf_report": true,
+          "topic_gaps": true,
+          "blog_writer": true,
+          "google_data": true,
+          "white_label": true,
+          "page_builder": true,
+          "weekly_email": true,
+          "improve_fixes": true,
+          "accuracy_check": "full",
+          "share_of_voice": true,
+          "weekly_probing": true,
+          "question_review": true,
+          "improve_diagnosis": "full",
+          "article_pull_request": true,
+          "new_competitor_pages": true
+        },
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "month",
+            "amount_minor": 2099900
+          },
+          {
+            "currency": "PKR",
+            "period": "year",
+            "amount_minor": 20999000
+          },
+          {
+            "currency": "USD",
+            "period": "month",
+            "amount_minor": 9900
+          },
+          {
+            "currency": "USD",
+            "period": "year",
+            "amount_minor": 99000
+          }
+        ]
+      }
+    ],
+    "add_ons": [
+      {
+        "id": "credits_10",
+        "name": "10 credits",
+        "grants": "credits",
+        "quantity": 10,
+        "valid_months": 12,
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "once",
+            "amount_minor": 140000
+          },
+          {
+            "currency": "USD",
+            "period": "once",
+            "amount_minor": 500
+          }
+        ]
+      },
+      {
+        "id": "questions_25",
+        "name": "25 extra questions",
+        "grants": "questions",
+        "quantity": 25,
+        "valid_months": null,
+        "prices": [
+          {
+            "currency": "PKR",
+            "period": "month",
+            "amount_minor": 299900
+          },
+          {
+            "currency": "USD",
+            "period": "month",
+            "amount_minor": 1500
+          }
+        ]
+      }
+    ],
+    "credit_costs": {
+      "article": 3,
+      "article_refresh": 3,
+      "faq": 2,
+      "json_ld": 0,
+      "offsite_draft": 0,
+      "page_builder_page": 2,
+      "rewrite_section": 2,
+      "suggest_metadata": 1
+    },
+    "test_mode": true
+  },
+  "method": {
+    "version": "2026-12-1",
+    "confidence": 0.95,
+    "cvi_weights": {
+      "measured": 0.5,
+      "readiness": 0.35,
+      "google": 0.15
+    },
+    "rerun_low": 0.2,
+    "rerun_high": 0.8,
+    "forecast_after_weeks": 6,
+    "validated": false
+  }
+}

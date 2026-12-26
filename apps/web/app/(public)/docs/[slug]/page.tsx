@@ -15,7 +15,10 @@ export const generateStaticParams = () => DOCS.map((d) => ({ slug: d.slug }));
 
 export async function generateMetadata({ params }: PageProps<"/docs/[slug]">): Promise<Metadata> {
   const doc = docBySlug((await params).slug);
-  return { title: `${doc?.title ?? "Documentation"} · Kyro documentation` };
+  return {
+    title: `${doc?.title ?? "Documentation"} · Kyro documentation`,
+    description: doc?.about,
+  };
 }
 
 /** One Documentation page (S-2, FR-9.5). Numbers come from the configuration at request time. */
@@ -33,6 +36,7 @@ export default async function DocPage({ params }: PageProps<"/docs/[slug]">) {
       <article className={styles.page}>
         <p className={styles.over}>{doc.group}</p>
         <h1>{doc.title}</h1>
+        <p className={styles.about}>{doc.about}</p>
         <Blocks blocks={doc.body({ catalog, method })} />
         <p className={styles.statement}>{NO_GUARANTEE}</p>
         <nav className={styles.pager} aria-label="Previous and next">

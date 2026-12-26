@@ -31,7 +31,11 @@ test("the hero and engines come from the configuration (FR-9.1)", async () => {
   await draw();
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Know if AI recommends you");
   expect(document.body.textContent).toContain(
-    "Your customers now ask Gemini, ChatGPT, Perplexity and Claude who to choose.",
+    "Kyro asks Gemini, ChatGPT, Perplexity and Claude what your customers ask. " +
+      "You see who gets named, why, and which page to fix first.",
+  );
+  expect(document.body.textContent).toContain(
+    "Crawl, score, rewrite, track. Your own numbers appear once your site is measured.",
   );
   expect(screen.getAllByRole("button", { name: "Check my business" })).toHaveLength(1);
 });

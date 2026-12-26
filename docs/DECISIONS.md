@@ -1893,6 +1893,7 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
   - The landing page has one address box, and leaves the trial and test-mode lines to the pricing page. An "About" page is new.
   - The Google cards show the last day of their data as text. It was only in a tooltip, which a phone cannot show (BR-42).
   - AI Queries says "AI answers named you for N% of your questions", because the number counts questions, not answers.
+  - The side menu is always open, as in the prototype. The button of D-130 that folds it is gone.
   - What the prototype shows and Kyro does not store stays out: the card number, the date of the last password change and the place of a sign-in.
 - **Fixed on the way:** the switch of the monthly report could not be saved, because the web app refused its name.
 - **Customer effect:** one look on every page, and the layout that the prototype promised.

@@ -63,7 +63,7 @@ Only `transform` and `opacity` move; the hero board is drawn on a canvas at the 
 
 - Landing: the board beside the words, the walk-through, the sample questions, plans, guides, questions and answers, about. The bar floats and is at most 1060 px wide.
 - Plans: one table from 981 px, a list of cards below that.
-- App: a side menu of 236 px from 981 px that folds to 72 px (`lib/menu.ts`; the browser remembers it), a menu button below that.
+- App: a side menu from 981 px, a menu button below that.
 - Dashboard: twelve columns from 901 px, one below. The score and what to fix first stand beside "Where you are named", then the engines and what changed, then Google figures, readiness and share of voice, then the graphs.
 
 ## States

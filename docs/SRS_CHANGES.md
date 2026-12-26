@@ -183,9 +183,9 @@ In FR-9.4, replace "a “How credits work” panel (credit costs and charging ru
 
 FR-9.3: the button of the address box reads "Check my business". FR-8.1: the dashboard starts with the Combined Visibility Index and the engines; the Google cards follow. The visual design is described in `docs/DESIGN.md` and replaces the prototype for look and layout.
 
-## SC-60 (D-130): The board, the plan table and the foldable menu
+## SC-60 (D-130): The board and the plan table
 
-FR-9.1: the landing page opens with a board of sample answers, labelled as a sample. FR-9.4: the plans are one table with a button that shows every feature; on small screens they are a list of cards. FR-8.1: beside the Combined Visibility Index the dashboard shows "Where you are named": the tracked questions against the engines of the plan, from the latest measured week, where each tile opens the answer and its sources. The side menu can be folded to its icons.
+FR-9.1: the landing page opens with a board of sample answers, labelled as a sample. FR-9.4: the plans are one table with a button that shows every feature; on small screens they are a list of cards. FR-8.1: beside the Combined Visibility Index the dashboard shows "Where you are named": the tracked questions against the engines of the plan, from the latest measured week, where each tile opens the answer and its sources.
 
 ## SC-61 (D-131): Explanations behind an "i", and Settings
 

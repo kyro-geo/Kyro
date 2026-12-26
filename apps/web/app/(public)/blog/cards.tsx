@@ -5,9 +5,9 @@ import { ARTICLES, type Article } from "@/lib/articles";
 import { published } from "../blocks";
 import styles from "../public.module.css";
 
-/** Each article keeps one of three colours, wherever its card appears. */
+/** Each article keeps one of the prototype's three colour sets, wherever its card appears. */
 export function Art({ article, tag = false }: { article: Article; tag?: boolean }) {
-  const tone = ["deep", "warm", "quiet"][ARTICLES.indexOf(article) % 3] ?? "deep";
+  const tone = ["violet", "amber", "green"][ARTICLES.indexOf(article) % 3] ?? "violet";
   return (
     <span className={`${styles.art} ${styles[tone]}`}>
       {tag && <span className={styles.category}>{article.category}</span>}
@@ -15,10 +15,9 @@ export function Art({ article, tag = false }: { article: Article; tag?: boolean 
   );
 }
 
-/** `lead` shows the first article large, with the others beside it. */
-export function ArticleCards({ articles, lead }: { articles: Article[]; lead?: boolean }) {
+export function ArticleCards({ articles }: { articles: Article[] }) {
   return (
-    <ul className={`${styles.cards} ${lead ? styles.lead : ""}`} aria-label="Articles">
+    <ul className={styles.cards} aria-label="Articles">
       {articles.map((a) => (
         <li key={a.slug}>
           <Link href={`/blog/${a.slug}`}>
@@ -63,7 +62,7 @@ export function TryIt({ title }: { title: string }) {
         <strong>{title}</strong>
         The Free plan needs no card.
       </p>
-      <Link href="/signup">Check my business</Link>
+      <Link href="/signup">Analyze my website</Link>
     </aside>
   );
 }

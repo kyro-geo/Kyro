@@ -7,7 +7,6 @@ import type { AssistantReply } from "@/lib/api";
 
 import { askAssistant } from "./assistant-actions";
 import styles from "./assistant.module.css";
-import { Icon } from "./icon";
 
 type Line = { from: "you" | "kyro"; text: string; link?: AssistantReply["link"] };
 
@@ -88,7 +87,7 @@ export function Assistant({
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Icon name={open ? "close" : "queries"} size={24} />
+        <span aria-hidden="true">{open ? "✕" : "✦"}</span>
       </button>
       {open && (
         <div

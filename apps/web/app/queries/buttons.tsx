@@ -28,7 +28,7 @@ export function PinButton({
         aria-pressed={pinned}
         aria-label={`${pinned ? "Unpin" : "Pin"}: ${question}`}
       >
-        {pinned ? "Pinned" : "Pin"}
+        {pinned ? "📌 Pinned" : "Pin"}
       </button>
       {state.error && (
         <p className="note error" role="alert">

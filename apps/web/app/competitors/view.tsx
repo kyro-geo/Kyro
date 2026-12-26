@@ -20,7 +20,6 @@ import { CollapseAll, MarkDone, OptimizeButton, RefreshButton, TrendToggle } fro
 import { type KeywordTable, KeywordSection } from "./keywords";
 import { NewPagesSection, type NewPagesData } from "./new-pages";
 import { CompetitorPicker } from "./picker";
-import { Icon } from "@/components/icon";
 
 type Loaded<T> = T | "error";
 type Props = {
@@ -450,7 +449,7 @@ function GapsSection({ brand, gaps, showCompleted, keys }: Props) {
     );
   if ("name" in gaps)
     return (
-      <Section {...head} badge={<Icon name="lock" size={14} />}>
+      <Section {...head} badge="🔒">
         <p className="muted">
           Topic gaps start on {gaps.name ?? "a paid plan"}.{" "}
           <Link href="/settings?tab=billing">See plans</Link>

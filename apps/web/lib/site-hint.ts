@@ -1,5 +1,5 @@
 /**
- * The address a visitor typed into "Check my business" (FR-9.3), carried from the landing page
+ * The address a visitor typed into "Analyze my website" (FR-9.3), carried from the landing page
  * through sign-up and the confirmation link to setup, where it pre-fills the website box. Only a
  * plain host name survives, so nothing else can ride along in the links. Setup checks it again.
  */

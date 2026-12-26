@@ -106,6 +106,7 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
             ? "checking"
             : null,
       googleCards: <GoogleSection part="cards" {...googleProps} />,
+      googleChannels: <GoogleSection part="channels" {...googleProps} />,
       googleDetails: <GoogleSection part="details" {...googleProps} />,
       changes: (
         <ChangesSummary

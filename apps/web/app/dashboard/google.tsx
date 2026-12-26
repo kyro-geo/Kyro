@@ -12,7 +12,7 @@ type Props = {
   summary: GoogleSummary | "error" | null; // Null when the plan does not include Google data.
   lock: Lock | null;
   /** FR-8.1 order: the four cards near the top, the graphs and tables further down. */
-  part: "cards" | "details";
+  part: "cards" | "channels" | "details";
 };
 type Day = { date: string; value: number };
 type Named = { name: string; value: number };
@@ -113,6 +113,18 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
         )}
       </>
     );
+  if (part === "channels")
+    return (
+      <BarsCard
+        id="channels"
+        title="Acquisition by channel"
+        caption="GA4 sessions"
+        rows={ga4?.channels}
+        period={ga4}
+        connect={ga4Missing}
+        empty="No sessions in this period."
+      />
+    );
   return (
     <>
       <GraphCard
@@ -125,15 +137,6 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
         unit="AI visits"
         tone="ai"
       />
-      <BarsCard
-        id="channels"
-        title="Acquisition by channel"
-        caption="GA4 sessions"
-        rows={ga4?.channels}
-        period={ga4}
-        connect={ga4Missing}
-        empty="No sessions in this period."
-      />
       <GraphCard
         id="google-clicks"
         title="Organic Google search traffic"
@@ -144,16 +147,18 @@ export function GoogleSection({ status, summary, lock, part }: Props) {
         unit="Google clicks"
         tone="google"
       />
-      <Countries summary={gsc} connect={gscMissing} />
-      <BarsCard
-        id="ai-sources"
-        title="AI traffic by source"
-        caption="Visits from AI assistants (GA4)"
-        rows={ga4?.ai_sources}
-        period={ga4}
-        connect={ga4Missing}
-        empty="No visits from AI assistants were detected in this period."
-      />
+      <div className={styles.columns}>
+        <Countries summary={gsc} connect={gscMissing} />
+        <BarsCard
+          id="ai-sources"
+          title="AI traffic by source"
+          caption="Visits from AI assistants (GA4)"
+          rows={ga4?.ai_sources}
+          period={ga4}
+          connect={ga4Missing}
+          empty="No visits from AI assistants were detected in this period."
+        />
+      </div>
     </>
   );
 }

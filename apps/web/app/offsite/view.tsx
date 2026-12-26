@@ -21,7 +21,6 @@ import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
 import { failed, Section } from "./section";
 import { ListingWorkspace } from "./workspace";
-import { Icon } from "@/components/icon";
 
 type Loaded<T> = T | "error";
 export type OffsiteProps = {
@@ -214,9 +213,9 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
       })()}
       {gaps.more_locked > 0 && (
         <p className="note info">
-          <Icon name="lock" size={15} /> {gaps.more_locked} more citation{" "}
-          {gaps.more_locked === 1 ? "gap" : "gaps"} and drafting start on a paid plan.{" "}
-          <Link href="/settings?tab=billing">See plans</Link>
+          <span aria-hidden="true">🔒 </span>
+          {gaps.more_locked} more citation {gaps.more_locked === 1 ? "gap" : "gaps"} and drafting
+          start on a paid plan. <Link href="/settings?tab=billing">See plans</Link>
         </p>
       )}
     </Section>

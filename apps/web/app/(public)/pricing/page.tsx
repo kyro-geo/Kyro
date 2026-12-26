@@ -8,7 +8,7 @@ import { PricingSection } from "../pricing-section";
 
 export const metadata: Metadata = {
   title: "Pricing · Kyro",
-  description: "Kyro plans in PKR and USD, monthly or yearly.",
+  description: "Kyro plans in PKR and USD, monthly or yearly, with credits and add-ons.",
 };
 
 /** The pricing page (FR-9.4): the same section as the landing page. */
@@ -17,10 +17,11 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
   const catalog = await publicCatalog();
   return (
     <section id="pricing" className={styles.section} aria-labelledby="pricing-title">
-      <div className={styles.head}>
-        <h1 id="pricing-title">Start free. Pay when it earns its place.</h1>
-        <p>Billed monthly or yearly. Cancel any time.</p>
-      </div>
+      <p className={styles.eyebrow}>Pricing</p>
+      <h1 id="pricing-title" className={styles.title}>
+        Plans you can read in one minute
+      </h1>
+      <p className={styles.lead}>Month to month, or yearly. Cancel any time.</p>
       <PricingSection
         catalog={catalog}
         currency={currencyOf(params.currency)}

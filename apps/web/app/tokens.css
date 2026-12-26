@@ -1,127 +1,89 @@
-/* Vitrine's tokens: glass panes over daylight. docs/DESIGN.md says what each one is for. */
+/* Theme tokens from inputs/Kyro_product.html. The prototype's short name follows each token. */
 
 :root {
   color-scheme: light;
-  --color-background: #dcefec;
-  --color-surface: #f7fcfb;
-  --color-text: #062c35;
-  --color-muted: #3c575d;
-  --color-border: #a9c7c7;
-  --color-field: #6b8f94;
-  --color-accent: #005a66;
-  --color-accent-soft: #d3ebe8;
-  --color-button: #083d48;
-  --color-button-text: #ffffff;
-  --color-success: #0f5a3c;
-  --color-success-soft: #cfeedd;
-  --color-warning: #71400c;
-  --color-warning-soft: #fbe6cf;
-  --color-error: #9c2430;
-  --color-error-soft: #fbdfe0;
-  --color-subtle: #e9f5f3;
-  --color-second: #b4531f;
-  --color-generate: #a84a19;
-  --color-generate-text: #ffffff;
-  --color-bar: #0b5a66;
-  --color-rival: #83a4a8;
-  --edge: rgb(255 255 255 / 85%);
-  --glass: rgb(250 255 254 / 46%);
-  --pane: rgb(250 254 253 / 80%);
-  --cast: rgb(6 60 70 / 20%);
-  --ray: rgb(255 255 255 / 60%);
-  --ray-low: rgb(255 255 255 / 42%);
-  --sky-1: #c4e6e2;
-  --sky-2: #d5ebf0;
-  --sky-3: #fbe3c4;
-  --sky-4: #f6c9ad;
-
-  --font: "Mona Sans Variable", system-ui, sans-serif;
-  --weight-head: 560;
-  --track-head: -0.045em;
-  --radius-l: 28px;
-  --radius-m: 20px;
-  --radius-s: 14px;
-  --shadow-pane: 0 24px 48px -30px var(--cast);
-  --shadow-float: 0 30px 60px -24px var(--cast);
-  --blur: blur(18px) saturate(1.3);
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --fast: 140ms;
+  --color-background: #fbfaf6; /* bg */
+  --color-surface: #ffffff; /* sf */
+  --color-text: #121214; /* tx */
+  --color-muted: #5c5c66; /* mu */
+  --color-border: #e5e7eb; /* bd */
+  --color-accent: #3a3fcf; /* ac */
+  --color-accent-soft: #e9eafd; /* acs */
+  --color-button: #3a3fcf; /* btn */
+  --color-button-text: #ffffff; /* bt */
+  --color-success: #166534; /* ok */
+  --color-success-soft: #dcfce7; /* oks */
+  --color-warning: #92400e; /* wn */
+  --color-warning-soft: #fef3c7; /* wns */
+  --color-error: #991b1b; /* er */
+  --color-error-soft: #fee2e2; /* ers */
+  --color-generate: #8a5a24; /* gen */
+  --color-generate-text: #ffffff; /* gent */
+  --color-sidebar: #101226; /* sb */
+  --color-subtle: #f6f6f1; /* sf2 */
+  --color-ink: #1e1e22; /* the public site's btn */
+  --color-ink-text: #ffffff; /* btnt */
+  --color-feature: #1e1e22; /* pro */
+  --color-band: #3a3fcf; /* acb */
+  --color-hatch: #e6e6de; /* h1 */
 }
 
-/* Used for the system's dark setting and for an explicit choice, never on paper. Keep both blocks the same:
+/* Used for the system's dark setting and for an explicit choice. Keep both blocks the same:
    tests/tokens.test.ts compares them. */
-@media screen and (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-background: #07222a;
-    --color-surface: #113139;
-    --color-text: #ecf8f6;
-    --color-muted: #c9e1e0;
-    --color-border: #315259;
-    --color-field: #6b9096;
-    --color-accent: #8fe3dc;
-    --color-accent-soft: #1c454c;
-    --color-button: #a6efe8;
-    --color-button-text: #04252a;
-    --color-success: #97e3bd;
-    --color-success-soft: #18463a;
-    --color-warning: #f7c79a;
-    --color-warning-soft: #433220;
-    --color-error: #ffb0ad;
-    --color-error-soft: #4c2429;
-    --color-subtle: #0d2b33;
-    --color-second: #f5b58a;
-    --color-generate: #f5b58a;
-    --color-generate-text: #2a1206;
-    --color-bar: #8fe3dc;
-    --color-rival: #55777d;
-    --edge: rgb(214 255 250 / 24%);
-    --glass: rgb(150 220 220 / 10%);
-    --pane: rgb(17 49 57 / 84%);
-    --cast: rgb(0 10 14 / 55%);
-    --ray: rgb(140 220 214 / 11%);
-    --ray-low: rgb(140 220 214 / 7%);
-    --sky-1: #07222a;
-    --sky-2: #0b2f3a;
-    --sky-3: #3d3226;
-    --sky-4: #55382a;
+    --color-background: #0b0c16;
+    --color-surface: #14162a;
+    --color-text: #e5e7eb;
+    --color-muted: #a9adc6;
+    --color-border: #2a2d47;
+    --color-accent: #a5b4fc;
+    --color-accent-soft: #23264d;
+    --color-button: #a5b4fc;
+    --color-button-text: #0b0c16;
+    --color-success: #86efac;
+    --color-success-soft: #14341f;
+    --color-warning: #fcd34d;
+    --color-warning-soft: #3a2b0b;
+    --color-error: #fca5a5;
+    --color-error-soft: #3b1515;
+    --color-generate: #d9a25b;
+    --color-generate-text: #1a1209;
+    --color-sidebar: #0f1122;
+    --color-subtle: #0f1122;
+    --color-ink: #f2f3fa;
+    --color-ink-text: #0e0f1c;
+    --color-feature: #262a55;
+    --color-band: #5258e6;
+    --color-hatch: #1c1f38;
   }
 }
 
-@media screen {
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --color-background: #07222a;
-    --color-surface: #113139;
-    --color-text: #ecf8f6;
-    --color-muted: #c9e1e0;
-    --color-border: #315259;
-    --color-field: #6b9096;
-    --color-accent: #8fe3dc;
-    --color-accent-soft: #1c454c;
-    --color-button: #a6efe8;
-    --color-button-text: #04252a;
-    --color-success: #97e3bd;
-    --color-success-soft: #18463a;
-    --color-warning: #f7c79a;
-    --color-warning-soft: #433220;
-    --color-error: #ffb0ad;
-    --color-error-soft: #4c2429;
-    --color-subtle: #0d2b33;
-    --color-second: #f5b58a;
-    --color-generate: #f5b58a;
-    --color-generate-text: #2a1206;
-    --color-bar: #8fe3dc;
-    --color-rival: #55777d;
-    --edge: rgb(214 255 250 / 24%);
-    --glass: rgb(150 220 220 / 10%);
-    --pane: rgb(17 49 57 / 84%);
-    --cast: rgb(0 10 14 / 55%);
-    --ray: rgb(140 220 214 / 11%);
-    --ray-low: rgb(140 220 214 / 7%);
-    --sky-1: #07222a;
-    --sky-2: #0b2f3a;
-    --sky-3: #3d3226;
-    --sky-4: #55382a;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #0b0c16;
+  --color-surface: #14162a;
+  --color-text: #e5e7eb;
+  --color-muted: #a9adc6;
+  --color-border: #2a2d47;
+  --color-accent: #a5b4fc;
+  --color-accent-soft: #23264d;
+  --color-button: #a5b4fc;
+  --color-button-text: #0b0c16;
+  --color-success: #86efac;
+  --color-success-soft: #14341f;
+  --color-warning: #fcd34d;
+  --color-warning-soft: #3a2b0b;
+  --color-error: #fca5a5;
+  --color-error-soft: #3b1515;
+  --color-generate: #d9a25b;
+  --color-generate-text: #1a1209;
+  --color-sidebar: #0f1122;
+  --color-subtle: #0f1122;
+  --color-ink: #f2f3fa;
+  --color-ink-text: #0e0f1c;
+  --color-feature: #262a55;
+  --color-band: #5258e6;
+  --color-hatch: #1c1f38;
 }

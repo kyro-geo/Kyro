@@ -13,7 +13,7 @@
   background: var(--color-button);
   color: var(--color-button-text);
   font-size: 20px;
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 14px 30px -10px rgb(18 18 20 / 50%);
 }
 
 .open:hover {
@@ -31,10 +31,10 @@
   height: min(560px, calc(100dvh - 110px));
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-l);
+  border-radius: 20px;
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 50%);
 }
 
 .head {
@@ -64,7 +64,7 @@
   max-width: 88%;
   margin: 0;
   padding: 10px 13px;
-  border-radius: var(--radius-m);
+  border-radius: 14px;
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -102,7 +102,7 @@
   min-height: 32px;
   padding: 4px 12px;
   border-color: var(--color-border);
-  border-radius: var(--radius-m);
+  border-radius: 16px;
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 13px;

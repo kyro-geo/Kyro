@@ -9,7 +9,7 @@
 .thread li {
   padding: 10px 14px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-s);
+  border-radius: 12px;
 }
 
 .thread li.team {

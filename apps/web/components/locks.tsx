@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import type { Lock } from "@/lib/locks";
 
 import styles from "./locks.module.css";
-import { Icon } from "./icon";
 
 /** The plan a locked thing needs, or a plain "not on your plan" when no plan has it. */
 const needs = (lock: Lock) => (lock.name ? `Needs ${lock.name}` : "Not on your plan");
@@ -17,7 +16,8 @@ export function LockedButton({ lock, children }: { lock: Lock; children: ReactNo
       href="/settings?tab=billing"
       aria-label={`${typeof children === "string" ? children : "Locked"}. ${needs(lock)}.`}
     >
-      <Icon name="lock" size={15} /> {lock.name ?? children}
+      <span aria-hidden="true">🔒 </span>
+      {lock.name ?? children}
     </Link>
   );
 }
@@ -26,7 +26,7 @@ export function LockedButton({ lock, children }: { lock: Lock; children: ReactNo
 export function LockNote({ lock, children }: { lock: Lock; children: ReactNode }) {
   return (
     <div className={`note info ${styles.note}`}>
-      <Icon name="lock" size={15} />
+      <span aria-hidden="true">🔒</span>
       <span className={styles.text}>{children}</span>
       {lock.name && (
         <Link className={`button primary ${styles.small}`} href="/settings?tab=billing">
@@ -61,7 +61,8 @@ export function LockedCard({
       </div>
       <div className={styles.over}>
         <strong>
-          <Icon name="lock" size={15} /> {lock.name ? `${lock.name} plan` : "Not on your plan"}
+          <span aria-hidden="true">🔒 </span>
+          {lock.name ? `${lock.name} plan` : "Not on your plan"}
         </strong>
         {lock.name && (
           <Link className={`button primary ${styles.small}`} href="/settings?tab=billing">
@@ -96,7 +97,7 @@ export function LockedPage({
       </div>
       <section className={`card ${styles.page}`} aria-labelledby="locked-title">
         <div className={styles.sign} aria-hidden="true">
-          <Icon name="lock" size={34} />
+          🔒
         </div>
         <h2 id="locked-title">
           {title} {lock.name ? `starts on the ${lock.name} plan` : "is not on your plan"}

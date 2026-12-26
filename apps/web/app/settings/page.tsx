@@ -41,6 +41,7 @@ import {
 } from "./forms";
 import styles from "./settings.module.css";
 import { TwoFactor } from "./two-factor";
+import { Icon } from "@/components/icon";
 
 export const metadata: Metadata = { title: "Settings · Kyro" };
 
@@ -282,11 +283,11 @@ async function BrandsTab({
           <>
             {limit === 1 ? (
               <a className="button" href="/settings?tab=billing">
-                <span aria-hidden="true">🔒</span> Add brand
+                <Icon name="lock" size={15} /> Add brand
               </a>
             ) : (
               <button type="button" disabled>
-                <span aria-hidden="true">🔒</span> Add brand
+                <Icon name="lock" size={15} /> Add brand
               </button>
             )}
             <span className="muted">

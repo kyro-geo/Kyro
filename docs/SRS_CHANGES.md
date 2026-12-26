@@ -174,3 +174,11 @@ In FR-10.18, add: "The monthly report email is sent on the 1st of the month, for
 ## SC-57 (D-125): The Connections step
 
 In FR-2.14, replace the list of steps with "Website, Scan, Questions, Analysis, Competitors, Connections, Complete", and add: "In Connections the user may connect GitHub, Google Search Console and Google Analytics 4, in any combination, or skip the step. A user who signs in with GitHub is asked only for the repository. If GitHub gives access to one repository that the user can push to, it is chosen. After Google or GitHub, the user returns to this step. On Free the step shows the plan that is needed."
+
+## SC-58 (D-127): The pricing section shows plans only
+
+In FR-9.4, replace "a “How credits work” panel (credit costs and charging rules), an Add-ons panel (top-ups and extra questions, with the payment provider for the chosen currency)" with "a link to the Documentation page on credits and add-ons (credit costs, charging rules, top-ups and extra questions)".
+
+## SC-59 (D-129): The design and the order of the dashboard
+
+FR-9.3: the button of the address box reads "Check my business". FR-8.1: the dashboard starts with the Combined Visibility Index and the engines; the Google cards follow. The visual design is described in `docs/DESIGN.md` and replaces the prototype for look and layout.

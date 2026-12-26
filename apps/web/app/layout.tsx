@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import "@fontsource-variable/inter";
+import "@fontsource-variable/mona-sans";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";

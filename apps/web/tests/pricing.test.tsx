@@ -33,10 +33,6 @@ test.each([
         : `${money(priceOf(plan, currency, period)!.amount_minor, currency)} /${period}`;
     expect(card.textContent).toContain(expected);
   }
-  const topUp = money(priceOf(CATALOG.add_ons[0]!, currency, "once")!.amount_minor, currency);
-  const extra = money(priceOf(CATALOG.add_ons[1]!, currency, "month")!.amount_minor, currency);
-  expect(document.body.textContent).toContain(`10 credits: ${topUp}`);
-  expect(document.body.textContent).toContain(`25 extra questions: ${extra} a month`);
 });
 
 test("the toggles are links that keep the other choice", () => {
@@ -48,15 +44,11 @@ test("the toggles are links that keep the other choice", () => {
   ).toBe("true");
 });
 
-test("credit costs, trial line and test mode come from the configuration", () => {
+test("the trial line and test mode come from the configuration, and credits are a link (D-127)", () => {
   render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" />);
-  const credits = screen.getByRole("table", { name: "Credits per action" });
-  expect(within(credits).getByRole("row", { name: /Rewrite a section/ }).textContent).toContain(
-    "2",
-  );
-  expect(within(credits).getByRole("row", { name: /Off-Site draft/ }).textContent).toContain(
-    "No credits",
-  );
+  expect(screen.queryByText("Credits per action")).toBeNull();
+  const link = screen.getByRole("link", { name: "How credits and add-ons work" });
+  expect(link.getAttribute("href")).toBe("/docs/credits-and-limits");
   expect(document.body.textContent).toContain("14-day Starter trial with no card");
   expect(document.body.textContent).toContain("Test mode: no real payment is taken yet.");
 });

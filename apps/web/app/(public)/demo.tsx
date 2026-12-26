@@ -69,9 +69,9 @@ const STEPS: Step[] = [
     ],
     sample: (
       <>
-        <p className={styles.eyebrowSmall}>Before</p>
+        <p className={styles.when}>Before</p>
         <p className={styles.before}>We offer flexible pricing and great support.</p>
-        <p className={styles.eyebrowSmall}>After, checked by the fact guard</p>
+        <p className={styles.when}>After, checked by the fact guard</p>
         <p className={styles.after}>
           Plans start at <mark>[ADD VERIFIED PRICE]</mark> a month and include email support.
         </p>

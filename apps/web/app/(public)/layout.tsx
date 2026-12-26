@@ -1,6 +1,8 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
+import { CloseMenus } from "@/components/close-menus";
+import { Icon } from "@/components/icon";
 import { Logo } from "@/components/logo";
 import { ThemeButton } from "@/components/theme-button";
 
@@ -66,12 +68,14 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <header className={styles.header}>
+        {/* It reads the address, which a static page has only in the browser. */}
+        <Suspense>
+          <CloseMenus />
+        </Suspense>
         <nav className={styles.bar} aria-label="Main">
           <Link href="/" className={styles.brand}>
-            <Logo size={38} />
-            <span>
-              kyro<span>.</span>
-            </span>
+            <Logo size={30} />
+            <span>Kyro</span>
           </Link>
           <ul className={styles.links}>
             {NAV.map((item) => (
@@ -80,7 +84,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
               </li>
             ))}
             <li>
-              <details>
+              <details data-menu>
                 <summary>
                   Resources <small aria-hidden="true">▾</small>
                 </summary>
@@ -97,30 +101,30 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
               <Link href="/#about">About us</Link>
             </li>
           </ul>
-          <details className={styles.menu}>
-            <summary>Menu</summary>
-            <ul>
-              {[...NAV, ...RESOURCES, { href: "/#about", label: "About us" }].map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href}>{item.label}</Link>
-                </li>
-              ))}
-              <li>
-                <Link href="/login">Sign in</Link>
-              </li>
-              <li>
-                <Link href="/signup">Get started</Link>
-              </li>
-            </ul>
-          </details>
           <div className={styles.actions}>
-            <Link href="/login" className={`${styles.signin} ${styles.wide}`}>
+            <Link href="/login" className={styles.signin}>
               Sign in
             </Link>
             <ThemeButton />
-            <Link href="/signup" className={`${styles.start} ${styles.wide}`}>
+            <Link href="/signup" className={styles.start}>
               Get started
             </Link>
+            <details className={styles.menu} data-menu>
+              <summary>
+                <Icon name="menu" size={22} />
+                <span className="hidden-text">Menu</span>
+              </summary>
+              <ul>
+                {[...NAV, ...RESOURCES, { href: "/#about", label: "About us" }].map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href}>{item.label}</Link>
+                  </li>
+                ))}
+                <li>
+                  <Link href="/login">Sign in</Link>
+                </li>
+              </ul>
+            </details>
           </div>
         </nav>
       </header>
@@ -130,9 +134,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       <footer className={styles.footer}>
         <div className={styles.columns}>
           <div>
-            <p className={styles.word}>
-              kyro<span>.</span>
-            </p>
+            <p className={styles.word}>Kyro</p>
             <p>
               Measures how often AI assistants name your business, explains why, and helps you fix
               your pages. You publish; Kyro never does.

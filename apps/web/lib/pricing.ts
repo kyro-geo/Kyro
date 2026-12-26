@@ -83,40 +83,107 @@ export function cardLines(plan: Plan): string[] {
   return lines;
 }
 
-const yes = (value: unknown) => (value === true ? "Yes" : value ? String(value) : "No");
-const count = (value: number | null | undefined) =>
-  value === null || value === undefined ? "Unlimited" : String(value);
+type Cell = (limits: Limits, features: Features, plan: Plan) => string;
 
-/** "Compare all plan features": one row per limit or feature, a cell per plan. */
-export const COMPARE: { label: string; cell: (plan: Plan) => string }[] = [
-  { label: "Brands", cell: (p) => count((p.limits as Limits).brands) },
+const YES = "Yes";
+const NO = "No";
+const yes = (value: unknown) => (value ? YES : NO);
+const limit = (value: number | null | undefined) =>
+  value === null || value === undefined ? "Unlimited" : value === 0 ? NO : String(value);
+const many = (limits: Limits) => (limits.brands ?? 1) > 1;
+
+/**
+ * The comparison of the plans: a row per limit or feature, a cell per plan, in four groups. `main`
+ * rows are always shown; the others open with "Compare all plan features". A cell that starts with
+ * "Yes" is drawn as a tick and "No" as a dash.
+ */
+export const COMPARE: { title: string; rows: { label: string; main?: true; cell: Cell }[] }[] = [
   {
-    label: "Competitors per brand",
-    cell: (p) => count((p.limits as Limits).competitors_per_brand),
+    title: "What you can track",
+    rows: [
+      {
+        label: "Brands",
+        main: true,
+        cell: (l) => (many(l) ? `Up to ${l.brands}` : limit(l.brands)),
+      },
+      {
+        label: "Competitors tracked",
+        main: true,
+        cell: (l) => limit(l.competitors_per_brand) + (many(l) ? " per brand" : ""),
+      },
+      {
+        label: "Tracked questions",
+        main: true,
+        cell: (l, f) =>
+          `${limit(l.questions)}, ${f.weekly_probing ? "weekly" : "measured once"}${many(l) ? ", shared" : ""}`,
+      },
+      { label: "AI engines", main: true, cell: (_l, _f, plan) => engineList(plan) },
+      { label: "Question review in setup", cell: (_l, f) => yes(f.question_review) },
+      { label: "Spot-checks a month", cell: (l) => limit(l.spot_checks_month) },
+      {
+        label: "Pages crawled per scan",
+        main: true,
+        cell: (l) => limit(l.pages_per_scan) + (many(l) ? " per brand" : ""),
+      },
+      {
+        label: "Credits a month",
+        main: true,
+        cell: (l) => limit(l.credits_month) + (many(l) ? ", shared" : ""),
+      },
+    ],
   },
-  { label: "Questions", cell: (p) => count((p.limits as Limits).questions) },
   {
-    label: "Weekly tracking",
-    cell: (p) => yes((p.features as Features).weekly_probing),
+    title: "What you can see",
+    rows: [
+      { label: "Dashboard, CVI and readiness", cell: () => YES },
+      { label: "Google Analytics and Search Console", cell: (_l, f) => yes(f.google_data) },
+      {
+        label: "AI Queries and Accuracy Check",
+        cell: (_l, f) => (f.ai_queries === "snapshot" ? "Snapshot" : yes(f.ai_queries)),
+      },
+      { label: "Share of Voice", cell: (_l, f) => yes(f.share_of_voice) },
+      { label: "Topic gaps", cell: (_l, f) => yes(f.topic_gaps) },
+      {
+        label: "Competitor keyword tables",
+        cell: (l) =>
+          l.keyword_rows === null ? "Full" : l.keyword_rows ? `Top ${l.keyword_rows} rows` : NO,
+      },
+      { label: "New competitor pages alert", cell: (_l, f) => yes(f.new_competitor_pages) },
+    ],
   },
-  { label: "Engines", cell: engineList },
-  { label: "Spot-checks a month", cell: (p) => count((p.limits as Limits).spot_checks_month) },
-  { label: "Pages per scan", cell: (p) => count((p.limits as Limits).pages_per_scan) },
-  { label: "Credits a month", cell: (p) => count((p.limits as Limits).credits_month) },
   {
-    label: "Off-Site drafts a month",
-    cell: (p) => count((p.limits as Limits).offsite_drafts_month),
+    title: "What you can improve",
+    rows: [
+      {
+        label: "Improve Pages diagnosis and Fix first",
+        cell: (_l, f) => (f.improve_diagnosis === "view" ? "View only" : yes(f.improve_diagnosis)),
+      },
+      {
+        label: "Improve Pages fixes",
+        cell: (_l, f) => (f.improve_fixes ? `${YES}, uses credits` : NO),
+      },
+      { label: "Blog Writer", cell: (_l, f) => (f.blog_writer ? `${YES}, uses credits` : NO) },
+      { label: "Page Builder", cell: (_l, f) => (f.page_builder ? `${YES}, uses credits` : NO) },
+      { label: "Off-Site drafts a month", cell: (l) => limit(l.offsite_drafts_month) },
+      { label: "Copy, download and GitHub pull requests", cell: (_l, f) => yes(f.export) },
+    ],
   },
-  { label: "Improve Pages fixes", cell: (p) => yes((p.features as Features).improve_fixes) },
   {
-    label: "Google Analytics and Search Console",
-    cell: (p) => yes((p.features as Features).google_data),
+    title: "What you keep",
+    rows: [
+      { label: "Weekly email", cell: (_l, f) => yes(f.weekly_email) },
+      {
+        label: "PDF report",
+        cell: (_l, f) =>
+          f.pdf_report && f.white_label ? `${YES}, white-label` : yes(f.pdf_report),
+      },
+      { label: "History kept", main: true, cell: (l) => history(l) },
+    ],
   },
-  { label: "Share of Voice", cell: (p) => yes((p.features as Features).share_of_voice) },
-  { label: "Export and GitHub pull requests", cell: (p) => yes((p.features as Features).export) },
-  { label: "Weekly email", cell: (p) => yes((p.features as Features).weekly_email) },
-  { label: "History kept", cell: (p) => history(p.limits as Limits) },
 ];
+
+export const compareCell = (row: { cell: Cell }, plan: Plan) =>
+  row.cell(plan.limits as Limits, plan.features as Features, plan);
 
 export const CREDIT_ACTIONS: Record<string, string> = {
   rewrite_section: "Rewrite a section",

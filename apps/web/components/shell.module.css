@@ -1,6 +1,6 @@
 .shell {
   display: grid;
-  grid-template-columns: 266px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -9,46 +9,77 @@
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-self: start;
+  gap: 18px;
   height: 100vh;
   padding: 18px 14px;
-  overflow: auto;
-  background: transparent;
-  color: var(--color-text);
-}
-
-@media (min-width: 801px) {
-  .sidebar {
-    top: 16px;
-    height: calc(100vh - 32px);
-    margin: 16px 0 16px 16px;
-    border: 1px solid var(--edge);
-    border-radius: var(--radius-l);
-    background: var(--glass);
-    box-shadow: var(--shadow-pane);
-    backdrop-filter: var(--blur);
-  }
+  overflow-y: auto;
+  border-right: 1px solid var(--edge);
+  background: var(--glass);
 }
 
 .logo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 4px 8px 16px;
-  color: var(--color-text);
+  gap: 10px;
+  min-height: 44px;
+  padding-left: 10px;
   font-size: 22px;
-  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  font-weight: 650;
+  letter-spacing: -0.03em;
 }
 
-.logo span {
+.fold {
+  width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.others {
   display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-s);
-  background: var(--color-button);
-  color: var(--color-button-text);
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+/* Folded: only the signs. The names stay for screen readers and as titles. */
+@media (min-width: 981px) {
+  :root[data-menu="folded"] .shell {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  :root[data-menu="folded"] .sidebar .logo {
+    flex-direction: column;
+    padding: 0;
+  }
+
+  :root[data-menu="folded"] .sidebar .fold {
+    margin: 0;
+  }
+
+  :root[data-menu="folded"] .sidebar .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  :root[data-menu="folded"] .sidebar nav a {
+    position: relative;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  :root[data-menu="folded"] .sidebar .lock {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
 }
 
 .sidebar nav {
@@ -63,11 +94,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 11px 14px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: var(--radius-s);
   color: var(--color-muted);
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
   text-decoration: none;
+  transition: background-color var(--fast) ease;
 }
 
 .sidebar nav a:hover,
@@ -87,13 +121,6 @@
   margin-left: auto;
   font-size: 12px;
   opacity: 0.75;
-}
-
-.group {
-  margin: auto 0 2px;
-  padding: 14px 14px 4px;
-  color: var(--color-muted);
-  font-size: 12px;
 }
 
 .phoneNav {
@@ -124,8 +151,9 @@
   z-index: 60;
   display: grid;
   gap: 2px;
-  width: min(290px, calc(100vw - 32px));
-  max-height: calc(100vh - 90px);
+  grid-template-columns: 1fr 1fr;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100svh - 90px);
   padding: 10px;
   overflow: auto;
   border-radius: var(--radius-s);
@@ -139,7 +167,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 28px;
+  padding: 12px 24px;
 }
 
 .body {
@@ -164,13 +192,13 @@
 .account summary {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--color-accent-soft);
   color: var(--color-accent);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   list-style: none;
 }
@@ -193,7 +221,7 @@
 .brand small {
   display: block;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .switcher {
@@ -222,7 +250,7 @@
 .menu small {
   display: block;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .menu {
@@ -275,12 +303,14 @@
 .content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: 1440px;
-  padding: 26px 28px;
+  gap: 14px;
+  width: 100%;
+  max-width: 1760px;
+  margin-inline: auto;
+  padding: 14px 24px 30px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 980px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -291,6 +321,13 @@
 
   .phoneNav {
     display: block;
+  }
+
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--color-background);
   }
 
   .top,
@@ -341,5 +378,21 @@
 @media (prefers-reduced-motion: reduce) {
   .waiting i {
     animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .top {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .tools {
+    gap: 8px;
+  }
+
+  /* It is also in Settings, one press away. */
+  .plan {
+    display: none;
   }
 }

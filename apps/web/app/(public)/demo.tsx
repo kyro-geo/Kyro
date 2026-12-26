@@ -2,6 +2,8 @@
 
 import { type ReactNode, useState } from "react";
 
+import { Icon } from "@/components/icon";
+
 import styles from "./landing.module.css";
 
 type Step = {
@@ -15,7 +17,7 @@ type Step = {
 const Line = ({ name, children }: { name: string; children: ReactNode }) => (
   <p className={styles.line}>
     <span>{name}</span>
-    <code>{children}</code>
+    <b>{children}</b>
   </p>
 );
 
@@ -51,8 +53,15 @@ const STEPS: Step[] = [
     ],
     sample: (
       <>
-        <Line name="Your business">Named in k of n answers</Line>
-        <Line name="Confidence">95% band around every score</Line>
+        <p className={styles.reply}>
+          People often recommend Business A and <mark>your business</mark>. Business B is also
+          named.
+        </p>
+        <Line name="Your score">With its 95% band</Line>
+        <div className={styles.band} aria-hidden="true">
+          <i />
+          <b />
+        </div>
         <Line name="Named instead">Each business the answers mention</Line>
         <Line name="Sources">The pages the engine cited</Line>
       </>
@@ -107,66 +116,80 @@ const STEPS: Step[] = [
   },
 ];
 
-/** The four steps in a browser frame (S-1, FR-9.1). It moves on by itself until it is paused. */
+/** The four steps on one board, which turns like a tile (S-1, FR-9.1). It moves on by itself until
+ * it is paused or a step is chosen. */
 export function Demo() {
   const [at, setAt] = useState(0);
+  const [was, setWas] = useState(-1);
   const [playing, setPlaying] = useState(true);
+  const go = (next: number) => {
+    if (next === at) return;
+    setWas(at);
+    setAt(next);
+  };
   return (
-    <div className={styles.frame}>
-      <div className={styles.chrome} aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <span>Kyro · Dashboard</span>
-      </div>
+    <div>
       <ol className={styles.tabs}>
         {STEPS.map((step, i) => (
           <li key={step.tab}>
             <button
               type="button"
+              aria-label={`Step ${i + 1}: ${step.title}`}
               aria-current={i === at ? "step" : undefined}
-              aria-label={`Step ${i + 1}: ${step.tab}`}
               onClick={() => {
-                setAt(i);
+                go(i);
                 setPlaying(false);
               }}
             >
-              {i + 1}
+              {i === at && (
+                <i
+                  aria-hidden="true"
+                  style={{ animationPlayState: playing ? "running" : "paused" }}
+                  onAnimationEnd={() => go((at + 1) % STEPS.length)}
+                />
+              )}
+              {step.title}
             </button>
-            <span aria-hidden="true">{step.tab}</span>
           </li>
         ))}
       </ol>
-      {STEPS.map((step, i) => (
-        <div key={step.tab} className={styles.stage} hidden={i !== at}>
-          <div className={styles.sample}>
-            <span className={styles.label}>Sample: no real data</span>
-            {step.sample}
-          </div>
-          <div className={styles.told}>
-            <span className="tag">Step {i + 1}</span>
-            <h3>{step.title}</h3>
-            <p>{step.text}</p>
-            <ul>
-              {step.points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </div>
+      <div className={styles.show}>
+        <div className={styles.flip}>
+          {STEPS.map((step, i) => (
+            <div
+              key={step.tab}
+              className={`${styles.face} ${i === at ? styles.on : i === was ? styles.was : ""}`}
+              aria-hidden={i !== at}
+            >
+              <span className={styles.label}>Sample: no real data</span>
+              {step.sample}
+            </div>
+          ))}
         </div>
-      ))}
-      <div className={styles.timer}>
-        <div aria-hidden="true">
-          <i
-            key={at}
-            style={{ animationPlayState: playing ? "running" : "paused" }}
-            onAnimationEnd={() => setAt((at + 1) % STEPS.length)}
-          />
+        <div className={styles.told}>
+          {STEPS.map((step, i) => (
+            <article
+              key={step.tab}
+              className={i === at ? styles.on : undefined}
+              aria-hidden={i !== at}
+            >
+              <h3>{step.title}</h3>
+              <p>{step.text}</p>
+              <ul>
+                {step.points.map((point) => (
+                  <li key={point}>
+                    <Icon name="results" size={18} />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
         </div>
-        <button type="button" onClick={() => setPlaying(!playing)}>
-          {playing ? "Pause demo" : "Play demo"}
-        </button>
       </div>
+      <button type="button" className={styles.play} onClick={() => setPlaying(!playing)}>
+        {playing ? "Pause demo" : "Play demo"}
+      </button>
     </div>
   );
 }

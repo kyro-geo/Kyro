@@ -316,7 +316,7 @@ function Line({
   const y = (value: number) => 10 + (1 - value / top) * (height - bottom - 10);
   const every = Math.max(1, Math.ceil(days.length / 7));
   return (
-    <div className={`scroll ${styles[tone]}`}>
+    <div className={`scroll ${styles[tone]}`} role="group" aria-label={label} tabIndex={0}>
       <svg
         className={styles.line}
         viewBox={`0 0 ${width} ${height}`}

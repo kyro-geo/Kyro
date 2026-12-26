@@ -1,8 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardView } from "@/app/dashboard/view";
-import type { Brand, EngineScore, ShareOfVoice, Visibility } from "@/lib/api";
+import type { Brand, EngineScore, Result, ShareOfVoice, Visibility } from "@/lib/api";
 
 vi.mock("@/app/setup/actions", () => ({ askAgain: vi.fn() }));
 
@@ -181,6 +181,43 @@ describe("dashboard", () => {
     expect(screen.getByText("30%")).toBeDefined();
     expect(screen.getByText(/Bar = share of 20 tracked answers/)).toBeDefined();
     expect(screen.getByText(/Your band overlaps a competitor’s/)).toBeDefined();
+  });
+
+  it("shows every question by every engine, and the answer behind a tile", () => {
+    const result = (changes: Partial<Result>) =>
+      ({
+        prompt_id: "q1",
+        question: "Who is good?",
+        engine: "gemini",
+        run_no: 1,
+        status: "succeeded",
+        read: true,
+        mentioned: false,
+        rank: null,
+        answer: "Try Other Clinic.",
+        businesses: [],
+        sources: [],
+        ...changes,
+      }) as unknown as Result;
+    render(
+      view({
+        engines: [
+          { id: "gemini", name: "Gemini" },
+          { id: "chatgpt", name: "ChatGPT" },
+        ],
+        results: [
+          result({}),
+          result({ engine: "chatgpt", mentioned: true, rank: 2, answer: "Example Dental." }),
+          result({ prompt_id: "q2", question: "Who is near?", status: "failed", read: false }),
+        ],
+      }),
+    );
+    // The first answer that names the business is open; a question without a result is not a "no".
+    expect(screen.getByText("Example Dental.")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Gemini: No answer" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "ChatGPT: Not asked" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Gemini: Not named" }));
+    expect(screen.getByText("Try Other Clinic.")).toBeDefined();
   });
 
   it("links to the claims that the website contradicts, only when there are some", () => {

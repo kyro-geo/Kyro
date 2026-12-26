@@ -94,7 +94,7 @@ test("the menu works at 360 px with the keyboard", async ({ browser, baseURL }) 
   const context = await browser.newContext({ baseURL, viewport: { width: 360, height: 800 } });
   const page = await context.newPage();
   await page.goto("/terms");
-  const menu = page.getByText("Menu", { exact: true });
+  const menu = page.locator("summary", { hasText: "Menu" });
   await menu.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Pricing" }).first()).toBeVisible();

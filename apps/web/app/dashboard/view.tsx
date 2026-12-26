@@ -14,6 +14,7 @@ import type {
 import { date, dateTime, questionError, scanError } from "@/lib/words";
 
 import styles from "./dashboard.module.css";
+import { type Engine, NamedBoard } from "./named-board";
 
 type Props = {
   brand: Brand;
@@ -27,8 +28,8 @@ type Props = {
   contradicted?: number;
   results: Result[] | "error";
   readiness: SiteReadiness | "checking" | "error" | null;
-  /** The engine whose answers are listed. Null before any question. */
-  engine?: Engine | null;
+  /** Every engine that was asked, in the plan's order. Empty before any question. */
+  engines?: Engine[];
   /** Whether the plan asks every week; null when the plan could not be read. */
   weekly?: boolean | null;
   /** The Google cards, under the score, and the graphs, below the measurements (FR-8.1, D-129). */
@@ -42,9 +43,6 @@ type Props = {
   actions?: ReactNode;
 };
 
-type Engine = { name: string };
-const ANY_ENGINE: Engine = { name: "the AI engine" };
-
 /** Draws only what is stored. A number that is missing is named as missing (BR-42). */
 export function DashboardView({
   brand,
@@ -54,7 +52,7 @@ export function DashboardView({
   contradicted = 0,
   results,
   readiness,
-  engine,
+  engines = [],
   weekly,
   googleCards,
   googleDetails,
@@ -62,7 +60,6 @@ export function DashboardView({
   title = "Dashboard",
   actions,
 }: Props) {
-  const { name } = engine ?? ANY_ENGINE;
   const asOf = visibility !== "error" && visibility.index ? visibility.computed_at : null;
   return (
     <div className={styles.grid}>
@@ -76,15 +73,19 @@ export function DashboardView({
         </div>
         {actions && <div className="push">{actions}</div>}
       </div>
-      <IndexCard visibility={visibility} />
+      <div className={styles.first}>
+        <IndexCard visibility={visibility} />
+        <FixFirst readiness={readiness} />
+      </div>
+      <Named results={results} engines={engines} />
       <EnginesCard brand={brand} scores={scores}>
         {weekly === true && "Each question is asked once a week on every engine of your plan. "}
         {weekly === false && "Free plan: your questions are asked once. "}
-        {engine
+        {engines.length > 0
           ? "The answers come from the engine makers’ official APIs with web search on. The apps your customers use can answer differently, and each answer can change from day to day."
           : "The answers come from the engine maker’s official API with web search on. The engine’s own app can answer differently, and each answer can change from day to day."}
       </EnginesCard>
-      {changes ?? <FixFirst readiness={readiness} />}
+      {changes}
       {googleCards}
       {contradicted > 0 && (
         <p className={`note info ${styles.flat}`}>
@@ -94,10 +95,8 @@ export function DashboardView({
         </p>
       )}
       <ReadinessCard brand={brand} readiness={readiness} />
-      {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} name={name} />}
+      {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} />}
       {googleDetails}
-      {changes && <FixFirst readiness={readiness} />}
-      <Questions results={results} name={name} />
     </div>
   );
 }
@@ -129,9 +128,9 @@ function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
   return (
     <section className="card" aria-labelledby="index">
       <h2 id="index">Combined Visibility Index</h2>
-      <Ring value={index?.value ?? null} />
+      <Gauge index={index} />
       {!index ? (
-        <p className={`muted ${styles.center}`}>
+        <p className="muted">
           The index starts with the first measured answers.
           {readiness !== null && (
             <>
@@ -143,12 +142,12 @@ function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
       ) : (
         <>
           <IndexChange visibility={visibility} />
-          <p className={`muted ${styles.center}`}>
+          <p className="muted">
             95% band {Math.round(index.low)}–{Math.round(index.high)} · across {both(engines)}
             {left_out.length > 0 &&
               `. Not in it, because this week has no score yet: ${both(left_out)}`}
           </p>
-          <p className={`muted ${styles.center}`}>
+          <p className="muted">
             Index = {part(weights.measured, "Measured", measured)} +{" "}
             {part(weights.readiness, "Readiness", readiness)} +{" "}
             {part(weights.google, "Google presence", google)}
@@ -180,14 +179,12 @@ function IndexChange({ visibility }: { visibility: Visibility }) {
   const { index, previous, change } = visibility;
   if (!index || !previous || !change)
     return (
-      <p className={`muted ${styles.center}`}>
-        No earlier week with the same engines and parts to compare with yet.
-      </p>
+      <p className="muted">No earlier week with the same engines and parts to compare with yet.</p>
     );
   const points = Math.round(index.value) - Math.round(previous.value);
   const moved = `${points > 0 ? "+" : ""}${points} vs the week of ${date(previous.week)}`;
   return change === "within_noise" ? (
-    <p className={styles.center}>
+    <p>
       <strong>{moved} · within noise</strong>
       <br />
       <span className="muted">
@@ -195,7 +192,7 @@ function IndexChange({ visibility }: { visibility: Visibility }) {
       </span>
     </p>
   ) : (
-    <p className={styles.center}>
+    <p>
       <strong>
         {change === "up" ? "▲" : "▼"} {moved}
       </strong>
@@ -362,32 +359,32 @@ function Change({
   );
 }
 
-function Ring({ value }: { value: number | null }) {
-  const length = 2 * Math.PI * 60;
+/** The score and the range it probably lies in, on a scale that stands up like a level. */
+function Gauge({ index }: { index: Visibility["index"] }) {
+  if (!index)
+    return (
+      <div className={styles.gauge}>
+        <p>Not measured yet</p>
+        <div className={styles.level} aria-hidden="true" />
+      </div>
+    );
+  const [value, low, high] = [index.value, index.low, index.high].map(Math.round) as [
+    number,
+    number,
+    number,
+  ];
   return (
-    <div className={styles.ring}>
-      <svg viewBox="0 0 144 144" aria-hidden="true">
-        <circle cx="72" cy="72" r="60" stroke="var(--color-accent-soft)" />
-        {value !== null && value > 0 && (
-          <circle
-            cx="72"
-            cy="72"
-            r="60"
-            stroke="var(--color-bar)"
-            strokeDasharray={`${(value / 100) * length} ${length}`}
-            transform="rotate(-90 72 72)"
-          />
-        )}
-      </svg>
+    <div className={styles.gauge}>
       <div>
-        {value === null ? (
-          <span>Not measured yet</span>
-        ) : (
-          <>
-            <strong>{Math.round(value)}</strong>
-            <span>/ 100</span>
-          </>
-        )}
+        <strong>{value}</strong>
+        <span>/ 100</span>
+      </div>
+      <div className={styles.level} aria-hidden="true">
+        <i style={{ bottom: `${low}%`, height: `${high - low}%` }} />
+        <b style={{ bottom: `${value}%` }} />
+        <span>100</span>
+        <span>50</span>
+        <span>0</span>
       </div>
     </div>
   );
@@ -493,7 +490,7 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
 const round = (points: number) => Math.round(points * 10) / 10;
 
 /** Who appears in the answers, the customer included, counted once for each answer. */
-function NamedInstead({ results, name }: { results: Props["results"]; name: string }) {
+function NamedInstead({ results }: { results: Props["results"] }) {
   let body: ReactNode;
   const read = results === "error" ? [] : results.filter((result) => result.read);
   if (results === "error") body = <Failed what="the businesses" />;
@@ -523,7 +520,7 @@ function NamedInstead({ results, name }: { results: Props["results"]; name: stri
           ))}
         </ul>
         <p className="muted">
-          Number of answers that name each business. Source: {name}’s answers below.
+          Number of answers that name each business, over every engine that was asked.
         </p>
       </>
     ) : (
@@ -532,7 +529,7 @@ function NamedInstead({ results, name }: { results: Props["results"]; name: stri
   }
   return (
     <section className="card" aria-labelledby="named">
-      <h2 id="named">Who {name} names</h2>
+      <h2 id="named">Who the answers name</h2>
       {body}
     </section>
   );
@@ -578,77 +575,31 @@ function FixFirst({ readiness }: { readiness: Props["readiness"] }) {
   );
 }
 
-function Questions({ results, name }: { results: Props["results"]; name: string }) {
+const SHOWN = 10;
+
+/** The main board: where the answers name the business, question by question. */
+function Named({ results, engines }: { results: Props["results"]; engines: Engine[] }) {
+  const questions = results === "error" ? [] : [...new Set(results.map((r) => r.prompt_id))];
+  const shown = new Set(questions.slice(0, SHOWN));
   return (
     <section className="card" aria-labelledby="questions">
-      <h2 id="questions">Questions and answers</h2>
+      <h2 id="questions">Where you are named</h2>
       {results === "error" ? (
         <Failed what="the answers" />
       ) : !results.length ? (
         <p>No question has been asked yet.</p>
       ) : (
-        <ul className={styles.questions}>
-          {results.map((result) => (
-            <li key={`${result.question}-${result.engine}-${result.run_no}`}>
-              <QuestionRow result={result} name={name} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <NamedBoard results={results.filter((r) => shown.has(r.prompt_id))} engines={engines} />
+          <p>
+            <Link href="/queries">
+              {questions.length > SHOWN
+                ? `See all ${questions.length} questions`
+                : "Open AI Queries"}
+            </Link>
+          </p>
+        </>
       )}
     </section>
   );
-}
-
-function QuestionRow({ result, name }: { result: Result; name: string }) {
-  return (
-    <details>
-      <summary>
-        <span>
-          {result.question} {result.is_branded && <span className="tag">Contains your name</span>}
-        </span>
-        <Outcome result={result} />
-      </summary>
-      {result.answer ? (
-        <>
-          <p className="muted">
-            {name}’s answer{result.answered_at && `, ${dateTime(result.answered_at)}`}, written by
-            AI
-          </p>
-          {/* Plain text: nothing in an answer is drawn as HTML or run. */}
-          <div className={styles.answer} dir="auto">
-            {result.answer}
-          </div>
-          <h3>Sources</h3>
-          {result.sources.length ? (
-            <ol className={styles.sources}>
-              {result.sources.map((source) => (
-                <li key={source.url}>
-                  <a href={source.url} target="_blank" rel="noopener noreferrer nofollow">
-                    {source.title || source.domain}
-                  </a>{" "}
-                  <span className="muted">{source.domain}</span>{" "}
-                  {source.is_own && <span className="tag success">Your website</span>}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="muted">{name} gave no sources for this answer.</p>
-          )}
-        </>
-      ) : (
-        <p className="muted">
-          {result.status === "failed" ? questionError(result.error_code) : "Not answered yet."}
-        </p>
-      )}
-    </details>
-  );
-}
-
-function Outcome({ result }: { result: Result }) {
-  if (result.status === "failed") return <span className="tag error">No answer</span>;
-  if (result.status !== "succeeded") return <span className="tag">Waiting</span>;
-  if (!result.read)
-    return <span className="tag warning">{result.error_code ? "Not read" : "Reading"}</span>;
-  if (!result.mentioned) return <span className="tag warning">Not named</span>;
-  return <span className="tag success">Named, position {result.rank}</span>;
 }

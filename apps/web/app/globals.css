@@ -11,7 +11,8 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
   line-height: 1.5;
   accent-color: var(--color-button);
 }
@@ -48,7 +49,9 @@ h1,
 h2,
 h3 {
   margin: 0;
+  font-stretch: var(--stretch-head);
   font-weight: var(--weight-head);
+  text-wrap: balance;
 }
 
 h1 {
@@ -58,12 +61,13 @@ h1 {
 }
 
 h2 {
-  font-size: 19px;
-  letter-spacing: -0.02em;
+  font-size: 21px;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
 h3 {
-  font-size: 15px;
+  font-size: 17px;
 }
 
 a {
@@ -83,12 +87,13 @@ button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 6px 14px;
-  border: 1px solid var(--color-accent);
+  min-height: 42px;
+  padding: 6px 16px;
+  border: 1px solid var(--color-field);
   border-radius: var(--radius-s);
   background: var(--color-surface);
-  color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -154,15 +159,15 @@ input[type="radio"] {
 
 label {
   display: block;
-  margin: 10px 0 3px;
+  margin: 10px 0 5px;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .muted {
   margin: 4px 0;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .muted strong {
@@ -171,7 +176,7 @@ label {
 
 .card {
   min-width: 0;
-  padding: 24px;
+  padding: 26px 28px;
   border: 1px solid var(--edge);
   border-radius: var(--radius-l);
   background: var(--pane);
@@ -188,8 +193,9 @@ label {
   padding: 2px 9px;
   border-radius: var(--radius-s);
   background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 12px;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -199,7 +205,7 @@ label {
   border-radius: var(--radius-s);
   background: var(--color-warning-soft);
   color: var(--color-warning);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .note.info {
@@ -346,29 +352,28 @@ label {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--color-border);
+  gap: 4px;
+  margin-bottom: 14px;
 }
 
 .tabs > a,
 .tabs > button {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 6px 14px;
+  min-height: 42px;
+  padding: 6px 16px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--color-muted);
+  border-radius: var(--radius-s);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .tabs > [aria-current],
 .tabs > [aria-selected="true"] {
-  border-color: var(--color-button);
-  color: var(--color-accent);
+  background: var(--color-button);
+  color: var(--color-button-text);
 }
 
 /* Two or three choices in one frame, such as Chart and Table. */
@@ -436,7 +441,9 @@ label {
   margin: 0;
   color: var(--color-accent);
   font-size: 42px;
-  font-weight: 700;
+  font-stretch: var(--stretch-head);
+  font-weight: 600;
+  letter-spacing: var(--track-head);
   line-height: 1.5;
 }
 
@@ -470,14 +477,14 @@ th {
   padding: 9px 8px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 14px;
   text-align: left;
 }
 
 td {
   padding: 11px 8px;
   border-bottom: 1px solid var(--color-border);
-  font-size: 14px;
+  font-size: 15px;
   text-align: left;
   vertical-align: top;
 }
@@ -595,7 +602,39 @@ input[type="checkbox"].switch {
   }
 
   .card {
+    padding: 18px;
     border-color: var(--color-border);
     box-shadow: none;
+  }
+}
+
+/* The filled tile with a tick: an answer that names the business. The open tile: it does not. */
+.tile:not(.primary) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: var(--color-slot);
+  color: var(--color-muted);
+}
+
+.tile.yes:not(.primary) {
+  background: var(--color-tile);
+  box-shadow: 0 4px 0 var(--color-tile-side);
+  color: var(--color-button-text);
+  transform: translateY(-3px);
+}
+
+.tile.none:not(.primary) {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-field);
+}
+
+@media (max-width: 680px) {
+  .card {
+    padding: 20px 16px;
   }
 }

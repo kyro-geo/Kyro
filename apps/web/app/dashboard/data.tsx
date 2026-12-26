@@ -66,12 +66,11 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
     !summary.ok && summary.status === 402 && rights.ok && catalog.ok
       ? lockFor(catalog.data.plans, rights.data.features, "google_data")
       : null;
-  // The answers of one engine here, the first of the plan's that was asked; the full list with its
-  // engine filter is AI Queries. Re-runs are shown there too: these are the scored answers.
+  // The scored answers of every engine that was asked, in the plan's order. Re-runs are shown in AI
+  // Queries.
   const order = rights.ok ? rights.data.engines : [];
   const rank = (engine: string) => (order.includes(engine) ? order.indexOf(engine) : order.length);
   const asked = scores.ok ? [...scores.data].sort((a, b) => rank(a.engine) - rank(b.engine)) : [];
-  const first = asked[0];
   const measuring = asked.some(({ progress }) => progress.waiting > progress.lost);
   const checking =
     !readiness.ok &&
@@ -93,10 +92,8 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
       contradicted: claims.ok
         ? claims.data.filter((claim) => claim.verdict === "contradicted").length
         : 0,
-      results: results.ok
-        ? results.data.filter((r) => r.engine === first?.engine && r.run_no === 1)
-        : "error",
-      engine: first ? { name: first.engine_name } : null,
+      results: results.ok ? results.data.filter((r) => r.run_no === 1) : "error",
+      engines: asked.map((score) => ({ id: score.engine, name: score.engine_name })),
       weekly: rights.ok ? rights.data.features.weekly_probing === true : null,
       readiness: readiness.ok
         ? readiness.data

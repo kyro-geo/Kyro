@@ -20,7 +20,9 @@ import { place } from "@/lib/words";
 import styles from "./shell.module.css";
 import { Assistant } from "./assistant";
 import { BrandSwitcher } from "./brand-switcher";
+import { FoldButton } from "./fold-button";
 import { Icon } from "./icon";
+import { Logo } from "./logo";
 import { ThemeButton } from "./theme-button";
 
 type Screen = (typeof SCREENS)[number]["id"] | "settings" | "help";
@@ -68,10 +70,11 @@ export async function Shell({
       <Link
         key={screen.id}
         href={screen.href}
+        title={screen.name}
         aria-current={screen.id === current ? "page" : undefined}
       >
         <Icon name={screen.id} />
-        {screen.name}
+        <span className={styles.name}>{screen.name}</span>
         {lock && (
           <span className={styles.lock} title={lock.name ? `${lock.name} plan` : undefined}>
             <Icon name="lock" size={15} />
@@ -83,30 +86,35 @@ export async function Shell({
   });
   const others = (
     <>
-      <Link href="/">
+      <Link href="/" title="Landing page">
         <Icon name="home" />
-        Landing page
+        <span className={styles.name}>Landing page</span>
       </Link>
-      <Link href="/settings" aria-current={current === "settings" ? "page" : undefined}>
+      <Link
+        href="/settings"
+        title="Settings"
+        aria-current={current === "settings" ? "page" : undefined}
+      >
         <Icon name="settings" />
-        Settings
+        <span className={styles.name}>Settings</span>
       </Link>
-      <Link href="/help" aria-current={current === "help" ? "page" : undefined}>
+      <Link href="/help" title="Help" aria-current={current === "help" ? "page" : undefined}>
         <Icon name="help" />
-        Help
+        <span className={styles.name}>Help</span>
       </Link>
     </>
   );
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
-        <p className={styles.logo}>
-          <span aria-hidden="true">K</span> Kyro
-        </p>
+        <div className={styles.logo}>
+          <Logo size={30} />
+          <span className={styles.name}>Kyro</span>
+          <FoldButton className={styles.fold} />
+        </div>
         <nav aria-label="Main">
           {screens}
-          <p className={styles.group}>Public site</p>
-          {others}
+          <div className={styles.others}>{others}</div>
         </nav>
       </aside>
       <div className={styles.body}>

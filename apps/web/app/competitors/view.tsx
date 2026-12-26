@@ -218,7 +218,7 @@ function VoiceSection({ brand, sov, wins, engine, keys }: Props) {
                 <TrendToggle
                   chart={
                     <>
-                      <div className="scroll">
+                      <div className="scroll" role="group" aria-label="Trend chart" tabIndex={0}>
                         <TrendChart sov={sov} />
                       </div>
                       <Legend sov={sov} />
@@ -273,7 +273,7 @@ function Change({ points, change }: { points: number | null; change: string | nu
   return <span className={`tag ${tone}`}>{words}</span>;
 }
 
-/** One colour per brand on the bars, the lines and the legend. Yours is always the first one. */
+/** One colour per brand on the lines and their legend. Yours is always the first one. */
 function colourOf(sov: ShareOfVoice, business: ShareOfVoice["businesses"][number]) {
   if (business.is_own) return LINE_COLOURS[0];
   const place = sov.businesses.filter((b) => !b.is_own).indexOf(business);
@@ -293,9 +293,11 @@ export function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string })
         {shown.map((b) => {
           const c = b.current!;
           return (
-            <li key={b.competitor_id ?? "you"} className={styles.bar_row}>
+            <li
+              key={b.competitor_id ?? "you"}
+              className={`${styles.bar_row} ${b.is_own ? styles.you : ""}`}
+            >
               <div className="row">
-                <i className={styles.swatch} style={{ background: colourOf(sov, b) }} />
                 <span>{b.is_own ? `You (${b.name})` : b.name}</span>
                 <strong className="push">{percent(c.share)}%</strong>
                 <Change points={b.change_points} change={b.change} />
@@ -305,17 +307,16 @@ export function Snapshot({ sov, latest }: { sov: ShareOfVoice; latest: string })
                 role="img"
                 aria-label={`${b.name}: ${percent(c.share)}%, ${c.k} of ${c.n} answers, 95% band ${percent(c.low)} to ${percent(c.high)}%`}
               >
-                <i style={{ width: at(c.share), background: colourOf(sov, b) }} />
-                <u style={{ left: at(c.low) }} />
-                <u style={{ left: at(c.high) }} />
+                <i style={{ width: at(c.share) }} />
+                <u style={{ left: at(c.low), width: `calc(${at(c.high)} - ${at(c.low)})` }} />
               </div>
             </li>
           );
         })}
       </ul>
       <p className="muted">
-        Bar = share of {n} tracked answers that name the brand. Bracket = 95% confidence band. A
-        change counts only when the brackets stop overlapping.
+        Bar = share of {n} tracked answers that name the brand. Line below it = 95% confidence band.
+        A change counts only when the lines stop overlapping.
       </p>
     </div>
   );

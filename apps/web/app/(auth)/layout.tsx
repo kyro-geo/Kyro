@@ -13,9 +13,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className={styles.head}>
           <Link href="/" className={styles.logo}>
             <Logo />
-            <span>
-              kyro<span>.</span>
-            </span>
+            <span>Kyro</span>
           </Link>
           <ThemeButton />
         </div>

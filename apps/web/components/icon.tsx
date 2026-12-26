@@ -17,6 +17,8 @@ const PATHS = {
   ),
   lock: <path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  fold: <path d="M4 5h16v14H4zM10 5v14" />,
+  gap: <path d="M8 12h8" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   person: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c.6-3.4 3.4-5 7-5s6.4 1.6 7 5" />,
 } satisfies Record<string, ReactNode>;

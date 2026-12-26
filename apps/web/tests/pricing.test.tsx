@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import { faqs } from "@/app/(public)/faq";
@@ -77,9 +77,13 @@ test("the comparison table has a column per plan", () => {
   expect(
     within(table)
       .getAllByRole("columnheader")
-      .map((c) => c.textContent),
-  ).toEqual(["Feature", "Free", "Starter", "Pro", "Agency"]);
-  expect(within(table).getByRole("row", { name: /^Brands/ }).textContent).toBe("Brands1115");
+      .map((c) => c.getAttribute("aria-label")),
+  ).toEqual(["Free", "Starter", "Pro", "Agency"]);
+  expect(within(table).getByRole("row", { name: /^Brands/ }).textContent).toBe("Brands111Up to 5");
+  // The button opens the rest of the rows (D-130).
+  expect(within(table).queryByRole("row", { name: /^Page Builder/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Compare all plan features" }));
+  expect(within(table).getByRole("row", { name: /^Page Builder/ })).toBeTruthy();
 });
 
 test("the FAQ reads prices and Free's limits from the configuration", () => {

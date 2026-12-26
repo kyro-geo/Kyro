@@ -8,12 +8,12 @@ import { ENGINE_NAMES } from "@/lib/competitors";
 import { currencyOf, periodOf, trialPlan } from "@/lib/pricing";
 
 import { ArticleCards } from "./blog/cards";
+import { Board } from "./board";
 import { Demo } from "./demo";
 import { faqs } from "./faq";
 import { FirstQuestions } from "./first-questions";
 import styles from "./landing.module.css";
 import { PricingSection } from "./pricing-section";
-import { Tilt } from "./tilt";
 
 // FR-9.2: the regional discovery terms are in the title and description.
 export const metadata: Metadata = {
@@ -37,7 +37,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
   return (
     <>
       <section className={styles.hero}>
-        <div>
+        <Board />
+        <div className={styles.say}>
           <h1>Know if AI recommends you</h1>
           <p className={styles.lead}>
             Kyro asks {engines.length > 0 ? listed(engines) : "AI assistants"} what your customers
@@ -47,7 +48,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           <p className={styles.small}>
             Free for as long as you like.
             {trial && ` ${trial.trial_days}-day ${trial.name} trial, no card needed.`} Pay in PKR or
-            USD.
+            USD. The board shows sample answers.
           </p>
           <div className={styles.engines}>
             {engines.length > 0 && (
@@ -60,14 +61,9 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
             </span>
           </div>
         </div>
-        <Scene />
       </section>
 
-      <section
-        id="features"
-        className={`${styles.section} ${styles.walk}`}
-        aria-labelledby="features-title"
-      >
+      <section id="features" className={styles.section} aria-labelledby="features-title">
         <Head id="features-title" title="From a web address to a clear next step">
           Four steps, repeated every week. Your own numbers appear once your site is measured.
         </Head>
@@ -76,8 +72,8 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
 
       <section className={styles.section} aria-labelledby="start-title">
         <Head id="start-title" title="The questions behind your score">
-          Choose a trade and a city to see the first questions Kyro asks. It reads every answer for
-          your name.
+          Your board starts empty. Kyro asks each engine, reads the answer for your name and fills
+          in the tile.
         </Head>
         <FirstQuestions />
       </section>
@@ -97,30 +93,32 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
       </section>
 
       <section id="faq" className={styles.section} aria-labelledby="faq-title">
-        <Head id="faq-title" title="Before you start">
-          More in the <Link href="/docs">Documentation</Link>.
-        </Head>
         <div className={styles.faq}>
+          <div>
+            <h2 id="faq-title">Before you start</h2>
+            <p>
+              More in the <Link href="/docs">Documentation</Link>.
+            </p>
+          </div>
           {faqs(catalog).map(({ q, a }) => (
-            <details key={q}>
-              <summary>{q}</summary>
+            <div key={q}>
+              <h3>{q}</h3>
               <p>{a}</p>
-            </details>
+            </div>
           ))}
         </div>
       </section>
 
-      <section
-        id="about"
-        className={`${styles.section} ${styles.about}`}
-        aria-labelledby="about-title"
-      >
+      <section id="about" className={styles.about} aria-labelledby="about-title">
         <h2 id="about-title">Built to be believed</h2>
-        <p>
-          Kyro measures what AI assistants say and shows how sure each number is. It never promises
-          rankings, traffic or customers. It is a BSSE Final Year Project, made for small and medium
-          businesses in Pakistan and abroad.
-        </p>
+        <div>
+          <p>
+            Kyro measures what AI assistants say and shows how sure each number is. It never
+            promises rankings, traffic or customers. It is a BSSE Final Year Project, made for small
+            and medium businesses in Pakistan and abroad.
+          </p>
+          <Link href="/signup">Check my business</Link>
+        </div>
       </section>
     </>
   );
@@ -135,37 +133,6 @@ function Head({ id, title, children }: { id: string; title: string; children: Re
       <h2 id={id}>{title}</h2>
       <p>{children}</p>
     </div>
-  );
-}
-
-/** What a measurement gives: an answer, a score with its range, and who was named. All samples. */
-function Scene() {
-  return (
-    <Tilt className={styles.scene}>
-      <div className={`${styles.pane} ${styles.answer}`}>
-        <small>Sample answer</small>
-        <b>Which dentists in Lahore have good reviews?</b>
-        <i />
-        <i />
-        <p>
-          <mark>Your business</mark>
-          <span>named second</span>
-        </p>
-        <i />
-      </div>
-      <div className={`${styles.pane} ${styles.range}`}>
-        <small>Sample score</small>
-        <strong>52</strong>
-        <span />
-        <p>Likely between 38 and 66</p>
-      </div>
-      <div className={`${styles.pane} ${styles.named}`}>
-        <small>Sample: named instead</small>
-        <p>Business A</p>
-        <p>Business B</p>
-        <p>Business C</p>
-      </div>
-    </Tilt>
   );
 }
 

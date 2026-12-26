@@ -70,7 +70,7 @@ test("the walk-through shows one step at a time and can be paused", async () => 
   await draw();
   expect(screen.getByRole("heading", { name: "Crawl your site" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Track what changed" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Step 4: Track" }));
+  fireEvent.click(screen.getByRole("button", { name: "Step 4: Track what changed" }));
   expect(screen.getByRole("heading", { name: "Track what changed" })).toBeTruthy();
   // Choosing a step stops the walk-through, so the text does not change while it is read.
   fireEvent.click(screen.getByRole("button", { name: "Play demo" }));

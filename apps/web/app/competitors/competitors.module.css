@@ -33,7 +33,7 @@
 .legend {
   gap: 4px 14px;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .body {
@@ -97,7 +97,7 @@
 
 .headline dt {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .headline dd {
@@ -126,7 +126,7 @@
 .label {
   margin: 0 0 8px;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: 14px;
 }
 
 .swatch {
@@ -136,26 +136,47 @@
   border-radius: 3px;
 }
 
+/* The share as a solid bar, and below it a capped line from the low to the high end of its band. */
 .track {
   position: relative;
-  height: 10px;
-  margin-top: 4px;
-  border-radius: 5px;
-  background: var(--color-border);
+  height: 27px;
+}
+
+.track::before,
+.track i {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--color-accent-soft);
 }
 
 .track i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 5px;
+  background: var(--share);
 }
 
 .track u {
   position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 16px;
-  background: var(--color-text);
+  bottom: 0;
+  height: 7px;
+  border: solid var(--share);
+  border-width: 0 2px;
+  background: linear-gradient(var(--share), var(--share)) center / 100% 2px no-repeat;
+}
+
+.bar_row {
+  --share: var(--color-rival);
+}
+
+.you {
+  --share: var(--color-button);
+}
+
+.you span {
+  font-weight: 600;
 }
 
 .chart {

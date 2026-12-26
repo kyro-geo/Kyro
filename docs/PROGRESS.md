@@ -28,6 +28,8 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 
 A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the hosted site: its API is not hosted yet. NF-01 stays open until it is.
 
+**New design, 26 December 2026** (D-123, D-127 to D-129): every page uses the Vitrine design in `docs/DESIGN.md`. It replaces the prototype for look and layout; routes, calls, limits and features did not change. Known gaps: some dense tables still use text of 13 px or less, and wide tables scroll sideways inside their pane on phones.
+
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 
 | Test | Result |

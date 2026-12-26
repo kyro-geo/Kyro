@@ -178,3 +178,7 @@ In FR-2.14, replace the list of steps with "Website, Scan, Questions, Analysis, 
 ## SC-58 (D-127): The pricing section shows plans only
 
 In FR-9.4, replace "a “How credits work” panel (credit costs and charging rules), an Add-ons panel (top-ups and extra questions, with the payment provider for the chosen currency)" with "a link to the Documentation page on credits and add-ons (credit costs, charging rules, top-ups and extra questions)".
+
+## SC-59 (D-129): The design and the order of the dashboard
+
+FR-9.3: the button of the address box reads "Check my business". FR-8.1: the dashboard starts with the Combined Visibility Index and the engines; the Google cards follow. The visual design is described in `docs/DESIGN.md` and replaces the prototype for look and layout.

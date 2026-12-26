@@ -1842,3 +1842,20 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** None.
 - **Reversible:** yes.
+
+## D-129: Vitrine is the design of Kyro
+
+- **Date:** 26 December 2026
+- **Affects:** D-123, D-128, FR-9.1, FR-9.3, S-1, S-3, UI prototype
+- **Problem and evidence:** The owner of the project compared the Vitrine theme on the original layout and on its own layout, side by side, and chose its own layout, with the moving walk-through instead of the four-step mosaic.
+- **Decision:**
+  - The real pages use Vitrine (`docs/DESIGN.md`). It replaces the look and the layout of the prototype. Pages, routes, features and the navigation in the centre stay. D-123 no longer fixes the layout, and D-128 is closed.
+  - The address box of FR-9.3 is on the first screen. Its button says "Check my business" in place of "Analyze my website".
+  - The dashboard shows the score first; the Google cards come below the score and the engines, not at the top (FR-8.1).
+  - One icon set replaces the emoji and text symbols.
+  - The font package `@fontsource-variable/inter` is replaced by `@fontsource-variable/mona-sans`. No other dependency changes.
+  - `/theme-preview` and the other themes are removed.
+- **Customer effect:** the number that matters comes first, and every page looks like one product.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-59.
+- **Reversible:** yes, by reverting the pull request.

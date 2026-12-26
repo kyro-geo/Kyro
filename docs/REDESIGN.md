@@ -1,6 +1,6 @@
 # Redesign: findings and themes
 
-Branch `redesign/ui`. Gauge keeps the original layout; the three other themes each show their own (D-123, D-128). Previews: `/theme-preview` (temporary).
+Findings from 25 December 2026, and what the redesign did about them.
 
 ## 1. Findings on the app before the redesign
 
@@ -67,40 +67,21 @@ Some of these are part of the layout that stays. The theme can restyle them but 
 
 **What is good and stays:** honest wording, bands, sources and dates, labelled charts with "Show as table", real HTML controls, and locks that name the plan.
 
-## 2. The four themes
+## 2. The result
 
-Second round. The owner kept Gauge from the first round and asked for three new themes with different design languages, their own layouts, light 3D, glass and soft relief. Roll Call, Blue Pencil and Signboard were dropped. Pages, features, facts and words are the same in all four, and every theme has a light and a dark mode.
+The owner compared four themes in two rounds and chose Vitrine with its own layout, with the moving walk-through of the original page in "From a web address to a clear next step" (D-129). The previews and the other themes were removed. `docs/DESIGN.md` describes the design as built.
 
-|                   | Gauge                                              | Atlas                                                              | Vitrine                                                             | Porcelain                                                              |
-| ----------------- | -------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Design language   | Swiss modernism                                    | Editorial, with 3D                                                 | Glass, with a bento grid                                            | Soft relief (neumorphism) with real controls                           |
-| Main mode         | Light                                              | Dark                                                               | Light                                                               | Light                                                                  |
-| Ground, accent    | `#eef1f0`, `#c4360a`                               | `#16090d`, `#ffb3bf`                                               | `#dcefec`, `#005a66`                                                | `#e8eaef`, `#1b3fb8`                                                   |
-| Type              | Archivo, wide; Martian Mono                        | Hedvig Letters Serif; Instrument Sans                              | Mona Sans                                                           | Wix Madefor Display                                                    |
-| Landing layout    | The original                                       | Tall opening screen; questions as a ledger; plans as rows          | Words beside a stage of panes; four steps as a mosaic               | The first screen is a device whose keys choose the questions           |
-| Dashboard layout  | The original                                       | Menu along the top; score, then fixes, then questions; no cards    | Floating menu; score beside engines and results                     | Menu as a keypad; score, engines and first fixes side by side          |
-| 3D                | A field of marks that settles into a peak (canvas) | A globe set in customers' questions, with one name lit (canvas)    | Panes at three depths that lean to the pointer (CSS)                | A leaning console, a knob that points at the choice, a switch (CSS)    |
-| Strength          | Shows honest measurement best                      | The strongest first impression; the idea is clear without a word   | Friendly and modern; shows the product at once                      | The visitor uses the product in the first screen                       |
-| Risk              | Can feel cold                                      | Rows without cards need care on the dense app pages                | Glass is a common style; it needs the daylight behind it            | Soft edges are weak by nature, so every state also needs a second sign |
+What happened to the ten problems:
 
-**Recommendation: Atlas.** Its picture says what Kyro does: customers' questions, and one name among them.
-
-**Third round.** The owner prefers Vitrine and asked to see it on the original layout too. `/theme-preview/compare` shows both side by side at a real screen width; scrolling one scrolls the other. On the original layout the glass is in the bar, the signs and the highlighted words of the headline, and the walk-through rises flat as it is scrolled to.
-
-### Sources
-
-- The globe follows the idea of "Globe Type Study" (MengTo, MIT): https://21st.dev/@mengto/components/globe-study
-- The leaning panes follow "Animated 3D Perspective Hero with Floating Glass Layers": https://21st.dev/@themeocean/components/animated-3d-perspective-hero-with-floating-glass-layers
-
-Both are written again by hand, without a new dependency.
-
-Sites studied for the category: geooptimizer.ai, geoptie.com, optimizegeo.ai, geoptimizer.io. Taken: plain, specific words and evidence near the top. Avoided: their navy gradients, white with Geist, black with purple, and paper with amber. geooptimizerai.org answered with a bot check and was not seen.
-
-## 3. Checks on the previews
-
-Measured on the production build:
-
-- No sideways overflow at 1440, 1024 (landing pages), 768 and 390 px, and no text on a solid ground below WCAG AA. Text on glass was calculated against the brightest and darkest parts of the background.
-- The first 12 Tab stops of each theme have a visible focus ring.
-- Under reduced motion only colours change; nothing moves.
-- Each scene comes to rest and then moves only with the pointer or the scroll. On the development machine all run at about 60 frames a second; with the processor slowed four times, Atlas runs at 22 to 26 and the others at 40 or more.
+| Problem | Now |
+| --- | --- |
+| 1. The look belongs to no product | Petrol, daylight and glass; Mona Sans |
+| 2. Every dashboard card has the same weight | Twelve columns; the score is first and largest |
+| 3. The band is small grey text | Still below the score, and shown as a bar in the landing sample |
+| 4. Mixed icons | One set in `components/icon.tsx` |
+| 5. Text is too small | Not changed on dense tables |
+| 6. Values outside the tokens | Colours, corners and shadows come from the tokens; font sizes are still set per screen |
+| 7. No loading or error pages | Loading frame, error pages, and a message when the server does not answer |
+| 8. Buttons do not react | Press and hover on all buttons |
+| 9. Tables on phones | Scroll inside their pane; not redesigned |
+| 10. Empty login page, half-empty add-ons card | Login sits on the daylight; the add-ons card is gone (D-127) |

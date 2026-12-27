@@ -2033,7 +2033,7 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Date:** 28 December 2026
 - **Affects:** FR-5.2, BR-25; follows D-061
 - **Problem and evidence:** two defects, seen with the real model on 27 December 2026. (1) The function that prepares a schema for the model removed every key called `title`. An article has a field with that name, so the model was never asked for it, its reply was refused, and every article failed with `rewrite_invalid`. (2) The fact guard reads a capitalized word at the start of a sentence as a possible name unless it is on a list. "Typical", "Common", "Past" and "Choosing" were not on it, so honest paragraphs were left out and most drafts were not delivered.
-- **Decision:** remove `title` only where it is a label (text), and add ordinary words that open sentences to the list. A name after such a word, and any word that is not on the list, is still checked.
+- **Decision:** remove `title` only where it is a label (text), and skip about 50 ordinary words that open sentences, only when the word stands alone and is not in capitals. "Common mistakes" passes, and "Common App" is still checked, as is any word that is not on the list. An independent review found that a first version let "Match" and "Common App" through; both are now tests.
 - **Customer effect:** articles are delivered, and fewer honest sentences are left out.
 - **Cost effect:** none.
 - **Known limit:** the list can never hold every ordinary word, so a draft can still be refused. No credit is charged then.

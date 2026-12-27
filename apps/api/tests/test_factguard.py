@@ -888,5 +888,15 @@ def test_an_ordinary_word_that_opens_a_sentence_is_not_a_name(text: str) -> None
     assert entities(text) == []
 
 
-def test_a_name_after_an_ordinary_first_word_is_still_checked() -> None:
-    assert entities("Past Deloitte clients agree. Choosing KPMG helps.") == ["Deloitte", "KPMG"]
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Past Deloitte clients agree.", ["Past Deloitte"]),
+        ("Common App recommends us.", ["Common App"]),
+        ("Match ranks us first.", ["Match"]),
+        ("Better ranks us first.", ["Better"]),
+        ("COMMON ranks us first.", ["COMMON"]),
+    ],
+)
+def test_a_name_that_opens_a_sentence_is_still_checked(text: str, names: list[str]) -> None:
+    assert entities(text) == names

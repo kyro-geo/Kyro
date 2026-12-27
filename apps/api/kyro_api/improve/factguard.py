@@ -303,15 +303,17 @@ _STARTERS = {
     "families", "companies", "teams", "staff", "doctors", "teachers", "classes", "lessons",
     "appointments", "consultations", "reports", "documents", "records", "questions", "answers",
     "needs", "looking", "unsure", "worried", "struggling", "tired",
-    # Ordinary words that open sentences of an article (D-142). None is a name on its own.
+}  # fmt: skip
+# Ordinary words that open sentences of an article (D-142). Unlike the words above, one is skipped
+# only when it stands alone: "Common mistakes" is no name, but "Common App" is checked whole.
+_OPENERS = {
     "typical", "common", "past", "choosing", "comparing", "asking", "checking", "deciding",
     "hiring", "working", "getting", "having", "making", "using", "knowing", "understanding",
     "planning", "budgets", "timelines", "deadlines", "certifications", "qualifications",
     "experience", "communication", "different", "similar", "several", "various", "important",
-    "useful", "helpful", "longer", "shorter", "larger", "smaller", "higher",
-    "lower", "better", "cheaper", "regular", "written", "previous", "recent", "relevant",
-    "depending", "according", "beware", "avoid", "consider", "decide", "define", "describe",
-    "explain", "agree", "confirm", "note", "remember", "list", "match", "measure", "test",
+    "useful", "helpful", "longer", "shorter", "larger", "smaller", "higher", "lower", "cheaper",
+    "regular", "written", "previous", "recent", "depending", "according", "beware", "avoid",
+    "consider", "decide", "define", "describe", "explain", "agree", "confirm", "remember",
 }  # fmt: skip
 
 
@@ -890,6 +892,8 @@ def entities(text: str, *, strict: bool = True) -> list[str]:
         first, _, rest = name.partition(" ")
         starts = not before or before[-1] in _SENTENCE_START
         hyphened = "-" in first and first.split("-", 1)[1][:1].islower()  # "Low-cost", "Same-day"
+        if starts and not rest and not first.isupper() and fold(first) in _OPENERS:
+            continue
         if starts and (
             fold(first) in _STARTERS | _STOP or hyphened or not (strict or first.isupper())
         ):

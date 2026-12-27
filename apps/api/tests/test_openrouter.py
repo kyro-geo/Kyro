@@ -78,6 +78,32 @@ def test_failures_inside_a_200_reply(body: dict[str, Any], code: str) -> None:
     assert failure.value.code == code
 
 
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (401, "provider_access_denied"),
+        (402, "provider_quota"),
+        (429, "provider_rate_limit"),
+        (400, "provider_refused_request"),
+        (503, "provider_error"),
+    ],
+)
+def test_failures_by_status(status: int, code: str) -> None:
+    with pytest.raises(ProviderError) as failure:
+        call({"error": {"code": status, "message": "x"}}, status)
+    assert failure.value.code == code
+
+
+def test_a_message_in_a_wrong_shape_is_a_failure() -> None:
+    with pytest.raises(ProviderError) as failure:
+        call(reply(choices=[{"finish_reason": "stop", "message": "x"}]))
+    assert failure.value.code == "rewrite_invalid"
+
+
+def test_the_links_keep_the_names_of_the_screens() -> None:
+    assert assistant.LINKS["blog_writer"] == ("Blog Writer", "/blog-writer")
+
+
 def test_a_model_without_a_price_is_refused() -> None:
     with pytest.raises(ProviderError):
         OpenRouter("test-key", "some/model")
@@ -88,6 +114,8 @@ def test_the_assistant_uses_only_the_openrouter_key() -> None:
         return Settings(_env_file=None, **keys)
 
     assert assistant.get_writer(settings(openrouter_api_key="", anthropic_api_key="a")) is None
+    old = settings(openrouter_api_key="b", assistant_model="claude-haiku-5-5")
+    assert assistant.get_writer(old) is None  # The value before D-143: off, not an error.
     writer = assistant.get_writer(settings(openrouter_api_key="b", assistant_model=MODEL))
     assert isinstance(writer, OpenRouter)
     assert assistant.highest_cost(writer) > 0

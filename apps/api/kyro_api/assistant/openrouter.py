@@ -68,7 +68,11 @@ class OpenRouter:
         self.price = price_in(PRICES, model)
         self.model = model
         self._api = JsonApi(
-            URL, {"Authorization": f"Bearer {api_key}"}, transport=transport, breaker=breaker
+            URL,
+            {"Authorization": f"Bearer {api_key}"},
+            transport=transport,
+            breaker=breaker,
+            rate_limited=lambda _: True,  # Used-up credits come as 402, not as 429.
         )
 
     def structured(
@@ -114,7 +118,9 @@ class OpenRouter:
         if raw.get("error") or not isinstance(choice, dict) or choice.get("error"):
             raise ProviderError("provider_error", retry=True, usage=usage if usage.known else None,
                                 maybe_billed=True)  # fmt: skip
-        message = choice.get("message") or {}
+        message = choice.get("message")
+        if not isinstance(message, dict):
+            message = {}
         reason = choice.get("finish_reason")
         if reason == "content_filter" or message.get("refusal"):
             raise ProviderError("rewrite_refused", usage=usage)

@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from kyro_api import support
 from kyro_api.assistant import context as contexts
 from kyro_api.assistant import rules
-from kyro_api.assistant.openrouter import OpenRouter
+from kyro_api.assistant.openrouter import PRICES, OpenRouter
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import Brand, limits, own_brand
 from kyro_api.db import Database
@@ -71,7 +71,7 @@ LINKS: dict[str, tuple[str, str]] = {
     "competitors": ("Competitors", "/competitors"),
     "improve_pages": ("Improve Pages", "/improve"),
     "results": ("Results", "/results"),
-    "blog_writer": ("Blog OpenRouter", "/blog-writer"),
+    "blog_writer": ("Blog Writer", "/blog-writer"),
     "page_builder": ("Page Builder", "/page-builder"),
     "off_site": ("Off-Site", "/offsite"),
     "plan_and_billing": ("Plan & billing", "/settings?tab=billing"),
@@ -132,7 +132,12 @@ def _writer(key: str, model: str) -> OpenRouter:
 
 def get_writer(settings: Annotated[Settings, Depends(get_settings)]) -> OpenRouter | None:
     key = settings.openrouter_api_key.get_secret_value()
-    return _writer(key, settings.assistant_model) if key else None
+    if not key:
+        return None
+    if settings.assistant_model not in PRICES:  # Its cost could not be limited: off, not a 500.
+        log.error("assistant_model_without_price", model=settings.assistant_model)
+        return None
+    return _writer(key, settings.assistant_model)
 
 
 def get_spend_guard(

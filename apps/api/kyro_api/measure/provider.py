@@ -179,7 +179,7 @@ def status_error(
         body = None
     if status in (401, 403):
         return ProviderError("provider_access_denied")
-    if status == 429 and not rate_limited(body):
+    if status == 402 or (status == 429 and not rate_limited(body)):
         return ProviderError("provider_quota")  # Waiting does not help: the team must act.
     if status == 429:
         return ProviderError("provider_rate_limit", retry=True, wait=_wait(response))

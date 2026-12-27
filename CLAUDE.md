@@ -231,7 +231,7 @@ Build everything in the SRS, but in an order that gets a **sellable product earl
 - Improve Pages: diagnosis, Fix first, evidence store, rewrite with the fact guard, export and pull request, live-change detection, Measure tab.
 - Results with held-out verdicts.
 - Weekly email.
-- Billing: Stripe and Safepay, trial, upgrade and downgrade, top-ups.
+- Billing: Stripe and Safepay, upgrade and downgrade, top-ups.
 - Settings, all tabs.
 - Public site: landing page, pricing, Documentation, plus the legal pages (Section 8).
 - The internal admin console (Section 8).
@@ -345,7 +345,7 @@ The first goal is an end-to-end slice that gives real value on a real site: URL 
 | **5. Competitors** | Chips with plan counter; competitor crawl and scoring; Share of Voice snapshot and 8-week trend with the Chart/Table toggle (Algorithm 16); Where they win; topic gaps; Optimize routing; shared statuses. | FT-102 fixture passes; values trace to stored answers |
 | **6. Improve Pages** | Diagnosis and the free Fix first; evidence store; context packs; rewrite with the fact guard, key-point check and edit validation; FAQ and JSON-LD; export and pull request; live-change detection and stale-edit check; Measure tab. | Fact-guard catch rate and schema validity meet targets; the pull request never touches the default branch |
 | **7. Results** | Held-out assignment when a change is created; weekly verdicts with correction for many tests; Results page with a plain explanation; dashboard summary. | Fixture verdicts match a hand calculation; "Too early" shown under 3 snapshots |
-| **8. Billing and account** | Stripe and Safepay checkout and webhooks (Stripe test mode for the demo); trial; yearly billing; upgrade and downgrade rules; top-ups and add-ons; invoices; grace emails; Plan & billing and Usage tabs; Connections, Notifications, Security & data; history retention. | Webhook replay and double-delivery tests pass; prorations correct |
+| **8. Billing and account** | Stripe and Safepay checkout and webhooks (Stripe test mode for the demo); yearly billing; upgrade and downgrade rules; top-ups and add-ons; invoices; grace emails; Plan & billing and Usage tabs; Connections, Notifications, Security & data; history retention. | Webhook replay and double-delivery tests pass; prorations correct |
 | **9. Public site, email, legal** | Landing page; pricing from the plans configuration with USD/PKR and Monthly/Yearly toggles; Documentation; blog; Terms, Privacy, Refund and Cookie pages; weekly email; launch checklist (Section 8). | Launch line met: ready for first paying customers |
 | **10. Blog Writer** | Topics table, brief, generation, Write my own, editor with side panel, output, live detection. | Catch rate on articles; credit charging correct |
 | **11. Off-Site** | Citation gaps and Listing workspace; Reddit panel with Visibility Score; reply workspace; reviews; weekly changes; monthly draft caps. | No Reddit fetch anywhere in the code; all draft checks enforced |
@@ -513,7 +513,7 @@ Annual prices: Starter $190, Pro $490, Agency $990 (2 months free). On Agency, q
 **Extras:**
 - **Top-ups:** 10 credits for $5 / Rs 1,400, valid 12 months, spent after the monthly credits.
 - **Extra questions:** 25 more for $15 / Rs 2,999 a month.
-- **Trial:** 14 days of Starter, no card needed. On day 15 the account drops to Free unless a plan is chosen; data and history are kept.
+- **No free trial** (D-138): a new account is on Free. Starter, Pro and Agency start only when their payment is confirmed.
 - **Cancellation:** any time, no minimum term or fee; access continues to the end of the paid period, then Free.
 - **Probing:** each prompt is re-checked once a week on every engine in the plan (about one-seventh of the prompts each day), plus one more run when an answer flips or the mention rate is 20–80%. That averages about 1.3 runs a week, not 2.
 - **Spot-checks:** re-run up to 5 pinned prompts on all the plan's engines at once; they reset monthly.

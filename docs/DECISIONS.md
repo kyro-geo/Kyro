@@ -2015,3 +2015,15 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Customer effect:** good for a demonstration and tests, not for paying customers. The launch line needs a server (Q-006).
 - **Cost effect:** none.
 - **Reversible:** yes: run the same programs on a server, then change `API_URL` on Vercel and the webhook addresses.
+
+## D-141: An article has its contents beside the text, and a password can be shown
+
+- **Date:** 27 December 2026
+- **Affects:** FR-9.7, the sign-in pages; follows D-130 and D-137
+- **Problem and evidence:** an article was one narrow column in the middle of a wide screen, straight on the striped background, with no way to see or reach its parts. Nielsen Norman Group advises a contents list in a side rail that stays in view and marks the current part, and a list in the page itself on a phone. Ahrefs puts the author, date and reading time under the title and a contents list before the text. On the sign-in pages a typing mistake in a password could not be seen.
+- **Options:** A) only widen the column, which makes lines too long to read; B) contents on the left, the text on a pane, the next step on the right.
+- **Decision:** B. The title, summary and cover open the page side by side. The text is 18 px with about 70 characters in a line. Below 1180 px the next step stands under the text; below 860 px everything is one column. Password fields on the sign-in, sign-up and reset pages have a button that shows the password. It starts hidden.
+- **Customer effect:** articles are easier to scan and read, and passwords are easier to type.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

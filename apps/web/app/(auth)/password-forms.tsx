@@ -6,6 +6,7 @@ import { useActionState } from "react";
 import { requestReset, resetPassword, type AuthState } from "./actions";
 import { keepFields } from "./auth-form";
 import styles from "./auth.module.css";
+import { PasswordInput } from "./password-input";
 
 function Failure({ message }: { message?: string }) {
   if (!message) return null;
@@ -69,10 +70,9 @@ export function ResetForm() {
       <p className="muted">Every other device is signed out when you save it.</p>
       <form action={action} onSubmit={keepFields(action)}>
         <label htmlFor="password">New password</label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="new-password"
           minLength={10}
           maxLength={72}
@@ -83,10 +83,9 @@ export function ResetForm() {
           10 or more characters.
         </p>
         <label htmlFor="confirm">Type it again</label>
-        <input
+        <PasswordInput
           id="confirm"
           name="confirm"
-          type="password"
           autoComplete="new-password"
           minLength={10}
           maxLength={72}

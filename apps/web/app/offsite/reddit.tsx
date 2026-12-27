@@ -1,4 +1,4 @@
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { Info } from "@/components/info";
 import type { OffsiteAllowance, RedditPanel } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -90,6 +90,7 @@ export function RedditSection(props: {
           </a>
         )}
       </div>
+      <MoreLocked count={reddit.more_locked} one="cited thread" many="cited threads" />
     </Section>
   );
 }

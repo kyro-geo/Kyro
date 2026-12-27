@@ -66,8 +66,19 @@ export async function saveQuestions(_: FormState, form: FormData): Promise<FormS
     .filter((question) => question.text);
   if (!questions.length) return { error: "Choose at least one question." };
   const saved = await api<QuestionList>("PUT", `${brandPath(form)}/prompts`, { questions });
-  if (!saved.ok) return { error: saved.problem.message };
-  if (saved.data.can_measure) {
+  if (!saved.ok) return { error: saved.problem.message, upgrade: saved.status === 402 };
+  return measure(form, saved.data);
+}
+
+/** Free: nothing to save, because the recommended questions are asked as they are. */
+export async function startAnalysis(_: FormState, form: FormData): Promise<FormState> {
+  const list = await api<QuestionList>("GET", `${brandPath(form)}/prompts`);
+  if (!list.ok) return { error: list.problem.message };
+  return measure(form, list.data);
+}
+
+async function measure(form: FormData, list: QuestionList): Promise<FormState> {
+  if (list.can_measure) {
     const started = await api<Brand>("POST", `${brandPath(form)}/measure`);
     if (!started.ok) return { error: started.problem.message };
     redirect("/setup");

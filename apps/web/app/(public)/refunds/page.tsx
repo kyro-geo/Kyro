@@ -18,9 +18,8 @@ export default function RefundsPage() {
 
       <h2>Try before you pay</h2>
       <p>
-        A new account gets a free Starter trial with no card, once per email address and website
-        domain. The trial length is shown on the <Link href="/pricing">pricing page</Link>. When it
-        ends, the account moves to the Free plan unless you choose a plan.
+        The Free plan needs no card and does not end. What it includes is on the{" "}
+        <Link href="/pricing">pricing page</Link>.
       </p>
 
       <h2>Cancelling</h2>

@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import jobs, terms
 from kyro_api.auth import CurrentUser
-from kyro_api.billing.plans import claim_free_scan, release_free_scans, start_trial
+from kyro_api.billing.plans import claim_free_scan, release_free_scans
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
@@ -34,6 +34,7 @@ from kyro_api.text import is_plain, text_key
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
+REVIEW = "question_review"  # Free asks the recommended questions as they are (FR-2.12).
 
 router = APIRouter(prefix="/api/brands", tags=["brands"])
 Queue = Annotated[jobs.Queue, Depends(jobs.get_queue)]
@@ -174,6 +175,7 @@ class QuestionList(BaseModel):
     ideas: list[Idea]
     limit: int
     can_measure: bool  # False when this server has no engine to ask.
+    can_edit: bool  # False on Free: the recommended questions are asked as they are (FR-2.12).
 
 
 def limits(connection: Connection, user: UUID) -> Entitlements:
@@ -257,9 +259,6 @@ def create_brand(
     with connection.transaction():
         # One change at a time for each account, so two clicks cannot pass the limit together.
         connection.execute("select private.lock_account(%s)", (user,))
-        # BR-48, D-076: the first brand starts the trial, so it is set up with Starter's limits.
-        if start_trial(connection, user, domain, now=datetime.now(UTC)):
-            plan = limits(connection, user)
         if body.accept_terms:
             terms.accept(connection, user)
         live = connection.execute(
@@ -551,7 +550,8 @@ def list_prompts(
     connection: Database,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
-    pool = limits(connection, user).limit("questions") or 0
+    rights = limits(connection, user)
+    pool = rights.limit("questions") or 0
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         elsewhere = questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
@@ -571,6 +571,7 @@ def list_prompts(
         # What this brand may use: on Agency, the pool minus the other brands' questions.
         limit=max(0, pool - elsewhere),
         can_measure=bool(engines_for(connection, user, settings)),
+        can_edit=rights.allows(REVIEW),
     )
 
 
@@ -601,11 +602,13 @@ def save_prompts(
     queue: Queue,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
-    """Replaces the list before the first measurement."""
+    """Replaces the list before the first measurement. Free asks the recommended questions, so
+    choosing others and writing your own start on Starter (FR-2.12)."""
+    rights = limits(connection, user)
+    rights.require(REVIEW)
     asked = [NewQuestion(text=q) if isinstance(q, str) else q for q in body.questions]
     wanted = len({normalized(question.text) for question in asked})
     ours = {normalized(s.text): s for s in _suggestions(brand)}
-    rights = limits(connection, user)
     with user_transaction(connection, user):
         elsewhere = questions_elsewhere(connection, user, brand.id)
         rights.require_room("questions", elsewhere, wanted, code="question_limit")

@@ -44,13 +44,16 @@ test("the toggles are links that keep the other choice", () => {
   ).toBe("true");
 });
 
-test("the pricing page has the trial and test-mode lines, the landing page does not", () => {
+test("the pricing page has the start and test-mode lines, the landing page does not", () => {
   render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/" />);
-  expect(document.body.textContent).not.toMatch(/14-day|Test mode|credits and add-ons/);
+  expect(document.body.textContent).not.toMatch(
+    /its payment is confirmed|Test mode|credits and add-ons/,
+  );
   cleanup();
   render(<PricingSection catalog={CATALOG} currency="USD" period="month" path="/pricing" notes />);
   expect(screen.queryByText("Credits per action")).toBeNull();
-  expect(document.body.textContent).toContain("14-day Starter trial with no card");
+  expect(document.body.textContent).toContain("Free needs no card and does not end.");
+  expect(document.body.textContent).not.toMatch(/trial/i);
   expect(document.body.textContent).toContain("Test mode: no real payment is taken yet.");
 });
 

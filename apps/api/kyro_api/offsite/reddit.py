@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import Input, OwnBrand
+from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.offsite import answers
@@ -59,6 +59,7 @@ class RedditPanel(BaseModel):
     tracked_answers: int
     subreddits: list[Subreddit]
     threads: list[ThreadRow]
+    more_locked: int  # Threads that a bigger plan shows.
     data_as_of: datetime | None
 
 
@@ -100,15 +101,18 @@ def cited_threads(
 
 @router.get("/reddit", operation_id="getRedditPanel", responses=responses(401, 403, 404))
 def get_reddit_panel(brand: OwnBrand, user: CurrentUser, connection: Database) -> RedditPanel:
-    """FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made."""
-    window, found = cited_threads(connection, user, brand.id)
+    """FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made. Free sees
+    the top 3, as for the citation gaps."""
+    window, every = cited_threads(connection, user, brand.id)
+    found = every[: limits(connection, user).limit("offsite_gaps_shown")]
     with user_transaction(connection, user):
         tasks = _tasks(connection, brand.id)
     return RedditPanel(
         week=window.weeks[0] if window.weeks else None, tracked_answers=len(window.latest),
         subreddits=[Subreddit(name=c.name, citations=c.citations, threads=c.threads)
                     for c in communities(found)],
-        threads=[_row(t, tasks.get(t.key)) for t in found], data_as_of=window.data_as_of,
+        threads=[_row(t, tasks.get(t.key)) for t in found],
+        more_locked=len(every) - len(found), data_as_of=window.data_as_of,
     )  # fmt: skip
 
 

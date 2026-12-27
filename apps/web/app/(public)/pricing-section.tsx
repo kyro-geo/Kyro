@@ -8,7 +8,6 @@ import {
   type Period,
   PROVIDER,
   priceLine,
-  trialPlan,
   yearlySaving,
 } from "@/lib/pricing";
 import { planQuery } from "@/lib/plan-choice";
@@ -27,7 +26,7 @@ const FEATURED = "pro";
 
 /**
  * Pricing (FR-9.4, FT-105, D-127, D-130): USD/PKR and Monthly/Yearly toggles, one table of the plans
- * and their features (cards on a small screen), and the trial line. Credit costs and add-ons are in the Documentation. The
+ * and their features (cards on a small screen). Credit costs and add-ons are in the Documentation. The
  * toggles are links, so they work without JavaScript, and every number comes from the plans
  * configuration.
  */
@@ -42,7 +41,7 @@ export function PricingSection({
   currency: Currency;
   period: Period;
   path: string;
-  /** The test-mode and trial lines. The landing page leaves them to the pricing page. */
+  /** The test-mode line and how a plan starts. The landing page leaves them to the pricing page. */
   notes?: boolean;
 }) {
   if (!catalog)
@@ -55,7 +54,6 @@ export function PricingSection({
     const query = new URLSearchParams({ currency, period, ...changes });
     return `${path}?${query.toString()}#pricing`;
   };
-  const trial = trialPlan(catalog);
   const paid = catalog.plans.filter((p) => p.rank > 0);
   const saving = paid.map((p) => yearlySaving(p, currency)).find(Boolean);
   const plans = catalog.plans.map((plan) => {
@@ -127,10 +125,10 @@ export function PricingSection({
           </li>
         ))}
       </ul>
-      {notes && trial && (
+      {notes && (
         <p className={styles.aside}>
-          Every account starts with a {trial.trial_days}-day {trial.name} trial with no card. After
-          that you choose a plan, or stay on {catalog.plans[0]?.name ?? "Free"} and keep your data.
+          {catalog.plans[0]?.name ?? "Free"} needs no card and does not end. A paid plan starts when
+          its payment is confirmed. You can upgrade, downgrade or cancel at any time.
         </p>
       )}
     </>

@@ -26,6 +26,7 @@ const list: QuestionList = {
   ],
   limit: 3,
   can_measure: true,
+  can_edit: true,
 };
 const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 

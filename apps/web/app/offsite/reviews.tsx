@@ -1,4 +1,4 @@
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { Info } from "@/components/info";
 import type { OffsiteAllowance, Reviews } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -108,6 +108,7 @@ export function ReviewsSection(props: {
           </div>
         ) : null;
       })()}
+      <MoreLocked count={reviews.more_locked} one="review platform" many="review platforms" />
     </Section>
   );
 }

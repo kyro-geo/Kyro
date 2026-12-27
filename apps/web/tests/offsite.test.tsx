@@ -60,12 +60,14 @@ const noReddit: RedditPanel = {
   tracked_answers: 50,
   subreddits: [],
   threads: [],
+  more_locked: 0,
   data_as_of: "2026-12-15T10:00:00Z",
 };
 const noReviews: Reviews = {
   week: "2026-12-14",
   tracked_answers: 50,
   rows: [],
+  more_locked: 0,
   data_as_of: "2026-12-15T10:00:00Z",
 };
 const summary: OffsiteSummary = {

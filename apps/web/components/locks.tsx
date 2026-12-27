@@ -22,6 +22,16 @@ export function LockedButton({ lock, children }: { lock: Lock; children: ReactNo
   );
 }
 
+/** Rows that the server kept back on this plan (Free sees the top 3). */
+export function MoreLocked({ count, one, many }: { count: number; one: string; many: string }) {
+  return count > 0 ? (
+    <p className="note info">
+      <Icon name="lock" size={15} /> {count} more {count === 1 ? one : many} and drafting start on a
+      paid plan. <Link href="/settings?tab=billing">See plans</Link>
+    </p>
+  ) : null;
+}
+
 /** The note at the top of a screen that is partly locked on this plan. */
 export function LockNote({ lock, children }: { lock: Lock; children: ReactNode }) {
   return (

@@ -1351,7 +1351,7 @@
           "brands"
         ],
         "summary": "Save Prompts",
-        "description": "Replaces the list before the first measurement.",
+        "description": "Replaces the list before the first measurement. Free asks the recommended questions, so\nchoosing others and writing your own start on Starter (FR-2.12).",
         "operationId": "savePrompts",
         "security": [
           {
@@ -10108,7 +10108,7 @@
           "offsite"
         ],
         "summary": "Get Reddit Panel",
-        "description": "FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.",
+        "description": "FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made. Free sees\nthe top 3, as for the citation gaps.",
         "operationId": "getRedditPanel",
         "security": [
           {
@@ -10286,7 +10286,7 @@
           "offsite"
         ],
         "summary": "Get Reviews",
-        "description": "FR-7.2: every platform traces to a cited review page.",
+        "description": "FR-7.2: every platform traces to a cited review page. Free sees the top 3, as for the\ncitation gaps.",
         "operationId": "getReviewPlatforms",
         "security": [
           {
@@ -22365,6 +22365,10 @@
           "can_measure": {
             "type": "boolean",
             "title": "Can Measure"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
           }
         },
         "type": "object",
@@ -22372,7 +22376,8 @@
           "questions",
           "ideas",
           "limit",
-          "can_measure"
+          "can_measure",
+          "can_edit"
         ],
         "title": "QuestionList"
       },
@@ -22568,6 +22573,10 @@
             "type": "array",
             "title": "Threads"
           },
+          "more_locked": {
+            "type": "integer",
+            "title": "More Locked"
+          },
           "data_as_of": {
             "anyOf": [
               {
@@ -22587,6 +22596,7 @@
           "tracked_answers",
           "subreddits",
           "threads",
+          "more_locked",
           "data_as_of"
         ],
         "title": "RedditPanel"
@@ -23030,6 +23040,10 @@
             "type": "array",
             "title": "Rows"
           },
+          "more_locked": {
+            "type": "integer",
+            "title": "More Locked"
+          },
           "data_as_of": {
             "anyOf": [
               {
@@ -23048,6 +23062,7 @@
           "week",
           "tracked_answers",
           "rows",
+          "more_locked",
           "data_as_of"
         ],
         "title": "Reviews"

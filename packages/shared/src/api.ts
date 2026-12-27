@@ -352,7 +352,8 @@ export interface paths {
         get: operations["listPrompts"];
         /**
          * Save Prompts
-         * @description Replaces the list before the first measurement.
+         * @description Replaces the list before the first measurement. Free asks the recommended questions, so
+         *     choosing others and writing your own start on Starter (FR-2.12).
          */
         put: operations["savePrompts"];
         post?: never;
@@ -1882,7 +1883,8 @@ export interface paths {
         };
         /**
          * Get Reddit Panel
-         * @description FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.
+         * @description FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made. Free sees
+         *     the top 3, as for the citation gaps.
          */
         get: operations["getRedditPanel"];
         put?: never;
@@ -1922,7 +1924,8 @@ export interface paths {
         };
         /**
          * Get Reviews
-         * @description FR-7.2: every platform traces to a cited review page.
+         * @description FR-7.2: every platform traces to a cited review page. Free sees the top 3, as for the
+         *     citation gaps.
          */
         get: operations["getReviewPlatforms"];
         put?: never;
@@ -5478,6 +5481,8 @@ export interface components {
             limit: number;
             /** Can Measure */
             can_measure: boolean;
+            /** Can Edit */
+            can_edit: boolean;
         };
         /** Questions */
         Questions: {
@@ -5542,6 +5547,8 @@ export interface components {
             subreddits: components["schemas"]["Subreddit"][];
             /** Threads */
             threads: components["schemas"]["ThreadRow"][];
+            /** More Locked */
+            more_locked: number;
             /** Data As Of */
             data_as_of: string | null;
         };
@@ -5692,6 +5699,8 @@ export interface components {
             tracked_answers: number;
             /** Rows */
             rows: components["schemas"]["ReviewRow"][];
+            /** More Locked */
+            more_locked: number;
             /** Data As Of */
             data_as_of: string | null;
         };

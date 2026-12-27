@@ -154,11 +154,15 @@ Who will review the Terms, Privacy, Refund and Cookie pages? Who will confirm th
 - Also for the review: Kyro keeps a SHA-256 hash of each address and domain that had a trial, after the account is deleted, so that the trial is not repeated (D-076). The Privacy Policy must say so.
 
 ### Q-011: How should repeat trials be limited?
+**Answered 27 December 2026:** there is no trial (D-138).
+
 The SRS refuses a second trial only for the same email address.
 - **Recommended:** also one trial per website domain.
 - **Default:** as recommended.
 
 ### Q-013: May a Free account edit its suggested questions?
+**Answered 27 December 2026:** no. What the plan table locks is locked (D-138).
+
 Table 3.3 says Free has no question review: Free measures 10 recommended questions. The Phase 1 setup lets every account edit the 10 questions before the first measurement, and Phase 2 keeps that. Editing costs nothing: the limit of 10 questions is enforced either way.
 - **Recommended:** keep it. Owners know which questions their customers ask, and a better question gives a truer snapshot.
 - **Default:** kept until the full setup flow of Phase 3, which then follows the answer. If there is no answer by then, Free skips the review as the SRS says.

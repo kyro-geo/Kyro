@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { StatusTag } from "@/components/tags";
 import type {
   Brand,
@@ -20,7 +19,6 @@ import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
 import { failed, Section } from "./section";
 import { ListingWorkspace } from "./workspace";
-import { Icon } from "@/components/icon";
 import { Info } from "@/components/info";
 
 type Loaded<T> = T | "error";
@@ -193,13 +191,7 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
           </div>
         ) : null;
       })()}
-      {gaps.more_locked > 0 && (
-        <p className="note info">
-          <Icon name="lock" size={15} /> {gaps.more_locked} more citation{" "}
-          {gaps.more_locked === 1 ? "gap" : "gaps"} and drafting start on a paid plan.{" "}
-          <Link href="/settings?tab=billing">See plans</Link>
-        </p>
-      )}
+      <MoreLocked count={gaps.more_locked} one="citation gap" many="citation gaps" />
     </Section>
   );
 }

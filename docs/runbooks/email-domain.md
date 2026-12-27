@@ -39,7 +39,7 @@ In Resend, open Webhooks > Add endpoint:
 Copy the signing secret into `RESEND_WEBHOOK_SECRET`. A permanent bounce or a spam complaint stops every non-billing email to that address until the customer changes it. A temporary bounce changes nothing.
 
 ## 5. Check it works
-1. Sign in on the main database with a test account on a paid plan or the trial.
+1. Sign in on the main database with a test account on a paid plan.
 2. Confirm the email: a payment in Stripe test mode sends a receipt.
 3. Look at the received email's headers: `spf=pass`, `dkim=pass` and `dmarc=pass` must be shown.
 4. In Resend, send a test to `bounced@resend.dev`. The webhook must answer 200, and the account's Settings > Notifications must show the bounce notice.

@@ -87,7 +87,13 @@ describe("AI Queries numbers", () => {
 describe("AI Queries screen", () => {
   const base = {
     brand,
-    questions: { questions: [question("a", true)], limit: 15, ideas: [], can_measure: true },
+    questions: {
+      questions: [question("a", true)],
+      limit: 15,
+      ideas: [],
+      can_measure: true,
+      can_edit: true,
+    },
     checks: [],
     claims: [],
     engines: ["chatgpt"],

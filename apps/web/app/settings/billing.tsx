@@ -361,8 +361,10 @@ export function BillingTab({
               {current.name} until then.
             </li>
             <li>
-              Questions above {(target.limits as Record<string, number | null>).questions ?? 0} are
-              paused, not deleted.
+              Questions above {(target.limits as Record<string, number | null>).questions ?? 0} and
+              competitors above{" "}
+              {(target.limits as Record<string, number | null>).competitors_per_brand ?? 0} for each
+              brand are paused, not deleted.
             </li>
             {live.length > targetBrands && (
               <li>

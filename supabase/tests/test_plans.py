@@ -95,7 +95,7 @@ def test_limits(connection: Connection) -> None:
         assert [plans[plan][1][feature] for plan in order] == [free, "full", "full", "full"]
     three = ["chatgpt", "gemini", "perplexity"]
     assert [plans[plan][2] for plan in order] == [["gemini"], three, *[[*three, "claude"]] * 2]
-    assert [plans[plan][3] for plan in order] == [0, 14, 0, 0]
+    assert [plans[plan][3] for plan in order] == [0, 0, 0, 0]  # D-138: no trial
     assert not any(plans[plan][4] for plan in order), "nothing is sold yet (D-019, Q-007)"
 
 

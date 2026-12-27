@@ -468,10 +468,12 @@ def generate_edits(
     """API-10: rewrite the task's passage. Reserves 2 credits now; they are charged only when
     edits are delivered, and released if nothing usable comes back. The same idempotency key
     returns the same job."""
+    rights = limits(connection, user)
+    rights.require("improve_fixes")
     if not settings.anthropic_api_key.get_secret_value():
         raise problem(503, "writer_unavailable", "Rewriting is not switched on yet.")
     job_id = start(
-        connection, limits(connection, user), brand_id=brand.id, task_id=task_id,
+        connection, rights, brand_id=brand.id, task_id=task_id,
         key=body.idempotency_key,
     )  # fmt: skip
     current = _job(connection, brand.id, job_id)

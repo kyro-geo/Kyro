@@ -48,7 +48,7 @@ For each business, on the main database, as the team member running the pilot, w
 
 1. Sign up with the owner's own email, confirm it, and enter the website. Write down the time the URL was entered: evaluation 12 measures from it.
 2. Go through setup with the owner. Keep the suggested questions the owner agrees their customers ask; aim for the plan's full number. Add up to 5 competitors the owner names.
-3. Put the account on the plan the pilot needs. Spread the businesses over Starter, Pro and Agency so evaluation 10 has every paid plan. The 14-day Starter trial ends before the pilot does, so every paid plan, Starter included, goes through Stripe test-mode checkout with Stripe's test card (Q-016), never a real charge. The admin console grants credits, not plans.
+3. Put the account on the plan the pilot needs. Spread the businesses over Starter, Pro and Agency so evaluation 10 has every paid plan. Every paid plan, Starter included, goes through Stripe test-mode checkout with Stripe's test card (Q-016), never a real charge. The admin console grants credits, not plans.
 4. Connect Google (Settings > Connections) with the owner's own Google account.
 5. If the site is on GitHub, connect the GitHub App on the one repository the owner picks. Otherwise the owner exports fixes as text.
 6. Record in the private pilot list: the business, the plan, the site's platform, the date enrolled. Never record it in this repository.

@@ -22,7 +22,6 @@ def on_starter(db: Connection, headers: dict[str, str]) -> None:
     user = jwt.decode(headers["Authorization"].split()[1], options={"verify_signature": False})[
         "sub"
     ]
-    # On a fresh database the first brand of a domain starts its own trial (BR-51): replace it.
     db.execute("delete from subscriptions where user_id = %s", (user,))
     insert(
         db, "subscriptions", user_id=user, plan_id="starter", status="trialing",

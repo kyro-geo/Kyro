@@ -18,7 +18,7 @@ import {
   type SiteReadiness,
   type Visibility,
 } from "@/lib/api";
-import { lockFor } from "@/lib/locks";
+import { type Lock, lockFor } from "@/lib/locks";
 
 import { GoogleSection } from "./google";
 import type { DashboardView, Rival } from "./view";
@@ -31,6 +31,8 @@ export type Dashboard = {
   props: ComponentProps<typeof DashboardView>;
   /** There are Google numbers, so choosing their period makes sense. */
   hasPeriod: boolean;
+  /** The plan that has the PDF report, when this one does not. */
+  reportLock: Lock | null;
   /** Something is still being measured or checked: the page reloads itself. */
   busy: boolean;
 };
@@ -85,6 +87,10 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
     !summary.ok && summary.status === 402 && rights.ok && catalog.ok
       ? lockFor(catalog.data.plans, rights.data.features, "google_data")
       : null;
+  const reportLock =
+    rights.ok && catalog.ok
+      ? lockFor(catalog.data.plans, rights.data.features, "pdf_report")
+      : null;
   // The scored answers of every engine that was asked, in the plan's order. Re-runs are shown in AI
   // Queries.
   const order = rights.ok ? rights.data.engines : [];
@@ -102,6 +108,7 @@ export async function loadDashboard(brand: Brand, days: Period = 30): Promise<Da
   };
   return {
     busy: measuring || checking,
+    reportLock,
     hasPeriod: summary.ok && Boolean(summary.data.ga4 ?? summary.data.gsc),
     props: {
       brand,

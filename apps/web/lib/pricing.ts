@@ -199,11 +199,3 @@ export const CREDIT_ACTIONS: Record<string, string> = {
 /** Unknown actions keep a readable name, so a new row in the configuration is still shown. */
 export const actionName = (action: string) =>
   CREDIT_ACTIONS[action] ?? action.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-
-export function trialDays(catalog: Catalog): number {
-  return Math.max(0, ...catalog.plans.map((p) => p.trial_days));
-}
-
-export function trialPlan(catalog: Catalog): Plan | undefined {
-  return catalog.plans.find((p) => p.trial_days > 0);
-}

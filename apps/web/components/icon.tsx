@@ -12,6 +12,7 @@ const PATHS = {
   offsite: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
   settings: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />,
+  admin: <path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6zM9 12l2 2 4-4" />,
   help: (
     <path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.5M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0z" />
   ),

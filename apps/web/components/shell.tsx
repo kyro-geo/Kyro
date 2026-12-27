@@ -5,6 +5,7 @@ import { logOut } from "@/app/(auth)/actions";
 import {
   type AccountProfile,
   type AccountRights,
+  type Admin,
   type AssistantState,
   api,
   type Brand,
@@ -39,7 +40,14 @@ export function initials(name: string | null | undefined, email: string): string
 
 /** Called first by each page, so that the frame's data is read beside the page's own (D-124). */
 export const preloadShell = () =>
-  preload("/account/entitlements", "/account/brands", "/plans", "/account/profile", "/assistant");
+  preload(
+    "/account/entitlements",
+    "/account/brands",
+    "/plans",
+    "/account/profile",
+    "/assistant",
+    "/admin/me",
+  );
 
 /**
  * The frame of the app. The plan tag and the locks come from the server's entitlements, never from
@@ -54,12 +62,13 @@ export async function Shell({
   current: Screen;
   children: ReactNode;
 }) {
-  const [rights, overview, catalog, profile, assistant] = await Promise.all([
+  const [rights, overview, catalog, profile, assistant, admin] = await Promise.all([
     api<AccountRights>("GET", "/account/entitlements"),
     api<BrandOverview>("GET", "/account/brands"),
     api<Catalog>("GET", "/plans"),
     api<AccountProfile>("GET", "/account/profile"),
     brand ? api<AssistantState>("GET", "/assistant") : null,
+    api<Admin>("GET", "/admin/me"), // 404 for everyone who is not on the team (D-038).
   ]);
   const line = overview.ok ? overview.data.brands.find((b) => b.id === brand?.id) : undefined;
   const lockOf = (feature: string) =>
@@ -98,6 +107,12 @@ export async function Shell({
         <Icon name="settings" />
         <span>Settings</span>
       </Link>
+      {admin.ok && (
+        <Link href="/admin" title="Admin panel">
+          <Icon name="admin" />
+          <span>Admin panel</span>
+        </Link>
+      )}
     </>
   );
   return (

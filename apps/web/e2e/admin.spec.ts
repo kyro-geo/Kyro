@@ -45,8 +45,13 @@ test("the admin console: 404 for a customer, then an owner sees and grants", asy
   // A customer finds nothing here: the console does not show that it exists.
   const missing = await page.goto("/admin");
   expect(missing?.status()).toBe(404);
+  // The menu links to the console only for the team: once in the side menu, once in the small one.
+  await page.goto("/help");
+  await expect(page.locator('a[href="/admin"]')).toHaveCount(0);
 
   grantRole(email, "owner");
+  await page.goto("/help");
+  await expect(page.locator('a[href="/admin"]')).toHaveCount(2);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Kyro admin" })).toBeVisible();
   await expect(page.getByText("owner", { exact: true })).toBeVisible();

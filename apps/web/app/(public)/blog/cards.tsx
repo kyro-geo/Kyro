@@ -4,13 +4,15 @@ import { ARTICLES, minutes, type Article } from "@/lib/articles";
 
 import { published } from "../blocks";
 import styles from "../public.module.css";
+import { Picture } from "./pictures";
 
-/** Each article keeps one of three colours, wherever its card appears. */
+/** Each article keeps its drawing and one of three backgrounds, wherever its card appears. */
 export function Art({ article, tag = false }: { article: Article; tag?: boolean }) {
   const tone = ["deep", "warm", "quiet"][ARTICLES.indexOf(article) % 3] ?? "deep";
   return (
     <span className={`${styles.art} ${styles[tone]}`}>
       {tag && <span className={styles.category}>{article.category}</span>}
+      <Picture slug={article.slug} />
     </span>
   );
 }

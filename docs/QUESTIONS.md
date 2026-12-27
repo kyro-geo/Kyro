@@ -206,7 +206,7 @@ Page Builder is built and tested on recorded model replies. It writes nothing fo
   - **Update (23 December 2026, D-104):** the tests, the migration check, `migrate.py`, `grant_admin.py` and the evaluation exports now refuse any database that is not local unless `ALLOW_REMOTE_DATABASE_HOST` names it for one command. The API and the worker are not guarded (staging needs its database), so the advice to remove the hosted address stands.
 
 ### Q-026: What the sign-up rules need from the team (D-113)
-- **Keys:** `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` for the real web address. Until both are on Vercel, the hosted site takes no new accounts (people with an account can sign in). The API needs the secret.
+- **Keys:** `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` for the real web address. **Update, 27 December 2026 (D-133):** the check is off, so sign-up works without the keys and bots are not stopped. Before real customers, set both keys and `HUMAN_CHECK_ENABLED=true` on Vercel and the API.
 - **One free scan for each website:** an owner whose site was already scanned by somebody else must take a paid plan. May support free a domain when the owner proves it is theirs? **Default:** no, and nothing in the product does it.
 - **How many websites a free account may scan:** Kyro stops at 3, so that one person cannot use up the free scan of many other businesses. Is 3 right? **Default:** 3 (`FREE_SCAN_WEBSITES` in `apps/api/kyro_api/billing/plans.py`).
 - **Terms:** when the reviewed legal texts replace the drafts, change the version in `apps/web/lib/terms.ts` and `apps/api/kyro_api/terms.py`. Must existing customers accept again? **Default:** no; Kyro keeps the version each account accepted.

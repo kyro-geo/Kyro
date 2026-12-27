@@ -40,7 +40,7 @@ The main areas of the API:
 - `entitlements.py`: every plan limit and feature gate.
 - `admin.py`: the internal admin console.
 
-Decisions and their reasons are in `docs/DECISIONS.md` (D-001 to D-104).
+Decisions and their reasons are in `docs/DECISIONS.md` (D-001 to D-140).
 
 ## Documents
 
@@ -57,11 +57,17 @@ Decisions and their reasons are in `docs/DECISIONS.md` (D-001 to D-104).
 | `docs/BACKLOG.md` | Work still to do |
 | `docs/TEST_STATUS.md` | Status of every specified test |
 | `docs/SRS_CHANGES.md` | Changes to the requirements document |
-| `docs/runbooks/` | Billing set-up, the email domain, the pilot |
+| `docs/runbooks/` | Running the backend of the live site, the main database and keys, billing set-up, the email domain, a lost phone, the pilot |
 | `docs/srs.md` | Searchable copy of the requirements document in `inputs/` |
 | `CHANGELOG.md` | What each release added |
 
+## The live site
+
+The web app is at https://kyro-three-kohl.vercel.app and deploys from `main` by itself. A push does not start the backend: the API, the worker and Redis run on a team computer, and an ngrok tunnel connects them to Vercel (D-140). To start, check or stop them, follow [`docs/runbooks/run-the-backend.md`](docs/runbooks/run-the-backend.md). Payments are in test mode only.
+
 ## Set up and run
+
+This is the local stack for development. It does not touch the live site.
 
 Every change reaches `main` through a pull request with green checks. Copy `.env.example` to `.env` for local settings, and never commit secrets: this repository is public.
 
@@ -110,7 +116,7 @@ Run `corepack enable pnpm` once; it installs the pnpm version named in `package.
 | Engines and models | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `ANTHROPIC_API_KEY`; `CHATGPT_MODEL`, `PARSER_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL`, `CLAUDE_MODEL`, `WRITER_MODEL` | That engine is not asked; writing answers "not available" and reserves nothing |
 | Spend caps | `SPEND_CAP_TOTAL_USD`, `SPEND_CAP_USER_USD` | $1 and $0.50 a day |
 | Email | `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_TOKEN_KEY`, `RESEND_WEBHOOK_SECRET` | No email is sent |
-| Bot protection, errors | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `SENTRY_DSN` | Sign-up must stay closed to the public |
+| Bot protection, errors | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `HUMAN_CHECK_ENABLED`, `SENTRY_DSN` | Sign-up works without a bot check (D-133); set the keys and `HUMAN_CHECK_ENABLED=true` before real customers |
 | Sign-in apps | `GOOGLE_SIGN_IN_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_SIGN_IN_ENABLED`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Email sign-in only |
 | Google data (read-only) | `GOOGLE_DATA_CLIENT_ID`, `GOOGLE_DATA_CLIENT_SECRET`, `GOOGLE_TOKEN_KEYS` | Connect Google stays hidden |
 | GitHub App | `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` | Fixes are exported as text or files |

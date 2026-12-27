@@ -2,15 +2,36 @@
 
 Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIONS.md`.
 
+## Current setup, 27 December 2026 (D-140)
+
+This is the setup of the FYP. Entries below that say the API and worker are not hosted predate it.
+
+| Part | Where it runs | State |
+|---|---|---|
+| Web app | Vercel, deployed from `main` by itself: https://kyro-three-kohl.vercel.app | Running |
+| API and worker | A team member's Windows computer, started by hand (`docs/runbooks/run-the-backend.md`) | Running only while that computer is on, awake and online |
+| Public address of the API | An ngrok tunnel to port 8000 of that computer; `API_URL` on Vercel names it | Same condition |
+| Job queue | Redis in Docker on that computer | Same condition |
+| Scheduler (`beat`) | Nowhere | **Off:** weekly measurement, the daily jobs and the weekly email do not start by themselves |
+| Database and sign-in | Hosted Supabase, the main database (D-108) | 47 of 47 migrations applied, `access check: no problems` |
+
+Checked on 27 December 2026: the status page of the live site shows the API, the database and the job queue as connected, and all eight GitHub checks pass on `main` (`344b6bc`).
+
+- **Sign-up is open** on the live site. The Turnstile check is off (D-133), so nothing stops bots.
+- **"Get started" opens the plans.** Free goes to setup; Starter, Pro and Agency go to their payment first (D-134, D-138).
+- **A Stripe test purchase works:** a Pro plan bought with a test card is active and shown as Pro. Kyro reads the payment from Stripe when the customer returns (D-134).
+- **Not verified:** the Stripe webhook. Its address and events were corrected on 27 December 2026, but no event has arrived since. Renewals, plan changes, cancellations and refunds depend on it.
+- **Not run:** a Safepay sandbox payment, and any call to an AI model (`llm_calls` is empty). `ANTHROPIC_API_KEY` is set on the backend computer but has not been used; the OpenAI, Gemini and Perplexity keys are missing.
+
 ## Next task
 
 **D-108: the hosted Supabase project is the main database (`ENVIRONMENT=production`); there is no staging.** Older entries below that say "staging" mean this project.
 
-**Main database migrated, 23 December 2026:** backup taken (schema, data, roles; stored outside the repository), the 15 missing migrations applied with `scripts/migrate.py`, and `scripts/check_access.py` reported `40 of 40 migrations applied` and `access check: no problems`. Still open for the main database: Auth URLs, hosting the API and worker, and moving its keys to the secret store (`docs/TEAM_ACTIONS.md`, item 2).
+**Main database migrated, 23 December 2026:** backup taken (schema, data, roles; stored outside the repository), the 15 missing migrations applied with `scripts/migrate.py`, and `scripts/check_access.py` reported `40 of 40 migrations applied` and `access check: no problems`. The Auth URLs are set and all 47 migrations are applied (27 December 2026). Still open for the main database: a server for the API and worker, and moving its keys to a secret store (`docs/TEAM_ACTIONS.md`, item 2).
 
-**Payments, 23 December 2026:** Stripe test mode is set up with the team's own test keys: all 8 prices match the `prices` table and open a real checkout, and signed events reach the API. Safepay's sandbox checkout opens with the right amount after four fixes to the adapter (D-109). Still to do by hand: one full test purchase with each provider. Older entries below that call Stripe's products missing or Safepay off predate this.
+**Payments, 23 December 2026:** Stripe test mode is set up with the team's own test keys: all 8 prices match the `prices` table and open a real checkout, and signed events reach the API. Safepay's sandbox checkout opens with the right amount after four fixes to the adapter (D-109). A Stripe test purchase was completed on 27 December 2026; still to do by hand: one with Safepay. Older entries below that call Stripe's products missing or Safepay off predate this.
 
-**No free trial, 27 December 2026** (D-138): a new account is on Free, and each paid plan starts with its payment. `supabase/tests/test_plan_matrix.py` asks the API for every lock and limit of the plan table on all four plans. Each plan shows only its own history, and Starter has article pull requests (D-139). Three migrations are not applied to the main database yet (`20261227140000`, `20261227150000`, `20261227150100`); the API needs them before it runs with this code. Old history is hidden, not deleted, while `RETENTION_DELETE_ENABLED` is off (Q-018). Extra questions cannot be bought in PKR.
+**No free trial, 27 December 2026** (D-138): a new account is on Free, and each paid plan starts with its payment. `supabase/tests/test_plan_matrix.py` asks the API for every lock and limit of the plan table on all four plans. Each plan shows only its own history, and Starter has article pull requests (D-139). Its three migrations (`20261227140000`, `20261227150000`, `20261227150100`) are applied to the main database. Old history is hidden, not deleted, while `RETENTION_DELETE_ENABLED` is off (Q-018). Extra questions cannot be bought in PKR.
 
 **Interface follows the prototype, 24 December 2026** (D-110, #138 to #143): layout, wording, colours and lock states of every screen were compared with `inputs/Kyro_product.html` in both themes at 1280 and 360 px, on the local Docker stack with made-up accounts. `docs/UI_AUDIT.md` lists each difference, what stays different on purpose, and the parts of the prototype that are features Kyro does not have yet. Server behaviour, limits and API calls did not change.
 
@@ -28,7 +49,7 @@ Read this first in every session, then `BACKLOG.md`, `DECISIONS.md` and `QUESTIO
 | Results | 6.0 s | 1.5 s |
 | Settings | 4.7 s | 1.0 s |
 
-A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the hosted site: its API is not hosted yet. NF-01 stays open until it is.
+A click in the menu shows the new page's frame in about 0.1 s. With the database on the same computer each page took under 0.3 s before the change. These are not the times of the live site, whose API runs on a team computer behind a tunnel (D-140). NF-01 stays open until the API runs on a server.
 
 **The board design is the interface, 26 December 2026** (D-123, D-127 to D-131): every page has the look described in `docs/DESIGN.md`, and the screens after sign-in follow the layout of the prototype. Routes, limits, credits and the API did not change. Checked: 225 unit tests; all browser tests of `apps/web/e2e` on a local stack with the real API, worker and database and made-up accounts, in light, dark and at 360 px. **Not checked:** the screens with a real customer's data, a completed payment, and a real Google or GitHub connection. Vitrine, the design before it, went to `main` as #157 and was undone the same day (`aed68f3`). On 27 December, the public site got a checked copy of the plans, so prices show without a hosted API, and the Documentation was rewritten (D-132).
 
@@ -36,15 +57,16 @@ A click in the menu shows the new page's frame in about 0.1 s. With the database
 
 | Test | Result |
 |---|---|
-| Sign up, confirm and sign in | Passed: the account starts the 14-day Starter trial |
+| Sign up, confirm and sign in | Passed. The account started a 14-day Starter trial, which no longer exists (D-138) |
 | Set up a brand and scan its real website | Passed: the scan finished in 54 seconds without an error; it stored 1 page |
 | GitHub accepts the App's ID and private key | Passed: contents and pull requests (write), metadata (read), no events |
 | Connect GitHub in Settings, then choose a repository | Passed: Kyro shows "Pull requests go to kyro-geo/test" after a reload |
 | Google accepts the client ID, secret and redirect address | Passed; a wrong redirect address is refused |
 | Connect Google in Settings with a test user | Passed: "Google is connected" |
 | Choose a Search Console site and a GA4 property | **Not possible yet:** the connected Google account has none, so both lists are empty |
-| Buy a plan with a Stripe test card or in Safepay's sandbox | **Not run:** both checkout pages open, no purchase has been completed |
-| Open a pull request from Kyro | **Not run:** the rewrites need `ANTHROPIC_API_KEY`, and the brand's site must be the one in the repository |
+| Buy a plan with a Stripe test card (27 December 2026, live site) | Passed after a fix: the payment went through, but the plan stayed on Starter because the webhook had an old address. Kyro now reads the payment on return, and the plan is Pro (D-134) |
+| Buy a plan in Safepay's sandbox | **Not run:** the checkout page opens, no purchase has been completed |
+| Open a pull request from Kyro | **Not run:** the rewrites need `ANTHROPIC_API_KEY` (set since then, not used yet), and the brand's site must be the one in the repository |
 
 The exit checks of Phases 4 and 6 therefore stay open. Entries below that call the Google client or the GitHub App missing predate this.
 
@@ -72,7 +94,7 @@ The launch line is still not met, for these reasons:
 - **Google data:** blocked (Q-015).
 - **Email:** nothing is sent until Q-019.
 - **Backups, the pilot and the evaluations:** not done (Q-006, Q-009).
-- **Accounts:** password reset and Turnstile are built (D-113); the Turnstile keys are missing (`docs/TEAM_ACTIONS.md`, item 0).
+- **Accounts:** password reset and Turnstile are built (D-113); the Turnstile keys are missing, so the check is off (D-133; `docs/TEAM_ACTIONS.md`, item 0).
 
 ### The Phase 8 exit check
 
@@ -198,7 +220,7 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | M7 Off-Site | demo-ready on made-up answers: citation gaps, listing workspace, Reddit panel from citations only, reply workspace, reviews, weekly changes, caps (Phase 11) | 11 | 11 |
 | M8 Reports and Analysis | demo-ready on fixtures: dashboard with Google cards and graphs (recorded GA4 and Search Console data) and the "Did the changes work?" card; Results with held-out verdicts; the before/after report in the Measure tab. Weekly email built (Phase 9, D-084; sends nothing until Q-019). PDF report from a print page, white label on Agency (D-097); score-change and usage alerts (D-098). The assistant is not started | 1 | 14 |
 | M9 Public site | demo-ready: landing, pricing from the plans configuration, 20 Documentation pages, 9 Learn GEO articles, four legal drafts (to be reviewed, Q-010), friendly 404; not indexed until `PUBLIC_INDEXING=true` | 9 | 9 |
-| M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, the 14-day trial, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay's sandbox checkout opens and is confirmed on return (D-109), with no completed sandbox payment yet; Google and GitHub sign-in built but off; Agency brands with the switcher, Settings > Brands and pooled questions and credits | 1 | 12 |
+| M10 Accounts, plans and billing | demo-ready in Stripe test mode: entitlements with 402, the credit ledger, spend caps, Stripe Checkout, upgrade, downgrade, cancel, top-ups and extra questions, invoices, billing emails (off until Q-019), Plan & billing and Usage tabs, export and account deletion, retention (counting only); Safepay's sandbox checkout opens and is confirmed on return (D-109), with no completed sandbox payment yet; Google and GitHub sign-in built but off; Agency brands with the switcher, Settings > Brands and pooled questions and credits | 1 | 12 |
 | Admin console | demo-ready: users, spend, provider health, failed jobs with retry, alerts, flags, credit grants, audit log | 2 | 9 |
 
 ## Status of phases
@@ -224,6 +246,16 @@ Values: **not started**, **demo-ready**, **launch-ready**.
 | 14 Pilot and proof | built on 23 December 2026 (#127 to #131) without its inputs (D-103); the pilot has not run and the exit check is NOT passed |
 
 ## Session log
+
+### The live setup, 26 to 27 December 2026
+
+- **Backend for the live site (D-140):** the API, the worker and Redis run on a team computer, and an ngrok tunnel gives the API its public address. How to start it: `docs/runbooks/run-the-backend.md`.
+- **Public header:** a signed-in person who opens the landing page sees "Dashboard", not "Sign in" (`e7775b2`).
+- **Sign-up opened** without the Turnstile check (`95288c2`, D-133).
+- **Emailed links** opened `localhost`. Cause: the Site URL and the redirect list in Supabase. Corrected by the team and tested again.
+- **Payments:** a paid Pro plan stayed on Starter, and every plan button led to the same sign-up. Both fixed (`d6bc635`, D-134).
+- **By the team:** the blog (#160 to #162, D-135 to D-137), no free trial (#163, #164, D-138) and history shown by plan (D-139).
+- **Next task:** see one real Stripe webhook arrive, complete one Safepay sandbox payment, then the pilot as above.
 
 ### After Phase 14, 23 December 2026
 

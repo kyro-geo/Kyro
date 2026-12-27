@@ -4,7 +4,7 @@ Kyro never creates, changes or deletes anything in the Stripe or Safepay dashboa
 
 Live mode stays off. The API refuses to start with a `sk_live_` or `rk_live_` key unless `BILLING_LIVE_MODE=true`, and that needs a legal entity first (Q-004).
 
-**Status, 23 December 2026:** Stripe steps 1 and 3 are done for the team's test account, and local events are forwarded with the Stripe CLI (step 2). Step 4 is a dashboard setting and is not confirmed. Safepay's keys are set and its sandbox checkout opens (D-109).
+**Status, 23 December 2026:** Stripe steps 1 and 3 are done for the team's test account, and local events are forwarded with the Stripe CLI (step 2). Step 4 is a dashboard setting and is not confirmed. **27 December 2026:** the test endpoint points to the API of the live site and has every event of step 2; an event has still to arrive. A Pro plan was bought with a test card. Safepay's keys are set and its sandbox checkout opens (D-109).
 
 ## Stripe (USD)
 
@@ -36,6 +36,8 @@ Developers > Webhooks > Add endpoint:
 - API version: `2026-12-16.endive` (the version in `STRIPE_API_VERSION`)
 - Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`
 
+`<API_URL>` is the public address of the API, never the address of the web app: with the Vercel address every event fails (this happened until 27 December 2026). Two old events that Kyro ignores may stay on.
+
 Reveal the signing secret (`whsec_...`) and store it as `STRIPE_WEBHOOK_SECRET`.
 
 On a development computer, the Stripe CLI forwards test events instead: `stripe listen --latest --forward-to localhost:8000/api/webhooks/stripe` (`--latest` gives the API version above). It prints its own `whsec_` secret for that session.
@@ -50,7 +52,7 @@ Settings > Billing > Subscriptions and emails > Manage failed payments: Smart Re
 Leave Stripe Tax off until the team has a legal entity and tax registrations (Q-004). Kyro's `STRIPE_TAX_ENABLED` stays `false` until then.
 
 ### 6. Check
-With the stack running and the variables set, buy Starter monthly in Settings > Plan & billing with the test card `4242 4242 4242 4242`. The plan must change only after the webhook arrives (watch the API log for `webhook_processed`). Then upgrade to Pro, schedule a downgrade, undo it, cancel, buy 10 credits, and use `4000 0000 0000 0341` (attaches but fails) to see the grace notice.
+With the stack running and the variables set, buy Starter monthly in Settings > Plan & billing with the test card `4242 4242 4242 4242`. Choose USD: PKR prices go to Safepay. The plan changes when you return, because Kyro reads the payment from Stripe (D-134). Then check that the webhook also arrived: the API log shows `webhook_processed`, and Stripe shows answer 200. The next steps need the webhook. Then upgrade to Pro, schedule a downgrade, undo it, cancel, buy 10 credits, and use `4000 0000 0000 0341` (attaches but fails) to see the grace notice.
 
 ## Safepay (PKR), sandbox only
 

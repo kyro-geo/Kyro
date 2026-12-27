@@ -1935,7 +1935,7 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Problem and evidence:** a customer paid for Pro in test mode and stayed on the Starter trial, because the webhook pointed to an old address. Also, every plan button on the public site led to the same sign-up, so the chosen plan was forgotten.
 - **Decision:**
   - When the customer comes back from Stripe, the API reads the checkout session and its subscription from Stripe and applies them with the webhook's own handlers (`POST /api/billing/stripe/confirm`), as D-109 does for Safepay. Only the owner can confirm, and twice changes nothing. The webhook is still needed for renewals, plan changes, cancellations and refunds.
-  - "Get started" opens the plans. Pro and Agency go through sign-up to their payment page, then to setup. Free and Starter go to setup, because every account starts with the Starter trial without a card.
+  - "Get started" opens the plans. Pro and Agency go through sign-up to their payment page, then to setup. Free and Starter go to setup, because every account starts with the Starter trial without a card. (Changed by D-138: there is no trial, and Starter also goes to its payment.)
   - The choice travels in the address (plan, period, currency; known values only) through the emailed link and sign-in.
 - **Customer effect:** the plan that was paid is the plan that is shown.
 - **Cost effect:** none.
@@ -2003,3 +2003,27 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **SRS replacement text:** SC-65.
 - **Reversible:** yes, by dropping the `history_of_plan` policies.
 - **Deploying:** apply the migration before the API runs with this code. Without `private.history_start` each customer request fails.
+
+## D-140: The FYP runs the web app on Vercel and the backend on a team computer
+
+- **Date:** 27 December 2026
+- **Affects:** NF-01, D-108, Q-006, `docs/runbooks/main-db-and-keys.md` (A6, A7)
+- **Problem and evidence:** the web app was live on Vercel without an API, so dashboards, scans and payments did not work. The planned VPS costs money and has no deploy file yet.
+- **Options:** A) a paid VPS now; B) the API, worker and Redis on a team computer, with an ngrok tunnel as their public address; C) no live backend, only the local stack.
+- **Decision:** B, chosen by the team as the final setup of the FYP. The database and sign-in stay on hosted Supabase. The steps are in `docs/runbooks/run-the-backend.md`. `beat` does not run, so nothing is scheduled.
+- **Risks:** the site loses its backend when the computer sleeps, restarts or goes offline; the secrets are in one computer's `.env`; one worker runs one job at a time.
+- **Customer effect:** good for a demonstration and tests, not for paying customers. The launch line needs a server (Q-006).
+- **Cost effect:** none.
+- **Reversible:** yes: run the same programs on a server, then change `API_URL` on Vercel and the webhook addresses.
+
+## D-141: An article has its contents beside the text, and a password can be shown
+
+- **Date:** 27 December 2026
+- **Affects:** FR-9.7, the sign-in pages; follows D-130 and D-137
+- **Problem and evidence:** an article was one narrow column in the middle of a wide screen, straight on the striped background, with no way to see or reach its parts. Nielsen Norman Group advises a contents list in a side rail that stays in view and marks the current part, and a list in the page itself on a phone. Ahrefs puts the author, date and reading time under the title and a contents list before the text. On the sign-in pages a typing mistake in a password could not be seen.
+- **Options:** A) only widen the column, which makes lines too long to read; B) contents on the left, the text on a pane, the next step on the right.
+- **Decision:** B. The title, summary and cover open the page side by side. The text is 18 px with about 70 characters in a line. Below 1180 px the next step stands under the text; below 860 px everything is one column. Password fields on the sign-in, sign-up and reset pages have a button that shows the password. It starts hidden.
+- **Customer effect:** articles are easier to scan and read, and passwords are easier to type.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

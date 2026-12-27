@@ -25,7 +25,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Money: plans, subscriptions, ledger and reservations (D-017), webhook events, `llm_calls`, spend counters
 - [x] Operations: admin roles, audit log, feature flags, email log, tickets, overrides
 - [x] Row Level Security on every user table, with the two-account test (NF-08) and a check that fails when a new table has no policy
-- [x] Apply the migrations to the hosted project, now the main database (D-108): 44 of 44 on 25 December 2026
+- [x] Apply the migrations to the hosted project, now the main database (D-108): 47 of 47 on 27 December 2026
 
 ## Phase 1: thin slice (built; the exit check waits for the team)
 - [x] Choose and write the script that applies migrations to the local and staging databases
@@ -129,7 +129,9 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [x] Stripe test-mode products, prices and Customer Portal (Q-016, 23 December 2026)
 - [ ] Buy, upgrade, downgrade and cancel by hand in Stripe test mode (runbook "6. Check")
 - [x] Safepay: open the sandbox checkout and confirm on return (D-109)
-- [ ] Safepay: complete one sandbox payment by hand, then check a real webhook once the API has a public address (Q-017)
+- [ ] Safepay: complete one sandbox payment by hand, then check a real webhook (the API has a public address, D-140; Q-017)
+- [x] Stripe: complete one test purchase by hand; the paid plan is set on return (D-134, 27 December 2026)
+- [ ] Stripe: see one real webhook arrive at the corrected address (`docs/TEAM_ACTIONS.md`, item D)
 - [ ] An hourly job that re-checks open Safepay orders and alerts on paid-but-unapplied or stale ones (D-075)
 - [ ] After an unknown Stripe outcome, read the subscription back; handle two live Stripe subscriptions on one account (D-074)
 - [ ] A refund of a PKR upgrade after a later renewal at the higher plan should move only the upgraded part (D-075)
@@ -175,6 +177,7 @@ The source of truth for work to do. Each item is roughly one pull request. Requi
 - [ ] Fact guard, held-out false alarms (D-107, 0.479 on set 2): paraphrased prices ("is priced at", "with X-rays included", "the Rs 4,800 price of"), reworded negations ("not included", "no more than 18"), a number paired with a different noun ("40 strength and cardio machines"); consider a meaning-level check (the accuracy judge) for articles rather than more word rules
 - [ ] Fact guard: Roman Urdu qualifiers ("pehli dafa", "naye clients") are not read; "first" inside "first-time" or as a discourse word counts as a first-time price (review of #136)
 - [ ] A person reviews the fact-guard labels rev4-c3, rev4-c5 and the 192 held-out cases (Q-025)
+- [x] Run the backend of the live site from a team computer (D-140)
 - [ ] A production deploy file for the VPS (API, worker, one beat, Redis with a password, HTTPS proxy); today only the local Compose file exists (`docs/runbooks/main-db-and-keys.md`, A7)
 - [ ] A read-only database role for the staging access check (D-106, option C), once the team agrees to create a role on staging
 - [ ] The evaluation harness writes its reports with CRLF line endings on Windows; write them with `newline="\n"`

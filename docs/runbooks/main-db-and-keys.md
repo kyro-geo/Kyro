@@ -86,6 +86,8 @@ Use Redis on the VPS, inside Docker, reachable only from the API and worker cont
 
 ### A7. The VPS for the API, worker and beat (Hetzner)
 
+**Not done; the FYP does not use a VPS.** The API and worker run on a team computer (D-140, `docs/runbooks/run-the-backend.md`). Do this step before customers depend on the site.
+
 The VPS is paid, so the team approves it first. Today the repository has only the local `infra/docker-compose.yml`, not a production deploy file. Writing one is a follow-up.
 
 1. Create the server in the Hetzner Cloud console. **Choose a location in Germany (Nuremberg or Falkenstein), never the USA or Singapore:** the database is in London, and every page makes several trips to it (D-124). Add an SSH key **while creating it**: the console cannot add one later. Choose a public IPv4 and IPv6 address if you will use the direct database connection. <https://docs.hetzner.com/cloud/servers/getting-started/creating-a-server>
@@ -107,7 +109,7 @@ The VPS is paid, so the team approves it first. Today the repository has only th
 
 ### A8. The web app on Vercel
 
-1. In the Vercel project, open **Settings > Environment Variables**. Add these for the environment that serves the app (Production): `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PUBLIC_INDEXING=false`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (without both, sign-up is closed; D-113). Mark secrets as sensitive. <https://vercel.com/docs/environment-variables>
+1. In the Vercel project, open **Settings > Environment Variables**. Add these for the environment that serves the app (Production): `API_URL`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `PUBLIC_INDEXING=false`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` (with `HUMAN_CHECK_ENABLED=true`; the check is off for now, D-133). Mark secrets as sensitive. <https://vercel.com/docs/environment-variables>
 2. Never add `SUPABASE_SERVICE_KEY`, `DATABASE_URL` or an engine key to Vercel.
 3. Redeploy after every change: existing deployments keep the old values.
 

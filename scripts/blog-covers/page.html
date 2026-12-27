@@ -1,0 +1,130 @@
+<!doctype html><meta charset="utf8" /><style>
+  @font-face {
+    font-family: Archivo;
+    src: url(archivo.woff2);
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+  }
+  body {
+    margin: 0;
+    width: 1600px;
+    height: 900px;
+    position: relative;
+    overflow: hidden;
+    font-family: Archivo;
+    color: #062c35;
+    background:
+      radial-gradient(900px 700px at 78% 40%, #fff 0, #fff0 70%),
+      linear-gradient(120deg, #e3f3f1 0, #f3f9f8 45%, #fbeadd 100%);
+  }
+  .a,
+  .b {
+    position: absolute;
+    border-radius: 50%;
+  }
+  .a {
+    width: 620px;
+    height: 520px;
+    left: -300px;
+    bottom: -330px;
+    background: #9fd8d1;
+  }
+  .b {
+    width: 520px;
+    height: 460px;
+    right: -240px;
+    top: -290px;
+    background: #f7c9a6;
+  }
+  #c {
+    position: absolute;
+    inset: 0;
+    width: 1600px;
+    height: 900px;
+  }
+  h1 {
+    position: absolute;
+    left: 92px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    width: 600px;
+    font-size: 104px;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+    font-stretch: 108%;
+  }
+  h1 span {
+    display: block;
+  }
+  h1 small {
+    display: block;
+    margin-top: 30px;
+    font-size: 38px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-weight: 560;
+    font-stretch: 100%;
+    color: #a2481a;
+    width: 430px;
+  }
+  .v1 {
+    background:
+      radial-gradient(900px 700px at 74% 45%, #fff 0, #fff0 70%),
+      linear-gradient(120deg, #fbeee2 0, #f8f9f6 45%, #d9efec 100%);
+  }
+  .v1 .a {
+    background: #f7c9a6;
+    left: -260px;
+    top: -330px;
+    bottom: auto;
+  }
+  .v1 .b {
+    background: #9fd8d1;
+    top: auto;
+    bottom: -290px;
+  }
+  .v2 {
+    background:
+      radial-gradient(900px 700px at 74% 45%, #fff 0, #fff0 70%),
+      linear-gradient(60deg, #dcefec 0, #f4f9f8 50%, #fdf0e6 100%);
+  }
+  .v2 .a {
+    background: #0a4350;
+    left: -330px;
+    bottom: -370px;
+  }
+  .v2 .b {
+    background: #f7c9a6;
+    right: -200px;
+    top: -300px;
+  }
+</style>
+<div class="a"></div>
+<div class="b"></div>
+<canvas id="c"></canvas>
+<h1 id="t"></h1>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import { render, T } from "./lib.js";
+  import { scenes as A } from "./scenes-first.js";
+  import { more } from "./scenes-more.js";
+  const scenes = { ...A, ...more };
+  await document.fonts.load("700 40px Archivo");
+  const q = new URLSearchParams(location.search),
+    k = scenes[q.get("s")];
+  t.innerHTML = k.title.map((x) => `<span>${x}</span>`).join("") + `<small>${k.sub}</small>`;
+  t.style.fontSize = (k.size ?? 104) + "px";
+  document.body.className = "v" + (k.bg ?? 0);
+  const s = new T.Scene();
+  k.make(s);
+  window.done = await render(s, k.cam, { n: +(q.get("n") ?? 72), shift: k.shift ?? 60 });
+</script>

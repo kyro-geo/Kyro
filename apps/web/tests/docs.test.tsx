@@ -1,10 +1,11 @@
+import { readdirSync } from "node:fs";
+
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import ArticlePage from "@/app/(public)/blog/[slug]/page";
 import BlogPage from "@/app/(public)/blog/page";
 import DocPage from "@/app/(public)/docs/[slug]/page";
-import { PICTURES } from "@/app/(public)/blog/pictures";
 import type { Method } from "@/lib/api";
 import { ARTICLES } from "@/lib/articles";
 import { DOCS, NO_GUARANTEE } from "@/lib/docs";
@@ -140,8 +141,8 @@ test("articles have their own route, date and reading time (FR-9.7)", async () =
   );
 });
 
-test("every article has its own drawing, and no drawing is left over (D-136)", () => {
-  expect(Object.keys(PICTURES).sort()).toEqual(ARTICLES.map((a) => a.slug).sort());
+test("every article has its own cover, and no cover is left over (D-137)", () => {
+  expect(readdirSync("public/blog").sort()).toEqual(ARTICLES.map((a) => `${a.slug}.webp`).sort());
 });
 
 test("no prototype sample business appears on the public site", () => {

@@ -1,31 +1,35 @@
+import Image from "next/image";
 import Link from "next/link";
 
-import { ARTICLES, minutes, type Article } from "@/lib/articles";
+import { minutes, type Article } from "@/lib/articles";
 
 import { published } from "../blocks";
 import styles from "../public.module.css";
-import { Picture } from "./pictures";
 
-/** Each article keeps its drawing and one of three backgrounds, wherever its card appears. */
-export function Art({ article, tag = false }: { article: Article; tag?: boolean }) {
-  const tone = ["deep", "warm", "quiet"][ARTICLES.indexOf(article) % 3] ?? "deep";
+/** The cover of an article (D-137). Its title always stands beside it, so it has no text alternative. */
+export function Art({ article, wide = false }: { article: Article; wide?: boolean }) {
   return (
-    <span className={`${styles.art} ${styles[tone]}`}>
-      {tag && <span className={styles.category}>{article.category}</span>}
-      <Picture slug={article.slug} />
-    </span>
+    <Image
+      className={styles.art}
+      src={`/blog/${article.slug}.webp`}
+      alt=""
+      width={1600}
+      height={900}
+      sizes={wide ? "(max-width: 900px) 100vw, 720px" : "(max-width: 900px) 100vw, 400px"}
+      preload={wide}
+    />
   );
 }
 
-/** `lead` shows the first article large, with the others beside it. */
-export function ArticleCards({ articles, lead }: { articles: Article[]; lead?: boolean }) {
+export function ArticleCards({ articles }: { articles: Article[] }) {
   return (
-    <ul className={`${styles.cards} ${lead ? styles.lead : ""}`} aria-label="Articles">
+    <ul className={styles.cards} aria-label="Articles">
       {articles.map((a) => (
         <li key={a.slug}>
           <Link href={`/blog/${a.slug}`}>
-            <Art article={a} tag />
+            <Art article={a} />
             <span className={styles.words}>
+              <span className={styles.over}>{a.category}</span>
               <span className={styles.meta}>
                 {published(a.published)} · {minutes(a)} min read
               </span>
@@ -44,7 +48,7 @@ export function ArticleCards({ articles, lead }: { articles: Article[]; lead?: b
 export function Featured({ article }: { article: Article }) {
   return (
     <Link href={`/blog/${article.slug}`} className={styles.featured}>
-      <Art article={article} />
+      <Art article={article} wide />
       <span className={styles.words}>
         <span className={styles.over}>Featured · {article.category}</span>
         <strong>{article.title}</strong>

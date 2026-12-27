@@ -1585,6 +1585,32 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **SRS replacement text:** none.
 - **Reversible:** yes.
 
+## D-111: Kyro can be tested with a Claude key alone
+
+- **Date:** 24 December 2026
+- **Affects:** FR-2.6, FR-2.7, FR-2.13, D-030, D-050, Q-006
+- **Problem and evidence:** the team pays only for the Claude API for now. The model that reads the answers (mentions, rank, tone) and the one that checks claims were fixed to OpenAI, so without `OPENAI_API_KEY` measuring answered 503 even with a Claude key. Docker Compose also did not pass `ANTHROPIC_API_KEY` to the API and the worker.
+- **Options:** (A) wait for an OpenAI key; (B) replace OpenAI with Claude; (C) let `PARSER_MODEL` choose the provider.
+- **Decision:** C. `kyro_api/measure/structured.py` has one interface and two implementations. A `claude-` model uses `ANTHROPIC_API_KEY`, any other `OPENAI_API_KEY`. The default is now `claude-haiku-5-5`. The prompts and the rules that check the model against the text are unchanged. The scheduler also asks nothing when the reading model has no key.
+- **Limits:** plans do not change. Claude answers are on Pro and Agency only, so a test account needs one of them; Free and Starter measure nothing until Gemini, ChatGPT or Perplexity has a key. Results from Claude alone say what Claude answers, not what the other assistants answer. Neither reading model has been scored on labelled answers (evaluations 1 and 2), so neither is known to be the better reader, and Claude now also reads Claude's own answers.
+- **Customer effect:** none on the screens.
+- **Cost effect:** none expected: both models cost $0.10 per million input tokens and $0.50 per million output tokens. The spend guard holds up to $0.011 for each reading.
+- **SRS replacement text:** none.
+- **Reversible:** yes (`PARSER_MODEL=gpt-6-luna`).
+
+## D-112: A second Anthropic key takes over when the first is refused
+
+- **Date:** 25 December 2026
+- **Affects:** FR-2.6, NFR-15, D-061, D-111
+- **Problem and evidence:** the team has two Claude API keys. With one key, a disabled key, an empty balance or a reached limit stops all measuring and writing.
+- **Options:** (A) change the key by hand; (B) spread calls over both keys; (C) use the second only when the first is refused.
+- **Decision:** C. `ANTHROPIC_API_KEY_2` is optional. When Anthropic answers 400, 401, 402, 403, 404, 413 or 429, the same request is sent once with the other key, and that key stays in use until it is refused in turn or the process restarts. A 400 is included because Anthropic also uses it for a spend limit (platform.claude.com/docs/en/api/errors, read on 25 December 2026).
+- **Limits:** timeouts, lost connections and 5xx errors do not switch keys: they are not about the key, and the lost answer may have been billed. Limits belong to an organization, so two keys of one organization share its balance and limits; the backup then helps only when one key is disabled. The nightly smoke test uses the first key only, so that a broken first key is noticed.
+- **Customer effect:** measuring and writing continue when one key stops.
+- **Cost effect:** none. A refused request is not billed, and the spend caps count both keys together.
+- **SRS replacement text:** none.
+- **Reversible:** yes (leave `ANTHROPIC_API_KEY_2` empty).
+
 ## D-113: Sign-up asks for a person, a name and the terms; one website gets one free scan
 
 - **Date:** 25 December 2026
@@ -2051,3 +2077,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Not checked:** no real call was made. Real answers must still be read before customers see them (Q-031).
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-144: Topic gaps between sites of one trade
+
+- **Date:** 25 December 2026
+- **Affects:** FR-3.3, FT-35; replaces the clustering, gap and coverage rules of D-056
+- **Problem and evidence:** on 120 real pages (one tax firm in Islamabad and two rivals, 40 pages each) no gap was listed, although the rivals have pages on business visas, transfer pricing and branch offices and the firm has none among the pages read. The best silhouette chose 4 broad topics, and each held some page of the firm. Pages of one trade in one country share most of their vector: nearly every pair of sites had pages above 0.7.
+- **Options:** (A) allow more topics but keep the rest; (B) compare pages after taking out what they all share, drop the covered ones, then cluster the rest; (C) let a model read the sites.
+- **Decision:** B. The mean of all page vectors is taken out. A competitor page is covered when a page of the brand is at least 0.45 similar after that, or 0.95 before it. Home, About, Contact and similar pages are left out. The rest is clustered into 2 to 20 topics: the count with the best silhouette among those in which nine pages of ten are at least 0.5 similar to their centre, or one topic when all are at least 0.75 similar to it. Coverage is "partial" from 0.3.
+- **Result:** 12 gaps on the same pages, for example branch offices of foreign companies, accounting and bookkeeping, and trade and transfer pricing. Rival pages on NTN, private limited company and single-member company registration, which the firm covers, are not listed.
+- **Limits:** the thresholds were chosen on these three sites and checked by reading the list, so they are not validated; labelled pages from other trades are needed. A row can mix related subjects, and its name comes from one of its pages. Only pages that were read count: a subject on an unread page of the brand can show as a gap. On made-up sites whose pages say little that is clear, some covered pages are listed too.
+- **Customer effect:** the Topic gaps table lists gaps where it was empty. Counts from the old method are replaced at the next scan or Refresh.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-33, updated.
+- **Reversible:** yes (constants in `kyro_api/gaps.py`).

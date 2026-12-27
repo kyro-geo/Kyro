@@ -53,6 +53,8 @@ A click in the menu shows the new page's frame in about 0.1 s. With the database
 
 **The board design is the interface, 26 December 2026** (D-123, D-127 to D-131): every page has the look described in `docs/DESIGN.md`, and the screens after sign-in follow the layout of the prototype. Routes, limits, credits and the API did not change. Checked: 225 unit tests; all browser tests of `apps/web/e2e` on a local stack with the real API, worker and database and made-up accounts, in light, dark and at 360 px. **Not checked:** the screens with a real customer's data, a completed payment, and a real Google or GitHub connection. Vitrine, the design before it, went to `main` as #157 and was undone the same day (`aed68f3`). On 27 December, the public site got a checked copy of the plans, so prices show without a hosted API, and the Documentation was rewritten (D-132).
 
+**Claude key alone, 24 December 2026** (D-111): the model that reads answers and checks claims can now be Claude (`PARSER_MODEL`, default `claude-haiku-5-5`), so `ANTHROPIC_API_KEY` is enough to measure on a Pro or Agency account. Tested on made-up replies only; no real call has been made. Next: run `scripts/live_smoke.py claude`, then measure one real site and check every answer by hand. An optional second key, `ANTHROPIC_API_KEY_2`, takes over when Anthropic refuses the first (D-112).
+
 **Tested by hand, 23 to 24 December 2026, by Raja Tayyab on a local computer with the main database:**
 
 | Test | Result |

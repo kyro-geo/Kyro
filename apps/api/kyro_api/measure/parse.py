@@ -13,15 +13,9 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from kyro_api.measure.engines import Citation
-from kyro_api.measure.openai import (
-    OpenAI,
-    ProviderError,
-    Usage,
-    highest_cost,
-    output_text,
-    storable,
-)
+from kyro_api.measure.provider import ProviderError, Usage, storable
 from kyro_api.measure.score import Sentiment
+from kyro_api.measure.structured import StructuredModel
 from kyro_api.text import fold, position
 
 PARSER_VERSION = "read_answer.v1"
@@ -72,49 +66,36 @@ SCHEMA = {
 
 
 class Reader:
-    provider = "openai"
-
-    def __init__(self, client: OpenAI, model: str) -> None:
-        self._client = client
-        self.model = model
+    def __init__(self, model: StructuredModel) -> None:
+        self._model = model
+        self.provider = model.provider
+        self.model = model.model
 
     @property
     def highest_cost(self) -> Decimal:
-        return highest_cost(self.model, searches=0, max_output_tokens=MAX_OUTPUT_TOKENS)
+        return self._model.highest_cost(MAX_OUTPUT_TOKENS)
 
     def read(self, question: str, names_text: str, brand: Brand) -> tuple[Reading, Usage]:
         """One attempt, or ProviderError."""
         aliases = ", ".join(brand.names[1:])
-        reply = self._client.respond(
-            {
-                "model": self.model,
-                "instructions": PROMPT.format(name=brand.name, aliases=aliases),
-                "input": f"<question>\n{_data(question)}\n</question>\n"
-                f"<answer>\n{_data(names_text[:MAX_ANSWER_CHARACTERS])}\n</answer>",
-                "text": {
-                    "format": {
-                        "type": "json_schema",
-                        "name": "reading",
-                        "strict": True,
-                        "schema": SCHEMA,
-                    }
-                },
-                "max_output_tokens": MAX_OUTPUT_TOKENS,
-                "reasoning": {"effort": "low"},
-                "store": False,
-            }
+        text, usage = self._model.fill(
+            PROMPT.format(name=brand.name, aliases=aliases),
+            f"<question>\n{_data(question)}\n</question>\n"
+            f"<answer>\n{_data(names_text[:MAX_ANSWER_CHARACTERS])}\n</answer>",
+            name="reading",
+            schema=SCHEMA,
+            max_output_tokens=MAX_OUTPUT_TOKENS,
         )
-        text, _ = output_text(reply.raw)
         try:
             reading = Reading.model_validate(storable(json.loads(text)))
         except (ValueError, ValidationError):
-            raise ProviderError("reading_invalid", retry=True, usage=reply.usage) from None
+            raise ProviderError("reading_invalid", retry=True, usage=usage) from None
         if any(
             found.is_own and not found.sentiment for found in mentions(names_text, reading, brand)
         ):
             # Without a tone that the answer supports, the week would have no score for ever.
-            raise ProviderError("reading_without_tone", retry=True, usage=reply.usage)
-        return reading, reply.usage
+            raise ProviderError("reading_without_tone", retry=True, usage=usage)
+        return reading, usage
 
 
 def _data(text: str) -> str:

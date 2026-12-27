@@ -1759,7 +1759,8 @@ export interface paths {
         };
         /**
          * Get Measure
-         * @description The verification card: before and after, with bands. Readable on every plan.
+         * @description The verification card: before and after, with bands. Readable on every plan, within the
+         *     history that the plan shows (D-139).
          */
         get: operations["getArticleMeasure"];
         put?: never;

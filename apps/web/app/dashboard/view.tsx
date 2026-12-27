@@ -116,7 +116,11 @@ export function DashboardView({
         {googleChannels}
       </div>
       <div className={styles.columns}>
-        {sov ? <VoiceCard sov={sov} /> : <NamedInstead results={results} />}
+        {sov ? (
+          <VoiceCard sov={sov} />
+        ) : (
+          <NamedInstead results={results} hidden={brand.results_hidden} />
+        )}
         {changes ?? <FixFirst readiness={readiness} tasks={tasks} />}
       </div>
       {contradicted > 0 && (
@@ -269,6 +273,8 @@ function EnginesCard({
       </Heading>
       {scores === "error" ? (
         <Failed what="your scores" />
+      ) : !asked.length && brand.results_hidden ? (
+        <p className="muted">The scores are hidden on your plan.</p>
       ) : !asked.length ? (
         <p className="muted">
           Your questions have not been asked, so there is no score.{" "}
@@ -580,11 +586,11 @@ function ReadinessBody({ report }: { report: SiteReadiness }) {
 const round = (points: number) => Math.round(points * 10) / 10;
 
 /** Who appears in the answers, the customer included, counted once for each answer. */
-function NamedInstead({ results }: { results: Props["results"] }) {
+function NamedInstead({ results, hidden }: { results: Props["results"]; hidden: boolean }) {
   let body: ReactNode;
   const read = results === "error" ? [] : results.filter((result) => result.read);
   if (results === "error") body = <Failed what="the businesses" />;
-  else if (!read.length) body = <p>Not measured yet.</p>;
+  else if (!read.length) body = <p>{hidden ? "Hidden on your plan." : "Not measured yet."}</p>;
   else {
     const counts = new Map<string, { answers: number; own: boolean }>();
     for (const result of read)

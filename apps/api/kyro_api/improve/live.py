@@ -255,6 +255,22 @@ def _search_console(
                          data_as_of=through)  # fmt: skip
 
 
+HIDDEN = "The answers of this comparison are older than the history your plan shows."
+
+
+def within_history(
+    connection: Connection, user_id: UUID, weekly: list[WeekPoint]
+) -> list[WeekPoint]:
+    """The weeks that the plan shows (D-139). A comparison is counted with the server's rights, or
+    its weeks before the change would go missing and turn a result into "waiting"."""
+    shown = {week for (week,) in connection.execute(
+        "select week from unnest(%s::date[]) week "
+        "where week >= private.history_start(%s) - interval '6 days'",
+        ([point.week for point in weekly], user_id),
+    )}  # fmt: skip
+    return [point for point in weekly if point.week in shown]
+
+
 # The API -------------------------------------------------------------------------------------
 
 router = APIRouter(prefix="/api/brands/{brand_id}", tags=["improve"])
@@ -266,7 +282,17 @@ def get_measure(
     change_set_id: UUID, brand: OwnBrand, user: CurrentUser, connection: Database
 ) -> Measure:
     """API-36: the Measure tab of one change."""
-    return measure(connection, brand.id, change_set_id)
+    found = measure(connection, brand.id, change_set_id)
+    weekly = within_history(connection, user, found.weekly)
+    if weekly or not found.weekly:
+        return found.model_copy(update={"weekly": weekly})
+    search = found.search_console.model_copy(update={
+        "clicks_before": None, "clicks_after": None, "impressions_before": None,
+        "impressions_after": None})  # fmt: skip
+    return found.model_copy(update={
+        "weekly": [], "before": _rate([]), "after": _rate([]), "weeks_after": 0, "note": HIDDEN,
+        "state": "waiting" if found.detected_live_at else "not_live", "search_console": search,
+    })  # fmt: skip
 
 
 class Confirmed(BaseModel):

@@ -17,7 +17,7 @@ import styles from "./offsite.module.css";
 import { ChangesSection, SummaryStrip } from "./progress";
 import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
-import { failed, Section } from "./section";
+import { failed, HIDDEN, Section } from "./section";
 import { ListingWorkspace } from "./workspace";
 import { Info } from "@/components/info";
 
@@ -88,6 +88,7 @@ export function OffsiteView(props: OffsiteProps) {
       <SummaryStrip summary={props.summary} />
       <RedditSection
         brand={props.brand.id}
+        hidden={props.brand.results_hidden}
         reddit={props.reddit}
         allowance={props.allowance === "error" ? null : props.allowance}
         draftLock={props.draftLock}
@@ -96,6 +97,7 @@ export function OffsiteView(props: OffsiteProps) {
       <GapsSection {...props} />
       <ReviewsSection
         brand={props.brand.id}
+        hidden={props.brand.results_hidden}
         reviews={props.reviews}
         allowance={props.allowance === "error" ? null : props.allowance}
         draftLock={props.draftLock}
@@ -107,6 +109,7 @@ export function OffsiteView(props: OffsiteProps) {
 }
 
 function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: OffsiteProps) {
+  const hidden = brand.results_hidden;
   const head = {
     id: "gaps",
     title: "Citation gaps",
@@ -117,7 +120,9 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
   if (gaps.week === null)
     return (
       <Section {...head} badge={0}>
-        <p className="muted">Not measured yet. Citation gaps appear after the first AI answers.</p>
+        <p className="muted">
+          {hidden ? HIDDEN : "Not measured yet. Citation gaps appear after the first AI answers."}
+        </p>
       </Section>
     );
   return (

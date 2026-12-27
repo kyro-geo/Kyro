@@ -73,6 +73,12 @@ describe("dashboard", () => {
     expect(container.textContent).not.toContain("data as of");
   });
 
+  it("never says that nothing was asked when the answers are too old for the plan", () => {
+    const { container } = render(view({ brand: { ...brand, results_hidden: true } }));
+    expect(screen.getByText("Hidden on your plan")).toBeDefined();
+    expect(container.textContent).not.toMatch(/not been asked|No question has|first measured/);
+  });
+
   it("shows progress while the questions are asked", () => {
     show(score({}, { waiting: 7, answered: 3 }));
     expect(screen.getByRole("status").textContent).toContain("3 of 10 questions finished");

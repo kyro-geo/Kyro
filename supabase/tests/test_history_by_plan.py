@@ -160,3 +160,38 @@ def test_an_upgrade_shows_the_history_again_and_the_export_always_has_it(
     assert "Private answer of account aged" in api.get("/api/account/export", headers=headers).text
     subscribe(db, user, "pro")
     assert len(api.get(f"/api/brands/{brand}/results", headers=headers).json()) == 1
+
+
+@pytest.mark.parametrize(
+    ("plan", "days", "weeks"), [("free", 45, 0), ("free", 20, 1), ("pro", 45, 1)]
+)
+def test_the_measure_tabs_follow_the_plan(
+    api: TestClient, db: Connection, plan: str, days: int, weeks: int
+) -> None:
+    """They compare with the server's rights, so they need their own limit (found in review)."""
+    user, brand = _aged(db, plan, days)
+    headers = {"Authorization": f"Bearer {token(user)}"}
+    db.execute(
+        "update probe_runs set parsed_at = now(), parser_version = 't' where brand_id = %s",
+        (brand,),
+    )
+    db.execute("update change_sets set prompt_panel = (select jsonb_agg(text) from prompts "
+               "where brand_id = %s) where brand_id = %s", (brand, brand))  # fmt: skip
+    db.execute("update article_drafts set prompt_ids = array(select id from prompts "
+               "where brand_id = %s) where brand_id = %s", (brand, brand))  # fmt: skip
+    for table, path in (("change_sets", "change-sets"), ("article_drafts", "blog/drafts")):
+        [(found,)] = db.execute(f"select id from {table} where brand_id = %s", (brand,)).fetchall()  # type: ignore[arg-type]  # noqa: S608
+        tab = api.get(f"/api/brands/{brand}/{path}/{found}/measure", headers=headers).json()
+        assert len(tab["weekly"]) == weeks
+        assert tab["before"]["answers"] == weeks
+        assert ("older than the history" in tab["note"]) is (weeks == 0)
+
+
+def test_the_assistant_knows_that_the_answers_are_hidden(db: Connection) -> None:
+    from kyro_api.assistant import context
+    from kyro_api.brands import own_brand
+
+    user, brand = _aged(db, "free", 45)
+    rights = entitlements.load(db, user)
+    built = context.build(db, rights, own_brand(UUID(brand), user, db), "dashboard")
+    assert built["score"] == built["engines"] == context.HIDDEN

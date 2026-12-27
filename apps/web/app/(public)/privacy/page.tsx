@@ -15,6 +15,11 @@ const PROCESSORS = [
     "Answering the questions Kyro asks, reading the answers, and writing drafts",
     "Your questions with your city and country, public text from your pages, and facts you add. No email address or payment detail.",
   ],
+  [
+    "OpenRouter",
+    "Passing your messages to the assistant on to its AI model",
+    "Your message and the figures on your screens. No email address or payment detail.",
+  ],
   ["Stripe", "USD card payments and invoices", "Your email, plan and payment details"],
   ["Safepay", "PKR payments", "Your email, plan and payment details"],
   ["Resend", "Sending emails", "Your email address and the email’s text"],

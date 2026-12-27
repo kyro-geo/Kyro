@@ -1,4 +1,4 @@
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { Info } from "@/components/info";
 import type { OffsiteAllowance, Reviews } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -6,7 +6,7 @@ import type { Lock } from "@/lib/locks";
 import { ReviewStatus } from "./forms";
 import styles from "./offsite.module.css";
 import { ReviewWorkspace } from "./review-workspace";
-import { failed, Section } from "./section";
+import { failed, HIDDEN, Section } from "./section";
 
 export const REVIEW_STATUS: Record<string, string> = {
   open: "Not started",
@@ -18,12 +18,13 @@ export const REVIEW_STATUS: Record<string, string> = {
 /** FR-7.2: review platforms from cited review pages. Kyro never asks customers itself. */
 export function ReviewsSection(props: {
   brand: string;
+  hidden: boolean;
   reviews: Reviews | "error";
   allowance: OffsiteAllowance | null;
   draftLock: Lock | null;
   open?: string;
 }) {
-  const { reviews } = props;
+  const { reviews, hidden } = props;
   const head = {
     id: "reviews",
     title: "Reviews",
@@ -41,7 +42,9 @@ export function ReviewsSection(props: {
       {rows.length === 0 ? (
         <p className="muted">
           {reviews.week === null
-            ? "Not measured yet. Review platforms appear after the first AI answers."
+            ? hidden
+              ? HIDDEN
+              : "Not measured yet. Review platforms appear after the first AI answers."
             : `No review page is cited in the latest ${reviews.tracked_answers} answers.`}
         </p>
       ) : (
@@ -108,6 +111,7 @@ export function ReviewsSection(props: {
           </div>
         ) : null;
       })()}
+      <MoreLocked count={reviews.more_locked} one="review platform" many="review platforms" />
     </Section>
   );
 }

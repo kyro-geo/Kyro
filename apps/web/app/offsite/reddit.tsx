@@ -1,4 +1,4 @@
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { Info } from "@/components/info";
 import type { OffsiteAllowance, RedditPanel } from "@/lib/api";
 import type { Lock } from "@/lib/locks";
@@ -6,7 +6,7 @@ import type { Lock } from "@/lib/locks";
 import { RedditBoard } from "./reddit-board";
 import { ReplyWorkspace } from "./reply";
 import styles from "./offsite.module.css";
-import { failed, Section } from "./section";
+import { failed, HIDDEN, Section } from "./section";
 
 const RULES = [
   "cited in the last 7 days",
@@ -19,13 +19,14 @@ const RULES = [
 /** FR-7.3, FR-7.7, Algorithm 11: threads from stored citations only. Kyro never opens Reddit. */
 export function RedditSection(props: {
   brand: string;
+  hidden: boolean;
   reddit: RedditPanel | "error";
   allowance: OffsiteAllowance | null;
   draftLock: Lock | null;
   /** The thread whose reply workspace is open, from the address. */
   open?: string;
 }) {
-  const { reddit } = props;
+  const { reddit, hidden } = props;
   const head = {
     id: "reddit",
     title: "Reddit",
@@ -37,7 +38,9 @@ export function RedditSection(props: {
       <Section {...head} badge={0}>
         <p className="muted">
           {reddit.week === null
-            ? "Not measured yet. Threads appear after the first AI answers."
+            ? hidden
+              ? HIDDEN
+              : "Not measured yet. Threads appear after the first AI answers."
             : "No Reddit threads cited for your prompts yet. Focus on the citation gaps below."}
         </p>
       </Section>
@@ -90,6 +93,7 @@ export function RedditSection(props: {
           </a>
         )}
       </div>
+      <MoreLocked count={reddit.more_locked} one="cited thread" many="cited threads" />
     </Section>
   );
 }

@@ -75,7 +75,13 @@ export function AuthForm({
         </Link>
       </nav>
       <h1>{up ? "Create your free account" : "Welcome back"}</h1>
-      <p className="muted">{up ? "No card needed." : "Sign in to see your dashboard."}</p>
+      <p className="muted">
+        {!up
+          ? "Sign in to see your dashboard."
+          : choice
+            ? "You pay for your plan after you confirm your email."
+            : "No card needed."}
+      </p>
       {message && (
         <p className="note info" role="status">
           {message}

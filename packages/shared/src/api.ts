@@ -352,7 +352,8 @@ export interface paths {
         get: operations["listPrompts"];
         /**
          * Save Prompts
-         * @description Replaces the list before the first measurement.
+         * @description Replaces the list before the first measurement. Free asks the recommended questions, so
+         *     choosing others and writing your own start on Starter (FR-2.12).
          */
         put: operations["savePrompts"];
         post?: never;
@@ -1698,7 +1699,7 @@ export interface paths {
         put?: never;
         /**
          * Open Article Pull Request
-         * @description FR-5.4 (Pro): a pull request that adds only the article file, on a new `kyro/` branch.
+         * @description FR-5.4: a pull request that adds only the article file, on a new `kyro/` branch.
          *     The owner reviews and merges it on GitHub; Kyro never merges or publishes.
          */
         post: operations["openArticlePullRequest"];
@@ -1758,7 +1759,8 @@ export interface paths {
         };
         /**
          * Get Measure
-         * @description The verification card: before and after, with bands. Readable on every plan.
+         * @description The verification card: before and after, with bands. Readable on every plan, within the
+         *     history that the plan shows (D-139).
          */
         get: operations["getArticleMeasure"];
         put?: never;
@@ -1882,7 +1884,8 @@ export interface paths {
         };
         /**
          * Get Reddit Panel
-         * @description FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.
+         * @description FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made. Free sees
+         *     the top 3, as for the citation gaps.
          */
         get: operations["getRedditPanel"];
         put?: never;
@@ -1922,7 +1925,8 @@ export interface paths {
         };
         /**
          * Get Reviews
-         * @description FR-7.2: every platform traces to a cited review page.
+         * @description FR-7.2: every platform traces to a cited review page. Free sees the top 3, as for the
+         *     citation gaps.
          */
         get: operations["getReviewPlatforms"];
         put?: never;
@@ -1979,7 +1983,8 @@ export interface paths {
         };
         /**
          * Get Summary
-         * @description FR-7.5: from the same stored data as the sections; marking Done moves it at once.
+         * @description FR-7.5: from the same rows as the sections, so Free counts the top 3 of each. Marking Done
+         *     moves it at once.
          */
         get: operations["getOffsiteSummary"];
         put?: never;
@@ -3379,6 +3384,8 @@ export interface components {
             status: "setup" | "active" | "archived";
             /** Setup Finished */
             setup_finished: boolean;
+            /** Results Hidden */
+            results_hidden: boolean;
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
         /** BrandLine */
@@ -5478,6 +5485,8 @@ export interface components {
             limit: number;
             /** Can Measure */
             can_measure: boolean;
+            /** Can Edit */
+            can_edit: boolean;
         };
         /** Questions */
         Questions: {
@@ -5542,6 +5551,8 @@ export interface components {
             subreddits: components["schemas"]["Subreddit"][];
             /** Threads */
             threads: components["schemas"]["ThreadRow"][];
+            /** More Locked */
+            more_locked: number;
             /** Data As Of */
             data_as_of: string | null;
         };
@@ -5692,6 +5703,8 @@ export interface components {
             tracked_answers: number;
             /** Rows */
             rows: components["schemas"]["ReviewRow"][];
+            /** More Locked */
+            more_locked: number;
             /** Data As Of */
             data_as_of: string | null;
         };

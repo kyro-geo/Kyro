@@ -2,13 +2,13 @@
 \set ON_ERROR_STOP on
 begin;
 select b.id as brand from brands b join auth.users u on u.id = b.user_id where u.email = :'email' \gset
--- Measured on Free, which has 10 questions; the trial had chosen 15.
+-- Measured on Free, which has 10 questions; the first test steps chose 15 on Starter.
 update prompts set status = 'removed' where id in (select id from prompts where brand_id = :'brand'
   and status = 'suggested' order by created_at, id offset 10);
 update prompts set status = 'active', activated_at = now() where brand_id = :'brand' and status = 'suggested';
 update brands set status = 'active' where id = :'brand';
--- The 14-day trial that the first brand started is over: this account is on Free (BR-48).
-update subscriptions set status = 'ended' where status = 'trialing'
+-- The Starter plan of starter.sql is over: this account is on Free.
+update subscriptions set status = 'ended' where status = 'active'
   and user_id = (select user_id from brands where id = :'brand');
 insert into crawls (brand_id, trigger, status, page_limit, started_at, finished_at, robots_reachable)
   values (:'brand', 'manual', 'succeeded', 10, now(), now(), true) returning id as crawl \gset

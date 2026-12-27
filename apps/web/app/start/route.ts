@@ -7,8 +7,8 @@ import { accessToken } from "@/lib/session";
 
 /**
  * A plan chosen on the public site (D-134). Without a login: sign-up, which brings the person back
- * here. With one: Pro and Agency go to the payment page, Free and Starter to setup. Opening the
- * payment page charges nothing.
+ * here. With one: a paid plan goes to its payment page, and Free to setup. The plan is active only
+ * after the payment. Opening the payment page charges nothing.
  */
 export async function GET(request: NextRequest): Promise<never> {
   const params = request.nextUrl.searchParams;

@@ -55,8 +55,7 @@ export default function TermsPage() {
           follows each site’s robots.txt.
         </li>
         <li>
-          One free trial is given per email address and per website domain. Creating accounts to
-          repeat a trial or a free scan is not allowed. Each website gets one free scan.
+          Each website gets one free scan. Creating accounts to repeat a free scan is not allowed.
         </li>
       </ul>
 
@@ -76,7 +75,7 @@ export default function TermsPage() {
         </li>
         <li>
           Upgrades apply at once with a prorated charge. Downgrades apply at the next billing date;
-          questions above the new limit are paused, not deleted.
+          questions and competitors above the new limit are paused, not deleted.
         </li>
         <li>
           You can cancel at any time. Access continues to the end of the paid period, then the

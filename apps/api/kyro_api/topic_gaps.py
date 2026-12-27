@@ -124,14 +124,18 @@ def get_topic_gaps(brand: OwnBrand, user: CurrentUser, connection: Database) -> 
             """
             select g.id, g.topic, g.coverage,
               array(select coalesce(k.name, k.domain) from unnest(g.competitor_ids) with ordinality
-                    c(id, n) join competitors k on k.id = c.id order by c.n) as competitors,
+                    c(id, n) join competitors k on k.id = c.id and k.status = 'active'
+                    order by c.n) as competitors,
               array(select p.url from unnest(g.page_ids) with ordinality x(id, n)
-                    join pages p on p.id = x.id order by x.n) as pages,
+                    join pages p on p.id = x.id join competitors k on k.id = p.competitor_id
+                    and k.status = 'active' order by x.n) as pages,
               (select url from pages where id = g.nearest_page_id) as nearest_page,
               t.id as task_id, t.status
             from topic_gaps g
             left join tasks t on t.brand_id = g.brand_id and t.dedupe_key = g.dedupe_key
-            where g.brand_id = %s
+            -- A smaller plan pauses competitors (D-138). Their gaps show again when they return.
+            where g.brand_id = %s and exists (select from competitors k
+                  where k.id = any(g.competitor_ids) and k.status = 'active')
             order by cardinality(g.page_ids) desc, g.topic
             """,
             (brand.id,),

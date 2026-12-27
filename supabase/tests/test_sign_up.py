@@ -157,10 +157,11 @@ def test_a_second_account_gets_no_free_scan_of_the_same_website(
     assert refused.json()["detail"]["required_plan"] == "starter"
     assert queue.sent == sent
     assert api.get("/api/brands", headers=second).json() == []
-    # The refusal used nothing up: the trial still starts with the account's own website.
+    # The refusal used nothing up: the account's own website still gets its scan. It is on Free,
+    # because no plan starts without a payment (D-138).
     assert add(api, second, site()).status_code == 201
-    row = db.execute("select status from subscriptions where user_id = %s", (second_user,))
-    assert row.fetchone() == ("trialing",)
+    row = db.execute("select count(*) from subscriptions where user_id = %s", (second_user,))
+    assert row.fetchone() == (0,)
 
 
 def test_the_first_account_may_come_back_to_its_website(api: TestClient, db: Connection) -> None:

@@ -178,6 +178,7 @@ def get_measure(
     template_id: UUID, brand: OwnBrand, user: CurrentUser, connection: Database
 ) -> PatternObservation:
     limits(connection, user).require("page_builder")
+    # Every plan with the Page Builder shows its full history, so no week is left out (D-139).
     return observation(connection, brand.id, template_id)
 
 

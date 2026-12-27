@@ -64,7 +64,9 @@ test("plans, credits and weights come from the configuration (D-082)", async () 
   api.method = METHOD;
   await doc("plans-and-credits");
   expect(document.body.textContent).toContain("Starter ($19 or Rs 3,999 a month)");
-  expect(document.body.textContent).toContain("14-day Starter trial");
+  expect(document.body.textContent).toContain(
+    "A paid plan is active as soon as its payment is confirmed.",
+  );
   cleanup();
   await doc("credits-and-limits");
   expect(document.body.textContent).toContain("Rewrite a section: 2 credits.");

@@ -68,6 +68,16 @@ def test_topics_they_cover_and_you_do_not_are_gaps(
     assert count_gaps(db, UUID(brand)) == 2
 
 
+def test_a_paused_competitor_has_no_gaps_until_it_returns(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    path, headers, brand = setup(api, db, queue)
+    count_gaps(db, UUID(brand))
+    for status, shown in (("paused", 0), ("active", 2)):
+        db.execute("update competitors set status = %s where brand_id = %s", (status, brand))
+        assert len(api.get(f"{path}/topic-gaps", headers=headers).json()["gaps"]) == shown
+
+
 def test_too_few_pages_is_said_not_guessed(api: TestClient, db: Connection, queue: Jobs) -> None:
     headers = login(db)
     on_starter(db, headers)

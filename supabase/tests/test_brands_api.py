@@ -204,6 +204,8 @@ def test_a_scan_that_was_lost_can_start_again(api: TestClient, db: Connection, q
 def test_questions_come_from_the_profile_and_can_be_edited(
     api: TestClient, db: Connection, queue: Jobs
 ) -> None:
+    from test_spot_checks import on_starter  # It imports this file.
+
     headers = login(db)
     path = prepare(api, headers)
     listed = api.get(f"{path}/prompts", headers=headers).json()
@@ -218,6 +220,13 @@ def test_questions_come_from_the_profile_and_can_be_edited(
     assert len(texts) == 10
     assert all("Karachi" in text for text in texts)
 
+    # Free asks these as they are; choosing and writing questions starts on Starter (FR-2.12).
+    assert listed["can_edit"] is False
+    refused = api.put(f"{path}/prompts", json={"questions": texts[:3]}, headers=headers)
+    assert code(refused) == (402, "plan_required")
+    on_starter(db, headers)
+    assert api.get(f"{path}/prompts", headers=headers).json()["can_edit"] is True
+
     mine = ["Is Example Dental any good?", "Who fixes teeth?", "who fixes teeth"]
     saved = api.put(f"{path}/prompts", json={"questions": mine}, headers=headers).json()
     assert [(q["text"], q["is_branded"]) for q in saved["questions"]] == [
@@ -228,23 +237,47 @@ def test_questions_come_from_the_profile_and_can_be_edited(
     api.put(f"{path}/profile", json=PROFILE, headers=headers)
     assert len(api.get(f"{path}/prompts", headers=headers).json()["questions"]) == 2
 
-    many = {"questions": [f"Question number {n}?" for n in range(11)]}
+    many = {"questions": [f"Question number {n}?" for n in range(16)]}
     assert code(api.put(f"{path}/prompts", json=many, headers=headers)) == (402, "question_limit")
 
 
+def test_a_trial_that_ends_during_setup_asks_what_free_asks(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    """Before the hourly sweep: the list and the measurement already fit the plan in force."""
+    headers = login(db)
+    path = prepare(api, headers)
+    brand = path.rsplit("/", 1)[1]
+    listed = api.get(f"{path}/prompts", headers=headers).json()["questions"]
+    for n in range(5):
+        insert(db, "prompts", brand_id=brand, text=f"extra {n}", normalized_text=f"extra {n}",
+               is_branded=False, source="user", status="suggested")  # fmt: skip
+    shown = api.get(f"{path}/prompts", headers=headers).json()["questions"]
+    assert [q["id"] for q in shown] == [q["id"] for q in listed] and len(shown) == 10
+    assert api.post(f"{path}/measure", headers=headers).status_code == 202
+    counted = db.execute("select status, count(*) from prompts where brand_id = %s "
+                         "group by status order by status", (brand,)).fetchall()  # fmt: skip
+    assert counted == [("active", 10), ("paused", 5)]
+
+
 def test_measuring_asks_each_question_once(api: TestClient, db: Connection, queue: Jobs) -> None:
+    from test_spot_checks import on_starter  # It imports this file.
+
     headers = login(db)
     path = prepare(api, headers)
     queue.sent.clear()
     response = api.post(f"{path}/measure", headers=headers)
     assert (response.status_code, response.json()["status"]) == (202, "active")
     assert [job for job, _ in queue.sent] == ["kyro.measure"] * 10
+    on_starter(db, headers)  # Free may not edit questions at all.
     for method, suffix, body in [
         ("PUT", "/prompts", {"questions": ["Who is it?"]}),
         ("PUT", "/profile", PROFILE),
     ]:
         response = api.request(method, path + suffix, json=body, headers=headers)
         assert code(response) == (409, "already_measured")
+    db.execute("delete from subscriptions where user_id = "
+               "(select user_id from brands where id = %s)", (path.split("/")[-1],))  # fmt: skip
     (score,) = api.get(f"{path}/scores", headers=headers).json()
     assert score["measured"] is None
     assert score["progress"]["waiting"] == 10
@@ -345,11 +378,14 @@ def test_results_show_the_answers_behind_the_score(
 ) -> None:
     headers = login(db)
     path = prepare(api, headers)
-    api.put(
-        f"{path}/prompts", json={"questions": ["Who fixes teeth?", "Who is best?"]}, headers=headers
+    brand = UUID(path.split("/")[-1])
+    # Two questions are enough here.
+    db.execute(
+        "update prompts set status = 'removed' where id in (select id from prompts "
+        "where brand_id = %s order by created_at, id offset 2)",
+        (brand,),
     )
     api.post(f"{path}/measure", headers=headers)
-    brand = UUID(path.split("/")[-1])
     runs = [UUID(id) for job, id in queue.sent if job == "kyro.measure"]
     db.execute(
         "update probe_runs set status = 'succeeded', answer_text = 'Example Dental.', "

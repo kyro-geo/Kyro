@@ -31,9 +31,28 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
   await page.getByLabel("Business name").fill("First Clinic");
   await page.getByLabel("What you are, in the plural").fill("clinics");
   await page.getByRole("button", { name: "Looks right, continue" }).click();
-  await page.getByRole("button", { name: "Save and continue" }).click();
+  // Free asks the 10 recommended questions as they are (FR-2.12, D-138).
+  await expect(page.getByText(/Choosing others and writing your own need a paid/)).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Recommended questions" }).getByRole("listitem"),
+  ).toHaveCount(10);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await noSidewaysScroll(page);
+  await shot("free-questions");
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("link", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+
+  // Every screen that Free lacks says which plan has it (FR-10.14, FT-114).
+  for (const [path, title] of [
+    ["/competitors", "Competitors starts on the Starter plan"],
+    ["/results", "Results starts on the Starter plan"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Export PDF. Needs Starter." })).toBeVisible();
 
   // A one-brand plan: Add brand is locked.
   await page.getByText("First Clinic", { exact: true }).first().click();
@@ -41,13 +60,9 @@ test("agency brands: add, switch and delete", async ({ page }, testInfo) => {
 
   // FR-8.3: the report needs Starter; on Agency its white-label option removes Kyro's name
   // (FT-44). The white-label refusal off Agency is tested in supabase/tests/test_report.py.
-  // A new account is on Free or on the Starter trial, depending on the environment's settings:
-  // Free sees the lock; Starter's white-label request shows the standard report with a note.
+  // A new account is on Free, which sees the lock.
   await page.goto("/report?white_label=1");
-  const locked = page.getByRole("link", { name: "Compare plans" });
-  const refused = page.getByText(/White label is on the Agency plan/);
-  await expect(locked.or(refused)).toBeVisible();
-  if (await refused.isVisible()) await expect(page.getByText("Prepared with Kyro")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Compare plans" })).toBeVisible();
 
   execFileSync(
     "docker",

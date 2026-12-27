@@ -22,7 +22,7 @@ from kyro_api.db import Database, user_transaction
 from kyro_api.errors import responses
 from kyro_api.offsite import answers
 from kyro_api.offsite.gaps import GAP_KINDS, gaps
-from kyro_api.offsite.reviews import GROUPS
+from kyro_api.offsite.reviews import GROUPS, platforms
 from kyro_api.offsite.sources import classify
 from kyro_api.offsite.threads import threads
 
@@ -102,7 +102,8 @@ class OffsiteSummary(BaseModel):
 
 @router.get("/summary", operation_id="getOffsiteSummary", responses=responses(401, 403, 404))
 def get_summary(brand: OwnBrand, user: CurrentUser, connection: Database) -> OffsiteSummary:
-    """FR-7.5: from the same stored data as the sections; marking Done moves it at once."""
+    """FR-7.5: from the same rows as the sections, so Free counts the top 3 of each. Marking Done
+    moves it at once."""
     shown = limits(connection, user).limit("offsite_gaps_shown")
     with user_transaction(connection, user):
         window = answers.load(connection, brand.id)
@@ -110,14 +111,12 @@ def get_summary(brand: OwnBrand, user: CurrentUser, connection: Database) -> Off
             "select dedupe_key, status from tasks where brand_id = %s and module = 'off_site' "
             "and dismissed_at is null", (brand.id,),
         ).fetchall())  # fmt: skip
-    found = gaps(window)
-    visible = found if shown is None else found[:shown]
-    cited = threads(window, datetime.now(UTC))
-    platforms = {GROUPS.get(c.key, c.key) for a in window.latest for c in
-                 (classify(x.url) for x in a.citations) if c.kind == "review"}  # fmt: skip
+    visible = gaps(window)[:shown]
+    cited = threads(window, datetime.now(UTC))[:shown]
+    reviewed = platforms(window)[:shown]
     keys = ({f"offsite:gap:{g.key}" for g in visible}
             | {f"offsite:reddit:{t.key}" for t in cited}
-            | {f"offsite:review:{p}" for p in platforms}
+            | {f"offsite:review:{p.key}" for p in reviewed}
             | {k for k, s in tasks.items() if s != "open"})  # fmt: skip
     done = sum(tasks.get(k) in ("done", "verified") for k in keys)
     return OffsiteSummary(

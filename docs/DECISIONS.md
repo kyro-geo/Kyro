@@ -1978,3 +1978,28 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none for making them. The covers are about 1.1 MB in total, and the site sends each one resized.
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-138: No free trial, and every plan has exactly its own locks and limits
+
+- **Date:** 27 December 2026
+- **Affects:** FR-10.2, FR-10.14, FR-10.15, FR-2.12, FR-7.2, FR-7.3, FR-9.4, BR-48, UC-35; replaces D-076 and the Starter part of D-134; answers Q-011 and Q-013
+- **Problem and evidence:** every new account got 14 days of Starter without paying, even one that chose Free. The chosen plan was not the plan in force, and the Free locks were not seen until day 15. A check of the plan table (SRS Table 3.3) on all four plans also found that Free could edit its questions, that Free saw every cited Reddit thread and review platform instead of the top 3, and that competitors above the limit stayed tracked after a move to a smaller plan.
+- **Options:** A) no trial; B) a trial only when the person asks for it; C) a card first, then a trial.
+- **Decision:** A, chosen by the team. A new account is on Free. Starter, Pro and Agency each go to their payment page first, and the plan is active when the payment is confirmed. A trial that is already running keeps its end date. Free asks the 10 recommended questions as they are. Free sees the top 3 Reddit threads and review platforms, as for citation gaps. A smaller plan pauses the newest competitors above its limit; they return into free room, oldest first, and never replace a competitor that is tracked. Nothing is deleted.
+- **Customer effect:** people get the plan they chose, and each lock names the plan that opens it.
+- **Cost effect:** lower: an account that has not paid is measured once, on one engine.
+- **SRS replacement text:** SC-64.
+- **Reversible:** partly. The migration only sets `trial_days` to 0, but the code that started a trial is removed.
+
+## D-139: Each plan shows only its own history, and Starter opens article pull requests
+
+- **Date:** 27 December 2026
+- **Affects:** FR-10.20, FR-5.4, BR-49; follows D-004 (SC-02g) and D-078
+- **Problem and evidence:** the pricing page says 30 days of history on Free and 6 months on Starter. Only the daily job applied that, and it deletes nothing until Q-018 is answered, so every plan saw all its history. The pricing page also gives Starter GitHub pull requests, but `article_pull_request` was on for Pro and Agency only.
+- **Options:** A) delete old rows now; B) a filter in each query; C) one rule in the database for every customer read.
+- **Decision:** C. `private.history_start` gives the oldest moment that the plan in force shows. Each customer request sets it before it gives up the server's rights, and restrictive policies on the measurement and Google tables follow it. Nothing is deleted, an upgrade shows the rows again, and the export of an account's data always holds them. The server's own jobs read every row. The Measure tabs compare the weeks before and after a change with the server's rights, so they leave out the older weeks themselves; the comparison stays while one of its weeks is still in sight. `article_pull_request` is now on for Starter.
+- **Customer effect:** a screen shows the history of the plan. When every AI answer is older than that, a note says so and leads to the plans, because "not measured yet" would be untrue. On Free this happens about 30 days after the one measurement.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-65.
+- **Reversible:** yes, by dropping the `history_of_plan` policies.
+- **Deploying:** apply the migration before the API runs with this code. Without `private.history_start` each customer request fails.

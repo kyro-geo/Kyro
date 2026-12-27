@@ -12,6 +12,7 @@ import {
   finishSetup,
   saveProfile,
   saveQuestions,
+  startAnalysis,
   scanAgain,
   type FormState,
 } from "./actions";
@@ -301,6 +302,30 @@ type Row = { key: string; text: string; topic: string; chosen: boolean; own: boo
 
 /** FR-2.12: every suggestion in its topic, with the recommended ones chosen. The server counts
  * again: this counter only mirrors the plan. */
+/** Free: the recommended questions as they are. The server refuses another list (FR-2.12). */
+export function RecommendedForm({ brand, list }: { brand: string; list: QuestionList }) {
+  return (
+    <Step
+      action={startAnalysis}
+      brand={brand}
+      back="/setup?step=profile"
+      next={list.can_measure ? "Run analysis" : "Continue"}
+    >
+      <ol aria-label="Recommended questions">
+        {list.questions.map((question) => (
+          <li key={question.id}>{question.text}</li>
+        ))}
+      </ol>
+      {!list.can_measure && (
+        <p className="note info">
+          Measuring is not switched on yet. Kyro saves your questions and shows the readiness of
+          your site.
+        </p>
+      )}
+    </Step>
+  );
+}
+
 export function QuestionsForm({ brand, list }: { brand: string; list: QuestionList }) {
   const [rows, setRows] = useState<Row[]>(() => {
     return [

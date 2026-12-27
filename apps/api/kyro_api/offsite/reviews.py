@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from kyro_api.auth import CurrentUser
-from kyro_api.brands import Input, OwnBrand
+from kyro_api.brands import Input, OwnBrand, limits
 from kyro_api.db import Database, user_transaction
 from kyro_api.errors import problem, responses
 from kyro_api.offsite import answers
@@ -95,6 +95,7 @@ class Reviews(BaseModel):
     week: date | None
     tracked_answers: int
     rows: list[ReviewRow]
+    more_locked: int  # Platforms that a bigger plan shows.
     data_as_of: datetime | None
 
 
@@ -137,16 +138,18 @@ def cited_platforms(
 
 @router.get("/reviews", operation_id="getReviewPlatforms", responses=responses(401, 403, 404))
 def get_reviews(brand: OwnBrand, user: CurrentUser, connection: Database) -> Reviews:
-    """FR-7.2: every platform traces to a cited review page."""
-    window, found = cited_platforms(connection, user, brand.id)
+    """FR-7.2: every platform traces to a cited review page. Free sees the top 3, as for the
+    citation gaps."""
+    window, every = cited_platforms(connection, user, brand.id)
+    found = every[: limits(connection, user).limit("offsite_gaps_shown")]
     with user_transaction(connection, user):
         tasks = _tasks(connection, brand.id)
-    keys = {p.key for p in found}
+    keys = {p.key for p in every}
     rows = [_row(p, tasks.get(p.key)) for p in found]
     rows += [_past(k, t) for k, t in sorted(tasks.items()) if k not in keys and t[1] != "open"]
     return Reviews(
         week=window.weeks[0] if window.weeks else None, tracked_answers=len(window.latest),
-        rows=rows, data_as_of=window.data_as_of,
+        rows=rows, more_locked=len(every) - len(found), data_as_of=window.data_as_of,
     )  # fmt: skip
 
 

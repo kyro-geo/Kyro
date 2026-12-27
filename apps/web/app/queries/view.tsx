@@ -173,9 +173,11 @@ function Table({ brand, results, questions, engines, engine, lock }: Loaded) {
   if (!results.length) {
     return (
       <>
-        <h2>Not measured yet</h2>
+        <h2>{brand.results_hidden ? "Hidden on your plan" : "Not measured yet"}</h2>
         <p className="muted">
-          Answers appear here once your questions have been asked.{" "}
+          {brand.results_hidden
+            ? "These answers are older than the history your plan shows."
+            : "Answers appear here once your questions have been asked."}{" "}
           <Link href="/dashboard">Go to the dashboard</Link>
         </p>
       </>

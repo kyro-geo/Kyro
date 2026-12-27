@@ -44,6 +44,18 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   expect(cookies.filter((cookie) => cookie.name.startsWith("sb-")).length).toBeGreaterThan(0);
   expect(cookies.every((cookie) => cookie.httpOnly)).toBe(true);
 
+  // A new account is on Free (D-138); agency.spec.ts sets it up there. This one is on Starter.
+  await expect(page.getByText(/reads up to 10 public pages/)).toBeVisible();
+  execFileSync(
+    "docker",
+    // prettier-ignore
+    ["compose", "-f", "infra/docker-compose.yml", "exec", "-T", "db", "psql", "-U", "postgres",
+     "-h", "127.0.0.1", "-q", "-v", `email=${email}`],
+    { cwd: ROOT, input: readFileSync(join(import.meta.dirname, "starter.sql")) },
+  );
+  await page.reload();
+  await expect(page.getByText(/reads up to 50 public pages/)).toBeVisible();
+
   await page.getByLabel("Website").fill("http://127.0.0.1");
   await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "public website" })).toBeVisible();

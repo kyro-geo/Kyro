@@ -87,7 +87,13 @@ describe("AI Queries numbers", () => {
 describe("AI Queries screen", () => {
   const base = {
     brand,
-    questions: { questions: [question("a", true)], limit: 15, ideas: [], can_measure: true },
+    questions: {
+      questions: [question("a", true)],
+      limit: 15,
+      ideas: [],
+      can_measure: true,
+      can_edit: true,
+    },
     checks: [],
     claims: [],
     engines: ["chatgpt"],
@@ -99,6 +105,14 @@ describe("AI Queries screen", () => {
   it("says when nothing is measured yet", () => {
     render(<QueriesView {...base} results={[]} lock={null} />);
     expect(screen.getByText("Not measured yet")).toBeDefined();
+  });
+
+  it("says when the answers are too old for the plan, not that nothing was measured", () => {
+    render(
+      <QueriesView {...base} brand={{ ...brand, results_hidden: true }} results={[]} lock={null} />,
+    );
+    expect(screen.getByText("Hidden on your plan")).toBeDefined();
+    expect(screen.queryByText("Not measured yet")).toBeNull();
   });
 
   it("shows the rate, the band and the spot-check left", () => {

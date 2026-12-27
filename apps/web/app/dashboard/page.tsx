@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { LockedButton } from "@/components/locks";
 import { Pending } from "@/components/pending";
 import { Refresh } from "@/components/refresh";
 import { preloadShell, Shell } from "@/components/shell";
@@ -53,7 +54,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   if (!brands.ok) return <Unavailable message={brands.problem.message} />;
   const brand = await chooseBrand(brands.data);
   if (!brand?.name || !brand.category) redirect("/setup");
-  const { props, busy, hasPeriod } = await loadDashboard(brand, days);
+  const { props, busy, hasPeriod, reportLock } = await loadDashboard(brand, days);
   return (
     <Shell brand={brand} current="dashboard">
       {busy && <Refresh seconds={15} />}
@@ -67,6 +68,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         actions={
           hasPeriod ? (
             <PeriodMenu days={days} />
+          ) : reportLock ? (
+            <LockedButton lock={reportLock}>Export PDF</LockedButton>
           ) : (
             <Link className="button" href="/report">
               Export PDF

@@ -64,6 +64,7 @@ beforeEach(() => {
         domain: "dental.example",
         status: "active",
         setup_finished: false,
+        results_hidden: false,
         crawl: { status: "failed" },
       },
     ],

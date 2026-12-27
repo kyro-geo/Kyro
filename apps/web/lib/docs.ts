@@ -6,7 +6,7 @@
  */
 import type { Catalog, Method } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
-import { actionName, cardLines, money, priceOf, trialPlan } from "@/lib/pricing";
+import { actionName, cardLines, money, priceOf } from "@/lib/pricing";
 
 export type Context = { catalog: Catalog | null; method: Method | null };
 export type Doc = {
@@ -47,7 +47,6 @@ const listed = (items: string[]) =>
 
 function plans({ catalog }: Context): string[] {
   if (!catalog) return [UNLOADED];
-  const trial = trialPlan(catalog);
   return [
     "p:Pay in USD through Stripe, or in PKR through Safepay with a card, JazzCash, Easypaisa or Raast. Yearly billing costs less; the pricing page shows both.",
     ...(catalog.test_mode ? ["n:Payments are in test mode. No real money is taken yet."] : []),
@@ -63,14 +62,10 @@ function plans({ catalog }: Context): string[] {
               .join(" or ") + " a month";
       return `l:${plan.name}${price && ` (${price})`}: ${cardLines(plan).join("; ")}.`;
     }),
-    "h:Trial, upgrades and cancelling",
-    ...(trial
-      ? [
-          `l:A new account gets a ${trial.trial_days}-day ${trial.name} trial with no card, once per email address and website domain. When it ends, the account moves to Free unless you choose a plan, and your data is kept.`,
-        ]
-      : []),
+    "h:Starting, upgrading and cancelling",
+    "l:Start: Free needs no card and does not end. A paid plan is active as soon as its payment is confirmed.",
     "l:Upgrade: applies at once. You pay the price difference for the time that is left.",
-    "l:Downgrade: applies on your next billing date. Questions above the new limit are paused, not deleted. From Agency, one brand stays active and the others are archived with their history.",
+    "l:Downgrade: applies on your next billing date. Questions and competitors above the new limit are paused, not deleted, and return after an upgrade. From Agency, one brand stays active and the others are archived with their history.",
     "l:Cancel: any time, without a fee. You keep the plan to the end of the paid period, then move to Free.",
     "n:Kyro stops at a limit and never charges more than your plan.",
   ];

@@ -36,6 +36,7 @@ from kyro_api.db import Database
 from kyro_api.errors import problem, responses
 from kyro_api.improve.factguard import PLACEHOLDERS
 from kyro_api.improve.live import (
+    HIDDEN,
     WEEKS_BEFORE,
     Rate,
     State,
@@ -43,6 +44,7 @@ from kyro_api.improve.live import (
     _normal,
     _rate,
     observe,
+    within_history,
 )
 
 log = structlog.stdlib.get_logger(__name__)
@@ -398,5 +400,13 @@ def confirm_published(
 def get_measure(
     draft_id: DraftId, brand: OwnBrand, user: CurrentUser, connection: Database
 ) -> Observation:
-    """The verification card: before and after, with bands. Readable on every plan."""
-    return observation(connection, brand.id, draft_id)
+    """The verification card: before and after, with bands. Readable on every plan, within the
+    history that the plan shows (D-139)."""
+    found = observation(connection, brand.id, draft_id)
+    weekly = within_history(connection, user, found.weekly)
+    if weekly or not found.weekly:
+        return found.model_copy(update={"weekly": weekly})
+    return found.model_copy(update={
+        "weekly": [], "before": _rate([]), "after": _rate([]), "weeks_after": 0, "note": HIDDEN,
+        "state": "waiting" if found.detected_at else "not_live",
+    })  # fmt: skip

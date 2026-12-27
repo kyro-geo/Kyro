@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import jobs, terms
 from kyro_api.auth import CurrentUser
-from kyro_api.billing.plans import claim_free_scan, release_free_scans, start_trial
+from kyro_api.billing.plans import claim_free_scan, fit_questions, release_free_scans
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
@@ -34,6 +34,7 @@ from kyro_api.text import is_plain, text_key
 
 # The Free plan's engine, Gemini, is off until Q-003 is answered, so Phase 1 asks ChatGPT.
 STALE_CRAWL = "20 minutes"  # Longer than any crawl job may run.
+REVIEW = "question_review"  # Free asks the recommended questions as they are (FR-2.12).
 
 router = APIRouter(prefix="/api/brands", tags=["brands"])
 Queue = Annotated[jobs.Queue, Depends(jobs.get_queue)]
@@ -147,6 +148,8 @@ class Brand(BaseModel):
     status: Literal["setup", "active", "archived"]
     # False while the steps after the first measurement are open (FR-2.14).
     setup_finished: bool
+    # True when every answer is older than the plan's history (BR-49, D-139).
+    results_hidden: bool
     crawl: CrawlStatus | None
 
 
@@ -174,6 +177,7 @@ class QuestionList(BaseModel):
     ideas: list[Idea]
     limit: int
     can_measure: bool  # False when this server has no engine to ask.
+    can_edit: bool  # False on Free: the recommended questions are asked as they are (FR-2.12).
 
 
 def limits(connection: Connection, user: UUID) -> Entitlements:
@@ -202,6 +206,9 @@ _BRAND = """
 select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.status,
   b.services, b.customers, b.founded_year, b.known_competitors,
   b.setup_finished_at is not null as setup_finished,
+  -- An active brand always has runs, so none in sight means that they are too old for the plan.
+  b.status = 'active' and not exists (select from probe_runs r where r.brand_id = b.id)
+    as results_hidden,
   (select jsonb_build_object(
      'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
      'pages_read', (select count(*) from page_diagnostics d where d.crawl_id = c.id),
@@ -257,9 +264,6 @@ def create_brand(
     with connection.transaction():
         # One change at a time for each account, so two clicks cannot pass the limit together.
         connection.execute("select private.lock_account(%s)", (user,))
-        # BR-48, D-076: the first brand starts the trial, so it is set up with Starter's limits.
-        if start_trial(connection, user, domain, now=datetime.now(UTC)):
-            plan = limits(connection, user)
         if body.accept_terms:
             terms.accept(connection, user)
         live = connection.execute(
@@ -551,7 +555,8 @@ def list_prompts(
     connection: Database,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
-    pool = limits(connection, user).limit("questions") or 0
+    rights = limits(connection, user)
+    pool = rights.limit("questions") or 0
     with user_transaction(connection, user), connection.cursor(row_factory=dict_row) as cursor:
         elsewhere = questions_elsewhere(connection, user, brand.id)
         rows = cursor.execute(
@@ -560,6 +565,9 @@ def list_prompts(
             "from prompts where brand_id = %s and status <> 'removed' order by created_at, id",
             (current_week(connection, brand.id), brand.id),
         ).fetchall()
+    if brand.status == "setup" and not rights.allows(REVIEW):
+        # Only what will be asked: a trial that ended during setup can leave more (D-138).
+        rows = [row for row in rows if row["status"] != "paused"][:pool]
     listed = {normalized(row["text"]) for row in rows}
     return QuestionList(
         questions=[Question.model_validate(row) for row in rows],
@@ -571,6 +579,7 @@ def list_prompts(
         # What this brand may use: on Agency, the pool minus the other brands' questions.
         limit=max(0, pool - elsewhere),
         can_measure=bool(engines_for(connection, user, settings)),
+        can_edit=rights.allows(REVIEW),
     )
 
 
@@ -601,11 +610,13 @@ def save_prompts(
     queue: Queue,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> QuestionList:
-    """Replaces the list before the first measurement."""
+    """Replaces the list before the first measurement. Free asks the recommended questions, so
+    choosing others and writing your own start on Starter (FR-2.12)."""
+    rights = limits(connection, user)
+    rights.require(REVIEW)
     asked = [NewQuestion(text=q) if isinstance(q, str) else q for q in body.questions]
     wanted = len({normalized(question.text) for question in asked})
     ours = {normalized(s.text): s for s in _suggestions(brand)}
-    rights = limits(connection, user)
     with user_transaction(connection, user):
         elsewhere = questions_elsewhere(connection, user, brand.id)
         rights.require_room("questions", elsewhere, wanted, code="question_limit")
@@ -643,8 +654,12 @@ def start_measurement(
             503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."
         )
     with connection.transaction():
-        # First the account, as in create_brand: together they could pass the limit of one brand.
+        # The account's questions, then the account, as in reconcile. A plan that ended a moment ago
+        # may have left more questions than the plan in force asks.
+        questions_elsewhere(connection, user, brand.id)
+        # The account, as in create_brand: together they could pass the limit of one brand.
         connection.execute("select private.lock_account(%s)", (user,))
+        fit_questions(connection, user, limits(connection, user).limit("questions"))
         # Then the brand, as for editing, so the list cannot change while it is sent. "No key": the
         # worker can still save answers for this brand.
         row = connection.execute(

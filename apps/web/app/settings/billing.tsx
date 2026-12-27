@@ -176,7 +176,7 @@ export function BillingTab({
         ? // 7 days: GRACE in apps/api/kyro_api/entitlements.py (BR-52).
           "Payment is overdue. Your plan stays for 7 days while Stripe retries the payment."
         : current.rank === 0
-          ? "Free forever. Your data and history are kept."
+          ? "Free forever. Results are shown for 30 days."
           : sub?.cancel_at_period_end
             ? `Ends ${dateTime(sub.current_period_end)}, then Free. Your data is kept.`
             : prepaid
@@ -361,8 +361,10 @@ export function BillingTab({
               {current.name} until then.
             </li>
             <li>
-              Questions above {(target.limits as Record<string, number | null>).questions ?? 0} are
-              paused, not deleted.
+              Questions above {(target.limits as Record<string, number | null>).questions ?? 0} and
+              competitors above{" "}
+              {(target.limits as Record<string, number | null>).competitors_per_brand ?? 0} for each
+              brand are paused, not deleted.
             </li>
             {live.length > targetBrands && (
               <li>

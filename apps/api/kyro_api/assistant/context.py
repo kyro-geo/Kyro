@@ -28,6 +28,7 @@ from kyro_api.visibility import get_visibility
 Connection = psycopg.Connection[Any]
 NOT_MEASURED = "not measured"
 NOT_IN_PLAN = "not in this plan"
+HIDDEN = "hidden: older than the history that this plan shows"  # D-139.
 MOST_CHARS = 12_000
 VERDICTS = {
     "helped": "Helped",
@@ -66,7 +67,9 @@ def build(
 ) -> dict[str, Any]:
     user = rights.user_id
 
-    def score() -> dict[str, Any]:
+    def score() -> Any:
+        if brand.results_hidden:
+            return HIDDEN
         found = get_visibility(brand, user, connection)
         index = found.index
         return {
@@ -83,6 +86,8 @@ def build(
         }
 
     def engines() -> Any:
+        if brand.results_hidden:
+            return HIDDEN
         rows = [
             {
                 "engine": s.engine_name,
@@ -141,7 +146,9 @@ def build(
             "your_coverage": top.coverage,
         }
 
-    def off_site() -> dict[str, Any]:
+    def off_site() -> Any:
+        if brand.results_hidden:
+            return HIDDEN
         found = get_summary(brand, user, connection)
         return {
             "percent_done": "no action yet"

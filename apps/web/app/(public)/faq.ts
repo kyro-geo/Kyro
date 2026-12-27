@@ -1,13 +1,12 @@
 import type { Catalog } from "@/lib/api";
 import { ENGINE_NAMES } from "@/lib/competitors";
-import { money, priceOf, trialPlan } from "@/lib/pricing";
+import { money, priceOf } from "@/lib/pricing";
 
 /** The prototype's FAQ; prices and limits are read from the configuration. */
 export function faqs(catalog: Catalog | null): { q: string; a: string }[] {
   const free = catalog?.plans.find((p) => p.rank === 0);
   const limits = (free?.limits ?? {}) as Record<string, number | null>;
   const freeEngines = free?.engines.map((e) => ENGINE_NAMES[e] ?? e).join(" and ");
-  const trial = catalog && trialPlan(catalog);
   const rupees = catalog?.plans
     .filter((p) => p.rank > 0)
     .map((p) => {
@@ -36,7 +35,7 @@ export function faqs(catalog: Catalog | null): { q: string; a: string }[] {
     {
       q: "What does the free plan include?",
       a: free
-        ? `A scan of up to ${limits.pages_per_scan ?? 0} pages, ${limits.questions ?? 0} recommended questions measured once on ${freeEngines}, and your visibility score. Fixes unlock on a paid plan.${trial ? ` Every new account gets a ${trial.trial_days}-day ${trial.name} trial with no card.` : ""}`
+        ? `A scan of up to ${limits.pages_per_scan ?? 0} pages, ${limits.questions ?? 0} recommended questions measured once on ${freeEngines}, and your visibility score. It needs no card and does not end. Fixes unlock on a paid plan.`
         : "See the pricing section.",
     },
     {

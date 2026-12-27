@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { CompetitorPicker } from "@/app/competitors/picker";
 import { GitHubBrand, GitHubLocked, GoogleBrand, GoogleLocked } from "@/app/settings/connections";
+import { LockNote } from "@/components/locks";
 import { Refresh } from "@/components/refresh";
 import {
   api,
@@ -29,7 +30,14 @@ import { humanCheckOff, turnstileSiteKey } from "@/lib/turnstile";
 import { countries, scanError } from "@/lib/words";
 
 import { AskAgain } from "./ask-again";
-import { FinishForm, ProfileForm, QuestionsForm, ScanAgainForm, WebsiteForm } from "./forms";
+import {
+  FinishForm,
+  ProfileForm,
+  QuestionsForm,
+  RecommendedForm,
+  ScanAgainForm,
+  WebsiteForm,
+} from "./forms";
 import styles from "./setup.module.css";
 
 export const metadata: Metadata = { title: "Setup · Kyro" };
@@ -96,8 +104,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           </p>
         )}
         <p className="muted">
-          The address is all we need to start. Kyro reads up to 10 public pages and respects your
-          robots.txt.
+          The address is all we need to start. Kyro reads up to {await pagesPerScan()} public pages
+          and respects your robots.txt.
         </p>
         <WebsiteForm
           brand={brand}
@@ -139,7 +147,15 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
           These are questions your customers might ask AI. Kyro chose a recommended set. They work
           best without your name, so you can see whether an assistant names you unasked.
         </p>
-        {list.ok ? (
+        {list.ok && !list.data.can_edit ? (
+          <>
+            <LockNote lock={(await questionLock()) ?? { id: null, name: null }}>
+              Free asks these {list.data.questions.length} recommended questions once. Choosing
+              others and writing your own need a paid plan.
+            </LockNote>
+            <RecommendedForm brand={brand.id} list={list.data} />
+          </>
+        ) : list.ok ? (
           <QuestionsForm brand={brand.id} list={list.data} />
         ) : (
           <p className="note error" role="alert">
@@ -407,6 +423,21 @@ function Buttons({ back, next }: { back?: string; next: { href: string; label: s
       </Link>
     </div>
   );
+}
+
+async function pagesPerScan(): Promise<number> {
+  const rights = await api<AccountRights>("GET", "/account/entitlements");
+  return (rights.ok && rights.data.limits.pages_per_scan) || 10;
+}
+
+async function questionLock() {
+  const [rights, catalog] = await Promise.all([
+    api<AccountRights>("GET", "/account/entitlements"),
+    api<Catalog>("GET", "/plans"),
+  ]);
+  return rights.ok && catalog.ok
+    ? lockFor(catalog.data.plans, rights.data.features, "question_review")
+    : null;
 }
 
 /** What the server asks for before it reads a new website: a person, and the accepted terms. */

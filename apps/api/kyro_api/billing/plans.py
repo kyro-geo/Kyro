@@ -1,9 +1,9 @@
-"""The trial, and what a plan change does to brands and questions (FR-10.6, FR-10.15, BR-47, BR-48,
+"""What a plan change does to brands, questions and competitors (FR-10.6, FR-10.15, BR-47, BR-48,
 BR-52, Algorithm 15, D-076).
 
 Nothing is ever deleted here. A plan with fewer brands archives the extra ones with their history,
-and a plan with fewer questions pauses the newest ones. Both are marked "plan_limit", so a later
-upgrade brings them back, and nothing the owner archived or paused is touched.
+and a plan with fewer questions or competitors pauses the newest ones. A later upgrade brings them
+back, and nothing that the owner archived, paused or removed is touched.
 
 `reconcile` reads the plan in force from the entitlement service and makes the account fit it. It
 is idempotent: the webhook handlers call it after each subscription change, and the hourly sweep
@@ -12,7 +12,7 @@ calls it after a trial, a cancelled period or a grace period ends.
 
 import hashlib
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -23,7 +23,6 @@ from kyro_api import entitlements
 
 log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
-TRIAL_PLAN = "starter"
 # D-113: how many websites one account that never paid can use up the free scan of. Without it, one
 # person could go through other people's websites and leave their owners without a free scan.
 FREE_SCAN_WEBSITES = 3
@@ -31,51 +30,6 @@ FREE_SCAN_WEBSITES = 3
 
 def _claim(value: str) -> str:
     return hashlib.sha256(value.strip().lower().encode()).hexdigest()
-
-
-def start_trial(connection: Connection, user_id: UUID, domain: str, *, now: datetime) -> bool:
-    """BR-48, D-076: the account's first brand starts one 14-day Starter trial, unless the address
-    or the domain had one before. Call it in the transaction that creates the brand, under the
-    account's lock, before the brand row exists. True when the trial started."""
-    if connection.info.transaction_status != psycopg.pq.TransactionStatus.INTRANS:
-        raise RuntimeError("start the trial in the transaction that creates the brand")
-    first = connection.execute(
-        "select not exists (select from brands where user_id = %(u)s) "
-        "and not exists (select from subscriptions where user_id = %(u)s), "
-        "(select email from auth.users where id = %(u)s)",
-        {"u": user_id},
-    ).fetchone()
-    if first is None or not first[0] or not first[1]:
-        return False
-    claims = [("trial_email", _claim(first[1])), ("trial_domain", _claim(domain))]
-    taken = connection.execute(
-        "select count(*) from one_time_claims where (kind, value_hash) in ((%s, %s), (%s, %s))",
-        (*claims[0], *claims[1]),
-    ).fetchone()
-    if taken and taken[0]:
-        log.info("trial_refused_repeat")
-        return False
-    days = connection.execute(
-        "select trial_days from plans where id = %s", (TRIAL_PLAN,)
-    ).fetchone()
-    if not days or days[0] <= 0:
-        return False
-    try:
-        with connection.transaction():  # Another request may claim the same domain right now.
-            for kind, value in claims:
-                connection.execute(
-                    "insert into one_time_claims (kind, value_hash) values (%s, %s)", (kind, value)
-                )
-            end = now + timedelta(days=days[0])
-            connection.execute(
-                "insert into subscriptions (user_id, plan_id, status, current_period_start, "
-                "current_period_end, trial_end) values (%s, %s, 'trialing', %s, %s, %s)",
-                (user_id, TRIAL_PLAN, now, end, end),
-            )
-    except psycopg.errors.UniqueViolation:
-        return False
-    log.info("trial_started", days=days[0])
-    return True
 
 
 def release_free_scans(connection: Connection, user_id: UUID, brand_ids: list[UUID]) -> None:
@@ -132,6 +86,7 @@ class Reconciled:
     restored: int = 0
     paused: int = 0
     resumed: int = 0
+    competitors: int = 0  # Paused or tracked again.
 
 
 def _fit_brands(connection: Connection, user_id: UUID, limit: int | None,
@@ -198,7 +153,9 @@ _RESUME = (
 )
 
 
-def _fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> tuple[int, int]:
+def fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> tuple[int, int]:
+    """Pauses the newest questions above the limit, or resumes paused ones into free room. The
+    caller holds the account's question lock."""
     row = connection.execute(_USED, {"u": user_id}).fetchone()
     used = row[0] if row else 0
     if limit is not None and used > limit:
@@ -209,12 +166,30 @@ def _fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> 
     return 0, connection.execute(_RESUME, {"u": user_id, "n": room}).rowcount
 
 
+def _fit_competitors(connection: Connection, user_id: UUID, limit: int | None) -> int:
+    """Above the plan's limit, each live brand's newest competitors are paused with their history.
+    Paused ones return only into free room, oldest first, so a tracked competitor that fits is
+    never swapped for a paused one. A removed competitor stays removed."""
+    return connection.execute(
+        "update competitors c set status = f.status from ("
+        "select k.id, case when %(n)s::int is null or row_number() over "
+        "(partition by k.brand_id order by k.status = 'active' desc, k.created_at, k.id) "
+        "<= %(n)s::int "
+        "then 'active' else 'paused' end as status "
+        "from competitors k join brands b on b.id = k.brand_id "
+        "where b.user_id = %(u)s and b.archived_at is null and k.status <> 'removed') f "
+        "where c.id = f.id and c.status <> f.status",
+        {"u": user_id, "n": limit},
+    ).rowcount
+
+
 def reconcile(
     connection: Connection, user_id: UUID, *, keep_brand: UUID | None = None,
     now: datetime | None = None,
 ) -> Reconciled:  # fmt: skip
-    """Makes brands and questions fit the plan in force. `keep_brand` is the brand that stays live
-    when brands must be archived (the one the owner was using); else the oldest active one."""
+    """Makes brands, questions and competitors fit the plan in force. `keep_brand` is the brand that
+    stays live when brands must be archived (the one the owner was using); else the oldest active
+    one."""
     if not connection.autocommit:
         raise RuntimeError("reconcile needs an autocommit connection")
     with connection.transaction():
@@ -226,8 +201,9 @@ def reconcile(
         connection.execute("select private.lock_account(%s)", (user_id,))
         rights = entitlements.load(connection, user_id, now=now)
         archived, restored = _fit_brands(connection, user_id, rights.limit("brands"), keep_brand)
-        paused, resumed = _fit_questions(connection, user_id, rights.limit("questions"))
-    result = Reconciled(archived, restored, paused, resumed)
+        paused, resumed = fit_questions(connection, user_id, rights.limit("questions"))
+        rivals = _fit_competitors(connection, user_id, rights.limit("competitors_per_brand"))
+    result = Reconciled(archived, restored, paused, resumed, rivals)
     if result != Reconciled():
         log.info("plan_limits_applied", plan=rights.plan.id, **result.__dict__)
     return result

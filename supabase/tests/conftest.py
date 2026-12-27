@@ -92,11 +92,6 @@ class Jobs:
 @pytest.fixture
 def db(database_url: str) -> Iterator[Connection]:
     with psycopg.connect(database_url, autocommit=True) as connection:
-        # The usual website had its trial, so its accounts are on Free in whatever order tests run.
-        connection.execute(
-            "insert into one_time_claims (kind, value_hash) values "
-            "('trial_domain', encode(sha256('shop.example.com'), 'hex')) on conflict do nothing"
-        )
         yield connection
         connection.execute("delete from auth.users where email like '%@example.test'")
 

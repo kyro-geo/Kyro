@@ -54,8 +54,8 @@ afterEach(() => {
 test("only a plan that is paid at the start is a choice", () => {
   const read = (values: Record<string, string>) => planChoice((name) => values[name]);
   expect(read(chosen)).toEqual(chosen);
-  for (const plan of ["free", "starter", "gold", ""])
-    expect(read({ ...chosen, plan })).toBeUndefined();
+  expect(read({ ...chosen, plan: "starter" })).toEqual({ ...chosen, plan: "starter" });
+  for (const plan of ["free", "gold", ""]) expect(read({ ...chosen, plan })).toBeUndefined();
 });
 
 test("each plan's button names the plan, the period and the currency", () => {
@@ -67,16 +67,21 @@ test("each plan's button names the plan, the period and the currency", () => {
 test("without a login the choice goes to sign-up", async () => {
   mocks.token.mockResolvedValue(null);
   await expect(start(ask(`/start?${PRO}`))).rejects.toThrow(`redirect:/signup?${PRO}`);
-  await expect(start(ask("/start?plan=starter"))).rejects.toThrow(/^redirect:\/signup$/);
+  await expect(start(ask("/start?plan=free"))).rejects.toThrow(/^redirect:\/signup$/);
 });
 
-test("with a login Pro goes to its own payment page, and Starter to setup", async () => {
+test("with a login a paid plan goes to its own payment page, and Free to setup", async () => {
   const url = "https://checkout.stripe.com/c/pay";
   mocks.api.mockResolvedValue({ ok: true, data: { url } });
   await expect(start(ask(`/start?${PRO}`))).rejects.toThrow(`redirect:${url}`);
   expect(mocks.api).toHaveBeenCalledWith("POST", "/billing/checkout", chosen);
+  const starter = { ...chosen, plan: "starter" };
+  await expect(start(ask(`/start?${new URLSearchParams(starter)}`))).rejects.toThrow(
+    `redirect:${url}`,
+  );
+  expect(mocks.api).toHaveBeenLastCalledWith("POST", "/billing/checkout", starter);
   mocks.api.mockClear();
-  await expect(start(ask("/start?plan=starter"))).rejects.toThrow("redirect:/setup");
+  await expect(start(ask("/start?plan=free"))).rejects.toThrow("redirect:/setup");
   expect(mocks.api).not.toHaveBeenCalled();
 });
 

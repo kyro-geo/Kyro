@@ -198,3 +198,11 @@ In FR-9.4 and FR-9.5, add: "When the API cannot be reached, the public pages sho
 ## SC-63 (D-135): Blog articles
 
 In FR-9.7, add: "Articles are original and are listed in order of value for a business owner. An article that states facts about another company's product links to the official page. The reading time is counted from the text."
+
+## SC-64 (D-138): No free trial
+
+Replace FR-10.15 and BR-48 with: "There is no free trial. A new account is on Free. A paid plan is active when its payment is confirmed. Yearly billing gives 2 months free." Remove UC-35 and the trial line in FR-9.4; FT-115 becomes "A new account that adds a website stays on Free". In FR-2.12, add: "On Free the recommended questions are shown and cannot be changed." In FR-7.2 and FR-7.3, add: "Free sees the top 3 rows." In BR-52, replace "questions above the new limit are paused, not deleted" with "questions and competitors above the new limit are paused, not deleted, and return after an upgrade".
+
+## SC-65 (D-139): History shown by plan
+
+In FR-10.20 and BR-49, add: "Screens show only the history of the plan in force. Older rows stay stored, and show again after an upgrade, until the retention job is allowed to delete them. The account export always holds every stored row." In FR-5.4, replace "(Pro)" with "(Starter and above)".

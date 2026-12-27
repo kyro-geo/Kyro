@@ -50,7 +50,7 @@ export const CATALOG: Catalog = {
       name: "Starter",
       rank: 1,
       on_sale: false,
-      trial_days: 14,
+      trial_days: 0,
       engines: ["chatgpt", "gemini", "perplexity"],
       limits: limits(15, {
         competitors_per_brand: 2,

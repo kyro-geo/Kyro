@@ -66,7 +66,7 @@
         "name": "Starter",
         "rank": 1,
         "on_sale": false,
-        "trial_days": 14,
+        "trial_days": 0,
         "engines": ["chatgpt", "gemini", "perplexity"],
         "limits": {
           "brands": 1,
@@ -105,7 +105,7 @@
           "weekly_probing": true,
           "question_review": true,
           "improve_diagnosis": "full",
-          "article_pull_request": false,
+          "article_pull_request": true,
           "new_competitor_pages": false
         },
         "prices": [

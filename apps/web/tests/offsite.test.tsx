@@ -60,12 +60,14 @@ const noReddit: RedditPanel = {
   tracked_answers: 50,
   subreddits: [],
   threads: [],
+  more_locked: 0,
   data_as_of: "2026-12-15T10:00:00Z",
 };
 const noReviews: Reviews = {
   week: "2026-12-14",
   tracked_answers: 50,
   rows: [],
+  more_locked: 0,
   data_as_of: "2026-12-15T10:00:00Z",
 };
 const summary: OffsiteSummary = {
@@ -316,6 +318,13 @@ describe("Reviews", () => {
 });
 
 describe("Progress", () => {
+  it("shows no zero when the answers are too old for the plan", () => {
+    render(<OffsiteView {...base} brand={{ ...brand, results_hidden: true }} />);
+    const strip = screen.getByRole("region", { name: "Off-Site summary" });
+    expect(strip.textContent).toContain("–citation gaps open");
+    expect(strip.textContent).toContain("–Reddit threads cited by AI");
+  });
+
   it("shows the summary strip from the API and waits for the second week", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText("25%")).toBeTruthy();

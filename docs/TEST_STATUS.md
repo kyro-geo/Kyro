@@ -163,13 +163,13 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-111 | Credit charging | 2 | Passing | `supabase/tests/test_credits.py`: 100 retries generate once and charge once; failure charges nothing; monthly before top-up |
 | FT-112 | Spot-checks | 3 | Passing | `supabase/tests/test_spot_checks.py`, `apps/web/tests/queries.test.tsx` |
 | FT-113 | Brands | 12 | Passing | `supabase/tests/test_agency.py` (add, sixth refused, delete needs the domain, one-brand plans cannot delete) and `apps/web/e2e/agency.spec.ts` (add through setup, switch, delete after typing the domain; 360 px) |
-| FT-114 | Lock states | 2 | Passing | `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
-| FT-115 | Trial | 8 | Passing | `supabase/tests/test_plan_limits.py` (14-day Starter trial on the first brand, no second trial per account, address or domain, Free on day 15 with every row kept) |
+| FT-114 | Lock states | 2 | Passing | `supabase/tests/test_plan_matrix.py` asks 25 locked features and the limits of all four plans. `apps/web/tests/locks.test.ts` picks the cheapest plan that unlocks a feature; `apps/web/e2e/settings.spec.ts` checks that a Free account sees "Needs Starter" on the Settings locks. The API side (402 with the plan) is FT-107. Each later screen adds its own locks |
+| FT-115 | Trial | 8 | Replaced by D-138: no trial | `supabase/tests/test_plan_matrix.py` (a new account with a website stays on Free), `test_plan_limits.py` (a trial that was already running ends on Free with every row kept) |
 | FT-116 | Top-ups | 8 | Passing | `supabase/tests/test_billing_api.py` (a paid plan needed, one-off checkout), `test_stripe_events.py` (credits granted once on the event), `test_safepay.py` (PKR, unverified) |
 | FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
 | FT-118 | Notifications | 9 | Passing | `supabase/tests/test_notifications.py` and `test_weekly_email.py`: switching off or one-click unsubscribing stops the weekly email, also at send time; billing emails have no switch (D-080, D-083) |
 | FT-119 | Security | 8 | Passing | `supabase/tests/test_profile_api.py` (sessions, sign out one or all), `test_second_factor.py`, `test_account_data.py` (export, delete with the typed domain), `apps/web/e2e/settings.spec.ts` |
-| FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
+| FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_history_by_plan.py`: every screen shows what it would show if the old rows were deleted (D-139). `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
 
 ## Business-rule tests
 

@@ -45,8 +45,8 @@ Each runs on the stated default until the team says otherwise. They affect cost,
 
 14. **Limits the SRS does not define** (Q-005): Page Builder batch sizes, Accuracy Check judgments, Reddit drafts a day, assistant messages, first runs, FAQ and JSON-LD credits, re-crawl on Free.
 15. **Which plans open for sale** (Q-007): Starter, Pro with "Coming soon" items, an Agency waiting list.
-16. **Repeat trials** (Q-011): one trial per email and per website domain.
-17. **Free accounts editing their questions** (Q-013).
+16. ~~Repeat trials (Q-011)~~ Answered 27 December 2026: there is no trial (D-138).
+17. ~~Free accounts editing their questions (Q-013)~~ Answered 27 December 2026: Free asks the recommended questions as they are (D-138).
 18. **Refunds for discarded articles** (Q-020): 2 per account in 30 days.
 19. **Plan features and caps to confirm** (Q-021, Q-022, Q-023, Q-024): article pull requests on Pro and Agency; Off-Site draft caps and the Reddit pace; Agency's pooled limits and keyword rows; Page Builder on Pro and Agency, 20 and 50 pages a batch, 2 credits a page; the 80% usage alert.
 20. **Keyword data providers** (Q-023): approve and pay for DataForSEO and Serper, or say no. Then `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, `SERPER_API_KEY`.

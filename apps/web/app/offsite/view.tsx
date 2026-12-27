@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { LockedButton } from "@/components/locks";
+import { LockedButton, MoreLocked } from "@/components/locks";
 import { StatusTag } from "@/components/tags";
 import type {
   Brand,
@@ -18,9 +17,8 @@ import styles from "./offsite.module.css";
 import { ChangesSection, SummaryStrip } from "./progress";
 import { RedditSection } from "./reddit";
 import { ReviewsSection } from "./reviews";
-import { failed, Section } from "./section";
+import { failed, HIDDEN, Section } from "./section";
 import { ListingWorkspace } from "./workspace";
-import { Icon } from "@/components/icon";
 import { Info } from "@/components/info";
 
 type Loaded<T> = T | "error";
@@ -87,9 +85,10 @@ export function OffsiteView(props: OffsiteProps) {
           <CollapseAll />
         </div>
       </div>
-      <SummaryStrip summary={props.summary} />
+      <SummaryStrip summary={props.summary} hidden={props.brand.results_hidden} />
       <RedditSection
         brand={props.brand.id}
+        hidden={props.brand.results_hidden}
         reddit={props.reddit}
         allowance={props.allowance === "error" ? null : props.allowance}
         draftLock={props.draftLock}
@@ -98,6 +97,7 @@ export function OffsiteView(props: OffsiteProps) {
       <GapsSection {...props} />
       <ReviewsSection
         brand={props.brand.id}
+        hidden={props.brand.results_hidden}
         reviews={props.reviews}
         allowance={props.allowance === "error" ? null : props.allowance}
         draftLock={props.draftLock}
@@ -109,6 +109,7 @@ export function OffsiteView(props: OffsiteProps) {
 }
 
 function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: OffsiteProps) {
+  const hidden = brand.results_hidden;
   const head = {
     id: "gaps",
     title: "Citation gaps",
@@ -119,7 +120,9 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
   if (gaps.week === null)
     return (
       <Section {...head} badge={0}>
-        <p className="muted">Not measured yet. Citation gaps appear after the first AI answers.</p>
+        <p className="muted">
+          {hidden ? HIDDEN : "Not measured yet. Citation gaps appear after the first AI answers."}
+        </p>
       </Section>
     );
   return (
@@ -193,13 +196,7 @@ function GapsSection({ brand, gaps, open: chosen, draftLock, allowance }: Offsit
           </div>
         ) : null;
       })()}
-      {gaps.more_locked > 0 && (
-        <p className="note info">
-          <Icon name="lock" size={15} /> {gaps.more_locked} more citation{" "}
-          {gaps.more_locked === 1 ? "gap" : "gaps"} and drafting start on a paid plan.{" "}
-          <Link href="/settings?tab=billing">See plans</Link>
-        </p>
-      )}
+      <MoreLocked count={gaps.more_locked} one="citation gap" many="citation gaps" />
     </Section>
   );
 }

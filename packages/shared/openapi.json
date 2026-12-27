@@ -1351,7 +1351,7 @@
           "brands"
         ],
         "summary": "Save Prompts",
-        "description": "Replaces the list before the first measurement.",
+        "description": "Replaces the list before the first measurement. Free asks the recommended questions, so\nchoosing others and writing your own start on Starter (FR-2.12).",
         "operationId": "savePrompts",
         "security": [
           {
@@ -9155,7 +9155,7 @@
           "blog"
         ],
         "summary": "Open Article Pull Request",
-        "description": "FR-5.4 (Pro): a pull request that adds only the article file, on a new `kyro/` branch.\nThe owner reviews and merges it on GitHub; Kyro never merges or publishes.",
+        "description": "FR-5.4: a pull request that adds only the article file, on a new `kyro/` branch.\nThe owner reviews and merges it on GitHub; Kyro never merges or publishes.",
         "operationId": "openArticlePullRequest",
         "security": [
           {
@@ -9532,7 +9532,7 @@
           "blog"
         ],
         "summary": "Get Measure",
-        "description": "The verification card: before and after, with bands. Readable on every plan.",
+        "description": "The verification card: before and after, with bands. Readable on every plan, within the\nhistory that the plan shows (D-139).",
         "operationId": "getArticleMeasure",
         "security": [
           {
@@ -10108,7 +10108,7 @@
           "offsite"
         ],
         "summary": "Get Reddit Panel",
-        "description": "FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made.",
+        "description": "FR-7.3, FR-7.7: every row traces to stored citations; no Reddit request is made. Free sees\nthe top 3, as for the citation gaps.",
         "operationId": "getRedditPanel",
         "security": [
           {
@@ -10286,7 +10286,7 @@
           "offsite"
         ],
         "summary": "Get Reviews",
-        "description": "FR-7.2: every platform traces to a cited review page.",
+        "description": "FR-7.2: every platform traces to a cited review page. Free sees the top 3, as for the\ncitation gaps.",
         "operationId": "getReviewPlatforms",
         "security": [
           {
@@ -10554,7 +10554,7 @@
           "offsite"
         ],
         "summary": "Get Summary",
-        "description": "FR-7.5: from the same stored data as the sections; marking Done moves it at once.",
+        "description": "FR-7.5: from the same rows as the sections, so Free counts the top 3 of each. Marking Done\nmoves it at once.",
         "operationId": "getOffsiteSummary",
         "security": [
           {
@@ -16195,6 +16195,10 @@
             "type": "boolean",
             "title": "Setup Finished"
           },
+          "results_hidden": {
+            "type": "boolean",
+            "title": "Results Hidden"
+          },
           "crawl": {
             "anyOf": [
               {
@@ -16221,6 +16225,7 @@
           "known_competitors",
           "status",
           "setup_finished",
+          "results_hidden",
           "crawl"
         ],
         "title": "Brand"
@@ -22365,6 +22370,10 @@
           "can_measure": {
             "type": "boolean",
             "title": "Can Measure"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit"
           }
         },
         "type": "object",
@@ -22372,7 +22381,8 @@
           "questions",
           "ideas",
           "limit",
-          "can_measure"
+          "can_measure",
+          "can_edit"
         ],
         "title": "QuestionList"
       },
@@ -22568,6 +22578,10 @@
             "type": "array",
             "title": "Threads"
           },
+          "more_locked": {
+            "type": "integer",
+            "title": "More Locked"
+          },
           "data_as_of": {
             "anyOf": [
               {
@@ -22587,6 +22601,7 @@
           "tracked_answers",
           "subreddits",
           "threads",
+          "more_locked",
           "data_as_of"
         ],
         "title": "RedditPanel"
@@ -23030,6 +23045,10 @@
             "type": "array",
             "title": "Rows"
           },
+          "more_locked": {
+            "type": "integer",
+            "title": "More Locked"
+          },
           "data_as_of": {
             "anyOf": [
               {
@@ -23048,6 +23067,7 @@
           "week",
           "tracked_answers",
           "rows",
+          "more_locked",
           "data_as_of"
         ],
         "title": "Reviews"

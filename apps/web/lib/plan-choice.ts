@@ -2,10 +2,10 @@ import { type Currency, currencyOf, type Period, periodOf } from "./pricing";
 
 /**
  * The paid plan a visitor chose on the public site (D-134), carried through sign-up, the
- * confirmation link and sign-in to the payment page. Free and Starter have nothing to pay at the
- * start (every account begins with the Starter trial), so they are no choice here: setup is next.
+ * confirmation link and sign-in to the payment page. Free has nothing to pay, so it is no choice
+ * here: setup is next (D-138).
  */
-const PAID_FIRST = ["pro", "agency"] as const;
+const PAID_FIRST = ["starter", "pro", "agency"] as const;
 export type PlanChoice = {
   plan: (typeof PAID_FIRST)[number];
   period: Period;

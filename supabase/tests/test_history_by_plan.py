@@ -194,4 +194,4 @@ def test_the_assistant_knows_that_the_answers_are_hidden(db: Connection) -> None
     user, brand = _aged(db, "free", 45)
     rights = entitlements.load(db, user)
     built = context.build(db, rights, own_brand(UUID(brand), user, db), "dashboard")
-    assert built["score"] == built["engines"] == context.HIDDEN
+    assert built["score"] == built["engines"] == built["off_site_work"] == context.HIDDEN

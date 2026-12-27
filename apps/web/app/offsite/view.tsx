@@ -85,7 +85,7 @@ export function OffsiteView(props: OffsiteProps) {
           <CollapseAll />
         </div>
       </div>
-      <SummaryStrip summary={props.summary} />
+      <SummaryStrip summary={props.summary} hidden={props.brand.results_hidden} />
       <RedditSection
         brand={props.brand.id}
         hidden={props.brand.results_hidden}

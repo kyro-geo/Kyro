@@ -13,16 +13,23 @@ const KIND: Record<string, string> = {
 };
 
 /** FR-7.5: from the same stored data as the sections below. */
-export function SummaryStrip({ summary }: { summary: OffsiteSummary | "error" }) {
+export function SummaryStrip({
+  summary,
+  hidden,
+}: {
+  summary: OffsiteSummary | "error";
+  /** The answers are older than the plan's history: a zero would be untrue (D-139). */
+  hidden: boolean;
+}) {
   if (summary === "error") return <section className="card">{failed}</section>;
   return (
     <section className="cols-3" aria-label="Off-Site summary">
       <div className="card kpi">
-        <strong>{summary.gaps_open}</strong>
+        <strong>{hidden ? "–" : summary.gaps_open}</strong>
         <span className="muted">citation gaps open</span>
       </div>
       <div className="card kpi">
-        <strong>{summary.threads_cited}</strong>
+        <strong>{hidden ? "–" : summary.threads_cited}</strong>
         <span className="muted">Reddit threads cited by AI</span>
       </div>
       <div className="card kpi">

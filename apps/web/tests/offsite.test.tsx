@@ -318,6 +318,13 @@ describe("Reviews", () => {
 });
 
 describe("Progress", () => {
+  it("shows no zero when the answers are too old for the plan", () => {
+    render(<OffsiteView {...base} brand={{ ...brand, results_hidden: true }} />);
+    const strip = screen.getByRole("region", { name: "Off-Site summary" });
+    expect(strip.textContent).toContain("–citation gaps open");
+    expect(strip.textContent).toContain("–Reddit threads cited by AI");
+  });
+
   it("shows the summary strip from the API and waits for the second week", () => {
     render(<OffsiteView {...base} />);
     expect(screen.getByText("25%")).toBeTruthy();

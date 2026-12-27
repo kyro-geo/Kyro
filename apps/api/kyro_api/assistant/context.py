@@ -146,7 +146,9 @@ def build(
             "your_coverage": top.coverage,
         }
 
-    def off_site() -> dict[str, Any]:
+    def off_site() -> Any:
+        if brand.results_hidden:
+            return HIDDEN
         found = get_summary(brand, user, connection)
         return {
             "percent_done": "no action yet"

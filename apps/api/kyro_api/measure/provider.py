@@ -3,6 +3,7 @@
 Each adapter only builds its request and reads its reply (FR-2.6, NFR-6, NFR-15).
 """
 
+import logging
 import random
 import re
 import time
@@ -17,6 +18,19 @@ TIMEOUT = httpx2.Timeout(120, connect=10)
 ATTEMPTS = 3
 MAX_WAIT_SECONDS = 30.0
 MILLION = Decimal(1_000_000)
+# The provider turned the request away before doing any work, so asking again with another key
+# cannot be billed twice. A 400 is here because Anthropic also answers it for an empty balance or
+# a spend limit; a request that is itself wrong is refused again, for free.
+REFUSED_UNBILLED = frozenset(
+    {
+        "provider_access_denied",
+        "provider_quota",
+        "provider_rate_limit",
+        "provider_refused_request",
+    }
+)
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -109,8 +123,13 @@ class JsonApi:
         transport: httpx2.BaseTransport | None = None,
         breaker: CircuitBreaker | None = None,
         rate_limited: Callable[[Any], bool] = is_rate_limit,
+        backup_headers: Mapping[str, str] | None = None,
     ) -> None:
+        """`backup_headers` replace the same names in `headers` when the provider refuses the
+        first key (D-112). The key that worked last is used until it is refused in turn."""
         self.url = url
+        self._keys: list[dict[str, str]] = [{}, dict(backup_headers)] if backup_headers else [{}]
+        self._key = 0
         self._client = httpx2.Client(
             headers=dict(headers), timeout=TIMEOUT, transport=transport, trust_env=False
         )
@@ -124,7 +143,7 @@ class JsonApi:
         for calls known to take longer than the default, such as a whole article."""
         self._breaker.check()
         try:
-            raw = self._send(payload, timeout)
+            raw = self._send_with_any_key(payload, timeout)
         except ProviderError as error:
             # A refused request says nothing about the provider's health.
             if error.retry:
@@ -133,8 +152,39 @@ class JsonApi:
         self._breaker.record(ok=True)
         return raw
 
-    def _send(self, payload: dict[str, Any] | list[Any], timeout: float | None) -> dict[str, Any]:
+    def _send_with_any_key(
+        self, payload: dict[str, Any] | list[Any], timeout: float | None
+    ) -> dict[str, Any]:
+        first = self._key
+        refused: ProviderError | None = None
+        for step in range(len(self._keys)):
+            key = (first + step) % len(self._keys)
+            try:
+                raw = self._send(payload, timeout, self._keys[key])
+            except ProviderError as error:
+                if error.code not in REFUSED_UNBILLED:
+                    raise
+                # When every key is refused, report the refusal that waiting can solve.
+                if refused is None or (error.retry and not refused.retry):
+                    refused = error
+                continue
+            if key != first:
+                self._key = key
+                # Never the key itself, only which one.
+                log.warning(
+                    "provider key %d refused (%s), now using key %d",
+                    first + 1, refused.code if refused else "", key + 1,
+                )  # fmt: skip
+            return raw
+        assert refused is not None  # noqa: S101 - there is always at least one key
+        raise refused
+
+    def _send(
+        self, payload: dict[str, Any] | list[Any], timeout: float | None, headers: dict[str, str]
+    ) -> dict[str, Any]:
         extra: dict[str, Any] = {"timeout": httpx2.Timeout(timeout, connect=10)} if timeout else {}
+        if headers:
+            extra["headers"] = headers
         try:
             response = self._client.post(self.url, json=payload, **extra)
         except (httpx2.ConnectError, httpx2.ConnectTimeout):

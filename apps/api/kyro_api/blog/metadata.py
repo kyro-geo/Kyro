@@ -91,7 +91,8 @@ def highest_cost(writer: Writer) -> Decimal:
 
 def get_writer(settings: Annotated[Settings, Depends(get_settings)]) -> Writer | None:
     key = settings.anthropic_api_key.get_secret_value()
-    return Writer(key, settings.writer_model) if key else None
+    backup = settings.anthropic_api_key_2.get_secret_value()
+    return Writer(key, settings.writer_model, backup_key=backup) if key else None
 
 
 def get_spend_guard(

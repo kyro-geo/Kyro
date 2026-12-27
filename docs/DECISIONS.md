@@ -1940,3 +1940,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Customer effect:** the plan that was paid is the plan that is shown.
 - **Cost effect:** none.
 - **Reversible:** yes.
+
+## D-135: The blog has original articles on the topics of the team's file, not copies of it
+
+- **Date:** 27 December 2026
+- **Affects:** FR-9.7, BR-27, BR-42, D-082
+- **Problem and evidence:** the team sent a file with content for the blog. It is a scraped archive of the sites of five other companies in the same market (379 pages, among them direct competitors). Publishing their text would infringe copyright, and Google treats copied text as spam. Most pages do not suit Kyro's readers either: advertisements against other tools, tag pages and translations.
+- **Options:** A) publish the text; B) rewrite each page closely; C) use the file only to see which topics matter, and write Kyro's own articles from official sources.
+- **Decision:** C. 13 new articles, with 9 earlier ones: 22 in five categories. Facts about Google, OpenAI, Perplexity, Anthropic and Analytics were read on their official pages on 27 December 2026 and are linked under each article as "Sources". No statistic of the archive is used. Examples with numbers are labelled as examples.
+- **Order:** the list in `lib/articles.ts` is in order of value for a business owner. The first article is featured, the first three are on the landing page, and the order holds inside each category. "Keep reading" shows the same category first.
+- **Reading time** is counted from the text (200 words a minute). It was typed by hand and too high.
+- **Customer effect:** practical guides that can be checked.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-63.
+- **Reversible:** yes.

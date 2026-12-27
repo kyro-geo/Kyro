@@ -117,7 +117,9 @@ test("an unknown documentation page is the 404 page", async () => {
 
 test("articles have their own route, date and reading time (FR-9.7)", async () => {
   expect(new Set(ARTICLES.map((a) => a.slug)).size).toBe(ARTICLES.length);
-  for (const a of ARTICLES) expect(a.published).toBe("2026-12-23"); // D-082: not the prototype's dates.
+  // D-082: the day each one was published here, not the prototype's dates.
+  for (const a of ARTICLES) expect(["2026-12-23", "2026-12-27"]).toContain(a.published);
+  for (const a of ARTICLES) expect(a.excerpt.length, a.slug).toBeLessThanOrEqual(170);
   render(await BlogPage({ searchParams: Promise.resolve({}) } as never));
   expect(screen.getAllByRole("link", { name: /min read/ })).toHaveLength(ARTICLES.length);
   cleanup();
@@ -128,7 +130,10 @@ test("articles have their own route, date and reading time (FR-9.7)", async () =
   const first = ARTICLES[0]!;
   render(await ArticlePage({ params: Promise.resolve({ slug: first.slug }) } as never));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(first.title);
-  expect(document.body.textContent).toContain("23 Dec 2026");
+  expect(document.body.textContent).toContain("27 Dec 2026");
+  // The facts can be checked: every source is an https link, and the first article names some.
+  expect(screen.getByRole("heading", { name: "Sources" })).toBeTruthy();
+  for (const s of ARTICLES.flatMap((a) => a.sources ?? [])) expect(s.url).toMatch(/^https:\/\//);
   await expect(ArticlePage({ params: Promise.resolve({ slug: "nope" }) } as never)).rejects.toThrow(
     "NEXT_NOT_FOUND",
   );

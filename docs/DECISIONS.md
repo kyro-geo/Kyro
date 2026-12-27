@@ -1954,3 +1954,15 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** SC-63.
 - **Reversible:** yes.
+
+## D-136: Each blog article has its own drawing
+
+- **Date:** 27 December 2026
+- **Affects:** FR-9.7, D-135
+- **Problem and evidence:** all articles shared one decorative drawing of bars, which readers took for a picture that failed to load. The pictures in the team's archive belong to other companies.
+- **Options:** A) stock photos; B) generated images; C) drawings in code.
+- **Decision:** C, in `app/(public)/blog/pictures.tsx`: one drawing for each article, in the theme's colours. The warm colour always means the reader's own business. The drawings have no numbers or words and are hidden from screen readers. A test fails when an article has no drawing.
+- **Customer effect:** the articles are easier to tell apart, in both themes, with no image to download.
+- **Cost effect:** none.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

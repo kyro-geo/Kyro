@@ -713,24 +713,77 @@
   --shape: var(--color-muted);
 }
 
-/* A board of tiles, some raised: the same sign as everywhere else. */
-.art::before,
-.art::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--shape) 0 0) 12% 100% / 13% 62% no-repeat,
-    linear-gradient(var(--shape) 0 0) 61% 100% / 13% 44% no-repeat,
-    linear-gradient(var(--shape) 0 0) 96% 100% / 13% 74% no-repeat;
+/* The drawings (blog/pictures.tsx). The warm colour is always the reader's own business. */
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.art::before {
-  background:
-    linear-gradient(color-mix(in srgb, var(--shape) 38%, var(--color-surface)) 0 0) 36% 100% / 13%
-      30% no-repeat,
-    linear-gradient(color-mix(in srgb, var(--shape) 38%, var(--color-surface)) 0 0) 79% 100% / 13%
-      22% no-repeat;
+.ink {
+  fill: var(--color-button);
+}
+
+.soft {
+  fill: color-mix(in srgb, var(--color-button) 30%, var(--color-surface));
+}
+
+.paper {
+  fill: var(--color-surface);
+}
+
+.hit {
+  fill: var(--color-second);
+}
+
+.line,
+.softLine,
+.hitLine,
+.paperLine,
+.dashed,
+.bold,
+.handle {
+  fill: none;
+  stroke: var(--color-button);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.softLine {
+  stroke: color-mix(in srgb, var(--color-button) 30%, var(--color-surface));
+}
+
+.hitLine,
+.dashed {
+  stroke: var(--color-second);
+}
+
+.dashed {
+  stroke-dasharray: 7 7;
+}
+
+.paperLine,
+.bold {
+  stroke: var(--color-surface);
+}
+
+.bold {
+  stroke-width: 7;
+}
+
+.handle {
+  stroke-width: 7;
+}
+
+.lens {
+  fill: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  stroke: var(--color-button);
+  stroke-width: 5;
+}
+
+.sheer {
+  opacity: 0.2;
 }
 
 .category {
@@ -792,7 +845,7 @@
   }
 
   .cards.lead li:first-child .art {
-    height: 300px;
+    height: 460px;
   }
 
   .cards.lead li:first-child strong {
@@ -802,7 +855,7 @@
   }
 
   .cards.lead li:not(:first-child) .art {
-    height: 70px;
+    height: 150px;
   }
 }
 

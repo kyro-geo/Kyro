@@ -5,3 +5,5 @@
 ec2fbe1d3f338cdb9293c8f8ce03534b13220a0f:apps/api/tests/test_perplexity.py:generic-api-key:25
 # Documentation: the flagged value is the name of a setting, ANTHROPIC_API_KEY_2, not its value.
 34719d30a70668be7215bfabbd363a863337086f:docs/PROGRESS.md:generic-api-key:15
+# The same setting name again: the paragraph was edited, so it was flagged under a new commit.
+5c57e1e5011868d170efd1ad9deaf4b6fe6e9b65:docs/PROGRESS.md:generic-api-key:56

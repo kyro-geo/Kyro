@@ -24,13 +24,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from kyro_api import support
 from kyro_api.assistant import context as contexts
 from kyro_api.assistant import rules
+from kyro_api.assistant.openrouter import PRICES, OpenRouter
 from kyro_api.auth import CurrentUser
 from kyro_api.brands import Brand, limits, own_brand
 from kyro_api.db import Database
 from kyro_api.entitlements import Entitlements
 from kyro_api.errors import problem, responses
-from kyro_api.improve.writer import PRICES, Writer, schema
-from kyro_api.measure.provider import MILLION, ProviderError, Usage, price_in
+from kyro_api.improve.writer import schema
+from kyro_api.measure.provider import MILLION, ProviderError, Usage
 from kyro_api.measure.spend import Payer, SpendCapReachedError, SpendGuard
 from kyro_api.settings import Settings, get_settings
 from kyro_api.text import is_plain
@@ -124,14 +125,19 @@ class Message(support.Lines):
 
 
 @lru_cache(maxsize=2)
-def _writer(key: str, model: str) -> Writer:
+def _writer(key: str, model: str) -> OpenRouter:
     """One client for the process, so that its circuit breaker sees every call."""
-    return Writer(key, model)
+    return OpenRouter(key, model)
 
 
-def get_writer(settings: Annotated[Settings, Depends(get_settings)]) -> Writer | None:
-    key = settings.anthropic_api_key.get_secret_value()
-    return _writer(key, settings.assistant_model) if key else None
+def get_writer(settings: Annotated[Settings, Depends(get_settings)]) -> OpenRouter | None:
+    key = settings.openrouter_api_key.get_secret_value()
+    if not key:
+        return None
+    if settings.assistant_model not in PRICES:  # Its cost could not be limited: off, not a 500.
+        log.error("assistant_model_without_price", model=settings.assistant_model)
+        return None
+    return _writer(key, settings.assistant_model)
 
 
 def get_spend_guard(
@@ -140,8 +146,8 @@ def get_spend_guard(
     return SpendGuard(connection, settings.spend_cap_total_usd, settings.spend_cap_user_usd)
 
 
-def highest_cost(writer: Writer) -> Decimal:
-    price = price_in(PRICES, writer.model)
+def highest_cost(writer: OpenRouter) -> Decimal:
+    price = writer.price
     return (MAX_INPUT_TOKENS * price.input + MAX_OUTPUT_TOKENS * price.output) / MILLION
 
 
@@ -170,7 +176,7 @@ def _left(connection: Connection, rights: Entitlements) -> int | None:
 def get_assistant(
     user: CurrentUser,
     connection: Database,
-    writer: Annotated[Writer | None, Depends(get_writer)],
+    writer: Annotated[OpenRouter | None, Depends(get_writer)],
 ) -> AssistantState:
     rights = limits(connection, user)
     return AssistantState(
@@ -180,7 +186,7 @@ def get_assistant(
     )
 
 
-def ask(writer: Writer, content: str) -> tuple[Proposal, Usage]:
+def ask(writer: OpenRouter, content: str) -> tuple[Proposal, Usage]:
     try:
         found, usage = writer.structured(
             PROMPT, content, schema(Proposal), max_tokens=MAX_OUTPUT_TOKENS, timeout=TIMEOUT
@@ -215,7 +221,7 @@ def ask_assistant(
     body: Message,
     user: CurrentUser,
     connection: Database,
-    writer: Annotated[Writer | None, Depends(get_writer)],
+    writer: Annotated[OpenRouter | None, Depends(get_writer)],
     guard: Annotated[SpendGuard, Depends(get_spend_guard)],
 ) -> AssistantReply:
     """API-17. One message of the day's limit (FR-8.5). A failure of the model gives it back."""
@@ -228,7 +234,7 @@ def ask_assistant(
 
 
 def _answer(
-    connection: Connection, rights: Entitlements, brand: Brand, body: Message, writer: Writer,
+    connection: Connection, rights: Entitlements, brand: Brand, body: Message, writer: OpenRouter,
     guard: SpendGuard,
 ) -> AssistantReply:  # fmt: skip
     user = rights.user_id

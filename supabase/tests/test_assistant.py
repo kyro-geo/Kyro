@@ -12,14 +12,14 @@ import pytest
 from conftest import Jobs
 from fastapi.testclient import TestClient
 from kyro_api import assistant
-from kyro_api.improve.writer import Writer
+from kyro_api.assistant.openrouter import OpenRouter
 from kyro_api.measure.spend import SpendGuard
 from test_brands_api import code, login
 from test_spot_checks import measured, on_starter
 
 Connection = psycopg.Connection[Any]
 PATH = "/api/assistant"
-MODEL = "claude-haiku-5-5"
+MODEL = "anthropic/claude-haiku-5.5"
 
 
 @pytest.fixture(autouse=True)
@@ -33,21 +33,22 @@ def switched_on(db: Connection) -> Iterator[None]:
 
 def replying(
     api: TestClient, db: Connection, reply: dict[str, str] | None = None, *, status: int = 200,
-    stop: str = "end_turn", cap: Decimal = Decimal(100),
+    stop: str = "stop", cap: Decimal = Decimal(100),
 ) -> list[dict[str, Any]]:  # fmt: skip
     sent: list[dict[str, Any]] = []
 
     def answer(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
         if status != 200:
-            return httpx2.Response(status, json={"type": "error", "error": {"type": "api_error"}})
+            return httpx2.Response(status, json={"error": {"code": status, "message": "x"}})
         return httpx2.Response(200, json={
-            "id": "msg_1", "type": "message", "role": "assistant", "model": MODEL,
-            "stop_reason": stop, "content": [{"type": "text", "text": json.dumps(reply)}],
-            "usage": {"input_tokens": 2_000, "output_tokens": 300},
+            "id": "gen-1", "object": "chat.completion", "model": MODEL,
+            "choices": [{"finish_reason": stop,
+                         "message": {"role": "assistant", "content": json.dumps(reply)}}],
+            "usage": {"prompt_tokens": 2_000, "completion_tokens": 300, "cost": 0.00035},
         })  # fmt: skip
 
-    writer = Writer("test-key", MODEL, transport=httpx2.MockTransport(answer))
+    writer = OpenRouter("test-key", MODEL, transport=httpx2.MockTransport(answer))
     overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
     overrides[assistant.get_writer] = lambda: writer
     overrides[assistant.get_spend_guard] = lambda: SpendGuard(db, cap, cap)
@@ -99,7 +100,7 @@ def test_it_answers_from_the_injected_data(
     }  # fmt: skip
     [body] = sent
     assert body["model"] == MODEL and body["max_tokens"] == assistant.MAX_OUTPUT_TOKENS
-    text = body["messages"][0]["content"]
+    text = body["messages"][1]["content"]
     # FR-8.6: every listed field, and the owner's text only as escaped data.
     for field in (
         "combined_visibility_index_of_100", "part_measured_in_ai_answers",
@@ -165,7 +166,7 @@ def test_the_daily_limit_answers_429_with_the_reset_time(
     assert "00:00 UTC" in refused.json()["detail"]["message"]
     assert len(sent) == 5
     # The plan has no topic gaps or Results: the assistant is told so, not left to guess.
-    assert '"results_of_changes": "not in this plan"' in sent[0]["messages"][0]["content"]
+    assert '"results_of_changes": "not in this plan"' in sent[0]["messages"][1]["content"]
     state = api.get(PATH, headers=headers).json()
     assert (state["enabled"], state["left"]) == (True, 0)
 
@@ -176,7 +177,7 @@ def test_a_failure_gives_the_message_back(
     headers, brand = owner
     replying(api, db, status=500)
     assert code(ask(api, headers, brand, "What now?")) == (503, "assistant_failed")
-    replying(api, db, says("x"), stop="refusal")
+    replying(api, db, says("x"), stop="content_filter")
     assert code(ask(api, headers, brand, "What now?")) == (503, "assistant_failed")
     replying(api, db, says("x"), cap=Decimal(0))
     assert code(ask(api, headers, brand, "What now?")) == (429, "spend_cap_reached")
@@ -205,7 +206,7 @@ def test_failures_do_not_repeat_without_end(
     api: TestClient, db: Connection, owner: tuple[dict[str, str], str]
 ) -> None:
     headers, brand = owner
-    sent = replying(api, db, says("x"), stop="refusal")
+    sent = replying(api, db, says("x"), stop="content_filter")
     for _ in range(assistant.MOST_FAILURES):
         assert ask(api, headers, brand, "What now?").status_code == 503
     assert code(ask(api, headers, brand, "What now?")) == (429, "assistant_paused")
@@ -223,7 +224,7 @@ def test_one_message_at_a_time(
         raise httpx2.ReadTimeout("slow")
 
     replying(api, db)
-    writer = Writer("test-key", MODEL, transport=httpx2.MockTransport(answer))
+    writer = OpenRouter("test-key", MODEL, transport=httpx2.MockTransport(answer))
     api.app.dependency_overrides[assistant.get_writer] = lambda: writer  # type: ignore[attr-defined]
     assert code(ask(api, headers, brand, "What now?")) == (503, "assistant_failed")
     assert inside == [(429, "assistant_busy")] and used(db, brand) == 0

@@ -2037,5 +2037,17 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Customer effect:** articles are delivered, and fewer honest sentences are left out.
 - **Cost effect:** none.
 - **Known limit:** the list can never hold every ordinary word, so a draft can still be refused. No credit is charged then.
+
+## D-143: The assistant runs through OpenRouter
+
+- **Date:** 28 December 2026
+- **Affects:** FR-8.5, BR-30, API-17; changes D-120
+- **Problem and evidence:** the team has an OpenRouter key for the assistant and wants to keep the Anthropic key for measuring and writing.
+- **Decision:** the assistant calls OpenRouter's Chat Completions API with `OPENROUTER_API_KEY`. The model stays the one of D-120, Claude Haiku 5.5 (`ASSISTANT_MODEL=anthropic/claude-haiku-5.5`). Without that key the assistant is off; it never uses the Anthropic key. Every check of D-120 stays.
+  - A request goes only to a provider that takes the answer's schema, does not keep the data (`data_collection: deny`) and is not dearer than the price that the spend guard reserved.
+  - An error inside a 200 reply is a failure, and the message is given back.
+- **Customer effect:** none on screen. The privacy page names OpenRouter.
+- **Cost effect:** the same price for a token as at Anthropic (openrouter.ai/api/v1/models, 28 December 2026). OpenRouter can take a fee when credits are bought.
+- **Not checked:** no real call was made. Real answers must still be read before customers see them (Q-031).
 - **SRS replacement text:** none.
 - **Reversible:** yes.

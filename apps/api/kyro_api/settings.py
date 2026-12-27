@@ -48,8 +48,10 @@ class Settings(BaseSettings):
     # D-061: the model that writes Improve Pages edits, with the same key. Without a key no
     # rewrite can start, and no credit is reserved.
     writer_model: str = "claude-sonnet-5-5"
-    # D-120: the in-app assistant. Short answers from given data, many a day: the small model.
-    assistant_model: str = "claude-haiku-5-5"
+    # D-120, D-143: the in-app assistant, through OpenRouter. Short answers from given data, many a
+    # day: the small model. Without a key the assistant is off.
+    openrouter_api_key: SecretStr = SecretStr("")
+    assistant_model: str = "anthropic/claude-haiku-5.5"
     # D-052: read-only GA4 and Search Console. Without all three, Google cannot be connected.
     # The redirect URI registered with Google is SITE_URL + /settings/google/callback.
     site_url: str = "http://localhost:3000"

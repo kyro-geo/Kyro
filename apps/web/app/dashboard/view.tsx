@@ -93,11 +93,11 @@ export function DashboardView({
       {googleCards}
       <div className={`${styles.columns} ${styles.main}`}>
         <section className="card" aria-label="Your score">
-          <IndexCard visibility={visibility} />
+          <IndexCard visibility={visibility} hidden={brand.results_hidden} />
           <hr />
           <ReadinessCard brand={brand} readiness={readiness} />
         </section>
-        <Named results={results} engines={engines} />
+        <Named results={results} engines={engines} hidden={brand.results_hidden} />
       </div>
       <div className={styles.columns}>
         <EnginesCard brand={brand} scores={scores}>
@@ -150,7 +150,7 @@ const both = (names: string[]) => names.join(" and ");
 const weight = (value: number) => value.toFixed(2);
 
 /** FR-2.3: the index from the parts that exist. A missing part is named, never guessed (D-115). */
-function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
+function IndexCard({ visibility, hidden }: { visibility: Props["visibility"]; hidden: boolean }) {
   if (visibility === "error")
     return (
       <section aria-labelledby="index">
@@ -195,16 +195,19 @@ function IndexCard({ visibility }: { visibility: Props["visibility"] }) {
         )}
         <p>The weights are a starting point. They have not been tested against results.</p>
       </Heading>
-      <Gauge index={index} />
+      <Gauge index={index} hidden={hidden} />
       {index ? (
         <Moved visibility={visibility} />
       ) : (
         <p className="muted">
-          The index starts with the first measured answers.
+          {hidden
+            ? "The answers behind the index are older than the history your plan shows."
+            : "The index starts with the first measured answers."}
           {readiness !== null && (
             <>
               {" "}
-              Until then: <strong>Readiness (estimate) {Math.round(readiness)} / 100</strong>.
+              {hidden ? "Shown now" : "Until then"}:{" "}
+              <strong>Readiness (estimate) {Math.round(readiness)} / 100</strong>.
             </>
           )}
         </p>
@@ -478,11 +481,11 @@ function Change({
 }
 
 /** The score and the range it probably lies in, on a scale that stands up like a level. */
-function Gauge({ index }: { index: Visibility["index"] }) {
+function Gauge({ index, hidden }: { index: Visibility["index"]; hidden: boolean }) {
   if (!index)
     return (
       <div className={styles.gauge}>
-        <p>Not measured yet</p>
+        <p>{hidden ? "Hidden on your plan" : "Not measured yet"}</p>
         <div className={styles.level} aria-hidden="true" />
       </div>
     );
@@ -692,7 +695,15 @@ function FixFirst({ readiness, tasks }: { readiness: Props["readiness"]; tasks: 
 const SHOWN = 10;
 
 /** The main board: where the answers name the business, question by question. */
-function Named({ results, engines }: { results: Props["results"]; engines: Engine[] }) {
+function Named({
+  results,
+  engines,
+  hidden,
+}: {
+  results: Props["results"];
+  engines: Engine[];
+  hidden: boolean;
+}) {
   const questions = results === "error" ? [] : [...new Set(results.map((r) => r.prompt_id))];
   const shown = new Set(questions.slice(0, SHOWN));
   return (
@@ -704,7 +715,7 @@ function Named({ results, engines }: { results: Props["results"]; engines: Engin
       {results === "error" ? (
         <Failed what="the answers" />
       ) : !results.length ? (
-        <p>No question has been asked yet.</p>
+        <p>{hidden ? "The answers are hidden on your plan." : "No question has been asked yet."}</p>
       ) : (
         <>
           <NamedBoard results={results.filter((r) => shown.has(r.prompt_id))} engines={engines} />

@@ -9155,7 +9155,7 @@
           "blog"
         ],
         "summary": "Open Article Pull Request",
-        "description": "FR-5.4 (Pro): a pull request that adds only the article file, on a new `kyro/` branch.\nThe owner reviews and merges it on GitHub; Kyro never merges or publishes.",
+        "description": "FR-5.4: a pull request that adds only the article file, on a new `kyro/` branch.\nThe owner reviews and merges it on GitHub; Kyro never merges or publishes.",
         "operationId": "openArticlePullRequest",
         "security": [
           {
@@ -16195,6 +16195,10 @@
             "type": "boolean",
             "title": "Setup Finished"
           },
+          "results_hidden": {
+            "type": "boolean",
+            "title": "Results Hidden"
+          },
           "crawl": {
             "anyOf": [
               {
@@ -16221,6 +16225,7 @@
           "known_competitors",
           "status",
           "setup_finished",
+          "results_hidden",
           "crawl"
         ],
         "title": "Brand"

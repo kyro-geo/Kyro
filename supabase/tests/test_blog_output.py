@@ -78,16 +78,16 @@ def test_copy_and_downloads_record_the_export(api: TestClient, db: Connection) -
     assert left(db, user) == before
 
 
-def test_the_pull_request_is_pro_and_needs_github(api: TestClient, db: Connection) -> None:
+def test_the_pull_request_is_paid_and_needs_github(api: TestClient, db: Connection) -> None:
     path, headers, _, user, draft = generated(api, db)
     url = f"{path}/blog/drafts/{draft}/pull-request"
-    refused = api.post(url, json={}, headers=headers)
-    assert code(refused) == (402, "plan_required")
-    assert refused.json()["detail"]["required_plan"] == "pro"
-    on_pro(db, user)
     assert code(api.post(url, json={}, headers=headers)) == (503, "github_unavailable")
     with_github(api, ArticleGitHub())
     assert code(api.post(url, json={}, headers=headers)) == (409, "github_not_connected")
+    db.execute("update subscriptions set status = 'ended' where user_id = %s", (user,))
+    refused = api.post(url, json={}, headers=headers)
+    assert code(refused) == (402, "plan_required")
+    assert refused.json()["detail"]["required_plan"] == "starter"
 
 
 def test_the_pull_request_adds_only_the_article(api: TestClient, db: Connection) -> None:

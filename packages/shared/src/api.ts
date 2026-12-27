@@ -1699,7 +1699,7 @@ export interface paths {
         put?: never;
         /**
          * Open Article Pull Request
-         * @description FR-5.4 (Pro): a pull request that adds only the article file, on a new `kyro/` branch.
+         * @description FR-5.4: a pull request that adds only the article file, on a new `kyro/` branch.
          *     The owner reviews and merges it on GitHub; Kyro never merges or publishes.
          */
         post: operations["openArticlePullRequest"];
@@ -3383,6 +3383,8 @@ export interface components {
             status: "setup" | "active" | "archived";
             /** Setup Finished */
             setup_finished: boolean;
+            /** Results Hidden */
+            results_hidden: boolean;
             crawl: components["schemas"]["CrawlStatus"] | null;
         };
         /** BrandLine */

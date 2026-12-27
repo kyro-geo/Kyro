@@ -28,6 +28,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 - The assistant: answers about your own numbers on every screen, or passes the question to the team; off until the team turns it on (D-120).
 - Search, status filter and sort in the tables of Blog Writer, Off-Site and Page Builder; "Cover this topic" for a new competitor page; answers per engine in Usage (D-121).
 - No free trial: a new account is on Free, and Starter, Pro and Agency start with their payment. Free asks the recommended questions as they are, and a smaller plan pauses extra competitors (D-138).
+- Each plan shows only its own history (30 days on Free, 6 months on Starter) without deleting anything, and Starter opens pull requests for blog articles (D-139).
 - Prices and plan details show on the public site also when the API cannot be reached; clearer Documentation with two new pages; a shorter footer (D-132).
 - A new design of every page, with the board of questions and engines on the landing page and the dashboard; the screens after sign-in follow the layout of the prototype; an About page; the monthly report switch can be saved (D-129 to D-131). An earlier version, Vitrine, was merged (#157) and undone the same day.
 - The monthly report email: on the 1st, a link to each measured brand's report (D-122).

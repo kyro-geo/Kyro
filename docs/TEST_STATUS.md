@@ -169,7 +169,7 @@ Many "Verified by" references in the SRS point to the wrong test, because tests 
 | FT-117 | Connections | 4 | Passing | `apps/web/e2e/settings.spec.ts` (Free locked), `apps/web/e2e/first-value.spec.ts` (connected rows, Disconnect, forged callback refused), `supabase/tests/test_google_api.py` (disconnect removes the token and, if asked, the data) |
 | FT-118 | Notifications | 9 | Passing | `supabase/tests/test_notifications.py` and `test_weekly_email.py`: switching off or one-click unsubscribing stops the weekly email, also at send time; billing emails have no switch (D-080, D-083) |
 | FT-119 | Security | 8 | Passing | `supabase/tests/test_profile_api.py` (sessions, sign out one or all), `test_second_factor.py`, `test_account_data.py` (export, delete with the typed domain), `apps/web/e2e/settings.spec.ts` |
-| FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
+| FT-120 | Retention | 8 | Passing (counting) | `supabase/tests/test_history_by_plan.py`: every screen shows what it would show if the old rows were deleted (D-139). `supabase/tests/test_account_data.py`: Free rows older than 30 days and Starter rows older than 6 months go when deletion is on; Pro keeps all; while `RETENTION_DELETE_ENABLED` is off nothing is deleted (Q-018) |
 
 ## Business-rule tests
 

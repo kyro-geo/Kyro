@@ -22,9 +22,12 @@ from kyro_api.settings import get_settings
 
 # Until the transaction ends, only rows that belong to the user are visible (D-023).
 # auth.uid() reads the first setting in older Supabase versions and either one in newer ones.
+# kyro.history_start hides history that the plan does not include (D-139). It is read with the
+# server's rights, so it comes before the role.
 ACT_AS_USER = """
 select set_config('request.jwt.claim.sub', %(user_id)s, true),
        set_config('request.jwt.claims', json_build_object('sub', %(user_id)s::text)::text, true),
+       set_config('kyro.history_start', private.history_start(%(user_id)s::uuid)::text, true),
        set_config('role', 'kyro_user', true)
 """
 

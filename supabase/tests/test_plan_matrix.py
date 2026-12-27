@@ -41,7 +41,7 @@ LOCKS: list[tuple[str, str, str, dict[str, Any] | None, str]] = [
     ("results", "GET", "/change-results", None, "starter"),
     ("write an article", "POST", "/blog/drafts", {"title": "Fees"}, "starter"),
     ("copy an article", "POST", f"/blog/drafts/{ID}/copy", None, "starter"),
-    ("article pull request", "POST", f"/blog/drafts/{ID}/pull-request", {}, "pro"),
+    ("article pull request", "POST", f"/blog/drafts/{ID}/pull-request", {}, "starter"),
     ("Page Builder export", "GET", f"/page-builder/batches/{ID}/export", None, "pro"),
     ("Page Builder writing", "POST", f"/page-builder/batches/{ID}/generate", KEY, "pro"),
     (

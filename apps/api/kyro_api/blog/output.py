@@ -266,7 +266,7 @@ def open_article_pull_request(
     connection: Database,
     github: GitHub,
 ) -> PullRequestOut:
-    """FR-5.4 (Pro): a pull request that adds only the article file, on a new `kyro/` branch.
+    """FR-5.4: a pull request that adds only the article file, on a new `kyro/` branch.
     The owner reviews and merges it on GitHub; Kyro never merges or publishes."""
     rights = limits(connection, user)
     rights.require("article_pull_request")  # First, so that Free is told the plan it needs.

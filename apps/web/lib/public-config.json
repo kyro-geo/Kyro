@@ -105,7 +105,7 @@
           "weekly_probing": true,
           "question_review": true,
           "improve_diagnosis": "full",
-          "article_pull_request": false,
+          "article_pull_request": true,
           "new_competitor_pages": false
         },
         "prices": [

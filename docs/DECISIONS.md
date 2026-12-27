@@ -1990,3 +1990,16 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** lower: an account that has not paid is measured once, on one engine.
 - **SRS replacement text:** SC-64.
 - **Reversible:** partly. The migration only sets `trial_days` to 0, but the code that started a trial is removed.
+
+## D-139: Each plan shows only its own history, and Starter opens article pull requests
+
+- **Date:** 27 December 2026
+- **Affects:** FR-10.20, FR-5.4, BR-49; follows D-004 (SC-02g) and D-078
+- **Problem and evidence:** the pricing page says 30 days of history on Free and 6 months on Starter. Only the daily job applied that, and it deletes nothing until Q-018 is answered, so every plan saw all its history. The pricing page also gives Starter GitHub pull requests, but `article_pull_request` was on for Pro and Agency only.
+- **Options:** A) delete old rows now; B) a filter in each query; C) one rule in the database for every customer read.
+- **Decision:** C. `private.history_start` gives the oldest moment that the plan in force shows. Each customer request sets it before it gives up the server's rights, and restrictive policies on the measurement and Google tables follow it. Nothing is deleted, an upgrade shows the rows again, and the export of an account's data always holds them. The server's own jobs read every row. `article_pull_request` is now on for Starter.
+- **Customer effect:** a screen shows the history of the plan. When every AI answer is older than that, a note says so and leads to the plans, because "not measured yet" would be untrue. On Free this happens about 30 days after the one measurement.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-65.
+- **Reversible:** yes, by dropping the `history_of_plan` policies.
+- **Deploying:** apply the migration before the API runs with this code. Without `private.history_start` each customer request fails.

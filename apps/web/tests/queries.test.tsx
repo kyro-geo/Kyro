@@ -107,6 +107,14 @@ describe("AI Queries screen", () => {
     expect(screen.getByText("Not measured yet")).toBeDefined();
   });
 
+  it("says when the answers are too old for the plan, not that nothing was measured", () => {
+    render(
+      <QueriesView {...base} brand={{ ...brand, results_hidden: true }} results={[]} lock={null} />,
+    );
+    expect(screen.getByText("Hidden on your plan")).toBeDefined();
+    expect(screen.queryByText("Not measured yet")).toBeNull();
+  });
+
   it("shows the rate, the band and the spot-check left", () => {
     render(<QueriesView {...base} results={[answer("a", "chatgpt", true)]} lock={null} />);
     expect(screen.getByText(/AI answers named you for 100% of your questions/)).toBeDefined();

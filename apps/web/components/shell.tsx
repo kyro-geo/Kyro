@@ -164,6 +164,12 @@ export async function Shell({
           </div>
         </header>
         <main className={styles.content}>
+          {brand?.results_hidden && current !== "settings" && current !== "help" && (
+            <p className="note info" role="status">
+              Your last AI answers are older than the history your plan shows, so they are not
+              shown. <Link href="/settings?tab=billing">See plans</Link>
+            </p>
+          )}
           {line &&
             line.status === "active" &&
             !line.measured &&

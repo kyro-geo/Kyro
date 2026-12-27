@@ -148,6 +148,8 @@ class Brand(BaseModel):
     status: Literal["setup", "active", "archived"]
     # False while the steps after the first measurement are open (FR-2.14).
     setup_finished: bool
+    # True when every answer is older than the plan's history (BR-49, D-139).
+    results_hidden: bool
     crawl: CrawlStatus | None
 
 
@@ -204,6 +206,9 @@ _BRAND = """
 select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.status,
   b.services, b.customers, b.founded_year, b.known_competitors,
   b.setup_finished_at is not null as setup_finished,
+  -- An active brand always has runs, so none in sight means that they are too old for the plan.
+  b.status = 'active' and not exists (select from probe_runs r where r.brand_id = b.id)
+    as results_hidden,
   (select jsonb_build_object(
      'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
      'pages_read', (select count(*) from page_diagnostics d where d.crawl_id = c.id),

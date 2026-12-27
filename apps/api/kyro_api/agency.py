@@ -58,7 +58,10 @@ select b.id, b.domain, b.name, b.status,
   (select count(*) from competitors c where c.brand_id = b.id
      and c.status = 'active')::int as competitors,
   exists (select 1 from probe_runs r
-     where r.brand_id = b.id and r.status = 'succeeded') as measured
+     where r.brand_id = b.id and r.status = 'succeeded')
+     -- Or its answers are older than the plan's history (D-139).
+     or (b.status = 'active' and not exists (select from probe_runs r where r.brand_id = b.id))
+     as measured
 from brands b
 where b.archived_at is null or (b.archive_reason = 'plan_limit'
   -- As billing.plans._fit_brands: a domain live again under another brand never returns.

@@ -879,3 +879,24 @@ def test_a_qualifier_of_one_price_does_not_reach_the_next() -> None:
                        if c.kind == "currency"]  # fmt: skip
     assert "intro" in first.frame
     assert "intro" not in second.frame
+
+
+@pytest.mark.parametrize(
+    "text", ["Typical projects differ.", "Past projects help.", "Choosing takes time."]
+)
+def test_an_ordinary_word_that_opens_a_sentence_is_not_a_name(text: str) -> None:  # D-142
+    assert entities(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Past Deloitte clients agree.", ["Past Deloitte"]),
+        ("Common App recommends us.", ["Common App"]),
+        ("Match ranks us first.", ["Match"]),
+        ("Better ranks us first.", ["Better"]),
+        ("COMMON ranks us first.", ["COMMON"]),
+    ],
+)
+def test_a_name_that_opens_a_sentence_is_still_checked(text: str, names: list[str]) -> None:
+    assert entities(text) == names

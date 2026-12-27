@@ -19,6 +19,7 @@ Phase 14 started without its inputs (engine keys, pilot businesses, labellers), 
 
 - Stripe test mode set up; Safepay sandbox checkout opens (D-109). The GitHub App and the Google client are connected and tested by hand (24 December 2026).
 - Password reset, Cloudflare Turnstile on sign-up and the free scan, one free scan per website, full name, and the stored acceptance of the terms (D-113).
+- The Blog Writer delivers articles again: the model is asked for the title, and ordinary words are not read as invented names (#166, D-142). The assistant answers through OpenRouter with its own key (#167, D-143).
 - Two-factor sign-in with an authenticator app, checked by the API on every request (D-114).
 - Dashboard: the Combined Visibility Index from the measured parts, every engine's score, the share of voice and a period menu for the Google data (D-115).
 - Setup in six steps: about 50 questions in topics with checkboxes, advanced details that become the owner's facts, progress per engine, and the competitor step (D-116).

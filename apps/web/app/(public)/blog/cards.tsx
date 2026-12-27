@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ARTICLES, type Article } from "@/lib/articles";
+import { ARTICLES, minutes, type Article } from "@/lib/articles";
 
 import { published } from "../blocks";
 import styles from "../public.module.css";
@@ -25,7 +25,7 @@ export function ArticleCards({ articles, lead }: { articles: Article[]; lead?: b
             <Art article={a} tag />
             <span className={styles.words}>
               <span className={styles.meta}>
-                {published(a.published)} · {a.minutes} min read
+                {published(a.published)} · {minutes(a)} min read
               </span>
               <strong>{a.title}</strong>
               <span className={styles.excerpt}>{a.excerpt}</span>
@@ -38,7 +38,7 @@ export function ArticleCards({ articles, lead }: { articles: Article[]; lead?: b
   );
 }
 
-/** The newest article of the list, across the whole width. */
+/** The best article of the list, which comes first, across the whole width. */
 export function Featured({ article }: { article: Article }) {
   return (
     <Link href={`/blog/${article.slug}`} className={styles.featured}>
@@ -48,7 +48,7 @@ export function Featured({ article }: { article: Article }) {
         <strong>{article.title}</strong>
         <span className={styles.excerpt}>{article.excerpt}</span>
         <span className={styles.meta}>
-          {published(article.published)} · {article.minutes} min read
+          {published(article.published)} · {minutes(article)} min read
         </span>
         <span className={styles.more}>Read article →</span>
       </span>

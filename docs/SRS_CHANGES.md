@@ -194,3 +194,7 @@ Add to S-3 to S-18: "An explanation of a heading may stand behind an "i" that op
 ## SC-62 (D-132): Prices without the API, and the Documentation
 
 In FR-9.4 and FR-9.5, add: "When the API cannot be reached, the public pages show a copy of the plans configuration and the scoring method. An automated test compares the copy with the database." In FR-9.5, add: "Each page starts with a one-line summary. Procedures are numbered steps."
+
+## SC-63 (D-135): Blog articles
+
+In FR-9.7, add: "Articles are original and are listed in order of value for a business owner. An article that states facts about another company's product links to the official page. The reading time is counted from the text."

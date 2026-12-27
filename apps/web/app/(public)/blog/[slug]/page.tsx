@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ARTICLES, articleBySlug } from "@/lib/articles";
+import { ARTICLES, articleBySlug, minutes, related } from "@/lib/articles";
 
 import { Blocks, published } from "../../blocks";
 import styles from "../../public.module.css";
@@ -21,7 +21,6 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
 export default async function ArticlePage({ params }: PageProps<"/blog/[slug]">) {
   const article = articleBySlug((await params).slug);
   if (!article) notFound();
-  const more = ARTICLES.filter((a) => a.slug !== article.slug).slice(0, 3);
   return (
     <>
       <article className={styles.page}>
@@ -31,15 +30,30 @@ export default async function ArticlePage({ params }: PageProps<"/blog/[slug]">)
         <p className={styles.over}>{article.category}</p>
         <h1>{article.title}</h1>
         <p className={styles.meta}>
-          {published(article.published)} · {article.minutes} min read · By the Kyro team
+          {published(article.published)} · {minutes(article)} min read · By the Kyro team
         </p>
         <Art article={article} />
         <Blocks blocks={article.body} />
+        {article.sources && (
+          <>
+            <h2>Sources</h2>
+            <ul>
+              {article.sources.map((s) => (
+                <li key={s.url}>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer">
+                    {s.name}
+                    <span className="hidden-text"> (opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <TryIt title="See what AI says about your business" />
       </article>
       <section className={styles.spread} aria-labelledby="more-title">
         <h2 id="more-title">Keep reading</h2>
-        <ArticleCards articles={more} />
+        <ArticleCards articles={related(article)} />
       </section>
     </>
   );

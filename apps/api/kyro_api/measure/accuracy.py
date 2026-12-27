@@ -67,8 +67,9 @@ def _schema(model: type[BaseModel]) -> dict[str, Any]:
             if node.get("type") == "object":
                 node["additionalProperties"] = False
                 node["required"] = list(node.get("properties", {}))
-            for key in ("maxLength", "title"):
-                node.pop(key, None)
+            node.pop("maxLength", None)
+            if isinstance(node.get("title"), str):  # A label; a field named "title" is a dict.
+                del node["title"]
             for value in node.values():
                 strict(value)
         elif isinstance(node, list):

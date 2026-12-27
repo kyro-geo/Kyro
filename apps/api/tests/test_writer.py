@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+from kyro_api.blog.writing import ArticleProposal
 from kyro_api.improve.factguard import STAT
 from kyro_api.improve.pack import ContextPack, Evidence, PassageText
 from kyro_api.improve.rewrite import review
@@ -213,3 +214,9 @@ def test_a_question_full_of_numbers_still_fits() -> None:  # Re-review point
     (result,) = review(PACK, Proposal(edits=[], faqs=[faq(question=" ".join(["7"] * 150))])).edits
     assert result.question is not None and len(result.question) <= 1_000
     assert not result.question.endswith("[ADD") and result.result.verdict != "accepted"
+
+
+def test_the_schema_keeps_a_field_named_title() -> None:
+    found = schema(ArticleProposal)
+    assert found["properties"]["title"] == {"type": "string"}
+    assert set(found["required"]) == set(found["properties"])

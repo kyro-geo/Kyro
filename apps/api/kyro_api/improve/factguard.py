@@ -303,6 +303,15 @@ _STARTERS = {
     "families", "companies", "teams", "staff", "doctors", "teachers", "classes", "lessons",
     "appointments", "consultations", "reports", "documents", "records", "questions", "answers",
     "needs", "looking", "unsure", "worried", "struggling", "tired",
+    # Ordinary words that open sentences of an article (D-142). None is a name on its own.
+    "typical", "common", "past", "choosing", "comparing", "asking", "checking", "deciding",
+    "hiring", "working", "getting", "having", "making", "using", "knowing", "understanding",
+    "planning", "budgets", "timelines", "deadlines", "certifications", "qualifications",
+    "experience", "communication", "different", "similar", "several", "various", "important",
+    "useful", "helpful", "longer", "shorter", "larger", "smaller", "higher",
+    "lower", "better", "cheaper", "regular", "written", "previous", "recent", "relevant",
+    "depending", "according", "beware", "avoid", "consider", "decide", "define", "describe",
+    "explain", "agree", "confirm", "note", "remember", "list", "match", "measure", "test",
 }  # fmt: skip
 
 

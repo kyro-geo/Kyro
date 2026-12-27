@@ -241,6 +241,25 @@ def test_questions_come_from_the_profile_and_can_be_edited(
     assert code(api.put(f"{path}/prompts", json=many, headers=headers)) == (402, "question_limit")
 
 
+def test_a_trial_that_ends_during_setup_asks_what_free_asks(
+    api: TestClient, db: Connection, queue: Jobs
+) -> None:
+    """Before the hourly sweep: the list and the measurement already fit the plan in force."""
+    headers = login(db)
+    path = prepare(api, headers)
+    brand = path.rsplit("/", 1)[1]
+    listed = api.get(f"{path}/prompts", headers=headers).json()["questions"]
+    for n in range(5):
+        insert(db, "prompts", brand_id=brand, text=f"extra {n}", normalized_text=f"extra {n}",
+               is_branded=False, source="user", status="suggested")  # fmt: skip
+    shown = api.get(f"{path}/prompts", headers=headers).json()["questions"]
+    assert [q["id"] for q in shown] == [q["id"] for q in listed] and len(shown) == 10
+    assert api.post(f"{path}/measure", headers=headers).status_code == 202
+    counted = db.execute("select status, count(*) from prompts where brand_id = %s "
+                         "group by status order by status", (brand,)).fetchall()  # fmt: skip
+    assert counted == [("active", 10), ("paused", 5)]
+
+
 def test_measuring_asks_each_question_once(api: TestClient, db: Connection, queue: Jobs) -> None:
     from test_spot_checks import on_starter  # It imports this file.
 

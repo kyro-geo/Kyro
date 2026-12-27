@@ -153,7 +153,9 @@ _RESUME = (
 )
 
 
-def _fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> tuple[int, int]:
+def fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> tuple[int, int]:
+    """Pauses the newest questions above the limit, or resumes paused ones into free room. The
+    caller holds the account's question lock."""
     row = connection.execute(_USED, {"u": user_id}).fetchone()
     used = row[0] if row else 0
     if limit is not None and used > limit:
@@ -165,12 +167,14 @@ def _fit_questions(connection: Connection, user_id: UUID, limit: int | None) -> 
 
 
 def _fit_competitors(connection: Connection, user_id: UUID, limit: int | None) -> int:
-    """Each live brand tracks its oldest competitors up to the plan's limit; the others are paused
-    with their history and return after an upgrade. A removed competitor stays removed."""
+    """Above the plan's limit, each live brand's newest competitors are paused with their history.
+    Paused ones return only into free room, oldest first, so a tracked competitor that fits is
+    never swapped for a paused one. A removed competitor stays removed."""
     return connection.execute(
         "update competitors c set status = f.status from ("
         "select k.id, case when %(n)s::int is null or row_number() over "
-        "(partition by k.brand_id order by k.created_at, k.id) <= %(n)s::int "
+        "(partition by k.brand_id order by k.status = 'active' desc, k.created_at, k.id) "
+        "<= %(n)s::int "
         "then 'active' else 'paused' end as status "
         "from competitors k join brands b on b.id = k.brand_id "
         "where b.user_id = %(u)s and b.archived_at is null and k.status <> 'removed') f "
@@ -197,7 +201,7 @@ def reconcile(
         connection.execute("select private.lock_account(%s)", (user_id,))
         rights = entitlements.load(connection, user_id, now=now)
         archived, restored = _fit_brands(connection, user_id, rights.limit("brands"), keep_brand)
-        paused, resumed = _fit_questions(connection, user_id, rights.limit("questions"))
+        paused, resumed = fit_questions(connection, user_id, rights.limit("questions"))
         rivals = _fit_competitors(connection, user_id, rights.limit("competitors_per_brand"))
     result = Reconciled(archived, restored, paused, resumed, rivals)
     if result != Reconciled():

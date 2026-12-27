@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from kyro_api import jobs, terms
 from kyro_api.auth import CurrentUser
-from kyro_api.billing.plans import claim_free_scan, release_free_scans
+from kyro_api.billing.plans import claim_free_scan, fit_questions, release_free_scans
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
@@ -560,6 +560,9 @@ def list_prompts(
             "from prompts where brand_id = %s and status <> 'removed' order by created_at, id",
             (current_week(connection, brand.id), brand.id),
         ).fetchall()
+    if brand.status == "setup" and not rights.allows(REVIEW):
+        # Only what will be asked: a trial that ended during setup can leave more (D-138).
+        rows = [row for row in rows if row["status"] != "paused"][:pool]
     listed = {normalized(row["text"]) for row in rows}
     return QuestionList(
         questions=[Question.model_validate(row) for row in rows],
@@ -646,8 +649,12 @@ def start_measurement(
             503, "engine_unavailable", "Measuring is not switched on yet. Your setup is saved."
         )
     with connection.transaction():
-        # First the account, as in create_brand: together they could pass the limit of one brand.
+        # The account's questions, then the account, as in reconcile. A plan that ended a moment ago
+        # may have left more questions than the plan in force asks.
+        questions_elsewhere(connection, user, brand.id)
+        # The account, as in create_brand: together they could pass the limit of one brand.
         connection.execute("select private.lock_account(%s)", (user,))
+        fit_questions(connection, user, limits(connection, user).limit("questions"))
         # Then the brand, as for editing, so the list cannot change while it is sent. "No key": the
         # worker can still save answers for this brand.
         row = connection.execute(

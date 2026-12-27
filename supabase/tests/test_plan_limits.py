@@ -171,6 +171,30 @@ def test_competitors_above_the_limit_pause_newest_first_and_return_on_upgrade(
     assert tracked() == []  # Free tracks none; the rows are kept.
 
 
+def test_a_tracked_competitor_is_never_swapped_for_a_paused_one(db: Connection) -> None:
+    """Found in review: a renewal paused the owner's newest choice and brought back an older one."""
+    user = create_user(db)
+    subscribe(db, user, "pro")
+    shop = brand(db, user)
+    ids = [insert(db, "competitors", brand_id=shop, domain=f"r{n}.example", name=f"r{n}",
+                  created_at=NOW - timedelta(days=30 - n)) for n in range(3)]  # fmt: skip
+    subscribe(db, user, "starter")
+    assert plans.reconcile(db, user, now=NOW).competitors == 1
+    db.execute("update competitors set status = 'removed' where id = %s", (ids[0],))
+    insert(db, "competitors", brand_id=shop, domain="new.example", name="new", created_at=NOW)
+
+    def tracked() -> list[str]:
+        return [n for (n,) in db.execute(
+            "select name from competitors where brand_id = %s and status = 'active' "
+            "order by created_at", (shop,))]  # fmt: skip
+
+    assert plans.reconcile(db, user, now=NOW) == plans.Reconciled()  # A renewal.
+    assert tracked() == ["r1", "new"]
+    subscribe(db, user, "pro")
+    plans.reconcile(db, user, now=NOW)
+    assert tracked() == ["r1", "r2", "new"]  # The paused one returns into free room.
+
+
 def test_agency_questions_are_one_pool_across_brands(db: Connection) -> None:
     user = create_user(db)
     subscribe(db, user, "agency")

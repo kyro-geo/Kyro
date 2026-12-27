@@ -1982,7 +1982,8 @@ export interface paths {
         };
         /**
          * Get Summary
-         * @description FR-7.5: from the same stored data as the sections; marking Done moves it at once.
+         * @description FR-7.5: from the same rows as the sections, so Free counts the top 3 of each. Marking Done
+         *     moves it at once.
          */
         get: operations["getOffsiteSummary"];
         put?: never;

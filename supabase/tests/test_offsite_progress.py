@@ -9,7 +9,7 @@ from conftest import Jobs
 from fastapi.testclient import TestClient
 from kyro_api.offsite import progress
 from test_brands_api import login, prepare
-from test_offsite import DIRECTORY, LAST, answer, gap_fixture, question
+from test_offsite import DIRECTORY, LAST, answer, gap_fixture, on_free, question
 from test_spot_checks import on_starter
 
 Connection = psycopg.Connection[Any]
@@ -40,6 +40,19 @@ def test_the_summary_moves_when_an_action_is_marked(
     assert api.put(status, json={"status": "open"}, headers=headers).is_success
     undone = api.get(f"{path}/offsite/summary", headers=headers).json()
     assert undone["percent_done"] == 0
+
+
+def test_free_counts_only_the_rows_it_shows(api: TestClient, db: Connection, queue: Jobs) -> None:
+    """Hidden rows cannot be marked, so counting them would keep the share below 100%."""
+    path, headers, brand = ready(api, db)
+    q = question(db, brand, "where do people ask")
+    threads = [f"https://www.reddit.com/r/pakistan/comments/abc{n}/t_{n}/" for n in range(5)]
+    answer(db, brand, q, urls=tuple(threads))
+    paid = api.get(f"{path}/offsite/summary", headers=headers).json()
+    on_free(db, headers)
+    free = api.get(f"{path}/offsite/summary", headers=headers).json()
+    assert (paid["threads_cited"], free["threads_cited"]) == (5, 3)
+    assert free["actions"] == paid["actions"] - 2
 
 
 def test_weekly_changes_from_stored_answers(api: TestClient, db: Connection, queue: Jobs) -> None:

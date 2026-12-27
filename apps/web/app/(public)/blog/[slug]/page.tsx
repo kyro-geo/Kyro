@@ -32,7 +32,7 @@ export default async function ArticlePage({ params }: PageProps<"/blog/[slug]">)
         <p className={styles.meta}>
           {published(article.published)} · {minutes(article)} min read · By the Kyro team
         </p>
-        <Art article={article} />
+        <Art article={article} wide />
         <Blocks blocks={article.body} />
         {article.sources && (
           <>

@@ -73,7 +73,7 @@ export default async function Landing({ searchParams }: PageProps<"/">) {
           Plain-language guides on generative engine optimization, structured data and measuring AI
           visibility.
         </Head>
-        <ArticleCards articles={ARTICLES.slice(0, 3)} lead />
+        <ArticleCards articles={ARTICLES.slice(0, 3)} />
         <p className={styles.all}>
           <Link href="/blog" className="button">
             View all articles →

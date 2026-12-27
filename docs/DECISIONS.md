@@ -1966,3 +1966,15 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** none.
 - **Reversible:** yes.
+
+## D-137: Each blog article has a 3D cover
+
+- **Date:** 27 December 2026
+- **Affects:** FR-9.7; replaces D-136
+- **Problem and evidence:** the team found the drawings in code too simple beside other blogs in this market.
+- **Options:** A) pictures found with an image search, which belong to other companies; B) stock photos, which other sites also use; C) our own rendered scenes.
+- **Decision:** C. Each article has a 1600 by 900 cover in `apps/web/public/blog`, with a short headline and a 3D scene in Kyro's colours. The source is in `scripts/blog-covers`. Names in the scenes are general ("Your business", "Competitor A"), and the scenes show no measured number and no logo of another company. The orange mark is the reader's own business. The covers have no text alternative, because the title of the article stands beside each one. The category stands below the cover, so that it does not hide the headline. A test fails when an article has no cover.
+- **Customer effect:** the subject of an article is clear before its title is read. The covers look the same in both themes. The landing page shows three articles of equal size.
+- **Cost effect:** none for making them. The covers are about 1.1 MB in total, and the site sends each one resized.
+- **SRS replacement text:** none.
+- **Reversible:** yes.

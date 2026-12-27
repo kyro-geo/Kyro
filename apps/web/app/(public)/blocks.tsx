@@ -33,7 +33,12 @@ export function Blocks({ blocks, heading = "h2" }: { blocks: string[]; heading?:
       return;
     }
     flush(i);
-    if (kind === "h:") out.push(<Heading key={i}>{text}</Heading>);
+    if (kind === "h:")
+      out.push(
+        <Heading key={i} id={anchor(text)}>
+          {text}
+        </Heading>,
+      );
     else if (kind === "n:")
       out.push(
         <p key={i} className={styles.note} role="note">
@@ -45,6 +50,13 @@ export function Blocks({ blocks, heading = "h2" }: { blocks: string[]; heading?:
   flush(blocks.length);
   return <>{out}</>;
 }
+
+/** The address of a heading inside its page. */
+export const anchor = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 function Item({ text }: { text: string }) {
   const term = /^[^:.]{2,60}(?=: )/.exec(text)?.[0];

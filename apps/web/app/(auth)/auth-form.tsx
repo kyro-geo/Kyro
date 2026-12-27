@@ -10,6 +10,7 @@ import { PROVIDER_NAMES, PROVIDERS, type Provider } from "@/lib/providers";
 
 import { continueWith, logIn, resendConfirmation, signUp, type AuthState } from "./actions";
 import styles from "./auth.module.css";
+import { PasswordInput } from "./password-input";
 
 const NOTICES: Record<string, string> = {
   confirmed: "Your email address is confirmed. Sign in to continue.",
@@ -123,10 +124,9 @@ export function AuthForm({
         <label htmlFor="email">Work email</label>
         <input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
         <label htmlFor="password">Password</label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete={up ? "new-password" : "current-password"}
           minLength={up ? 10 : undefined}
           maxLength={72}

@@ -34,6 +34,30 @@
   margin-bottom: 18px;
 }
 
+.password {
+  position: relative;
+}
+
+.password input {
+  padding-right: 52px;
+}
+
+/* Edge draws its own eye, which would stand beside ours. */
+.password input::-ms-reveal {
+  display: none;
+}
+
+.password button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+}
+
 .strength {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

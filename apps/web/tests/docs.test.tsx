@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import ArticlePage from "@/app/(public)/blog/[slug]/page";
@@ -141,6 +141,19 @@ test("articles have their own route, date and reading time (FR-9.7)", async () =
   await expect(ArticlePage({ params: Promise.resolve({ slug: "nope" }) } as never)).rejects.toThrow(
     "NEXT_NOT_FOUND",
   );
+});
+
+test("the contents of every article lead to its headings (D-141)", async () => {
+  for (const a of ARTICLES) {
+    render(await ArticlePage({ params: Promise.resolve({ slug: a.slug }) } as never));
+    const links = within(screen.getByRole("navigation", { name: "In this article" }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")!.slice(1));
+    expect(links.length, a.slug).toBeGreaterThan(0);
+    expect(new Set(links).size, a.slug).toBe(links.length);
+    for (const id of links) expect(document.getElementById(id)?.tagName, id).toBe("H2");
+    cleanup();
+  }
 });
 
 test("every article has its own cover, and no cover is left over (D-137)", () => {

@@ -270,3 +270,15 @@ test("a sign-in that is off says so instead of opening an error page", async () 
   render(<AuthForm mode="login" notice="google-off" />);
   expect(screen.getByRole("status").textContent).toMatch(/Google sign-in is not switched on yet/);
 });
+
+test.each(["login", "signup"] as const)("the password can be shown and hidden (%s)", (mode) => {
+  render(<AuthForm mode={mode} siteKey={null} unchecked />);
+  const field = screen.getByLabelText("Password") as HTMLInputElement;
+  fireEvent.change(field, { target: { value: "ten-or-more-1" } });
+  expect(field.type).toBe("password");
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(field.type).toBe("text");
+  expect(field.value).toBe("ten-or-more-1");
+  fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(field.type).toBe("password");
+});

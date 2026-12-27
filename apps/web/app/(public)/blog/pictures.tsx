@@ -290,7 +290,7 @@ export const PICTURES: Record<string, ReactNode> = {
   ),
   // Visits over time, with the ones from assistants on top.
   "track-ai-traffic-in-google-analytics": (
-    <g transform="translate(16 0)">
+    <g transform="translate(26 0)">
       <Box x={128} y={24} w={210} h={156} c={paper} r={8} />
       <path d="M146 60h174M146 95h174M146 130h174" className={softLine} />
       <path d="M146 162h174" className={line} />
@@ -368,7 +368,7 @@ export const PICTURES: Record<string, ReactNode> = {
   ),
   // One ring of mentions, with the reader's part pulled out.
   "share-of-voice-in-ai-answers": (
-    <>
+    <g transform="translate(14 12)">
       <path d="M182 104V34a70 70 0 1 0 70 70z" className={ink} />
       <path d="M182 104H112a70 70 0 0 1 70-70z" className={soft} />
       <path d="M193 93V23a70 70 0 0 1 70 70z" className={hit} />
@@ -379,7 +379,7 @@ export const PICTURES: Record<string, ReactNode> = {
       <Box x={304} y={136} w={30} h={8} />
       <circle cx={290} cy={162} r={7} className={soft} />
       <Box x={304} y={158} w={34} h={8} />
-    </>
+    </g>
   ),
   // A shield over a text: supported lines pass, one gap is left open for the owner.
   "the-fact-guard-how-kyro-stops-invented-numbers": (

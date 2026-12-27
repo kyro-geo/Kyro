@@ -855,7 +855,7 @@
   }
 
   .cards.lead li:not(:first-child) .art {
-    height: 70px;
+    height: 150px;
   }
 }
 

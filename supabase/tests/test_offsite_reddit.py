@@ -21,7 +21,9 @@ def reddit_fixture(db: Connection, brand: str) -> None:
     q = [question(db, brand, f"accountant question {i}") for i in range(4)]
     recent = datetime.now(UTC) - timedelta(days=1)
     answer(db, brand, q[0], urls=(THREAD,), answered_at=recent, titles=("Best accountant?",))
-    answer(db, brand, q[1], urls=(THREAD, OTHER), engine="perplexity")
+    # A fixed age: a day of last week is less than 7 days ago when the test runs on a Monday.
+    old = datetime.now(UTC) - timedelta(days=8)
+    answer(db, brand, q[1], urls=(THREAD, OTHER), engine="perplexity", answered_at=old)
     answer(db, brand, q[2], urls=(THREAD,), own=True)
     answer(db, brand, q[3], urls=("https://www.icap.org.pk/firms",))
     # Cited the week before too: one more point for the first thread only.

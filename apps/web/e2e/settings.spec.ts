@@ -266,6 +266,8 @@ test("two-factor sign-in: on, asked at sign-in and at a reset, and off", async (
   await phone.goto("/forgot-password");
   await phone.getByLabel("Work email").fill(email);
   await phone.getByRole("button", { name: "Send reset link" }).click();
+  // The answer sets the cookie that the link needs, and the email can arrive before it.
+  await expect(phone.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await phone.goto(await mailLink(email, "recovery"));
   await expect(phone.getByRole("heading", { name: "Enter your code" })).toBeVisible();
   await phone.getByLabel("Code").fill(appCode(key));

@@ -3,9 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { planChoice, planQuery, startPath } from "@/lib/plan-choice";
-import { isProvider } from "@/lib/providers";
 import { secondFactor, wrongCode } from "@/lib/second-factor";
-import { enabledProviders } from "@/lib/sign-in-options";
 import { sessionClient } from "@/lib/session";
 import { siteHint } from "@/lib/site-hint";
 import { TERMS_VERSION } from "@/lib/terms";
@@ -167,27 +165,4 @@ export async function logOut(): Promise<void> {
   const client = await sessionClient();
   await client.auth.signOut({ scope: "local" });
   redirect("/login");
-}
-
-/**
- * Google or GitHub sign-in. The sign-in service sends the person to the provider and back to
- * /auth/confirm with a one-time code; the code verifier stays in an HTTP-only cookie (PKCE). An
- * identity with the same verified email opens the same account (FR-10.1, FT-76).
- */
-export async function continueWith(form: FormData): Promise<void> {
-  const provider = form.get("provider");
-  if (!isProvider(provider)) redirect("/login?notice=oauth");
-  // Asked first: a provider that is off would show the customer an error page in raw text.
-  if (!(await enabledProviders()).includes(provider)) redirect(`/login?notice=${provider}-off`);
-  const client = await sessionClient();
-  const chosen = planQueryOf(form);
-  const { data, error } = await client.auth.signInWithOAuth({
-    provider,
-    options: {
-      redirectTo: `${siteUrl()}/auth/confirm?via=oauth${chosen && `&${chosen}`}`,
-      skipBrowserRedirect: true,
-    },
-  });
-  if (error || !data.url) redirect("/login?notice=oauth");
-  redirect(data.url);
 }

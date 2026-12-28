@@ -41,10 +41,7 @@ export default function CookiesPage() {
                 <code>sb-…-auth-token-code-verifier</code>
               </td>
               <td>Cookie, strictly necessary</td>
-              <td>
-                Protects a sign-up, a password reset or a sign-in with Google or GitHub while it is
-                in progress.
-              </td>
+              <td>Protects a sign-up or a password reset while it is in progress.</td>
               <td>Removed when it completes</td>
             </tr>
             <tr>

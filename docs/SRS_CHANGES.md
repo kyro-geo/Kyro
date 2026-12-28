@@ -206,3 +206,7 @@ Replace FR-10.15 and BR-48 with: "There is no free trial. A new account is on Fr
 ## SC-65 (D-139): History shown by plan
 
 In FR-10.20 and BR-49, add: "Screens show only the history of the plan in force. Older rows stay stored, and show again after an upgrade, until the retention job is allowed to delete them. The account export always holds every stored row." In FR-5.4, replace "(Pro)" with "(Starter and above)".
+
+## SC-66 (D-146): Email and password only
+
+In FR-10.1, remove sign-in with Google and GitHub. FT-76 no longer applies.

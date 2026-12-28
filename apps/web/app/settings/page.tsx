@@ -24,8 +24,6 @@ import { switchBrand } from "@/app/brands/actions";
 import { chooseBrand } from "@/lib/brand";
 import { CONNECTION_FAILURES, CONNECTION_NOTICES } from "@/lib/connections";
 import { lockFor, type Lock } from "@/lib/locks";
-import { PROVIDER_NAMES, PROVIDERS } from "@/lib/providers";
-import { enabledProviders } from "@/lib/sign-in-options";
 import { countries, dateTime } from "@/lib/words";
 
 import { endOtherSessions, endSession } from "./actions";
@@ -529,13 +527,9 @@ async function NotificationsTab({
 }
 
 async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
-  const [security, providers] = await Promise.all([
-    api<AccountSecurity>("GET", "/account/security"),
-    enabledProviders(),
-  ]);
+  const security = await api<AccountSecurity>("GET", "/account/security");
   if (!security.ok) return <Failed message={security.problem.message} />;
-  const { has_password, two_factor, sign_in_methods, sessions, activity } = security.data;
-  const email = sign_in_methods.find((m) => m.email)?.email;
+  const { has_password, two_factor, sessions, activity } = security.data;
   const domain = brands.ok ? brands.data[0]?.domain : undefined;
   const deleteHint = domain ? `your website's domain (${domain})` : "your email address";
   return (
@@ -546,31 +540,12 @@ async function SecurityTab({ brands }: { brands: Reply<Brand[]> }) {
           detail={
             has_password
               ? "Set. Reset links are sent by email."
-              : "Not set. You sign in with Google or GitHub. Set one to also sign in with your email."
+              : "Not set. Set one to sign in with your email."
           }
           label={has_password ? "Change password" : "Set a password"}
         >
           <PasswordForm hasPassword={has_password} />
         </OpenLine>
-        {PROVIDERS.map((provider) => {
-          const method = sign_in_methods.find((m) => m.provider === provider);
-          const name = PROVIDER_NAMES[provider];
-          return (
-            <Line
-              key={provider}
-              title={`Continue with ${name}`}
-              detail={
-                method
-                  ? `Connected${method.email ? ` as ${method.email}` : ""}`
-                  : providers.includes(provider)
-                    ? `Not connected. Sign in once with ${name}${email ? ` using ${email}` : ""} to connect it.`
-                    : "Not available yet."
-              }
-            >
-              {method && <span className="tag success">On</span>}
-            </Line>
-          );
-        })}
         <TwoFactor on={two_factor} />
       </Card>
       <Card title="Sessions">

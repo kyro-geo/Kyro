@@ -24,11 +24,7 @@ test("from sign-up to the dashboard, with a website that cannot be read", async 
   // Nobody gets in without an account, or before the address is confirmed.
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
-  // Google and GitHub sign-in are off here (no OAuth apps), so the buttons say so.
-  for (const name of ["Google", "GitHub"]) {
-    await page.getByRole("button", { name: `Continue with ${name}` }).click();
-    await expect(page.getByText(`${name} sign-in is not switched on yet.`)).toBeVisible();
-  }
+  await expect(page.getByRole("button", { name: /Google|GitHub/ })).toHaveCount(0);
   await shot("login");
   await signUp(page, email, password);
   await shot("check-email");

@@ -54,6 +54,36 @@ def test_the_request_follows_the_documentation() -> None:
     assert "user_location" not in json.loads(requests[1].content)["tools"][0]
 
 
+def test_a_country_that_the_search_tool_refuses_is_left_out() -> None:
+    def reply(request: httpx2.Request) -> httpx2.Response:
+        place = json.loads(request.content)["tools"][0].get("user_location", {})
+        if place.get("country") == "PK":
+            return httpx2.Response(400, json={"error": {"type": "invalid_request_error"}})
+        return httpx2.Response(200, json=answer())
+
+    requests: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return reply(request)
+
+    claude = Claude("test-key", "claude-haiku-5-5", transport=httpx2.MockTransport(handler))
+    for _ in range(2):
+        assert claude.ask("best accountants", Market("PK", "Lahore")).text
+    places = [json.loads(r.content)["tools"][0]["user_location"] for r in requests]
+    city = {"type": "approximate", "city": "Lahore"}
+    # Refused once, then remembered.
+    assert places == [{"type": "approximate", "country": "PK", "city": "Lahore"}, city, city]
+
+
+def test_another_refusal_is_still_an_error() -> None:
+    claude, requests = engine({"error": {"type": "invalid_request_error"}}, 400)
+    for _ in range(2):  # The country was not the reason, so it is sent again the next time.
+        assert error_of(lambda: claude.ask("q", Market("PK"))).code == "provider_refused_request"
+    assert len(requests) == 4
+    assert "user_location" in json.loads(requests[2].content)["tools"][0]
+
+
 def test_the_answer_its_sources_and_its_cost() -> None:
     claude, _ = engine(answer(model="claude-haiku-5-5"))
     result = claude.ask("q", Market())

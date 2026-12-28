@@ -10,6 +10,7 @@ from conftest import Jobs
 from fastapi.testclient import TestClient
 from kyro_api.crawler.crawl import CrawledPage, Report
 from kyro_api.crawler.extract import extract
+from kyro_api.crawler.progress import Tell
 from kyro_api.db import ACT_AS_USER
 from kyro_api.pipeline import crawl
 from seed import insert
@@ -143,7 +144,7 @@ def test_a_competitor_site_is_read_apart_from_the_brand(
     added = add(api, path, headers, "Rival Dental", "rival.example").json()
     crawl_id = UUID(queue.sent[0][1])
 
-    def read(domain: str, limit: int) -> Report:
+    def read(domain: str, limit: int, _: Tell) -> Report:
         assert (domain, limit) == ("rival.example", 50)  # Starter reads 50 pages.
         html = b"<html><head><title>Rival</title></head><body><h1>Implants</h1></body></html>"
         return Report(

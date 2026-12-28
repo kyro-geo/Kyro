@@ -17247,6 +17247,47 @@
         ],
         "title": "CoverPage"
       },
+      "CrawlProgress": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "reading",
+              "understanding",
+              "saving"
+            ],
+            "title": "Stage"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage",
+          "done",
+          "total",
+          "page"
+        ],
+        "title": "CrawlProgress"
+      },
       "CrawlStatus": {
         "properties": {
           "status": {
@@ -17315,6 +17356,16 @@
               }
             ],
             "title": "Finished At"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrawlProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

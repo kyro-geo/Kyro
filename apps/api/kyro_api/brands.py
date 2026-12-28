@@ -22,6 +22,7 @@ from kyro_api.billing.plans import claim_free_scan, fit_questions, release_free_
 from kyro_api.countries import COUNTRY_CODES
 from kyro_api.crawler.crawl import site_domain
 from kyro_api.crawler.network import FetchError
+from kyro_api.crawler.progress import CrawlProgress, progress_of
 from kyro_api.db import Database, read_as_user, user_transaction
 from kyro_api.entitlements import FREE_SCAN, Entitlements, load
 from kyro_api.errors import problem, responses
@@ -131,6 +132,8 @@ class CrawlStatus(BaseModel):
     skipped: dict[str, str]
     robots_reachable: bool | None
     finished_at: datetime | None
+    # Only while it runs, and only when the queue's store can be read (D-145).
+    progress: CrawlProgress | None = None
 
 
 class Brand(BaseModel):
@@ -210,7 +213,7 @@ select b.id, b.domain, b.name, b.category, b.city, b.country, b.aliases, b.statu
   b.status = 'active' and not exists (select from probe_runs r where r.brand_id = b.id)
     as results_hidden,
   (select jsonb_build_object(
-     'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
+     'id', c.id, 'status', c.status, 'error_code', c.error_code, 'page_limit', c.page_limit,
      'pages_read', (select count(*) from page_diagnostics d where d.crawl_id = c.id),
      'excluded_paths', c.excluded_paths, 'skipped', c.skipped,
      'robots_reachable', c.robots_reachable, 'finished_at', c.finished_at)
@@ -225,7 +228,14 @@ def own_brand(brand_id: Annotated[UUID, Path()], user: CurrentUser, connection: 
     rows = read_as_user(connection, user, _BRAND + " and b.id = %s", (brand_id,))
     if not rows:
         raise problem(404, "brand_not_found", "We can't find this brand.")
-    return Brand.model_validate(rows[0])
+    return _brand(rows[0])
+
+
+def _brand(row: dict[str, Any]) -> Brand:
+    brand = Brand.model_validate(row)
+    if brand.crawl and brand.crawl.status == "running":
+        brand.crawl.progress = progress_of(row["crawl"]["id"])
+    return brand
 
 
 OwnBrand = Annotated[Brand, Depends(own_brand)]
@@ -234,7 +244,7 @@ OwnBrand = Annotated[Brand, Depends(own_brand)]
 @router.get("", operation_id="listBrands", responses=responses(401, 403))
 def list_brands(user: CurrentUser, connection: Database) -> list[Brand]:
     rows = read_as_user(connection, user, _BRAND + " order by b.created_at")
-    return [Brand.model_validate(row) for row in rows]
+    return [_brand(row) for row in rows]
 
 
 @router.post(
@@ -439,13 +449,14 @@ def save_profile(
             suggestions = suggest(body.category, body.city, body.country, services)
             _replace(connection, brand.id, suggestions[: min(room, _fair_share(plan))], names)
         else:
-            for id, text in connection.execute(
+            kept = connection.execute(
                 "select id, text from prompts where brand_id = %s and status = 'suggested'",
                 (brand.id,),
-            ).fetchall():
-                connection.execute(
+            ).fetchall()
+            with connection.cursor() as cursor:
+                cursor.executemany(
                     "update prompts set is_branded = %s where id = %s",
-                    (is_branded(text, names), id),
+                    [(is_branded(text, names), id) for id, text in kept],
                 )
     _refresh_readiness(queue, brand.id)
     return own_brand(brand.id, user, connection)
@@ -503,7 +514,8 @@ def _replace(
     questions: Sequence[Suggestion | NewQuestion],
     names: list[str],
 ) -> None:
-    """Keep the rows of unchanged questions, remove the others, add the new ones."""
+    """Keep the rows of unchanged questions, remove the others, add the new ones. Each kind is sent
+    together: one trip to the database for each question passed the web app's 10 seconds (D-145)."""
     wanted = {normalized(question.text): question for question in questions}
     known = dict(
         connection.execute(
@@ -515,30 +527,27 @@ def _replace(
         "update prompts set status = 'removed' where id = any(%s)",
         ([id for text, id in known.items() if text not in wanted],),
     )
+    changed, added = [], []
     for key, question in wanted.items():
         text = question.text
         ours = isinstance(question, Suggestion)
         stage = question.stage if isinstance(question, Suggestion) else stage_of(text)
         if key in known:
-            connection.execute(
-                "update prompts set text = %s, topic = %s, is_branded = %s where id = %s",
-                (text, question.topic, is_branded(text, names), known[key]),
-            )
+            changed.append((text, question.topic, is_branded(text, names), known[key]))
         else:
-            connection.execute(
-                "insert into prompts (brand_id, text, topic, normalized_text, funnel_stage, "
-                "is_branded, source, created_at) "
-                "values (%s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
-                (
-                    brand_id,
-                    text,
-                    question.topic,
-                    key,
-                    stage,
-                    is_branded(text, names),
-                    "suggested" if ours else "user",
-                ),
-            )
+            source = "suggested" if ours else "user"
+            branded = is_branded(text, names)
+            added.append((brand_id, text, question.topic, key, stage, branded, source))
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            "update prompts set text = %s, topic = %s, is_branded = %s where id = %s", changed
+        )
+        cursor.executemany(
+            "insert into prompts (brand_id, text, topic, normalized_text, funnel_stage, "
+            "is_branded, source, created_at) "
+            "values (%s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
+            added,
+        )
 
 
 def _refresh_readiness(queue: Queue, brand_id: UUID) -> None:

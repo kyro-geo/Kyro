@@ -135,6 +135,7 @@ class Claude:
         price_in(PRICES, model)
         price_in(LONG_PRICES, model)
         self.model = model
+        self._refused_countries: set[str] = set()
         self._api = JsonApi(
             URL,
             {"x-api-key": api_key, "anthropic-version": API_VERSION},
@@ -147,17 +148,15 @@ class Claude:
     def highest_cost(self) -> Decimal:
         return highest_cost(self.model)
 
-    def ask(self, question: str, market: Market) -> Answer:
+    def _search(self, question: str, place: dict[str, str]) -> dict[str, Any]:
         search: dict[str, Any] = {
             "type": SEARCH_TOOL,
             "name": "web_search",
             "max_uses": MAX_SEARCHES,
         }
-        place = {key: value for key, value in (("country", market.country), ("city", market.city))
-                 if value}  # fmt: skip
         if place:
             search["user_location"] = {"type": "approximate", **place}
-        raw = self._api.post(
+        return self._api.post(
             {
                 "model": self.model,
                 "max_tokens": MAX_OUTPUT_TOKENS,
@@ -166,6 +165,24 @@ class Claude:
                 "messages": [{"role": "user", "content": question}],
             }
         )
+
+    def ask(self, question: str, market: Market) -> Answer:
+        place = {}
+        if market.country and market.country not in self._refused_countries:
+            place["country"] = market.country
+        if market.city:
+            place["city"] = market.city
+        try:
+            raw = self._search(question, place)
+        except ProviderError as error:
+            # The search tool takes only some countries ("Country code PK is not supported", 28
+            # December 2026) and no list is published. A refused request is not billed, so the
+            # question is asked again with the city only. A country is remembered when that works.
+            if error.code != "provider_refused_request" or "country" not in place:
+                raise
+            country = place.pop("country")
+            raw = self._search(question, place)
+            self._refused_countries.add(country)
         usage = usage_of(self.model, raw)
         reason = raw.get("stop_reason")
         if reason == "refusal":

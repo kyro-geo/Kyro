@@ -106,3 +106,13 @@ def test_the_report_and_readiness_are_stored(connection: Connection) -> None:
         "where brand_id = %s", (brand,)
     ).fetchall()  # fmt: skip
     assert [(float(s), b, n) for s, b, n in stored] == [(result.score, result.band, 17)]
+
+
+def test_saving_tells_how_far_it_is(connection: Connection) -> None:
+    brand = insert(connection, "brands", user_id=create_user(connection), domain="shop.example")
+    told: list[tuple[str, int, int]] = []
+    save_crawl(
+        connection, brand, new_crawl(connection, brand), report(home=HOME, old="<p>Old page</p>"),
+        CountingEmbedder(), tell=lambda stage, done, total, _: told.append((stage, done, total)),
+    )  # fmt: skip
+    assert told == [("understanding", 0, 3), ("saving", 0, 3)]

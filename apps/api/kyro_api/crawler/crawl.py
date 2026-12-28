@@ -1,8 +1,10 @@
 """Reads up to a number of pages of one site, breadth first (FR-1.1, FR-1.2, FR-1.9)."""
 
 import re
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import urlsplit
@@ -13,6 +15,8 @@ from kyro_api.crawler.robots import SEARCH_BOTS, Robots
 
 MIN_DELAY_SECONDS = 0.5
 MAX_DELAY_SECONDS = 5.0
+# Requests still start MIN_DELAY_SECONDS apart; a slow page no longer holds up the next (D-145).
+READERS = 4
 MAX_CRAWL_SECONDS = 240.0  # Leaves time for the questions within 10 minutes.
 MAX_REPORTED = 200
 HTML_TYPES = ("text/html", "application/xhtml+xml")
@@ -73,12 +77,16 @@ class Crawl:
         max_pages: int,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        on_page: Callable[[int, int, str], None] = lambda *_: None,
     ) -> None:
+        """`on_page` hears the pages read, the pages known so far and the address read last."""
         self._fetcher = fetcher
         self._robots = Robots(fetcher)
         self._max_pages = max_pages
         self._sleep = sleep
         self._clock = clock
+        self._on_page = on_page
+        self._lock = threading.Lock()
         self.report = Report()
 
     def run(self, domain: str) -> Report:
@@ -99,30 +107,40 @@ class Crawl:
 
         delay = min(max(rules.delay, MIN_DELAY_SECONDS), MAX_DELAY_SECONDS)
         report.has_llms_txt = self._has_llms_txt(home.url, delay)
-        while queue and len(report.pages) < self._max_pages:
-            if self._clock() > end:
-                report.stopped_early = True
-                break
-            # Breadth first: nearest level, then pages about the business, then document order.
-            queue.sort()
-            depth, _, _, url = queue.pop()
-            depth = -depth
-            if not self._robots.rules(url).allows(url):
-                self._exclude(url)
-                continue
-            self._sleep(delay)
-            try:
-                page = self._fetcher.get(url, allow=self._allowed_on_site, accept="text/html")
-            except FetchError as error:
-                self._skip(url, error.code)
-                continue
-            if page.url != url and page.url in queued:
-                continue
-            queued.add(page.url)
-            if not self._usable(page):
-                continue
-            self._store(page, depth, queue, queued)
+        # A site that asks for more time between requests gets one request at a time.
+        readers = READERS if delay <= MIN_DELAY_SECONDS else 1
+        with ThreadPoolExecutor(readers) as pool:
+            while queue and len(report.pages) < self._max_pages and not report.stopped_early:
+                # Breadth first: nearest level, then pages about the business, then document order.
+                queue.sort()
+                reading: list[tuple[str, int, Future[Page]]] = []
+                room = min(readers, self._max_pages - len(report.pages))
+                while queue and len(reading) < room:
+                    if self._clock() > end:
+                        report.stopped_early = True
+                        break
+                    depth, _, _, url = queue.pop()
+                    if not self._robots.rules(url).allows(url):
+                        self._exclude(url)
+                        continue
+                    self._sleep(delay)
+                    reading.append((url, -depth, pool.submit(self._read, url)))
+                # In the order they were asked, so the same site gives the same report.
+                for url, depth, answer in reading:
+                    try:
+                        page = answer.result()
+                    except FetchError as error:
+                        self._skip(url, error.code)
+                        continue
+                    if page.url != url and page.url in queued:
+                        continue
+                    queued.add(page.url)
+                    if self._usable(page):
+                        self._store(page, depth, queue, queued)
         return report
+
+    def _read(self, url: str) -> Page:
+        return self._fetcher.get(url, allow=self._allowed_on_site, accept="text/html")
 
     def _home(self, domain: str) -> Page | None:
         for url in (f"https://{domain}/", f"https://www.{domain}/", f"http://{domain}/"):
@@ -183,6 +201,8 @@ class Crawl:
                 continue
             queued.add(link)
             queue.append((-(depth + 1), bool(_KEY_PAGES.search(link)), -len(queued), link))
+        read = len(self.report.pages)
+        self._on_page(read, min(self._max_pages, read + len(queue)), page.url)
 
     def _has_llms_txt(self, home: str, delay: float) -> bool:
         url = normal_link(home, "/llms.txt")
@@ -197,8 +217,9 @@ class Crawl:
 
     def _exclude(self, url: str) -> None:
         path = urlsplit(url).path
-        if path not in self.report.excluded and len(self.report.excluded) < MAX_REPORTED:
-            self.report.excluded.append(path)
+        with self._lock:  # Redirects are checked by the readers.
+            if path not in self.report.excluded and len(self.report.excluded) < MAX_REPORTED:
+                self.report.excluded.append(path)
 
     def _skip(self, url: str, reason: str) -> None:
         if len(self.report.skipped) < MAX_REPORTED:

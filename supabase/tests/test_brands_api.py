@@ -14,6 +14,7 @@ from conftest import SECRET, Jobs
 from fastapi.testclient import TestClient
 from kyro_api.crawler.crawl import CrawledPage, Report
 from kyro_api.crawler.extract import extract
+from kyro_api.crawler.progress import Tell
 from kyro_api.measure.run import score_week
 from kyro_api.pipeline import crawl, readiness
 from kyro_api.settings import Settings
@@ -325,7 +326,7 @@ def test_from_scan_to_readiness(api: TestClient, db: Connection, queue: Jobs) ->
     path = f"/api/brands/{create(api, headers)['id']}"
     crawl_id = UUID(queue.sent[0][1])
 
-    def read(domain: str, limit: int) -> Report:
+    def read(domain: str, limit: int, _: Tell) -> Report:
         assert (domain, limit) == ("shop.example.com", 10)
         page = CrawledPage(extract(f"https://{domain}/", HOME, "text/html"), 200, 0)
         return Report(site=domain, pages=[page])

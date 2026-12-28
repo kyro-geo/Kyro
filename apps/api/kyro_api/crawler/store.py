@@ -11,10 +11,13 @@ from psycopg.types.json import Jsonb
 from kyro_api.crawler.crawl import CrawledPage, Report
 from kyro_api.crawler.embed import Embedder, Vector
 from kyro_api.crawler.extract import Content, Passage
+from kyro_api.crawler.progress import Tell, silent
 from kyro_api.crawler.readiness import RUBRIC_VERSION, Site
 from kyro_api.crawler.readiness import Report as Readiness
 
 Connection = psycopg.Connection[Any]
+TEXTS_AT_ONCE = 64
+ROWS_AT_ONCE = 200
 
 _PAGE: LiteralString = """
 insert into pages (brand_id, competitor_id, last_crawl_id, url, title, description, language,
@@ -43,6 +46,7 @@ def save_crawl(
     report: Report,
     embed: Embedder,
     competitor_id: UUID | None = None,
+    tell: Tell = silent,
 ) -> None:
     """Store the report in one transaction. Doing it twice gives the same rows. A competitor's
     pages are kept apart from the brand's by `competitor_id` (FR-3.1)."""
@@ -53,12 +57,16 @@ def save_crawl(
         for passage in page.content.passages
         if passage.content_hash not in known
     }
-    vectors = embed([passage_text(p) for p in missing.values()]) if missing else []
-    known |= dict(zip(missing, map(str, vectors), strict=True))
+    # Texts of one length together: the model fills each group up to its longest text.
+    texts = sorted(missing.items(), key=lambda item: len(item[1].text))
+    for start in range(0, len(texts), TEXTS_AT_ONCE):
+        tell("understanding", start, len(texts), None)
+        part = texts[start : start + TEXTS_AT_ONCE]
+        vectors = embed([passage_text(passage) for _, passage in part])
+        known |= {key: _short(vector) for (key, _), vector in zip(part, vectors, strict=True)}
 
     with connection.transaction():
-        for page in report.pages:
-            _save_page(connection, brand_id, crawl_id, page, known, competitor_id)
+        _save_pages(connection, brand_id, crawl_id, report.pages, known, competitor_id, tell)
         connection.execute(
             "update pages set gone_at = now() where brand_id = %s "
             "and competitor_id is not distinct from %s and gone_at is null and url = any(%s)",
@@ -84,6 +92,11 @@ def save_crawl(
         )
 
 
+def _short(vector: Vector) -> str:
+    """As Postgres reads it. More digits are lost there anyway (4-byte numbers)."""
+    return f"[{','.join(f'{value:.7g}' for value in vector)}]"
+
+
 def passage_text(passage: Passage) -> str:
     return ". ".join([*passage.heading_path[-2:], passage.text])
 
@@ -97,39 +110,103 @@ def _known_vectors(connection: Connection, brand_id: UUID) -> dict[str, str]:
     return dict(rows.fetchall())
 
 
-def _save_page(
+def _save_pages(
     connection: Connection,
     brand_id: UUID,
     crawl_id: UUID,
-    page: CrawledPage,
+    pages: list[CrawledPage],
     vectors: dict[str, str],
-    competitor_id: UUID | None = None,
+    competitor_id: UUID | None,
+    tell: Tell,
 ) -> None:
+    """Every statement of one kind is sent together, without waiting for each answer: with the
+    database in another country, one trip for each passage took 12 minutes (D-145)."""
+    with connection.pipeline():
+        saved = [
+            connection.execute(_PAGE, _page_values(brand_id, crawl_id, page, competitor_id))
+            for page in pages
+        ]
+        # The statement always returns the row.
+        ids: list[UUID] = [row[0] for cursor in saved if (row := cursor.fetchone())]
+    stored = list(zip(ids, pages, strict=True))
+    passages = [
+        (
+            brand_id,
+            page_id,
+            passage.stable_id,
+            list(passage.heading_path),
+            passage.text,
+            passage.content_hash,
+            vectors[passage.content_hash],
+            position,
+        )
+        for page_id, page in stored
+        for position, passage in enumerate(page.content.passages)
+    ]
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            """
+            insert into page_diagnostics (brand_id, page_id, crawl_id, http_status, word_count,
+                                          flags)
+            values (%s, %s, %s, %s, %s, %s)
+            on conflict (page_id, crawl_id) do update set http_status = excluded.http_status,
+              word_count = excluded.word_count, flags = excluded.flags
+            """,
+            [
+                (brand_id, page_id, crawl_id, page.status, page.content.word_count,
+                 Jsonb(_flags(page.content)))
+                for page_id, page in stored
+            ],
+        )  # fmt: skip
+        for start in range(0, len(passages), ROWS_AT_ONCE):
+            tell("saving", start, len(passages), None)
+            cursor.executemany(
+                """
+                insert into passages (brand_id, page_id, stable_id, heading_path, text,
+                                      content_hash, embedding, position)
+                values (%s, %s, %s, %s, %s, %s, %s, %s)
+                on conflict (page_id, stable_id) do update set text = excluded.text,
+                  content_hash = excluded.content_hash, embedding = excluded.embedding,
+                  position = excluded.position, removed_at = null
+                """,
+                passages[start : start + ROWS_AT_ONCE],
+            )
+        cursor.executemany(
+            "update passages set removed_at = now() "
+            "where page_id = %s and removed_at is null and not stable_id = any(%s)",
+            [
+                (page_id, [passage.stable_id for passage in page.content.passages])
+                for page_id, page in stored
+            ],
+        )
+
+
+def _page_values(
+    brand_id: UUID, crawl_id: UUID, page: CrawledPage, competitor_id: UUID | None
+) -> dict[str, Any]:
     content = page.content
-    row = connection.execute(
-        _PAGE,
-        {
-            "brand_id": brand_id,
-            "competitor_id": competitor_id,
-            "crawl_id": crawl_id,
-            "url": content.url,
-            "title": content.title,
-            "description": content.description,
-            "language": content.language,
-            "text": content.text,
-            "footer": content.footer,
-            "headings": Jsonb(content.headings),
-            "jsonld": Jsonb(content.jsonld),
-            "questions": Jsonb(content.questions),
-            "depth": page.depth,
-            "content_hash": content.content_hash,
-            "published": _time(content.published),
-            "modified": _time(content.modified),
-        },
-    ).fetchone()
-    assert row is not None  # noqa: S101 - the statement always returns the row
-    page_id = row[0]
-    flags = {
+    return {
+        "brand_id": brand_id,
+        "competitor_id": competitor_id,
+        "crawl_id": crawl_id,
+        "url": content.url,
+        "title": content.title,
+        "description": content.description,
+        "language": content.language,
+        "text": content.text,
+        "footer": content.footer,
+        "headings": Jsonb(content.headings),
+        "jsonld": Jsonb(content.jsonld),
+        "questions": Jsonb(content.questions),
+        "depth": page.depth,
+        "content_hash": content.content_hash,
+        "published": _time(content.published),
+        "modified": _time(content.modified),
+    }
+
+
+def _flags(content: Content) -> dict[str, Any]:
+    return {
         "thin": content.thin,
         "noindex": content.noindex,
         "needs_javascript": content.needs_javascript,
@@ -138,41 +215,6 @@ def _save_page(
         "no_dates": content.published is None and content.modified is None,
         "links": content.links[:200],
     }
-    connection.execute(
-        """
-        insert into page_diagnostics (brand_id, page_id, crawl_id, http_status, word_count, flags)
-        values (%s, %s, %s, %s, %s, %s)
-        on conflict (page_id, crawl_id) do update set http_status = excluded.http_status,
-          word_count = excluded.word_count, flags = excluded.flags
-        """,
-        (brand_id, page_id, crawl_id, page.status, content.word_count, Jsonb(flags)),
-    )
-    for position, passage in enumerate(content.passages):
-        connection.execute(
-            """
-            insert into passages (brand_id, page_id, stable_id, heading_path, text, content_hash,
-                                  embedding, position)
-            values (%s, %s, %s, %s, %s, %s, %s, %s)
-            on conflict (page_id, stable_id) do update set text = excluded.text,
-              content_hash = excluded.content_hash, embedding = excluded.embedding,
-              position = excluded.position, removed_at = null
-            """,
-            (
-                brand_id,
-                page_id,
-                passage.stable_id,
-                list(passage.heading_path),
-                passage.text,
-                passage.content_hash,
-                vectors[passage.content_hash],
-                position,
-            ),
-        )
-    connection.execute(
-        "update passages set removed_at = now() "
-        "where page_id = %s and removed_at is null and not stable_id = any(%s)",
-        (page_id, [passage.stable_id for passage in content.passages]),
-    )
 
 
 def _time(text: str | None) -> datetime | None:

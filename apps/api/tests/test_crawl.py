@@ -1,5 +1,7 @@
 """The crawler, against made-up sites held in memory."""
 
+import threading
+import time
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -152,6 +154,49 @@ def test_the_home_page_may_move() -> None:
 def test_an_unreadable_site_gives_a_reason_and_no_pages(pages: Any, error: str) -> None:
     report, _ = crawl(pages)
     assert (report.error, report.pages) == (error, [])
+
+
+def test_tells_how_far_it_is() -> None:
+    pages = {"https://a.example/": links(*(f"/p{n}" for n in range(9)))}
+    pages |= {f"https://a.example/p{n}": links(text=f"page {n}") for n in range(9)}
+    told: list[tuple[int, int, str]] = []
+    Crawl(
+        FakeFetcher(pages), max_pages=5, sleep=lambda _: None, on_page=lambda *now: told.append(now)
+    ).run("a.example")
+    assert [read for read, _, _ in told] == [1, 2, 3, 4, 5]
+    assert {known for _, known, _ in told} == {5}
+    assert told[0][2] == "https://a.example/"
+
+
+@pytest.mark.parametrize(("wanted", "most"), [("", 4), ("Crawl-delay: 2", 1)])
+def test_reads_a_few_pages_at_once_unless_the_site_asks_for_time(wanted: str, most: int) -> None:
+    pages = {
+        "https://a.example/robots.txt": f"User-agent: *\n{wanted}\nAllow: /",
+        "https://a.example/": links(*(f"/p{n}" for n in range(8))),
+    }
+    pages |= {f"https://a.example/p{n}": links(text=f"page {n}") for n in range(8)}
+    lock, now, seen = threading.Lock(), 0, 0
+
+    class Slow(FakeFetcher):
+        def get(self, url: str, **options: Any) -> Page:
+            nonlocal now, seen
+            if url.endswith("/robots.txt"):  # Read inside the request for the home page.
+                return super().get(url, **options)
+            with lock:
+                now += 1
+                seen = max(seen, now)
+            time.sleep(0.05)
+            try:
+                return super().get(url, **options)
+            finally:
+                with lock:
+                    now -= 1
+
+    waits: list[float] = []
+    report = Crawl(Slow(pages), max_pages=9, sleep=waits.append).run("a.example")
+    assert len(report.pages) == 9
+    assert seen == most
+    assert len(waits) == 9  # Before llms.txt and each page: requests never start together.
 
 
 def test_a_slow_site_stops_in_time() -> None:

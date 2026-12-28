@@ -2091,3 +2091,31 @@ Reversible: yes (`_fronted_frame` in `kyro_api/improve/factguard.py`).
 - **Cost effect:** none.
 - **SRS replacement text:** SC-33, updated.
 - **Reversible:** yes (constants in `kyro_api/gaps.py`).
+
+## D-145: Fast saves and scans, their progress, and Claude in every country
+
+- **Date:** 28 December 2026
+- **Affects:** FR-1.1, FR-1.6, FR-2.1, FR-2.6; adds to D-043 and D-140
+- **Problem and evidence:** on the live setup (D-140) one trip to the database takes 165 ms. Saving 40 questions took one trip each and passed the web app's limit of 10 seconds, so the customer saw an error although the data was saved. A scan of 100 pages with 3,733 passages took 20.5 minutes, 12 of them for storing. All six questions to Claude failed: its web search tool refuses the country code PK ("Country code PK is not supported").
+- **Decision:**
+  - Rows of one kind are sent together (`executemany`, pipeline mode).
+  - Up to four pages are read at the same time. Requests still start half a second apart, and a site with a longer `Crawl-delay` gets one request at a time.
+  - The text model uses half of the processor's threads, at most four. Eight were slower than four.
+  - A running scan writes its step and counts to Redis, and setup shows them. Nothing is shown that was not reported.
+  - When Claude refuses a request with a country, it is asked again with the city only, and the country is left out until the worker restarts. A refused request is not billed.
+- **Result:** measured on the same site from the same computer: reading 75 s, understanding about 209 s (estimated from every eighth passage), saving 46 s. An update of 40 rows took 0.2 s.
+- **Customer effect:** answers for a business in Pakistan are localised by city only.
+- **Cost effect:** none for a refused request.
+- **SRS replacement text:** none.
+- **Reversible:** yes.
+
+## D-146: No sign-in with Google or GitHub
+
+- **Date:** 28 December 2026
+- **Affects:** FR-10.1; replaces D-126
+- **Problem and evidence:** both were always shown but never switched on, so every press ended in "not switched on yet".
+- **Decision:** the team removed both buttons. Accounts use an email address and a password. The connections to Search Console, Analytics and a GitHub repository stay.
+- **Customer effect:** a shorter sign-in page. No account used the buttons, because neither provider was on.
+- **Cost effect:** none.
+- **SRS replacement text:** SC-66.
+- **Reversible:** yes.

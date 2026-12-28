@@ -3727,6 +3727,20 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** CrawlProgress */
+        CrawlProgress: {
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "starting" | "reading" | "understanding" | "saving";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Page */
+            page: string | null;
+        };
         /** CrawlStatus */
         CrawlStatus: {
             /**
@@ -3750,6 +3764,7 @@ export interface components {
             robots_reachable: boolean | null;
             /** Finished At */
             finished_at: string | null;
+            progress?: components["schemas"]["CrawlProgress"] | null;
         };
         /** CreditAdjustment */
         CreditAdjustment: {

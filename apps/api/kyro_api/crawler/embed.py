@@ -26,7 +26,9 @@ class LocalEmbedder:
     def __init__(self) -> None:
         from fastembed import TextEmbedding  # Slow to import, and the API does not need it.
 
-        self._model = TextEmbedding(MODEL_ID, threads=int(os.environ.get("EMBED_THREADS", "2")))
+        # Half of the processor's threads: with all of them it was slower (D-145).
+        threads = os.environ.get("EMBED_THREADS") or min(4, max(2, (os.cpu_count() or 2) // 2))
+        self._model = TextEmbedding(MODEL_ID, threads=int(threads))
 
     def __call__(self, texts: Sequence[str]) -> list[Vector]:
         return [normalize(vector.tolist()) for vector in self._model.embed(list(texts))]

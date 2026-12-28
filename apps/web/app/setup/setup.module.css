@@ -211,3 +211,21 @@
   padding: 0;
   list-style: none;
 }
+
+.progress {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 14px 0;
+  font-weight: 600;
+}
+
+.progress progress {
+  flex: 1;
+  height: 10px;
+  accent-color: var(--color-button);
+}
+
+.page_now {
+  overflow-wrap: anywhere;
+}

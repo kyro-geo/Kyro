@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import psycopg
@@ -12,6 +13,7 @@ from kyro_api.crawler.crawl import Crawl, Report
 from kyro_api.crawler.detect import detect
 from kyro_api.crawler.embed import Embedder
 from kyro_api.crawler.network import Fetcher
+from kyro_api.crawler.progress import Tell, silent, teller
 from kyro_api.crawler.readiness import Profile, assess
 from kyro_api.crawler.store import load_site, save_crawl, save_readiness
 from kyro_api.db import only_one
@@ -20,15 +22,18 @@ log = structlog.stdlib.get_logger(__name__)
 Connection = psycopg.Connection[Any]
 
 
-def read_site(domain: str, page_limit: int) -> Report:
-    return Crawl(Fetcher(), max_pages=page_limit).run(domain)
+def read_site(domain: str, page_limit: int, tell: Tell = silent) -> Report:
+    def on_page(read: int, known: int, url: str) -> None:
+        tell("reading", read, known, urlsplit(url).path)
+
+    return Crawl(Fetcher(), max_pages=page_limit, on_page=on_page).run(domain)
 
 
 def crawl(
     connection: Connection,
     crawl_id: UUID,
     embed: Callable[[], Embedder],
-    read: Callable[[str, int], Report] = read_site,
+    read: Callable[[str, int, Tell], Report] = read_site,
 ) -> None:
     with only_one(connection, crawl_id) as mine:
         if not mine:
@@ -47,12 +52,14 @@ def crawl(
         if row is None:
             return
         brand_id, competitor_id, domain, page_limit = row
+        tell = teller(crawl_id)
+        tell("starting", 0, 0, None)
         try:
             # A competitor's site is read with the same rules as the brand's: robots.txt under
             # Kyro's own user agent and the network guard (BR-4).
-            report = read(domain, page_limit)
+            report = read(domain, page_limit, tell)
             if report.pages:
-                save_crawl(connection, brand_id, crawl_id, report, embed(), competitor_id)
+                save_crawl(connection, brand_id, crawl_id, report, embed(), competitor_id, tell)
                 if competitor_id is None:
                     _fill_profile(connection, brand_id, report, domain)
         except Exception:

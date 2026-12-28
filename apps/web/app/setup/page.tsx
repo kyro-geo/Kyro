@@ -38,6 +38,7 @@ import {
   ScanAgainForm,
   WebsiteForm,
 } from "./forms";
+import { ScanProgress } from "./scan-progress";
 import styles from "./setup.module.css";
 
 export const metadata: Metadata = { title: "Setup · Kyro" };
@@ -122,13 +123,11 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     return (
       <Frame current={1}>
         <h1>Reading {brand.domain}</h1>
-        <p className="muted" role="status">
-          {status === "queued" ? "Waiting to start…" : "Reading pages and checking robots.txt…"}{" "}
-          This usually takes a minute or two. You can close this page and come back.
+        {brand.crawl && <ScanProgress crawl={brand.crawl} />}
+        <p className="muted">
+          A small site takes a minute or two, a site with 100 pages about five. You can close this
+          page and come back.
         </p>
-        <div className={styles.working} aria-hidden="true">
-          <span />
-        </div>
         <Refresh />
         <div className={`row ${styles.actions}`}>
           <Link className="button" href="/setup?step=website">

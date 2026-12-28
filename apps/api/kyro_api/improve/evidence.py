@@ -74,8 +74,8 @@ def refresh_crawled_facts(connection: Connection, brand_id: UUID) -> int:
             seen[key] = (passage_id, fact, url)
             per_page[url] = per_page.get(url, 0) + 1
     with connection.transaction():
-        for key, (passage_id, fact, url) in seen.items():
-            connection.execute(
+        with connection.cursor() as cursor:
+            cursor.executemany(
                 """
                 insert into evidence_items (brand_id, source, text, text_key, passage_id, url)
                 values (%s, 'crawled', %s, %s, %s, %s)
@@ -83,7 +83,10 @@ def refresh_crawled_facts(connection: Connection, brand_id: UUID) -> int:
                   set passage_id = excluded.passage_id, url = excluded.url, gone_at = null
                   where evidence_items.source = 'crawled'
                 """,
-                (brand_id, fact, key, passage_id, url),
+                [
+                    (brand_id, fact, key, passage_id, url)
+                    for key, (passage_id, fact, url) in seen.items()
+                ],
             )
         connection.execute(
             "update evidence_items set gone_at = now() where brand_id = %s and source = 'crawled' "

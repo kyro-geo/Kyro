@@ -151,12 +151,15 @@ def _save_coverage(
     connection: Connection, brand_id: UUID, covered: dict[UUID, Coverage], lost: set[UUID]
 ) -> None:
     connection.execute("delete from prompt_coverage where brand_id = %s", (brand_id,))
-    for prompt_id, found in covered.items():
-        connection.execute(
+    with connection.cursor() as cursor:
+        cursor.executemany(
             "insert into prompt_coverage (brand_id, prompt_id, page_id, passage_id, similarity, "
             "competitor_similarity, lost) values (%s, %s, %s, %s, %s, %s, %s)",
-            (brand_id, prompt_id, found.page_id, found.passage_id, found.similarity,
-             found.competitor_similarity, prompt_id in lost),
+            [
+                (brand_id, prompt_id, found.page_id, found.passage_id, found.similarity,
+                 found.competitor_similarity, prompt_id in lost)
+                for prompt_id, found in covered.items()
+            ],
         )  # fmt: skip
 
 
